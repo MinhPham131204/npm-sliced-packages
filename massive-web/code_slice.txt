@@ -1,0 +1,335 @@
+// File: js/components/container-link.js
+// ======================================================================
+Line 4: var $ = require('jquery')
+Line 19: {
+        containerLink.$el.click(containerLink.gotoFirstLink);
+        containerLink.$el.find('a').click(function(event) {
+            event.stopPropogation();
+        });
+    }
+Line 21: containerLink.$el.find('a').click(function(event) {
+            event.stopPropogation();
+        })
+Line 30: containerLink.$el.find('a').first().attr('href')
+Line 34: window.open(url)
+
+// File: js/components/expand.js
+// ======================================================================
+Line 4: var $ = require('jquery')
+Line 16: expand.$el.attr('id')
+Line 31: $element.attr('class')
+
+// File: js/components/truncate.js
+// ======================================================================
+Line 5: var $ = require('jquery')
+Line 6: var debounce = require('../services/debounce')
+Line 30: truncate.$el.text().trim()
+Line 31: $('<span></span>').text(truncate.text)
+Line 32: truncate.$el.html(truncate.$inner)
+Line 37: debounce(truncate.calculateText, truncate.debounceDelay)
+Line 44: truncate.separator.split('').map(c => '\\' + c).join('')
+Line 54: truncate.$inner.text(truncate.text)
+Line 58: truncate.$inner.text(function(index, text) {
+                if (text === truncate.separator) {
+                    return '';
+                }
+
+                return text.replace(truncate.regex, truncate.separator);
+            })
+
+// File: js/core.js
+// ======================================================================
+Line 28: {
+            serviceRegistry[name] = service;
+        }
+Line 29: serviceRegistry[name] = service
+Line 83: {
+        var results = [];
+
+        // Cycle through registered services and call the battery of methods with args
+        services.forEach(function(service) {
+            results.push(web.callService(service.name, service.func, service.args));
+        });
+
+        return results;
+    }
+Line 84: var results = []
+Line 88: results.push(web.callService(service.name, service.func, service.args))
+Line 104: {
+        var instance;
+        var Component;
+
+        // Check if component type is available
+        if (!web.hasComponent(name)) {
+            web.emitError('Component with the type ' + name + ' is not registered.');
+
+            return;
+        }
+
+        // Instantiate object from base component and init it
+        Component = web.getBaseComponent(name);
+        instance = new Component();
+        instance.initialize(web.getElement(id), Object.assign(componentDefaultOptions[name], options));
+
+        // Add component instance to registry
+        componentInstances[id] = instance;
+
+        return instance;
+    }
+Line 109: web.hasComponent(name)
+Line 116: web.getBaseComponent(name)
+Line 118: instance.initialize(web.getElement(id), Object.assign(componentDefaultOptions[name], options))
+Line 121: componentInstances[id] = instance
+Line 189: {
+        var instance;
+
+        componentDefaultOptions[name] = defaultOptions || {};
+
+        if (typeof component === 'object') {
+            // When component is a object create function to allow new on it.
+
+            instance = function() {};
+
+            Object.assign(instance.prototype, component);
+
+            componentRegistry[name] = instance;
+
+            return;
+        }
+
+        componentRegistry[name] = component;
+    }
+Line 192: componentDefaultOptions[name] = defaultOptions || {}
+Line 194: {
+            // When component is a object create function to allow new on it.
+
+            instance = function() {};
+
+            Object.assign(instance.prototype, component);
+
+            componentRegistry[name] = instance;
+
+            return;
+        }
+Line 201: componentRegistry[name] = instance
+Line 206: componentRegistry[name] = component
+Line 233: web.destroyComponent(component)
+Line 238: web.destroyComponent(component.id)
+Line 247: {
+        if (typeof componentInstances[id] === 'undefined') {
+            web.emitError('Component with id ' + id + ' could not be destroyed, it was not found.');
+
+            return;
+        }
+
+        // Calls pre-destroy function of component
+        if (typeof componentInstances[id].preDestroy === 'function') {
+            componentInstances[id].preDestroy();
+        }
+
+        // Remove DOM element of component instance
+        web.removeElement(id);
+
+        // Delete instance from our registry
+        delete componentInstances[id];
+    }
+Line 255: {
+            componentInstances[id].preDestroy();
+        }
+Line 256: componentInstances[id].preDestroy()
+Line 263: delete componentInstances[id]
+
+// File: js/lazy.js
+// ======================================================================
+Line 5: var $ = require('jquery')
+Line 6: var web = require('./core')
+Line 13: (function lazy() {
+    var lazy = {
+        componentRegistry: {},
+        serviceRegistry: {},
+        deferredComponents: {},
+        deferredServices: {}
+    };
+
+    /**
+     * For initialize the lazy loader we need component and service registry.
+     *
+     * @param {Object} componentRegistry
+     * @param {Object} serviceRegistry
+     */
+    lazy.registerComponent = function registerComponent(name, component) {
+        lazy.componentRegistry[name] = component;
+    };
+
+    /**
+     * For initialize the lazy loader we need component and service registry.
+     *
+     * @param {Object} componentRegistry
+     * @param {Object} serviceRegistry
+     */
+    lazy.registerService = function registerService(name, service) {
+        lazy.serviceRegistry[name] = service;
+    };
+
+    /**
+     * Start component.
+     *
+     * @param {Object} component
+     */
+    lazy.startComponent = function startComponent(component) {
+        var componentName = component.name;
+        var exist = lazy.de...
+Line 27: {
+        lazy.componentRegistry[name] = component;
+    }
+Line 28: lazy.componentRegistry[name] = component
+Line 37: {
+        lazy.serviceRegistry[name] = service;
+    }
+Line 38: lazy.serviceRegistry[name] = service
+Line 46: {
+        var componentName = component.name;
+        var exist = lazy.deferredComponents[componentName];
+        lazy.deferredComponents[componentName] = exist ? exist : $.Deferred();
+
+        lazy.deferredComponents[componentName].done(function() {
+            web.startComponent(component.name, component.id, component.options);
+        });
+
+        if (!exist) {
+            lazy.loadComponent(componentName);
+        }
+    }
+Line 48: var exist = lazy.deferredComponents[componentName]
+Line 49: lazy.deferredComponents[componentName] = exist ? exist : $.Deferred()
+Line 51: lazy.deferredComponents[componentName].done(function() {
+            web.startComponent(component.name, component.id, component.options);
+        })
+Line 66: {
+            web.registerComponent(componentName, file);
+            lazy.deferredComponents[componentName].resolve();
+        }
+Line 68: lazy.deferredComponents[componentName].resolve()
+Line 77: {
+        var serviceName = service.name;
+        var exist = lazy.deferredComponents[serviceName];
+        lazy.deferredComponents[serviceName] = exist ? exist : $.Deferred();
+
+        lazy.deferredComponents[serviceName].done(function() {
+            web.callService(service.name, service.func, service.args);
+        });
+
+        if (!exist) {
+            lazy.loadService(serviceName);
+        }
+    }
+Line 79: var exist = lazy.deferredComponents[serviceName]
+Line 80: lazy.deferredComponents[serviceName] = exist ? exist : $.Deferred()
+Line 82: lazy.deferredComponents[serviceName].done(function() {
+            web.callService(service.name, service.func, service.args);
+        })
+Line 97: {
+            web.registerComponent(serviceName, file);
+            lazy.deferredServices[serviceName].resolve();
+        }
+Line 99: lazy.deferredServices[serviceName].resolve()
+Line 111: {
+            lazy.startComponent(components[i]);
+        }
+Line 112: lazy.startComponent(components[i])
+Line 124: {
+            lazy.startService(services[i]);
+        }
+Line 125: lazy.startService(services[i])
+
+// File: js/services/api.js
+// ======================================================================
+Line 5: var $ = require('jquery')
+Line 19: $.ajax({
+            dataType: 'json',
+            url: uri,
+            method: method,
+            data: data
+        })
+Line 29: ajax('get', uri, data)
+Line 33: ajax('post', uri, data)
+Line 37: ajax('put', uri, data)
+Line 41: ajax('delete', uri, data)
+
+// File: js/services/debounce.js
+// ======================================================================
+Line 13: {
+        var context = this;
+        var args = arguments;
+
+        clearTimeout(timeout);
+        timeout = setTimeout(function() {
+            timeout = null;
+
+            if (!immediate) {
+                func.apply(context, args);
+            }
+        }, wait);
+
+        if (immediate && !timeout) {
+            func.apply(context, args);
+        }
+    }
+Line 17: clearTimeout(timeout)
+Line 18: timeout = setTimeout(function() {
+            timeout = null;
+
+            if (!immediate) {
+                func.apply(context, args);
+            }
+        }, wait)
+
+// File: js/services/google-map-library.js
+// ======================================================================
+Line 5: var $ = require('jquery')
+Line 7: var GoogleMapLibrary = (function() {
+    var googleMapLibrary = {
+        key: '',
+        promise: null
+    };
+
+    /**
+     * @method createPromise
+     * @private
+     * @returns {promise}
+     */
+    var createPromise = function() {
+        googleMapLibrary.promise = $.Deferred();
+    };
+
+    /**
+     * @method createInitFunction
+     * @private
+     */
+    var createInitFunction = function() {
+        window.initGoogleMaps = function() {
+            googleMapLibrary.promise.resolve();
+        };
+    };
+
+    /**
+     * @method getGoogleMapsScriptUrl
+     * @private
+     * @returns {String}
+     */
+    var getGoogleMapsScriptUrl = function() {
+        return 'https://maps.googleapis.com/maps/api/js?key=' + googleMapLibrary.getKey() + '&callback=initGoogleMaps';
+    };
+
+    /**
+     * @method addScript
+     * @private
+     */
+    var addScript = function() {
+        $('body').append('<script src="' + getGoogleMapsScriptUrl() + '" async defer></script>');
+    };
+
+    /**
+     * @method...
+Line 19: $.Deferred()
+Line 38: 'https://maps.googleapis.com/maps/api/js?key=' + googleMapLibrary.getKey() + '&callback=initGoogleMaps'

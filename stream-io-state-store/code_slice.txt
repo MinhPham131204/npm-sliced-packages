@@ -1,0 +1,113 @@
+// File: src/bindings/react/index.ts
+// ======================================================================
+Line 1: var _use-state-store.ts = require("./use-state-store.ts")
+
+// File: src/bindings/react/use-state-store.ts
+// ======================================================================
+Line 1: var useCallback = require("react").useCallback
+Line 2: var useSyncExternalStore = require("use-sync-external-store/shim").useSyncExternalStore
+Line 3: var StateStore = require("../../state-store.ts").StateStore
+Line 24: _tmp_0.push(selector)
+Line 30: {
+			const currentValue = store?.getLatestValue();
+
+			if (!currentValue) return undefined;
+
+			// store value hasn't changed, no need to compare individual values
+			if (cachedTuple && Object.is(cachedTuple[0], currentValue)) {
+				return cachedTuple[1];
+			}
+
+			const newlySelected = selector(currentValue);
+
+			// store value changed but selected values wouldn't have to, double-check selected
+			const selectionsAreEqual = StateStore.doSelectionsEqual(
+				cachedTuple?.[1],
+				newlySelected,
+			);
+
+			if (selectionsAreEqual) return cachedTuple[1];
+
+			cachedTuple = [currentValue, newlySelected];
+			return cachedTuple[1];
+		}
+Line 40: selector(currentValue)
+Line 43: const selectionsAreEqual = StateStore.doSelectionsEqual(
+				cachedTuple?.[1],
+				newlySelected,
+			)
+Line 44: cachedTuple[1]
+Line 50: cachedTuple = [currentValue, newlySelected]
+Line 53: _tmp_2.push(selector)
+Line 55: useSyncExternalStore(wrappedSubscription, wrappedSnapshot)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _state-store.ts = require("./state-store.ts")
+
+// File: src/state-store.ts
+// ======================================================================
+Line 47: preprocessor(newValue, this.value)
+Line 56: this.next((current) => ({ ...current, ...partial }))
+Line 76: _iterator_0.next()
+Line 99: selector(nextValue)
+Line 223: {
+		const unsubscribeFunctions: Unsubscribe[] = [];
+
+		// first subscriber will also register helpers which listen to changes of the
+		// "original" and "merged" stores, combined outputs will be emitted through super.next
+		// whenever cached values do not equal (always apart from the initial subscription)
+		// since the actual handler subscription is registered after helpers, the actual
+		// handler will run only once
+		if (!this.handlers.size) {
+			const base = (nextValue: O | M) => {
+				super.next((currentValue) => ({
+					...currentValue,
+					...nextValue,
+				}));
+			};
+
+			unsubscribeFunctions.push(
+				this.original.subscribe((nextValue) => {
+					if (nextValue === this.cachedOriginalValue) return;
+					this.cachedOriginalValue = nextValue;
+					base(nextValue);
+				}),
+				this.merged.subscribe((nextValue) => {
+					if (nextValue === this.cachedMergedValue) return;
+					this.cachedMergedValue = nextValue;
+					base(nextValue);
+				}),
+			);
+		}
+
+		unsubscribeFunctions.push...
+Line 224: const unsubscribeFunctions: Unsubscribe[] = []
+Line 233: super.next((currentValue) => ({
+					...currentValue,
+					...nextValue,
+				}))
+Line 239: unsubscribeFunctions.push(
+				this.original.subscribe((nextValue) => {
+					if (nextValue === this.cachedOriginalValue) return;
+					this.cachedOriginalValue = nextValue;
+					base(nextValue);
+				}),
+				this.merged.subscribe((nextValue) => {
+					if (nextValue === this.cachedMergedValue) return;
+					this.cachedMergedValue = nextValue;
+					base(nextValue);
+				}),
+			)
+Line 243: base(nextValue)
+Line 248: base(nextValue)
+Line 253: unsubscribeFunctions.push(super.subscribe(handler))
+Line 303: console.warn(
+			`${MergedStateStore.name}.next is disabled, call original.next or merged.next instead`,
+		)
+Line 309: console.warn(
+			`${MergedStateStore.name}.partialNext is disabled, call original.partialNext or merged.partialNext instead`,
+		)
+Line 315: console.warn(
+			`${MergedStateStore.name}.addPreprocessor is disabled, call original.addPreprocessor or merged.addPreprocessor instead`,
+		)

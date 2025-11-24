@@ -1,0 +1,695 @@
+// File: src/api.js
+// ======================================================================
+Line 21: const axios = require('axios')
+Line 22: const constants = require('./constants')
+Line 23: const utils = require('./utils')
+Line 24: const resources = require('./resources')
+Line 26: _tmp_0 = require('./err')
+Line 35: {
+    Object.assign(this, options)
+
+    if (!this.env) {
+      throw new SDKError(
+        400, '[Zabo] Please provide an \'env\' value when initializing Zabo. More details at: https://zabo.com/docs'
+      )
+    }
+
+    const urls = constants(this.baseUrl, this.connectUrl, this.apiVersion)[this.env]
+    this.baseUrl = urls.API_BASE_URL
+    this.axios = axios.create()
+    this.axios.defaults.baseURL = this.baseUrl
+
+    if (utils.isNode()) {
+      this.axios.defaults.headers.common['X-Zabo-Key'] = this.apiKey
+      resources(this, true).then(resources => { this.resources = resources })
+    } else {
+      this.connectUrl = urls.CONNECT_BASE_URL
+      resources(this, false).then(resources => { this.resources = resources })
+    }
+
+    this._onConnectorMessage = this._onMessage.bind(this, 'connector')
+    this._onSocketMessage = this._onMessage.bind(this, 'socket')
+
+    this._isConnecting = false
+    this._isWaitingForConnector = false
+  }
+Line 44: const urls = constants(this.baseUrl, this.connectUrl, this.apiVersion)[this.env]
+Line 49: {
+      this.axios.defaults.headers.common['X-Zabo-Key'] = this.apiKey
+      resources(this, true).then(resources => { this.resources = resources })
+    }
+Line 50: this.axios.defaults.headers.common['X-Zabo-Key'] = this.apiKey
+Line 51: resources(this, true).then(resources => { this.resources = resources })
+Line 54: resources(this, false).then(resources => { this.resources = resources })
+Line 57: this._onMessage.bind(this, 'connector')
+Line 58: this._onMessage.bind(this, 'socket')
+Line 74: {
+        throw new SDKError(500, '[Zabo] Something went wrong on our end. Please note the time and let us know')
+      }
+Line 75: throw new SDKError(500, '[Zabo] Something went wrong on our end. Please note the time and let us know')
+Line 81: {
+        throw new SDKError(400, '[Zabo] `provider` must be a string. More details at: https://zabo.com/docs/#preselected-provider-connections')
+      }
+Line 82: throw new SDKError(400, '[Zabo] `provider` must be a string. More details at: https://zabo.com/docs/#preselected-provider-connections')
+Line 85: {
+        throw new SDKError(400, '[Zabo] `params` must be an object. More details at: https://zabo.com/docs/#new-account-connections')
+      }
+Line 86: throw new SDKError(400, '[Zabo] `params` must be an object. More details at: https://zabo.com/docs/#new-account-connections')
+Line 92: window.fetch(`${this.connectUrl}/health-check`)
+Line 109: (_tmp_15 = new URLSearchParams(connectParams))
+Line 112: window.open(url, this.iframe.name)
+Line 135: const response = await this.axios(request)
+Line 169: {
+    this._setListeners(teamSession)
+
+    // Connector timeout (10 minutes)
+    const connectorTimeout = setTimeout(() => {
+      this._closeConnector()
+      this._triggerCallback(CONNECTION_FAILURE, { error_type: 400, message: 'Connection timeout' })
+    }, 10 * 60 * 1000)
+
+    // Watch interval
+    const watchInterval = setInterval(() => {
+      if (this._isWaitingForConnector) {
+        if (this.connector.closed) {
+          this._closeConnector() // Ensure that the connector has been destroyed
+          this._triggerCallback(CONNECTION_FAILURE, { error_type: 400, message: 'Connection closed' })
+        }
+      } else {
+        this._removeListeners()
+        clearInterval(watchInterval)
+        clearTimeout(connectorTimeout)
+
+        this._closeConnector()
+      }
+    }, 1000)
+  }
+Line 173: const connectorTimeout = setTimeout(() => {
+      this._closeConnector()
+      this._triggerCallback(CONNECTION_FAILURE, { error_type: 400, message: 'Connection timeout' })
+    }, 10 * 60 * 1000)
+Line 179: const watchInterval = setInterval(() => {
+      if (this._isWaitingForConnector) {
+        if (this.connector.closed) {
+          this._closeConnector() // Ensure that the connector has been destroyed
+          this._triggerCallback(CONNECTION_FAILURE, { error_type: 400, message: 'Connection closed' })
+        }
+      } else {
+        this._removeListeners()
+        clearInterval(watchInterval)
+        clearTimeout(connectorTimeout)
+
+        this._closeConnector()
+      }
+    }, 1000)
+Line 188: clearTimeout(connectorTimeout)
+Line 197: window.addEventListener('message', this._onConnectorMessage, false)
+Line 203: wsUrl.toString()
+Line 210: catch (err) {
+        console.warn('[Zabo] Error establishing WebSocket connection.', err.message)
+      }
+Line 211: console.warn('[Zabo] Error establishing WebSocket connection.', err.message)
+Line 227: data = JSON.parse(data)
+Line 231: {
+        throw new SDKError(401, '[Zabo] Unauthorized attempt to call SDK from origin: ' + origin)
+      }
+Line 232: throw new SDKError(401, '[Zabo] Unauthorized attempt to call SDK from origin: ' + origin)
+Line 287: {
+    let iframe = document.getElementsByName(name)[0]
+
+    if (!iframe) {
+      iframe = document.createElement('iframe')
+      iframe.setAttribute('style', 'position:fixed; top:0; left:0; right:0; bottom:0; z-index:2147483647;')
+      iframe.style.width = '100%'
+      iframe.style.height = '100%'
+      iframe.frameBorder = 0
+      iframe.allow = 'usb *; hid *'
+      iframe.name = name
+
+      document.body.appendChild(iframe)
+    }
+
+    iframe.style.display = 'block'
+    return iframe
+  }
+Line 288: let iframe = document.getElementsByName(name)[0]
+Line 290: {
+      iframe = document.createElement('iframe')
+      iframe.setAttribute('style', 'position:fixed; top:0; left:0; right:0; bottom:0; z-index:2147483647;')
+      iframe.style.width = '100%'
+      iframe.style.height = '100%'
+      iframe.frameBorder = 0
+      iframe.allow = 'usb *; hid *'
+      iframe.name = name
+
+      document.body.appendChild(iframe)
+    }
+Line 292: iframe.setAttribute('style', 'position:fixed; top:0; left:0; right:0; bottom:0; z-index:2147483647;')
+Line 299: document.body.appendChild(iframe)
+
+// File: src/constants.js
+// ======================================================================
+Line 19: const DEFAULT_API_HOST = 'https://api.zabo.com'
+Line 20: const DEFAULT_CONNECT_PATH = 'https://connect.zabo.com'
+
+// File: src/core/SDK.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 25: ZaboSDK = src/core/SDK.js::program:ZaboSDK:<init>
+Line 79: this.checkZaboEnv(o.env)
+Line 90: this.throwConnectError(401, '[Zabo] Please provide a valid Zabo app API and Secret keys. More details at: https://zabo.com/docs#app-server-authentication')
+Line 105: this.throwConnectError(400, '[Zabo] Unable to connect with Zabo API. Please check your credentials and try again. More details at: https://zabo.com/docs')
+Line 111: {
+        throw new SDKError(400, '[Zabo] Please provide a valid Zabo app clientId. More details at: https://zabo.com/docs')
+      }
+Line 112: throw new SDKError(400, '[Zabo] Please provide a valid Zabo app clientId. More details at: https://zabo.com/docs')
+Line 127: catch (err) {
+        console.info('[Zabo] No account connected yet.')
+      }
+Line 128: console.info('[Zabo] No account connected yet.')
+Line 149: {
+    env = env ? env.toLowerCase() : null
+
+    const acceptedEnvs = ['sandbox', 'live']
+    if (!env || !acceptedEnvs.includes(env)) {
+      return this.throwConnectError(400, '[Zabo] Please provide a valid env, should be \'sandbox\' or \'live\'. More details at: https://zabo.com/docs')
+    }
+
+    return env
+  }
+Line 152: const acceptedEnvs = ['sandbox', 'live']
+Line 153: acceptedEnvs.includes(env)
+Line 154: this.throwConnectError(400, '[Zabo] Please provide a valid env, should be \'sandbox\' or \'live\'. More details at: https://zabo.com/docs')
+Line 161: ['v0', 'v1'].includes(version)
+Line 162: this.throwConnectError(400, '[Zabo] Please provide a valid apiVersion, should be \'v0\' or \'v1\'. More details at: https://zabo.com/docs')
+Line 176: this.api.connect().then(appId => {
+      this.status = 'online'
+      return appId
+    })
+Line 185: this.api.buildUrl(config)
+Line 190: fn.bind(this)
+Line 196: fn.bind(this)
+Line 202: fn.bind(this)
+
+// File: src/index.js
+// ======================================================================
+Line 19: const sdk = require('./sdk')
+Line 38: sdk.init(config)
+
+// File: src/resources/accounts.js
+// ======================================================================
+Line 21: _tmp_0 = require('../err')
+Line 96: {
+      throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 97: throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+Line 104: tickers.join(',')
+Line 124: {
+      throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 125: throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+Line 126: {
+      throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+    }
+Line 127: throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+Line 131: _tmp_16.push("metamask")
+Line 132: _tmp_16.push("ledger")
+Line 133: _tmp_16.push("hedera")
+Line 134: _tmp_16.push("address-only")
+Line 135: _tmp_16.push("binance")
+Line 138: _iterator_0.next()
+Line 139: {
+        console.warn(`[Zabo] Provider '${provider}' does not support dynamic address generation. Fallbacking to accounts.getDepositAddresses()... More details: https://zabo.com/docs#get-deposit-addresses`)
+        return this.getDepositAddresses(ticker)
+      }
+Line 140: <operator>.formatString("[Zabo] Provider '", provider, "' does not support dynamic address generation. Fallbacking to accounts.getDepositAddresses()... More details: https://zabo.com/docs#get-deposit-addresses")
+Line 160: {
+      throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 161: throw new SDKError(401, '[Zabo] Account not yet connected. See: https://zabo.com/docs#connecting-a-user')
+Line 162: {
+      throw new SDKError(400, '[Zabo] Invalid `ticker` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+    }
+Line 163: throw new SDKError(400, '[Zabo] Invalid `ticker` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+
+// File: src/resources/blockchains.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 173: {
+    utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+
+    let url = `/blockchains/${blockchain}/blocks`
+    if (typeof blockNumber !== 'undefined') {
+      url += '/' + blockNumber
+    }
+
+    try {
+      return this.api.request('GET', url)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 174: utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+Line 195: {
+    utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+
+    if (typeof address === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-a-smart-contract')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/contracts/${address}`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 196: utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+Line 198: {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-a-smart-contract')
+    }
+Line 199: throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-a-smart-contract')
+Line 219: {
+    utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+
+    let url = `/blockchains/${blockchain}/tokens`
+    if (typeof tokenName !== 'undefined') {
+      url += '/' + tokenName
+    }
+
+    try {
+      return this.api.request('GET', url)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 220: utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+Line 242: {
+    utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+
+    if (typeof address === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-balances-for-address-or-xpub')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/addresses/${address}/balances`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 243: utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+Line 245: {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-balances-for-address-or-xpub')
+    }
+Line 246: throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-balances-for-address-or-xpub')
+Line 262: {
+    utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+
+    if (typeof address === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-transactions-for-address-or-xpub')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/addresses/${address}/transactions`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 263: utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+Line 265: {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-transactions-for-address-or-xpub')
+    }
+Line 266: throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-transactions-for-address-or-xpub')
+Line 282: {
+    utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+
+    if (typeof transactionHash === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-transaction-by-hash')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/transactions/${transactionHash}`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 283: utils.validateEnumParameter('blockchain', blockchain, ['bitcoin', 'ethereum'])
+Line 285: {
+      throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-transaction-by-hash')
+    }
+Line 286: throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-transaction-by-hash')
+Line 302: {
+    utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+
+    if (typeof address === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-token-transfers-for-address-or-xpub')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/addresses/${address}/token-transfers`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 303: utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+Line 305: {
+      throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-token-transfers-for-address-or-xpub')
+    }
+Line 306: throw new SDKError(400, '[Zabo] Missing `address` parameter. See: https://zabo.com/docs#get-token-transfers-for-address-or-xpub')
+Line 322: {
+    utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+
+    if (typeof transactionHash === 'undefined') {
+      throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-a-token-transfer-by-hash')
+    }
+
+    try {
+      return this.api.request('GET', `/blockchains/${blockchain}/token-transfers/${transactionHash}`)
+    } catch (err) {
+      throw new SDKError(err.error_type, err.message, err.request_id)
+    }
+  }
+Line 323: utils.validateEnumParameter('blockchain', blockchain, ['ethereum'])
+Line 325: {
+      throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-a-token-transfer-by-hash')
+    }
+Line 326: throw new SDKError(400, '[Zabo] Missing `transactionHash` parameter. See: https://zabo.com/docs#get-a-token-transfer-by-hash')
+
+// File: src/resources/currencies.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 92: {
+      throw new SDKError(400, '[Zabo] Missing `ticker` input. See: https://zabo.com/docs#get-specific-currency')
+    }
+Line 93: throw new SDKError(400, '[Zabo] Missing `ticker` input. See: https://zabo.com/docs#get-specific-currency')
+Line 123: tickers.join(',')
+
+// File: src/resources/index.js
+// ======================================================================
+Line 26: _tmp_0.users = require('./users')(api)
+Line 27: _tmp_0.teams = require('./teams')(api)
+Line 28: _tmp_0.blockchains = require('./blockchains')(api)
+Line 29: _tmp_0.currencies = require('./currencies')(api)
+Line 30: _tmp_0.transactions = require('./transactions')(api)
+Line 31: _tmp_0.providers = require('./providers')(api)
+Line 35: const resources = {
+    teams: require('./teams')(api),
+    accounts: require('./accounts')(api),
+    trading: require('./trading')(api),
+    currencies: require('./currencies')(api),
+    transactions: require('./transactions')(api),
+    providers: require('./providers')(api)
+  }
+Line 36: _tmp_1.teams = require('./teams')(api)
+Line 37: _tmp_1.accounts = require('./accounts')(api)
+Line 38: _tmp_1.trading = require('./trading')(api)
+Line 39: _tmp_1.currencies = require('./currencies')(api)
+Line 40: _tmp_1.transactions = require('./transactions')(api)
+Line 41: _tmp_1.providers = require('./providers')(api)
+
+// File: src/resources/providers.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 68: {
+      throw new SDKError(400, '[Zabo] Missing `name` input. See: https://zabo.com/docs#get-a-provider')
+    }
+Line 69: throw new SDKError(400, '[Zabo] Missing `name` input. See: https://zabo.com/docs#get-a-provider')
+
+// File: src/resources/teams.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 34: {
+      throw new SDKError(400, '[Zabo] Team id must be a valid UUID version 4. See: https://zabo.com/docs')
+    }
+Line 35: throw new SDKError(400, '[Zabo] Team id must be a valid UUID version 4. See: https://zabo.com/docs')
+Line 43: {
+        throw new SDKError(401, '[Zabo] SDK has not initialized properly.')
+      }
+Line 44: throw new SDKError(401, '[Zabo] SDK has not initialized properly.')
+Line 53: {
+        throw new SDKError(401, '[Zabo] SDK has not initialized properly.')
+      }
+Line 54: throw new SDKError(401, '[Zabo] SDK has not initialized properly.')
+
+// File: src/resources/trading.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 108: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 109: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 129: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 130: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 131: {
+      throw new SDKError(400, '[Zabo] Missing `baseCurrency` parameter. See: https://zabo.com/docs/#get-ticker-info')
+    }
+Line 132: throw new SDKError(400, '[Zabo] Missing `baseCurrency` parameter. See: https://zabo.com/docs/#get-ticker-info')
+Line 133: {
+      throw new SDKError(400, '[Zabo] Missing `quoteCurrency` parameter. See: https://zabo.com/docs/#get-ticker-info')
+    }
+Line 134: throw new SDKError(400, '[Zabo] Missing `quoteCurrency` parameter. See: https://zabo.com/docs/#get-ticker-info')
+Line 149: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 150: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 168: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 169: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 170: {
+      throw new SDKError(400, '[Zabo] Missing `orderId` parameter. See: https://zabo.com/docs/#get-an-order')
+    }
+Line 171: throw new SDKError(400, '[Zabo] Missing `orderId` parameter. See: https://zabo.com/docs/#get-an-order')
+Line 172: {
+      throw new SDKError(400, '[Zabo] `orderId` must be a valid UUID v4. See: https://zabo.com/docs/#get-an-order')
+    }
+Line 173: throw new SDKError(400, '[Zabo] `orderId` must be a valid UUID v4. See: https://zabo.com/docs/#get-an-order')
+Line 198: {
+    if (!this.account || !this.account.id) {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    } else if (!baseCurrency) {
+      throw new SDKError(400, '[Zabo] Missing `baseCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+    } else if (!quoteCurrency) {
+      throw new SDKError(400, '[Zabo] Missing `quoteCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+    } else if (typeof baseAmount !== 'undefined' && baseAmount <= 0) {
+      throw new SDKError(400, '[Zabo] `baseAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+    } else if (typeof quoteAmount !== 'undefined' && quoteAmount <= 0) {
+      throw new SDKError(400, '[Zabo] `quoteAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+    } else if (typeof priceLimit !== 'undefined' && priceLimit <= 0) {
+      throw new SDKError(400, '[Zabo] `priceLimit` must be greater than 0. See: https://za...
+Line 199: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 200: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 201: {
+      throw new SDKError(400, '[Zabo] Missing `baseCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+    }
+Line 202: throw new SDKError(400, '[Zabo] Missing `baseCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+Line 203: {
+      throw new SDKError(400, '[Zabo] Missing `quoteCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+    }
+Line 204: throw new SDKError(400, '[Zabo] Missing `quoteCurrency` parameter. See: https://zabo.com/docs/#place-new-order')
+Line 205: {
+      throw new SDKError(400, '[Zabo] `baseAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+    }
+Line 206: throw new SDKError(400, '[Zabo] `baseAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+Line 207: {
+      throw new SDKError(400, '[Zabo] `quoteAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+    }
+Line 208: throw new SDKError(400, '[Zabo] `quoteAmount` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+Line 209: {
+      throw new SDKError(400, '[Zabo] `priceLimit` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+    }
+Line 210: throw new SDKError(400, '[Zabo] `priceLimit` must be greater than 0. See: https://zabo.com/docs/#place-new-order')
+Line 213: utils.validateEnumParameter('buyOrSell', buyOrSell, ['buy', 'sell'])
+Line 214: utils.validateEnumParameter('timeInForce', timeInForce, ['GTC', 'GTT', 'IOC', 'FOK'], true)
+Line 238: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 239: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 257: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 258: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 259: {
+      throw new SDKError(400, '[Zabo] Missing `orderId` parameter. See: https://zabo.com/docs/#cancel-an-order')
+    }
+Line 260: throw new SDKError(400, '[Zabo] Missing `orderId` parameter. See: https://zabo.com/docs/#cancel-an-order')
+Line 261: {
+      throw new SDKError(400, '[Zabo] `orderId` must be a valid UUID v4. See: https://zabo.com/docs/#cancel-an-order')
+    }
+Line 262: throw new SDKError(400, '[Zabo] `orderId` must be a valid UUID v4. See: https://zabo.com/docs/#cancel-an-order')
+
+// File: src/resources/transactions.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 98: {
+        throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+      }
+Line 99: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 100: {
+        throw new SDKError(400, '[Zabo] `userId` must be a valid UUID v4. See: https://zabo.com/docs#get-a-specific-transaction')
+      }
+Line 101: throw new SDKError(400, '[Zabo] `userId` must be a valid UUID v4. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 102: {
+        throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+      }
+Line 103: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 104: {
+        throw new SDKError(400, '[Zabo] `accountId` must be a valid UUID v4. See: https://zabo.com/docs#get-a-specific-transaction')
+      }
+Line 105: throw new SDKError(400, '[Zabo] `accountId` must be a valid UUID v4. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 106: {
+        throw new SDKError(400, '[Zabo] Missing `txId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+      }
+Line 107: throw new SDKError(400, '[Zabo] Missing `txId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 117: {
+      throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+    }
+Line 118: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+Line 119: {
+      throw new SDKError(400, '[Zabo] Missing `txId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+    }
+Line 120: throw new SDKError(400, '[Zabo] Missing `txId` parameter. See: https://zabo.com/docs#get-a-specific-transaction')
+Line 147: {
+        throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-transaction-history')
+      }
+Line 148: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-transaction-history')
+Line 149: {
+        throw new SDKError(400, '[Zabo] `userId` must be a valid UUID v4. See: https://zabo.com/docs#get-transaction-history')
+      }
+Line 150: throw new SDKError(400, '[Zabo] `userId` must be a valid UUID v4. See: https://zabo.com/docs#get-transaction-history')
+Line 151: {
+        throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-transaction-history')
+      }
+Line 152: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-transaction-history')
+Line 153: {
+        throw new SDKError(400, '[Zabo] `accountId` must be a valid UUID v4. See: https://zabo.com/docs#get-transaction-history')
+      }
+Line 154: throw new SDKError(400, '[Zabo] `accountId` must be a valid UUID v4. See: https://zabo.com/docs#get-transaction-history')
+Line 162: {
+        throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+      }
+Line 163: throw new SDKError(400, '[Zabo] Not connected. See: https://zabo.com/docs#connecting-a-user')
+
+// File: src/resources/users.js
+// ======================================================================
+Line 19: const utils = require('../utils')
+Line 20: _tmp_0 = require('../err')
+Line 159: {
+      throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#create-a-user')
+    }
+Line 160: throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#create-a-user')
+Line 161: {
+      throw new SDKError(400, '[Zabo] Missing `token` property in account object. See: https://zabo.com/docs#create-a-user')
+    }
+Line 162: throw new SDKError(400, '[Zabo] Missing `token` property in account object. See: https://zabo.com/docs#create-a-user')
+Line 180: {
+      throw new SDKError(400, '[Zabo] Missing `id` property in user object. See: https://zabo.com/docs#add-account-to-existing-user')
+    }
+Line 181: throw new SDKError(400, '[Zabo] Missing `id` property in user object. See: https://zabo.com/docs#add-account-to-existing-user')
+Line 182: {
+      throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#add-account-to-existing-user')
+    }
+Line 183: throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#add-account-to-existing-user')
+Line 184: {
+      throw new SDKError(400, '[Zabo] Missing `token` property in account object. See: https://zabo.com/docs#add-account-to-existing-user')
+    }
+Line 185: throw new SDKError(400, '[Zabo] Missing `token` property in account object. See: https://zabo.com/docs#add-account-to-existing-user')
+Line 202: {
+      throw new SDKError(400, '[Zabo] Missing `id` property in user object. See: https://zabo.com/docs#remove-account-from-user')
+    }
+Line 203: throw new SDKError(400, '[Zabo] Missing `id` property in user object. See: https://zabo.com/docs#remove-account-from-user')
+Line 204: {
+      throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#remove-account-from-user')
+    }
+Line 205: throw new SDKError(400, '[Zabo] Missing `id` property in account object. See: https://zabo.com/docs#remove-account-from-user')
+Line 222: {
+      throw new SDKError(400, '[Zabo] Missing `id` input. See: https://zabo.com/docs#get-a-user')
+    }
+Line 223: throw new SDKError(400, '[Zabo] Missing `id` input. See: https://zabo.com/docs#get-a-user')
+Line 254: {
+      throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-user-account')
+    }
+Line 255: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-user-account')
+Line 256: {
+      throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-user-account')
+    }
+Line 257: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-user-account')
+Line 281: {
+      throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-specific-balance')
+    }
+Line 282: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-a-specific-balance')
+Line 283: {
+      throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-specific-balance')
+    }
+Line 284: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-a-specific-balance')
+Line 291: tickers.join(',')
+Line 314: {
+      throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+    }
+Line 315: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+Line 316: {
+      throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+    }
+Line 317: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+Line 318: {
+      throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+    }
+Line 319: throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#create-a-deposit-address')
+Line 340: {
+      throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+    }
+Line 341: throw new SDKError(400, '[Zabo] Missing `userId` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+Line 342: {
+      throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+    }
+Line 343: throw new SDKError(400, '[Zabo] Missing `accountId` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+Line 344: {
+      throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+    }
+Line 345: throw new SDKError(400, '[Zabo] Missing or invalid `ticker` parameter. See: https://zabo.com/docs#get-deposit-addresses')
+
+// File: src/sdk.js
+// ======================================================================
+Line 19: const API = require('./api')
+Line 20: const ZaboSDK = require('./core/SDK')
+
+// File: src/utils.js
+// ======================================================================
+Line 19: const createHmac = require('create-hmac')
+Line 20: _tmp_18 = require('./err')
+Line 36: {
+  const regexp = new RegExp('(?:(?:^|.*;)\\s*' + encodeURIComponent(name).replace(/[-.+*]/g, '\\$&') + '\\s*\\=\\s*([^;]*).*$)|^.*$')
+  return decodeURIComponent(document.cookie.replace(regexp, '$1')) || null
+}
+Line 37: const regexp = new RegExp('(?:(?:^|.*;)\\s*' + encodeURIComponent(name).replace(/[-.+*]/g, '\\$&') + '\\s*\\=\\s*([^;]*).*$)|^.*$')
+Line 38: decodeURIComponent(document.cookie.replace(regexp, '$1'))
+Line 56: uuidPattern.test(uuid)
+Line 67: _tmp_6.push("a")
+Line 74: {
+    throw new SDKError(400, '[Zabo] Values for `limit` must be 50 or below. See: https://zabo.com/docs#pagination')
+  }
+Line 75: throw new SDKError(400, '[Zabo] Values for `limit` must be 50 or below. See: https://zabo.com/docs#pagination')
+Line 77: {
+    throw new SDKError(400, '[Zabo] `cursor` must be a valid UUID version 4. See: https://zabo.com/docs#pagination')
+  }
+Line 78: throw new SDKError(400, '[Zabo] `cursor` must be a valid UUID version 4. See: https://zabo.com/docs#pagination')
+Line 83: {
+    throw new SDKError(400, `[Zabo] Missing \`${name}\` parameter.`)
+  }
+Line 84: throw new SDKError(400, `[Zabo] Missing \`${name}\` parameter.`)
+Line 85: {
+    throw new SDKError(400, `[Zabo] Invalid \`${name}\` parameter. Available options: "${options.join('", "')}".`)
+  }
+Line 86: throw new SDKError(400, `[Zabo] Invalid \`${name}\` parameter. Available options: "${options.join('", "')}".`)
+Line 115: ({}).toString.call(window)
+Line 123: ({}).toString.call(global)

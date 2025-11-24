@@ -1,0 +1,2023 @@
+// File: base/Component.js
+// ======================================================================
+Line 1: const requireGlob = require('require-glob')
+Line 2: const _ = require('lodash')
+Line 12: {
+    this.app[type] = this.app[type] || [];
+    this.app[type][this.name] = this;
+  }
+Line 13: this.app[type] = this.app[type] || []
+Line 14: this.app[type][this.name] = this
+Line 18: const modules = requireGlob.sync(path)
+
+// File: base/Enums.js
+// ======================================================================
+Line 1: const ConstJs = require('constjs')
+Line 3: module.exports = {
+  JOB_STATUS: ConstJs.enum(['PENDING', 'STARTED', 'EXECUTING', 'FINISHED', 'SUCCESS', 'FAIL'])
+}
+Line 4: _tmp_0.JOB_STATUS = ConstJs.enum(['PENDING', 'STARTED', 'EXECUTING', 'FINISHED', 'SUCCESS', 'FAIL'])
+
+// File: base/FTPJob.js
+// ======================================================================
+Line 1: const Job = require('./Job')
+Line 2: const FTP = require('@softbrains/ftp')
+Line 3: const _ = require('lodash')
+Line 12: this.app.logger.info('connect FTP')
+Line 15: this.app.logger.info(`ftp server: ${message}`)
+Line 18: {
+    await super._after();
+    this.app.logger.info('disconnect FTP');
+    await this.ftp.end();
+  }
+Line 20: this.app.logger.info('disconnect FTP')
+Line 21: await this.ftp.end()
+Line 24: {
+    await super._handle(options);
+    const {retry, source} = this.config.ftp;
+    if (retry) {
+      // move retry files to source folder
+      await this._handleRetryFolders(retry, source);
+    }
+
+    // handle files in source folder
+    let fileOrFolders = [];
+    try {
+      fileOrFolders = await this.ftp.list(source);
+    } catch (err) {
+      this._jobErrorMsg(err, `${this.name}: ${source} ${err.message || err}`, source);
+    }
+    const files = _.chain(fileOrFolders).filter((file) => file.type !== 'd').orderBy('name').value();
+    for (let file of files) {
+      try {
+        await this._handleFile(file);
+      } catch (err) {
+        if (retry) {
+          await this._handleErrorFolders(retry, source, file);
+        }
+        this._jobErrorMsg(err);
+      }
+    }
+  }
+Line 33: let fileOrFolders = []
+Line 35: this.ftp.list(source)
+Line 40: _iterator_0.next()
+Line 52: {
+    let path = _.isArray(retry) ? retry[0] || '' : retry;
+    try {
+      await this._renameFile(`${source}/${file.name}`, `${path}/${file.name}`);
+    } catch (e) {
+      this._jobErrorMsg(e, `${this.name}: ${source}/${file.name} already exists in the folder ${path}`, `${source} or ${path}`);
+    }
+  }
+Line 53: let path = _.isArray(retry) ? retry[0] || '' : retry
+Line 64: _iterator_1.next()
+Line 72: this.ftp.list(retry)
+Line 74: _iterator_2.next()
+Line 89: this.app.logger.info(`handling file ${file.name}`)
+Line 100: {
+      this.app.dd.send(msg);
+    }
+Line 101: this.app.dd.send(msg)
+
+// File: base/Job.js
+// ======================================================================
+Line 1: const Component = require('./Component')
+Line 2: const request = require('request-promise')
+Line 3: _tmp_0 = require('./Enums')
+Line 14: this.app.logger.info(`${this.name}: Job Started`)
+Line 23: this.app.logger.info(`${this.name}: Job Executing`)
+Line 28: this.app.logger.info(`${this.name}: Job Finished`)
+Line 33: this.app.logger.info(`${this.name}: Job Error: ${message}`)
+Line 40: this.app.logger.info('Job Executing')
+Line 41: this.status.name()
+
+// File: base/Scheduler.js
+// ======================================================================
+Line 1: const Component = require('./Component')
+Line 2: const _ = require('lodash')
+Line 3: const schedule = require('node-schedule')
+Line 17: _.each(this.config, (rule, name) => {
+      if(rule.enabled){
+        const job = this.app.jobs[name];
+        if (job) {
+          schedule.scheduleJob(rule.cron, job);
+        } else {
+          this.app.logger.info(`${name} Job is not exists!`);
+        }
+      }
+    })
+Line 18: {
+        const job = this.app.jobs[name];
+        if (job) {
+          schedule.scheduleJob(rule.cron, job);
+        } else {
+          this.app.logger.info(`${name} Job is not exists!`);
+        }
+      }
+Line 19: const job = this.app.jobs[name]
+Line 23: this.app.logger.info(`${name} Job is not exists!`)
+
+// File: base/configuration.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 15: const config = require('config')
+Line 19: {
+      app.set(name, conf[name]);
+    }
+Line 20: app.set(name, conf[name])
+Line 23: {
+      const result = Array.isArray(current) ? [] : {};
+
+      Object.keys(current).forEach(name => {
+        let value = current[name];
+
+        if (typeof value === 'object' && value !== null) {
+          value = convert(value);
+        }
+
+        if (typeof value === 'string') {
+          if (value.indexOf('\\') === 0) {
+            value = value.replace('\\', '');
+          } else {
+            // TODO: fix env[username] on windows
+            if (process.env[value] && value !== 'username') {
+              value = process.env[value];
+            } else if (value.indexOf('.') === 0 || value.indexOf('..') === 0) {
+              // Make relative paths absolute
+              value = path.resolve(
+                path.join(config.util.getEnv('NODE_CONFIG_DIR')),
+                value.replace(/\//g, path.sep)
+              );
+            }
+          }
+        }
+
+        result[name] = value;
+      });
+
+      return result;
+    }
+Line 24: const result = Array.isArray(current) ? [] : {}
+Line 26: {
+        let value = current[name];
+
+        if (typeof value === 'object' && value !== null) {
+          value = convert(value);
+        }
+
+        if (typeof value === 'string') {
+          if (value.indexOf('\\') === 0) {
+            value = value.replace('\\', '');
+          } else {
+            // TODO: fix env[username] on windows
+            if (process.env[value] && value !== 'username') {
+              value = process.env[value];
+            } else if (value.indexOf('.') === 0 || value.indexOf('..') === 0) {
+              // Make relative paths absolute
+              value = path.resolve(
+                path.join(config.util.getEnv('NODE_CONFIG_DIR')),
+                value.replace(/\//g, path.sep)
+              );
+            }
+          }
+        }
+
+        result[name] = value;
+      }
+Line 27: let value = current[name]
+Line 38: {
+              value = process.env[value];
+            }
+Line 39: value = process.env[value]
+Line 43: path.join(config.util.getEnv('NODE_CONFIG_DIR'))
+Line 50: result[name] = value
+
+// File: base/logger.js
+// ======================================================================
+Line 1: _tmp_0 = require('winston')
+Line 4: createLogger({
+  // To see more detailed errors, change this to 'debug'
+  level: 'info',
+  format: format.combine(
+    format.splat(),
+    format.simple()
+  ),
+  transports: [
+    new transports.Console()
+  ],
+})
+Line 12: _tmp_2.push(new transports.Console())
+
+// File: cloud/Email.js
+// ======================================================================
+Line 1: const Component = require('../base/Component')
+Line 2: const Mailer = require('nodemailer')
+Line 3: const imaps = require('imap-simple')
+Line 23: this.app.logger.info('fake send email')
+Line 27: this.transporter.sendMail(mailOptions)
+
+// File: cloud/S3.js
+// ======================================================================
+Line 1: const Component = require('../base/Component')
+Line 2: const AWS = require('aws-sdk')
+Line 3: const dauria = require('dauria')
+Line 34: this.client.deleteObject({ Bucket, Key})
+Line 44: this.client.getObject({ Bucket, Key}).createReadStream()
+Line 48: this.download(Key)
+Line 50: dauria.getBase64DataURI(result.Body, result.ContentType)
+Line 55: dauria.parseDataURI(fileBody)
+Line 79: this.client.getSignedUrl(operation, options)
+
+// File: cloud/Slack.js
+// ======================================================================
+Line 1: const Component = require('../base/Component')
+Line 2: _tmp_0 = require('@slack/client')
+Line 19: this.app.logger.info('fake send slack message')
+
+// File: cloud/Soap.js
+// ======================================================================
+Line 2: const soap = require('@softbrains/soap')
+Line 3: const request = require('request')
+Line 4: const Component = require('../base/Component')
+Line 5: const Mustache = require('mustache')
+Line 24: this.createClient(config)
+Line 46: request.defaults({proxy, timeout})
+Line 61: {
+    const originString = JSON.stringify(config);
+    const parsedString = Mustache.render(originString, account);
+    return JSON.parse(parsedString);
+  }
+Line 63: const parsedString = Mustache.render(originString, account)
+
+// File: cloud/Sqs.js
+// ======================================================================
+Line 1: const Component = require('../base/Component')
+Line 2: const AWS = require('aws-sdk')
+Line 3: const _ = require('lodash')
+Line 18: this.app.logger.info('fake send queue message')
+Line 31: Buffer.from(JSON.stringify(value))
+Line 60: this.app.logger.info('fake receive queue message')
+Line 67: data.Messages = _.map(data.Messages, (message) => {
+            const body = {};
+            const attributes = message.MessageAttributes;
+            for (let key in attributes) {
+              body[key] = attributes[key];
+              if (attributes[key].BinaryValue) {
+                body[key].BinaryValue = JSON.parse(attributes[key].BinaryValue);
+              }
+            }
+            body.content = message.Body;
+            return {
+              body,
+              response: message
+            };
+          })
+Line 70: for (let key in attributes) {
+              body[key] = attributes[key];
+              if (attributes[key].BinaryValue) {
+                body[key].BinaryValue = JSON.parse(attributes[key].BinaryValue);
+              }
+            }
+Line 71: body[key] = attributes[key]
+Line 72: {
+                body[key].BinaryValue = JSON.parse(attributes[key].BinaryValue);
+              }
+Line 73: body[key].BinaryValue = JSON.parse(attributes[key].BinaryValue)
+Line 97: this.app.logger.info('fake get queue message')
+Line 114: this.app.logger.info('fake set queue attributes')
+
+// File: cloud/common/ddRobotCrypto.js
+// ======================================================================
+Line 1: const crypto = require('crypto')
+Line 2: const urlEncode = require('urlencode')
+Line 20: Buffer.from(this.seckey, 'utf-8')
+Line 21: Buffer.from(str, 'utf-8')
+Line 23: Buffer.from(result, 'utf-8').toString('base64')
+
+// File: cloud/common/ddcrypto.js
+// ======================================================================
+Line 1: const crypto = require('crypto')
+Line 14: {
+  let pad = text[text.length - 1];
+  
+  if (pad < 1 || pad > 32) {
+    pad = 0;
+  }
+  
+  return text.slice(0, text.length - pad);
+}
+Line 15: let pad = text[text.length - 1]
+Line 36: result.fill(amountToPad)
+Line 38: _tmp_2.push(result)
+Line 69: {
+  let shasum = crypto.createHash('sha1');
+  let arr = [this.token, timestamp, nonce, encrypt].sort();
+  shasum.update(arr.join(''));
+  
+  return shasum.digest('hex');
+}
+Line 71: let arr = [this.token, timestamp, nonce, encrypt].sort()
+Line 72: arr.join('')
+Line 82: {
+  // 创建解密对象，AES采用CBC模式，数据采用PKCS#7填充；IV初始向量大小为16字节，取AESKey前16字节
+  let decipher = crypto.createDecipheriv('aes-256-cbc', this.key, this.iv);
+  decipher.setAutoPadding(false);
+  let deciphered = Buffer.concat([decipher.update(text, 'base64'), decipher.final()]);
+  
+  deciphered = PKCS7Encoder.decode(deciphered);
+  // 算法：AES_Encrypt[random(16B) + msg_len(4B) + msg + $CorpID]
+  // 去除16位随机数
+  let content = deciphered.slice(16);
+  let length = content.slice(0, 4).readUInt32BE(0);
+  
+  return {
+    message: content.slice(4, length + 4).toString(),
+    id: content.slice(length + 4).toString()
+  };
+}
+Line 84: crypto.createDecipheriv('aes-256-cbc', this.key, this.iv)
+Line 86: let deciphered = Buffer.concat([decipher.update(text, 'base64'), decipher.final()])
+Line 92: content.slice(0, 4).readUInt32BE(0)
+Line 95: content.slice(4, length + 4).toString()
+Line 96: content.slice(length + 4).toString()
+Line 105: {
+  // 算法：AES_Encrypt[random(16B) + msg_len(4B) + msg + $CorpID]
+  // 获取16B的随机字符串
+  let randomString = crypto.pseudoRandomBytes(16);
+  
+  let msg = new Buffer(text);
+  
+  // 获取4B的内容长度的网络字节序
+  let msgLength = new Buffer(4);
+  msgLength.writeUInt32BE(msg.length, 0);
+  
+  let id = new Buffer(this.id);
+  
+  let bufMsg = Buffer.concat([randomString, msgLength, msg, id]);
+  
+  // 对明文进行补位操作
+  let encoded = PKCS7Encoder.encode(bufMsg);
+  
+  // 创建加密对象，AES采用CBC模式，数据采用PKCS#7填充；IV初始向量大小为16字节，取AESKey前16字节
+  let cipher = crypto.createCipheriv('aes-256-cbc', this.key, this.iv);
+  cipher.setAutoPadding(false);
+  
+  let cipheredMsg = Buffer.concat([cipher.update(encoded), cipher.final()]);
+  
+  // 返回加密数据的base64编码
+  return cipheredMsg.toString('base64');
+}
+Line 118: let bufMsg = Buffer.concat([randomString, msgLength, msg, id])
+Line 127: let cipheredMsg = Buffer.concat([cipher.update(encoded), cipher.final()])
+Line 130: cipheredMsg.toString('base64')
+
+// File: cloud/dd.js
+// ======================================================================
+Line 1: const request = require('request-promise')
+Line 2: const Qs = require('querystring')
+Line 3: const Component = require('../base/Component')
+Line 4: const DDcrypto = require('./common/ddcrypto')
+Line 5: const DDRobotCrypto = require('./common/ddRobotCrypto')
+Line 21: _tmp_0 = this.config.getAccessToken
+Line 85: processCode.includes(data.processCode)
+Line 95: this.checkProcess(data)
+Line 99: _tmp_16 = this.config.getProcess
+Line 129: const json = JSON.parse(data.message)
+Line 133: this.getProcessDetail(json)
+Line 139: Cipher.getSignature(params.query.timestamp, params.query.nonce, text)
+Line 158: this.app.logger.info('fake send DingDing message')
+Line 175: this.app.logger.info('fake send DingDing message')
+Line 180: _iterator_0.next()
+Line 181: {
+        exists = true;
+        this.app.logger.info(`send to ${robot}`);
+        await dd._sendSingle(config[robot], content, atMobiles, isAtAll, msgtype);
+      }
+Line 183: this.app.logger.info(`send to ${robot}`)
+Line 184: await dd._sendSingle(config[robot], content, atMobiles, isAtAll, msgtype)
+Line 210: ddRobotCrypto.getSignature()
+
+// File: common/APIError.js
+// ======================================================================
+Line 1: const errors = require('@feathersjs/errors')
+
+// File: common/Cache.js
+// ======================================================================
+Line 11: fallBack(key)
+Line 30: _tmp_4.push("update")
+
+// File: common/RouteBuilder.js
+// ======================================================================
+Line 1: const BasicService = require('../sequelize/BasicService')
+Line 2: _tmp_0 = require('../sequelize/utils')
+Line 3: _tmp_1 = require('./hooks')
+Line 12: new RouteBuilder(app, options)
+      .createService()
+      .addErrorHook()
+Line 19: new RouteBuilder(app, options)
+      .createService()
+      .addErrorHook()
+Line 29: new RouteBuilder(app, options)
+      .createService()
+      .addErrorHook()
+      .addCleanQueryHook()
+      .addJWTHook()
+      .addACLHook()
+      .addACLActionHook()
+Line 56: {
+    const {options, app} = this;
+    const Service = options.Service || BasicService;
+
+    // prepare Model
+    options.Model = app.models[options.module];
+
+    // set raw to false by default
+    options.raw = options.raw || false;
+
+    // create service
+    this.service = new Service(options);
+    this.service.returnArrayAsFindResult = options.returnArrayAsFindResult;
+
+    // return builder
+    return this;
+  }
+Line 61: options.Model = app.models[options.module]
+Line 75: push(this.options, 'hooks.error.all', (hook) => {
+      this.app.logger.error(hook.error.stack);
+    })
+Line 82: push(this.options, 'hooks.before.all', CleanQueryHook)
+Line 87: push(this.options, 'hooks.before.all', JWTHook)
+Line 92: push(this.options, 'hooks.before.all', ACLHook)
+Line 97: push(this.options, 'hooks.before.all', ACLActionHook)
+Line 102: push(this.options, 'hooks.before.all', ACLResourceHook)
+Line 108: push(this.options, 'hooks.after.create', PermissionHook)
+Line 109: push(this.options, 'hooks.after.remove', PermissionHook)
+
+// File: common/hooks/ACL.js
+// ======================================================================
+Line 15: objectIds.includes(object.id)
+Line 20: objectIds.includes(objectId)
+Line 35: {
+    const allowedList = setting && setting[this.role.type];
+    if(allowedList !== undefined){
+      if(allowedList === false){
+        return false;
+      }
+      if(Array.isArray(allowedList) && !allowedList.includes(actionMethod)){
+        return false;
+      }
+    }
+    return true;
+  }
+Line 36: const allowedList = setting && setting[this.role.type]
+Line 41: allowedList.includes(actionMethod)
+
+// File: common/hooks/ACLActionHook.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: const APIError = require('../APIError')
+Line 9: {
+  // prepare data
+  const acl = hook.params.acl;
+  
+  const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey;
+  //admin allow || has api-key allow
+  if(apiKey || acl.isAdmin()){
+    return;
+  }
+  
+  const {byRoleType, byPermissions} = _.get(hook.service.options, 'acl.action', {});
+  const actionModule = hook.service.options.module;
+  const actionMethod = hook.method;
+  const actionName = `${actionModule}.${actionMethod}`;
+  
+  // check action by role type
+  // by default `byRoleType` => pass
+  if(!acl.checkActionByRoleType(actionMethod, byRoleType)){
+    throw APIError.Forbidden(`Action ${actionName} is not allowed`);
+  }
+  
+  // check action by permissions
+  // by default `byPermissions` => pass
+  if(byPermissions !== undefined){
+    const aggregateActionName = getAggregateActionName(actionModule, actionMethod);
+    const action = await hook.app.service('/api/action').getByName(aggregateActionName);
+    if(!action){
+      throw new Error(`Action ${actionName} i...
+Line 13: const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey
+Line 38: acl.checkActionByPermissions(action.id)
+Line 44: {
+  const aggregateActionMethod = ['find', 'get'].includes(serviceMethod) ? 'read' : 'write';
+  return `${actionModule}.${aggregateActionMethod}`;
+}
+Line 45: const aggregateActionMethod = ['find', 'get'].includes(serviceMethod) ? 'read' : 'write'
+
+// File: common/hooks/ACLHook.js
+// ======================================================================
+Line 1: const ACL = require('./ACL')
+Line 8: {
+  const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey;
+  if(apiKey) return;
+  const user = hook.params.user;
+  const roleAndPermissions = await hook.app.service('/api/role').getWithPermissions(user.roleId);
+  hook.params.acl = new ACL(roleAndPermissions, roleAndPermissions.permissions);
+}
+Line 9: const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey
+
+// File: common/hooks/ACLResourceHook.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: const APIError = require('../APIError')
+Line 3: _tmp_0 = require('../../sequelize/utils')
+Line 11: {
+  const acl = hook.params.acl;
+  
+  const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey;
+  //admin allow || has api-key allow
+  if(apiKey || acl.isAdmin()){
+    return;
+  }
+  
+  const user = hook.params.user;
+  const actionModule = hook.service.options.module;
+  const actionMethod = hook.method;
+  const {filterEnabled, filterProperty = 'id', filterType = actionModule} = _.get(hook.service.options, 'acl.resource', {});
+  // check id when user is NORMAL
+  if(actionModule === 'user'){
+    if(acl.isNormalUser()){
+      if(user.id !== parseInt(hook.id)){
+        throw APIError.Forbidden(`User ${hook.id} is not allowed`);
+      }
+    }
+  } else {
+    if(actionMethod === 'find' && filterEnabled){
+      const filterTypes = Array.isArray(filterType) ? filterType : [filterType];
+      const filterProperties = Array.isArray(filterProperty) ? filterProperty : [filterProperty];
+      filterTypes.forEach((item, idx) => {
+        const objectIds = acl.findObjectIdsByObjectT...
+Line 14: const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey
+Line 26: acl.isNormalUser()
+Line 27: parseInt(hook.id)
+Line 32: {
+      const filterTypes = Array.isArray(filterType) ? filterType : [filterType];
+      const filterProperties = Array.isArray(filterProperty) ? filterProperty : [filterProperty];
+      filterTypes.forEach((item, idx) => {
+        const objectIds = acl.findObjectIdsByObjectType(item) || {};
+        
+        // rewrite = to {$eq}
+        const criteria = hook.params.query[filterProperties[idx]];
+        if(_.isString(criteria)){
+          hook.params.query[filterProperties[idx]] = {$eq: criteria};
+        }
+        
+        // set criteria or diff
+        setOrDiff(hook.params.query, [filterProperties[idx], '$in'], objectIds);
+      });
+    }
+Line 33: const filterTypes = Array.isArray(filterType) ? filterType : [filterType]
+Line 34: const filterProperties = Array.isArray(filterProperty) ? filterProperty : [filterProperty]
+Line 35: {
+        const objectIds = acl.findObjectIdsByObjectType(item) || {};
+        
+        // rewrite = to {$eq}
+        const criteria = hook.params.query[filterProperties[idx]];
+        if(_.isString(criteria)){
+          hook.params.query[filterProperties[idx]] = {$eq: criteria};
+        }
+        
+        // set criteria or diff
+        setOrDiff(hook.params.query, [filterProperties[idx], '$in'], objectIds);
+      }
+Line 39: const criteria = hook.params.query[filterProperties[idx]]
+Line 40: {
+          hook.params.query[filterProperties[idx]] = {$eq: criteria};
+        }
+Line 41: hook.params.query[filterProperties[idx]] = {$eq: criteria}
+Line 45: setOrDiff(hook.params.query, [filterProperties[idx], '$in'], objectIds)
+
+// File: common/hooks/CleanQueryHook.js
+// ======================================================================
+Line 1: _tmp_0 = require('../../sequelize/utils')
+
+// File: common/hooks/CommonHooks.js
+// ======================================================================
+Line 1: _tmp_0 = require('feathers-hooks-common')
+
+// File: common/hooks/JWTHook.js
+// ======================================================================
+Line 1: const authentication = require('@feathersjs/authentication')
+Line 7: {
+  const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey;
+  if(!apiKey) await authentication.hooks.authenticate('jwt')(hook);
+}
+Line 8: const apiKey = hook.params.headers['api-key'] || hook.params.query.apiKey
+Line 9: authentication.hooks.authenticate('jwt')
+
+// File: common/hooks/PermissionHook.js
+// ======================================================================
+Line 2: _tmp_0 = require('../Cache')
+Line 5: {
+  const method = hook.method;
+  //admin do not need permissions
+  if(hook.params.acl.isAdmin() && method !== 'remove'){
+    return;
+  }
+
+  //update permissions and update roleCache
+  const objectType = this.Model.name;
+  const permission = hook.app.models['permission'];
+  const result = hook.result.dataValues;
+
+  let rolesToUpdate;
+  //TODO fengZi add transaction
+  if(method === 'remove'){
+    const where = {
+      objectType: objectType,
+      objectId: result.id
+    };
+    const permissions = await permission.findAll({
+      where: where
+    });
+    rolesToUpdate = permissions.map(it => {
+      return it.dataValues.roleId;
+    });
+    await permission.destroy({
+      where: where
+    });
+  }else if(method === 'create'){
+    await permission.create({
+      roleId: hook.params.user.roleId,
+      objectType: objectType,
+      objectId: result.id
+    });
+    rolesToUpdate = hook.params.user.roleId;
+  }
+  roleCache.update(rolesToUpdate);
+}
+Line 14: const permission = hook.app.models['permission']
+Line 19: {
+    const where = {
+      objectType: objectType,
+      objectId: result.id
+    };
+    const permissions = await permission.findAll({
+      where: where
+    });
+    rolesToUpdate = permissions.map(it => {
+      return it.dataValues.roleId;
+    });
+    await permission.destroy({
+      where: where
+    });
+  }
+Line 30: await permission.destroy({
+      where: where
+    })
+
+// File: common/hooks/index.js
+// ======================================================================
+Line 1: const CleanQueryHook = require('./CleanQueryHook')
+Line 2: const JWTHook = require('./JWTHook')
+Line 3: const ACLHook = require('./ACLHook')
+Line 4: const ACLResourceHook = require('./ACLResourceHook')
+Line 5: const ACLActionHook = require('./ACLActionHook')
+Line 6: const PermissionHook = require('./PermissionHook')
+Line 7: _tmp_0 = require('./CommonHooks')
+Line 9: _tmp_1 = require('feathers-hooks-common')
+
+// File: core/application.js
+// ======================================================================
+Line 1: const debug = require('debug')('feathers:application')
+Line 2: _tmp_0 = require('@feathersjs/commons')
+Line 4: const Uberproto = require('uberproto')
+Line 5: const events = require('./events')
+Line 6: const hooks = require('./hooks')
+Line 7: const version = require('./version')
+Line 18: _tmp_4.push("customize")
+Line 35: {
+    this.settings[name] = value;
+    return this;
+  }
+Line 36: this.settings[name] = value
+Line 40: {
+    this.settings[name] = false;
+    return this;
+  }
+Line 41: this.settings[name] = false
+Line 49: {
+    this.settings[name] = true;
+    return this;
+  }
+Line 50: this.settings[name] = true
+Line 58: {
+    fnArray = Array.isArray(fnArray) ? fnArray : [fnArray];
+    for(let fn of fnArray){
+      fn.call(this, this);
+    }
+    return this;
+  }
+Line 59: fnArray = Array.isArray(fnArray) ? fnArray : [fnArray]
+Line 60: _iterator_0.next()
+Line 61: fn.call(this, this)
+Line 66: {
+    if (typeof service !== 'undefined') {
+      throw new Error('Registering a new service with `app.service(path, service)` is no longer supported. Use `app.use(path, service)` instead.');
+    }
+
+    const location = stripSlashes(path) || '/';
+    const current = this.services[location];
+
+    if (typeof current === 'undefined' && typeof this.defaultService === 'function') {
+      return this.use(`/${location}`, this.defaultService(location))
+        .service(location);
+    }
+
+    return current;
+  }
+Line 71: stripSlashes(path)
+Line 72: const current = this.services[location]
+Line 82: {
+    if (typeof path !== 'string') {
+      throw new Error(`'${path}' is not a valid service path.`);
+    }
+
+    const location = stripSlashes(path) || '/';
+    const isSubApp = typeof service.service === 'function' && service.services;
+    const isService = this.methods.concat('setup').some(name =>
+      (service && typeof service[name] === 'function')
+    );
+
+    if (isSubApp) {
+      const subApp = service;
+
+      Object.keys(subApp.services).forEach(subPath =>
+        this.use(`${location}/${subPath}`, subApp.service(subPath))
+      );
+
+      return this;
+    }
+
+    if (!isService) {
+      throw new Error(`Invalid service object passed for path \`${location}\``);
+    }
+
+    // If the service is already Uberproto'd use it directly
+    const protoService = Proto.isPrototypeOf(service) ? service : Proto.extend(service);
+
+    debug(`Registering new service at \`${location}\``);
+
+    // Add all the mixins
+    this.mixins.forEach(fn => fn.call(this, protoService, location, options));...
+Line 87: stripSlashes(path)
+Line 89: this.methods.concat('setup').some(name =>
+      (service && typeof service[name] === 'function')
+    )
+Line 96: Object.keys(subApp.services)
+Line 113: fn.call(this, protoService, location, options)
+Line 121: provider.call(this, protoService, location, options)
+Line 130: this.services[location] = protoService
+Line 137: {
+      const service = this.services[path];
+
+      debug(`Setting up service for \`${path}\``);
+
+      if (typeof service.setup === 'function') {
+        service.setup(this, path);
+      }
+    }
+Line 138: const service = this.services[path]
+
+// File: core/events.js
+// ======================================================================
+Line 1: _tmp_0 = require('events')
+Line 2: const Proto = require('uberproto')
+Line 7: {
+    const { app, service } = hook;
+    const eventName = app.eventMappings[hook.method];
+    const isHookEvent = service._hookEvents && service._hookEvents.indexOf(eventName) !== -1;
+
+    // If this event is not being sent yet and we are not in an error hook
+    if (eventName && isHookEvent && hook.type !== 'error') {
+      const results = Array.isArray(hook.result) ? hook.result : [ hook.result ];
+
+      results.forEach(element => service.emit(eventName, element, hook));
+    }
+  }
+Line 9: const eventName = app.eventMappings[hook.method]
+Line 13: {
+      const results = Array.isArray(hook.result) ? hook.result : [ hook.result ];
+
+      results.forEach(element => service.emit(eventName, element, hook));
+    }
+Line 14: const results = Array.isArray(hook.result) ? hook.result : [ hook.result ]
+Line 16: service.emit(eventName, element, hook)
+Line 38: Object.defineProperties(service, {
+    // A list of all events that this service sends
+    _serviceEvents: {
+      value: Array.isArray(service.events) ? service.events.slice() : []
+    },
+
+    // A list of events that should be handled through the event hooks
+    _hookEvents: {
+      value: []
+    }
+  })
+Line 51: {
+    const event = app.eventMappings[method];
+    const alreadyEmits = service._serviceEvents.indexOf(event) !== -1;
+
+    // Add events for known methods to _serviceEvents and _hookEvents
+    // if the service indicated it does not send it itself yet
+    if (typeof service[method] === 'function' && !alreadyEmits) {
+      service._serviceEvents.push(event);
+      service._hookEvents.push(event);
+    }
+  }
+Line 52: const event = app.eventMappings[method]
+Line 58: service._serviceEvents.push(event)
+Line 59: service._hookEvents.push(event)
+Line 83: app.mixins.push(eventMixin)
+
+// File: core/hooks/base.js
+// ======================================================================
+Line 1: _tmp_0 = require('@feathersjs/commons')
+Line 3: {
+  const { service, method } = context;
+  const parameters = service.methods[method];
+  const argsObject = context.arguments.reduce((result, value, index) => {
+    result[parameters[index]] = value;
+    return result;
+  }, {});
+
+  if (!argsObject.params) {
+    argsObject.params = {};
+  }
+
+  Object.assign(context, argsObject);
+
+  return context;
+}
+Line 5: const parameters = service.methods[method]
+Line 6: {
+    result[parameters[index]] = value;
+    return result;
+  }
+Line 7: result[parameters[index]] = value
+Line 20: {
+  const { service, method } = context;
+  const parameters = service.methods[method];
+
+  if (parameters.includes('id') && context.id === undefined) {
+    throw new Error(`An id must be provided to the '${method}' method`);
+  }
+
+  if (parameters.includes('data') && !_.isObjectOrArray(context.data)) {
+    throw new Error(`A data object must be provided to the '${method}' method`);
+  }
+
+  return context;
+}
+Line 22: const parameters = service.methods[method]
+Line 24: parameters.includes('id')
+Line 28: parameters.includes('data')
+Line 35: _tmp_8.push(assignArguments)
+
+// File: core/hooks/index.js
+// ======================================================================
+Line 1: _tmp_0 = require('@feathersjs/commons')
+Line 2: const baseHooks = require('./base')
+Line 12: [
+  ...result,
+  hookObject[ value ]
+]
+Line 13: _tmp_3.push(...result)
+Line 14: _tmp_3.push(hookObject[value])
+Line 24: {
+      const value = _hooks[type] || [];
+
+      result[type] = Array.isArray(value) ? value : [ value ];
+
+      return result;
+    }
+Line 25: const value = _hooks[type] || []
+Line 27: result[type] = Array.isArray(value) ? value : [ value ]
+Line 32: {
+      const returnHook = args[args.length - 1] === true
+        ? args.pop() : false;
+
+      // A reference to the original method
+      const _super = original || service[method].bind(service);
+      // Create the hook object that gets passed through
+      const hookObject = createHookObject(method, {
+        type: 'before', // initial hook object type
+        arguments: args,
+        service,
+        app
+      });
+
+      // Process all before hooks
+      return processHooks.call(service, baseHooks.concat(hooks.before), hookObject)
+        // Use the hook object to call the original method
+        .then(hookObject => {
+          // If `hookObject.result` is set, skip the original method
+          if (typeof hookObject.result !== 'undefined') {
+            return hookObject;
+          }
+
+          // Otherwise, call it with arguments created from the hook object
+          const promise = _super(...makeArguments(service, method, hookObject));
+
+          if (!isPromise(promise)) {
+ ...
+Line 33: const returnHook = args[args.length - 1] === true
+        ? args.pop() : false
+Line 37: const _super = original || service[method].bind(service)
+Line 39: createHookObject(method, {
+        type: 'before', // initial hook object type
+        arguments: args,
+        service,
+        app
+      })
+Line 47: processHooks.call(service, baseHooks.concat(hooks.before), hookObject)
+        // Use the hook object to call the original method
+        .then(hookObject => {
+          // If `hookObject.result` is set, skip the original method
+          if (typeof hookObject.result !== 'undefined') {
+            return hookObject;
+          }
+
+          // Otherwise, call it with arguments created from the hook object
+          const promise = _super(...makeArguments(service, method, hookObject));
+
+          if (!isPromise(promise)) {
+            throw new Error(`Service method '${hookObject.method}' for '${hookObject.path}' service must return a promise`);
+          }
+
+          return promise.then(result => {
+            hookObject.result = result;
+
+            return hookObject;
+          });
+        })
+        // Make a (shallow) copy of hookObject from `before` hooks and update type
+        .then(hookObject => Object.assign({}, hookObject, { type: 'after' }))
+        // Run through all `after...
+Line 62: promise.then(result => {
+            hookObject.result = result;
+
+            return hookObject;
+          })
+Line 75: processHooks.call(service, hookChain, hookObject)
+Line 88: _.omit(Object.assign({}, error.hook, hookObject, {
+            type: 'error',
+            original: error.hook,
+            error
+          }), 'result')
+Line 94: processHooks.call(service, hookChain, errorHookObject)
+            .catch(error => {
+              errorHookObject.error = error;
+
+              return errorHookObject;
+            })
+            .then(hook => {
+              if (returnHook) {
+                // Either resolve or reject with the hook object
+                return typeof hook.result !== 'undefined' ? hook : Promise.reject(hook);
+              }
+
+              // Otherwise return either the result if set (to swallow errors)
+              // Or reject with the hook error
+              return typeof hook.result !== 'undefined' ? hook.result : Promise.reject(hook.error);
+            })
+Line 116: {
+  if (typeof service.hooks === 'function') {
+    return;
+  }
+
+  service.methods = Object.getOwnPropertyNames(service)
+    .filter(key => typeof service[key] === 'function' && service[key][ACTIVATE_HOOKS])
+    .reduce((result, methodName) => {
+      result[methodName] = service[methodName][ACTIVATE_HOOKS];
+      return result;
+    }, service.methods || {});
+
+  Object.assign(service.methods, {
+    find: ['params'],
+    get: ['id', 'params'],
+    create: ['data', 'params'],
+    update: ['id', 'data', 'params'],
+    patch: ['id', 'data', 'params'],
+    remove: ['id', 'params'],
+    process: ['processMethod', 'data', 'params', 'headers'],
+    customize: ['customizeMethod', 'data', 'params', 'headers']
+  });
+
+  const app = this;
+  const methodNames = Object.keys(service.methods);
+  // Assemble the mixin object that contains all "hooked" service methods
+  const mixin = methodNames.reduce((mixin, method) => {
+    if (typeof service[method] !== 'function') {
+      return mixin;
+    }
+
+    ...
+Line 123: {
+      result[methodName] = service[methodName][ACTIVATE_HOOKS];
+      return result;
+    }
+Line 124: result[methodName] = service[methodName][ACTIVATE_HOOKS]
+Line 128: Object.assign(service.methods, {
+    find: ['params'],
+    get: ['id', 'params'],
+    create: ['data', 'params'],
+    update: ['id', 'data', 'params'],
+    patch: ['id', 'data', 'params'],
+    remove: ['id', 'params'],
+    process: ['processMethod', 'data', 'params', 'headers'],
+    customize: ['customizeMethod', 'data', 'params', 'headers']
+  })
+Line 129: _tmp_27.find = ['params']
+Line 130: _tmp_27.get = ['id', 'params']
+Line 131: _tmp_27.create = ['data', 'params']
+Line 132: _tmp_27.update = ['id', 'data', 'params']
+Line 133: _tmp_27.patch = ['id', 'data', 'params']
+Line 134: _tmp_27.remove = ['id', 'params']
+Line 135: _tmp_27.process = ['processMethod', 'data', 'params', 'headers']
+Line 136: _tmp_27.customize = ['customizeMethod', 'data', 'params', 'headers']
+Line 140: Object.keys(service.methods)
+Line 142: {
+    if (typeof service[method] !== 'function') {
+      return mixin;
+    }
+
+    mixin[method] = function () {
+      const service = this;
+      const args = Array.from(arguments);
+      const original = service._super.bind(service);
+
+      return withHooks({
+        app,
+        service,
+        method,
+        original
+      })({
+        before: getHooks(app, service, 'before', method),
+        after: getHooks(app, service, 'after', method, true),
+        error: getHooks(app, service, 'error', method, true),
+        finally: getHooks(app, service, 'finally', method, true)
+      })(...args);
+    };
+
+    return mixin;
+  }
+Line 147: mixin[method] = function () {
+      const service = this;
+      const args = Array.from(arguments);
+      const original = service._super.bind(service);
+
+      return withHooks({
+        app,
+        service,
+        method,
+        original
+      })({
+        before: getHooks(app, service, 'before', method),
+        after: getHooks(app, service, 'after', method, true),
+        error: getHooks(app, service, 'error', method, true),
+        finally: getHooks(app, service, 'finally', method, true)
+      })(...args);
+    }
+Line 149: Array.from(arguments)
+Line 150: service._super.bind(service)
+Line 158: getHooks(app, service, 'before', method)
+Line 159: getHooks(app, service, 'after', method, true)
+Line 160: getHooks(app, service, 'error', method, true)
+Line 161: getHooks(app, service, 'finally', method, true)
+Line 175: {
+    // We store a reference of all supported hook types on the app
+    // in case someone needs it
+    Object.assign(app, {
+      hookTypes: ['before', 'after', 'error', 'finally']
+    });
+
+    // Add functionality for hooks to be registered as app.hooks
+    enableHooks(app, app.methods, app.hookTypes);
+
+    app.mixins.push(hookMixin);
+  }
+Line 178: Object.assign(app, {
+      hookTypes: ['before', 'after', 'error', 'finally']
+    })
+Line 179: _tmp_40.hookTypes = ['before', 'after', 'error', 'finally']
+Line 185: app.mixins.push(hookMixin)
+
+// File: core/index.js
+// ======================================================================
+Line 1: _tmp_0 = require('@feathersjs/commons')
+Line 2: const Proto = require('uberproto')
+Line 3: const Application = require('./application')
+Line 4: const version = require('./version')
+Line 5: _tmp_1 = require('./hooks')
+Line 16: app.init()
+
+// File: document/dataGrid.js
+// ======================================================================
+Line 1: const XLSX = require('xlsx')
+Line 2: const papa = require('papaparse')
+Line 3: const _ = require('lodash')
+Line 14: _.defaultsDeep(options, {header: true, typing: true})
+Line 15: path.includes('csv')
+Line 21: _.defaultsDeep(options, {header: true, typing: true})
+Line 22: path.includes('csv')
+Line 33: buffer.toString()
+Line 36: {
+  // call 'xlsx' to read the file
+  const workbook = XLSX.read(buffer, {type: 'buffer', cellDates: true, cellNF: true});
+  const firstSheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[firstSheetName];
+  const header = options.header ? getHeader(worksheet) : [];
+
+  const excelOptions = {
+    header: options.header ? '' : 1,
+    raw: options.typing
+  };
+  const data = XLSX.utils.sheet_to_json(worksheet, excelOptions);
+  return {header, data};
+}
+Line 38: XLSX.read(buffer, {type: 'buffer', cellDates: true, cellNF: true})
+Line 39: const firstSheetName = workbook.SheetNames[0]
+Line 40: const worksheet = workbook.Sheets[firstSheetName]
+Line 41: const header = options.header ? getHeader(worksheet) : []
+Line 51: {
+  const headers = [];
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  let C;
+  const R = range.s.r;
+  /* start in the first row */
+  for (C = range.s.c; C <= range.e.c; ++C) { /* walk every column in the range */
+    const cell = sheet[XLSX.utils.encode_cell({c: C, r: R})];
+    /* find the cell in the first row */
+    let hdr = 'UNKNOWN ' + C; // <-- replace with your desired default
+    if (cell && cell.t) hdr = XLSX.utils.format_cell(cell);
+    headers.push(hdr);
+  }
+  return headers;
+}
+Line 52: const headers = []
+Line 53: const range = XLSX.utils.decode_range(sheet['!ref'])
+Line 57: { /* walk every column in the range */
+    const cell = sheet[XLSX.utils.encode_cell({c: C, r: R})];
+    /* find the cell in the first row */
+    let hdr = 'UNKNOWN ' + C; // <-- replace with your desired default
+    if (cell && cell.t) hdr = XLSX.utils.format_cell(cell);
+    headers.push(hdr);
+  }
+Line 58: const cell = sheet[XLSX.utils.encode_cell({c: C, r: R})]
+Line 62: headers.push(hdr)
+
+// File: document/excel.js
+// ======================================================================
+Line 1: const Excel = require('exceljs')
+Line 2: const BufferWritableStream = require('@softbrains/ftp/src/BufferWritableStream')
+Line 5: {
+    type = type.includes('csv') ? 'csv' : 'xlsx';
+    const workbook = new Excel.Workbook();
+    await workbook[type].read(stream, options);
+    const worksheet = workbook.getWorksheet(1);
+
+    // TODO worksheet to json array
+    const data = [];
+    worksheet.eachRow(function(row, rowNumber) {
+      // exceljs read's result since 1
+      data.push(row.values.slice(1, row.values.length));
+    });
+    return data;
+  }
+Line 6: type.includes('csv')
+Line 8: await workbook[type].read(stream, options)
+Line 9: workbook.getWorksheet(1)
+Line 12: const data = []
+Line 15: data.push(row.values.slice(1, row.values.length))
+Line 20: {
+    const workbook = new Excel.Workbook();
+    const worksheet = workbook.addWorksheet(sheetName);
+    worksheet.columns = headers;
+    worksheet.addRows(data);
+
+    if(mergedCells){
+      mergeCells(worksheet, mergedCells);
+    }
+
+    const bufferWritableStream = new BufferWritableStream();
+    await workbook.xlsx.write(bufferWritableStream);
+    return bufferWritableStream.toBuffer();
+  }
+Line 22: workbook.addWorksheet(sheetName)
+Line 31: await workbook.xlsx.write(bufferWritableStream)
+Line 32: bufferWritableStream.toBuffer()
+Line 42: _iterator_0.next()
+
+// File: express/extension.js
+// ======================================================================
+Line 1: const express = require('express')
+Line 2: const compress = require('compression')
+Line 3: const helmet = require('helmet')
+Line 4: const cors = require('cors')
+Line 5: const swaggerUi = require('swagger-ui-express')
+Line 7: const _ = require('lodash')
+Line 18: _.defaultsDeep(options, {
+    urlencoded: { extended: true },
+    json: {limit: '50mb'},
+    swagger: {path: '/docs', enabled: false}
+  })
+Line 27: cors()
+Line 28: compress()
+Line 30: express.json(options.json)
+
+// File: express/index.js
+// ======================================================================
+Line 1: const express = require('express')
+Line 2: const Proto = require('uberproto')
+Line 3: const errorHandler = require('@feathersjs/errors/handler')
+Line 4: const notFound = require('@feathersjs/errors/not-found')
+Line 5: const debug = require('debug')('@feathersjs/express')
+Line 7: const rest = require('./rest')
+Line 8: const extension = require('./extension')
+Line 28: Array.from(arguments)
+Line 31: {
+            middleware[service ? 'after' : 'before'].push(arg);
+          }
+Line 32: middleware[service ? 'after' : 'before'].push(arg)
+Line 44: methods.some(name =>
+        (service && !Array.isArray(service) && typeof service[name] === 'function')
+      )
+Line 49: _tmp_8.push("handle")
+Line 56: feathersApp.use.call(this, location, service, { middleware })
+Line 74: Object.getOwnPropertyDescriptor(feathersApp, prop)
+Line 75: Object.getOwnPropertyDescriptor(expressApp, prop)
+
+// File: express/rest/index.js
+// ======================================================================
+Line 1: const makeDebug = require('debug')
+Line 2: const wrappers = require('./wrappers')
+Line 8: next()
+Line 13: res.json(res.data)
+Line 34: next()
+Line 38: {
+      const uri = `/${path}`;
+      const baseRoute = app.route(uri);
+      const idRoute = app.route(`${uri}/:__feathersId`);
+      const processRoute = app.route(`${uri}/:__processMethod`);
+      const processFetchRoute = app.route(`${uri}/fetch/:__processMethod`);
+  
+      let { customizes } = service.options || {};
+      let { middleware } = options;
+      let { before, after } = middleware;
+
+      if (typeof handler === 'function') {
+        after = after.concat(handler);
+      }
+
+      debug(`Adding REST provider for service \`${path}\` at base route \`${uri}\``);
+
+      // GET / -> service.find(params)
+      baseRoute.get(...before, app.rest.find(service), ...after);
+      // POST / -> service.create(data, params)
+      baseRoute.post(...before, app.rest.create(service), ...after);
+      // PATCH / -> service.patch(null, data, params)
+      baseRoute.patch(...before, app.rest.patch(service), ...after);
+      // PUT / -> service.update(null, data, params)
+      baseRoute.put...
+Line 43: const processFetchRoute = app.route(`${uri}/fetch/:__processMethod`)
+Line 56: baseRoute.get(...before, app.rest.find(service), ...after)
+Line 58: baseRoute.post(...before, app.rest.create(service), ...after)
+Line 76: processRoute.post(...before, app.rest.process(service), ...after)
+Line 82: _iterator_0.next()
+Line 83: {
+            const customizeRoute = app.route(`${uri}${customizes[key]}/:__customizeMethod`);
+            if (key.endsWith('POST')) {
+              // POST /:method -> service.customize(customizeMethod, data, params, headers)
+              customizeRoute.post(...before, app.rest.customize(service), ...after);
+            }
+            if (key.endsWith('GET')) {
+              // Get /:method -> service.customize(customizeMethod, data, params, headers)
+              customizeRoute.get(...before, app.rest.customize(service), ...after);
+            }
+          }
+Line 84: const customizeRoute = app.route(`${uri}${customizes[key]}/:__customizeMethod`)
+Line 85: key.endsWith('POST')
+Line 87: customizeRoute.post(...before, app.rest.customize(service), ...after)
+Line 89: key.endsWith('GET')
+
+// File: express/rest/wrappers.js
+// ======================================================================
+Line 1: const errors = require('@feathersjs/errors')
+Line 2: _tmp_14 = require('@feathersjs/commons')._
+Line 4: const debug = require('debug')('@feathersjs/express/rest')
+Line 23: Object.keys(methodMap)
+Line 34: {
+      const { query } = req;
+      const route = omit(req.params, '__feathersId');
+
+      res.setHeader('Allow', allowedMethods(service).join(','));
+
+      // Check if the method exists on the service at all. Send 405 (Method not allowed) if not
+      if (typeof service[method] !== 'function') {
+        debug(`Method '${method}' not allowed on '${req.url}'`);
+        res.status(statusCodes.methodNotAllowed);
+
+        return next(new errors.MethodNotAllowed(`Method \`${method}\` is not supported by this endpoint.`));
+      }
+
+      // Grab the service parameters. Use req.feathers
+      // and set the query to req.query merged with req.params
+      const params = Object.assign({
+        query, route
+      }, req.feathers);
+
+      Object.defineProperty(params, '__returnHook', {
+        value: true
+      });
+
+      // Run the getArgs callback, if available, for additional parameters
+      const args = getArgs(req, params);
+
+      debug(`REST handler calling \`${method}\` from \`${req....
+Line 36: const route = omit(req.params, '__feathersId')
+Line 38: allowedMethods(service).join(',')
+Line 45: next(new errors.MethodNotAllowed(`Method \`${method}\` is not supported by this endpoint.`))
+Line 63: service[method](...args, true)
+        .then(hook => {
+          const data = hook.dispatch !== undefined ? hook.dispatch : hook.result;
+
+          res.data = data;
+          res.hook = hook;
+
+          if (hook.statusCode) {
+            res.status(hook.statusCode);
+          } else if (!data) {
+            debug(`No content returned for '${req.url}'`);
+            // res.status(statusCodes.noContent);
+          } else if (method === 'create') {
+            res.status(statusCodes.created);
+          } else if (method === 'process') {
+            res.status(statusCodes.success);
+          } else if (method === 'customize') {
+            res.status(statusCodes.success);
+          }
+
+          return next();
+        })
+        .catch(hook => {
+          const { error } = hook;
+
+          debug(`Error in handler: \`${error.message}\``);
+          res.hook = hook;
+
+          return next(hook.error);
+        })
+Line 83: next()
+Line 91: next(hook.error)
+Line 98: function reqNone = function reqNone (req, params) {
+  return [ params, req.headers || params.headers ];
+}
+Line 99: _tmp_8.push(req.headers || params.headers)
+Line 104: _tmp_9.push(req.params.__feathersId || null)
+Line 109: _tmp_10.push(req.params.__feathersId || null)
+Line 114: _tmp_11.push(req.headers || params.headers)
+Line 119: _tmp_12.push(req.params.__processMethod || null)
+Line 123: _tmp_13.push(req.params.__customizeMethod ? <operator>.formatString("", req.params.__customizeMethod, "", req.method, "") : null)
+Line 126: module.exports = {
+  find: getHandler('find', reqNone),
+  get: getHandler('get', reqId),
+  process: getHandler('process', reqProcess),
+  create: getHandler('create', reqCreate),
+  update: getHandler('update', reqUpdate),
+  patch: getHandler('patch', reqUpdate),
+  remove: getHandler('remove', reqId),
+  customize: getHandler('customize', reqCustomize)
+}
+Line 127: _tmp_20.find = getHandler('find', reqNone)
+
+// File: index.js
+// ======================================================================
+Line 1: const core = require('./core')
+Line 2: const express = require('./express')
+Line 3: const sequelize = require('sequelize')
+Line 4: const base = require('base')
+Line 5: const cloud = require('cloud')
+
+// File: sequelize/BasicController.js
+// ======================================================================
+Line 26: {
+      const result = await this[method](data, params, headers);
+      return result || {};
+    }
+Line 27: const result = await this[method](data, params, headers)
+Line 42: {
+      const result = await this[method](data, params, headers);
+      return result || {};
+    }
+Line 43: const result = await this[method](data, params, headers)
+
+// File: sequelize/BasicService.js
+// ======================================================================
+Line 1: const FeathersService = require('feathers-sequelize').Service
+Line 2: const operatorsAliases = require('./operators')
+Line 3: _tmp_0 = require('@feathersjs/adapter-commons')
+Line 4: const errors = require('@feathersjs/errors')
+Line 5: const utils = require('feathers-sequelize/lib/utils')
+Line 42: {
+    const { query: where } = super.filterQuery(params);
+  
+    // Attach 'where' constraints, if any were used.
+    const q = Object.assign({
+      raw: this.raw,
+      format: 'model',
+      where: Object.assign({
+        [this.Op.and]: { [this.id]: id }
+      }, where)
+    }, params.sequelize);
+  
+    let Model = this.applyScope(params);
+  
+    // findById calls findAll under the hood. We use findAll so that
+    // eager loading can be used without a separate code path.
+    return Model.findAll(q).then(result => {
+      if (result.length === 0) {
+        throw new errors.NotFound(`No record found for id '${id}'`);
+      }
+    
+      return result[0];
+    }).then(select(params, this.id)).catch(utils.errorHandler);
+  }
+Line 46: const q = Object.assign({
+      raw: this.raw,
+      format: 'model',
+      where: Object.assign({
+        [this.Op.and]: { [this.id]: id }
+      }, where)
+    }, params.sequelize)
+Line 49: _tmp_7.where = Object.assign({
+        [this.Op.and]: { [this.id]: id }
+      }, where)
+Line 50: _tmp_8._computed_object_property_0 = { [this.id]: id }
+Line 58: Model.findAll(q).then(result => {
+      if (result.length === 0) {
+        throw new errors.NotFound(`No record found for id '${id}'`);
+      }
+    
+      return result[0];
+    }).then(select(params, this.id))
+Line 83: super.find(params)
+Line 98: {
+      const result = await this[method](data, params, headers);
+      return result || {};
+    }
+Line 99: const result = await this[method](data, params, headers)
+Line 114: {
+      const result = await this[method](data, params, headers);
+      return result || {};
+    }
+Line 115: const result = await this[method](data, params, headers)
+Line 128: options.Model.findPage(options)
+
+// File: sequelize/CRUDController.js
+// ======================================================================
+Line 5: const CRUDController = require('./BasicService')
+
+// File: sequelize/Dialect.js
+// ======================================================================
+Line 1: const sequelize = require('sequelize')
+Line 2: const _ = require('lodash')
+Line 3: const mathjs = require('mathjs')
+Line 4: const operatorsAliases = require('./operators')
+Line 5: const SequelizeMethod = require('sequelize/lib/utils').SequelizeMethod
+Line 6: _tmp_16 = require('sequelize/lib/utils')
+Line 24: _.isString(attribute)
+Line 37: _.isString(attribute)
+Line 49: _tmp_19.push(sequelizeFn)
+Line 52: _tmp_20.push(sequelize.literal(literal))
+Line 54: _tmp_21.push(sequelize.col(col))
+Line 66: {
+        let [associationName, associationCol] = col.split('.');
+        if(associationName === model.tableName) associationName = model.name;
+
+        const association = model.name !== associationName
+          ? model.associations[associationName]
+          : model;
+        if(!association){
+          throw new Error(`Association ${associationName} not exist`);
+        }
+        model = association.target || association;
+        associationCol = _.findKey(model.fieldAttributeMap,(field) => field === associationCol) || associationCol;
+        attribute.col = `${associationName}.${associationCol}`;
+      }
+Line 67: let [associationName, associationCol] = col.split('.')
+Line 70: const association = model.name !== associationName
+          ? model.associations[associationName]
+          : model
+Line 71: model.associations[associationName]
+Line 98: Object.keys(orders)
+Line 99: field.includes('.')
+Line 100: {
+          order.push([ field, (orders[field].trim().toUpperCase() === 'ASC' || parseInt(orders[field], 10) === 1) ? 'ASC' : 'DESC' ]);
+        }
+Line 101: order.push([ field, (orders[field].trim().toUpperCase() === 'ASC' || parseInt(orders[field], 10) === 1) ? 'ASC' : 'DESC' ])
+Line 102: {
+          order.push([ ...fields, (orders[field].trim().toUpperCase() === 'ASC' || parseInt(orders[field], 10) === 1) ? 'ASC' : 'DESC' ]);
+        }
+Line 103: order.push([ ...fields, (orders[field].trim().toUpperCase() === 'ASC' || parseInt(orders[field], 10) === 1) ? 'ASC' : 'DESC' ])
+Line 109: {
+        if (!Array.isArray(order)) {
+          order = [order];
+        }
+        const [column, sortOrder = 'ASC'] = order;
+        if (column instanceof SequelizeMethod) {
+          return [column, _formatSortOrder(sortOrder, this.name)];
+        }
+        if (typeof column === 'object') {
+          const {fn, col, type, sortOrder: sort = 'ASC'} = column;
+          if (fn) {
+            const sequelizeFn = _formatFn(fn, col, type, name);
+            return [sequelizeFn, _formatSortOrder(sort, this.name)];
+          }
+          return [this._formatColIfNecessary(Model, sequelize.col(col)), _formatSortOrder(sort, this.name)];
+        }
+        const fields = (_.isString(column) && column.includes('.')) ? column.split('.') : undefined;
+        if (!fields) {
+          return [column, _formatSortOrder(sortOrder, this.name)];
+        } else {
+          return [...fields, _formatSortOrder(sortOrder, this.name)];
+        }
+      }
+Line 110: {
+          order = [order];
+        }
+Line 111: _tmp_30.push(order)
+Line 113: const [column, sortOrder = 'ASC'] = order
+Line 115: _tmp_32.push(_formatSortOrder(sortOrder, this.name))
+Line 121: _tmp_34.push(_formatSortOrder(sort, this.name))
+Line 123: _tmp_35.push(this._formatColIfNecessary(Model, sequelize.col(col)))
+Line 125: column.includes('.')
+Line 127: _tmp_36.push(_formatSortOrder(sortOrder, this.name))
+Line 129: _tmp_37.push(_formatSortOrder(sortOrder, this.name))
+Line 133: _.isString(orders)
+Line 134: this.formatOrders(Model, orders.split(','))
+Line 159: _iterator_0.next()
+Line 160: {
+        const precision = _.get(Model.rawAttributes[col], 'type.precision') || 3;
+        result[as] = mathjs.round(result[as] || 0, precision);
+      }
+Line 161: const precision = _.get(Model.rawAttributes[col], 'type.precision') || 3
+Line 162: result[as] = mathjs.round(result[as] || 0, precision)
+Line 179: {
+        const {as, target, paranoid=false} = associations[include];
+        if (withoutIncludeAttributes) {
+          return {model: target, as, attributes: []};
+        }
+        return {model: target, as, paranoid};
+      }
+Line 180: const {as, target, paranoid=false} = associations[include]
+Line 185: {
+        // join deleted neighbors by default
+        if (include.paranoid === undefined) include.paranoid = false;
+
+        const {model, attributes, paranoid} = include;
+        if (!_.isString(model)) {
+          return include;
+        }
+        const {as, target} = associations[model];
+        return {model: target, as, attributes, paranoid};
+      }
+Line 190: _.isString(model)
+Line 193: const {as, target} = associations[model]
+Line 201: getOperators(options.where)
+Line 205: for (let col in where) {
+      //refactor $or to Symbol(or)/Symbol(between)
+      const operator = operatorsAliases[col] ? operatorsAliases[col] : null;
+      if (operator) {
+        result[operator] = where[operator] = where[col];
+        delete where[col];
+        break;
+      }
+      const attribute = this._formatColIfNecessary(Model, {col: col.replace(/\$/g, '')}).col;
+      if (attribute.includes('.')) {
+        let [associationName, associationCol] = attribute.split('.');
+        _.each(include, (item) => {
+          if (item.as === associationName) {
+            if (!item.where) item.where = {};
+            item.where[associationCol] = where[col];
+          }
+        });
+        if (!associations.includes(associationName)) {
+          result[attribute] = where[col];
+        }
+      } else {
+        result[attribute] = where[col];
+      }
+    }
+Line 207: const operator = operatorsAliases[col] ? operatorsAliases[col] : null
+Line 208: {
+        result[operator] = where[operator] = where[col];
+        delete where[col];
+        break;
+      }
+Line 209: result[operator] = where[operator] = where[col]
+Line 210: delete where[col]
+Line 214: {
+        let [associationName, associationCol] = attribute.split('.');
+        _.each(include, (item) => {
+          if (item.as === associationName) {
+            if (!item.where) item.where = {};
+            item.where[associationCol] = where[col];
+          }
+        });
+        if (!associations.includes(associationName)) {
+          result[attribute] = where[col];
+        }
+      }
+Line 215: let [associationName, associationCol] = attribute.split('.')
+Line 216: _.each(include, (item) => {
+          if (item.as === associationName) {
+            if (!item.where) item.where = {};
+            item.where[associationCol] = where[col];
+          }
+        })
+Line 217: {
+            if (!item.where) item.where = {};
+            item.where[associationCol] = where[col];
+          }
+Line 219: item.where[associationCol] = where[col]
+Line 222: {
+          result[attribute] = where[col];
+        }
+Line 223: result[attribute] = where[col]
+Line 225: {
+        result[attribute] = where[col];
+      }
+Line 226: result[attribute] = where[col]
+Line 240: this.formatOrders(Model, options.order)
+Line 243: this.formatAttributes(Model, options.attributes)
+Line 244: this.formatGroups(Model, options.group)
+Line 267: this.formatOrders(Model, options.order)
+Line 270: this.formatAttributes(Model, options.attributes)
+Line 296: {
+        result[sub] = (sort[sub].trim().toUpperCase() === 'ASC' || parseInt(sort[sub], 10) === 1) ? 1 : 10;
+        return result;
+      }
+Line 297: result[sub] = (sort[sub].trim().toUpperCase() === 'ASC' || parseInt(sort[sub], 10) === 1) ? 1 : 10
+Line 301: {
+      let pop = sort[sort.length - 1];
+      if (!pop) return {};
+      let sortOrder = 1;
+      if (!Array.isArray(pop) && (pop.trim().toUpperCase() === 'DESC' || pop.trim().toUpperCase() === 'ASC')) {
+        sortOrder = pop.trim().toUpperCase() === 'DESC' ? 10 : 1;
+        sort = sort.slice(0,sort.length - 1);
+      }
+      return _.reduce(sort, (result, sub) => {
+        if (Array.isArray(sub)) {
+          return {...result, ...this.formatSort(sub)};
+        }
+        result[sub] = sortOrder;
+        return result;
+      }, {});
+    }
+Line 302: let pop = sort[sort.length - 1]
+Line 305: pop.trim()
+Line 306: pop.trim()
+Line 309: {
+        if (Array.isArray(sub)) {
+          return {...result, ...this.formatSort(sub)};
+        }
+        result[sub] = sortOrder;
+        return result;
+      }
+Line 313: result[sub] = sortOrder
+Line 317: _.isString(sort)
+Line 318: {
+        result[sub] = 1;
+        return result;
+      }
+Line 319: result[sub] = 1
+Line 334: ['postgres', 'mmsql'].includes(name)
+Line 337: ['postgres', 'mmsql'].includes(name)
+Line 343: {
+  const datePattern = {
+    postgres: {
+      year: 'yyyy',
+      yearMonth: 'yyyy-mm',
+      yearMonthDay: 'yyyy-mm-dd'
+    },
+    sqlite: {
+      year: '%Y',
+      yearMonth: '%Y-%m',
+      yearMonthDay: '%Y-%m-%d'
+    },
+  };
+  const options = {
+    postgres: {
+      formatString(col){
+        return sequelize.fn('SUBSTR', sequelize.col(col), 1, type.length);
+      },
+      formatDate(col){
+        return sequelize.fn('to_char', sequelize.col(col), datePattern.postgres[type]);
+      },
+      yearMonth(col){
+        return sequelize.fn('to_char', sequelize.col(col), 'yyyy-mm');
+      },
+      yearMonthDay(col){
+        return sequelize.fn('to_char', sequelize.col(col), 'yyyy-mm-dd');
+      },
+      whichWeek(col) {
+        return sequelize.fn('date_part', sequelize.col(col));
+      }
+    },
+    sqlite: {
+      formatString(col){
+        return sequelize.fn('SUBSTR', sequelize.col(col), 1, type.length);
+      },
+      formatDate(col){
+        return sequelize.fn('strftime', dateP...
+Line 393: const handler = options[name][fn]
+
+// File: sequelize/Model.js
+// ======================================================================
+Line 1: const BasicModel = require('sequelize/lib/model')
+Line 2: _tmp_0 = require('./utils')
+Line 3: const Dialect = require('./Dialect')
+Line 4: const _ = require('lodash')
+Line 5: const Generator = require('./generator')
+Line 58: dialect.formatOptionPage(options)
+Line 116: _.defaults(options, {batchSize: 5000})
+Line 117: _iterator_0.next()
+Line 138: omitProp(params.query, '$include')
+Line 139: omitProp(params.query, '$order')
+Line 141: omitProp(params.query, '$sort')
+Line 146: {
+        include = [include];
+      }
+Line 147: _tmp_14.push(include)
+Line 153: _.find(params.query, (value, key) => key.includes('.'))
+Line 154: key.includes('.')
+Line 156: omitProp(params.query, key)
+Line 169: {
+      params.sequelize.order = [( this.rawAttributes.createdAt ? 'createdAt' : null ) || this.primaryKeyField || Object.keys(this.rawAttributes)[0]];
+    }
+Line 170: params.sequelize.order = [( this.rawAttributes.createdAt ? 'createdAt' : null ) || this.primaryKeyField || Object.keys(this.rawAttributes)[0]]
+Line 187: this.getTableName()
+Line 190: {
+      let value = this.rawAttributes[field].field;
+      obj[field] = value;
+      return value;
+    }
+Line 191: let value = this.rawAttributes[field].field
+Line 192: obj[field] = value
+Line 196: for (let key in obj) {
+        value[obj[key]] = value[key];
+      }
+Line 197: value[obj[key]] = value[key]
+
+// File: sequelize/ORM.js
+// ======================================================================
+Line 1: const Sequelize = require('sequelize')
+Line 2: const Component = require('../base/Component')
+Line 3: _tmp_0 = require('enquirer')
+Line 4: const _ = require('lodash')
+Line 5: const operatorsAliases = require('./operators')
+Line 6: const Model = require('./Model')
+Line 7: _tmp_1 = require('./multipleSchemaUtil')
+Line 8: const cls = require('continuation-local-storage')
+Line 24: model.init(attributes, options)
+Line 74: this.setDataValue(name, JSON.stringify(value))
+Line 88: initSchemaModels(sequelize)
+Line 91: Object.keys(models)
+Line 92: {
+        models[name].associate(models);
+      }
+Line 93: models[name].associate(models)
+Line 103: this.config.db.includes('sqlite')
+Line 110: this.config.db.includes('postgres')
+Line 120: this.app.logger.info('never drop production table')
+Line 135: this.app.logger.info('You give up drop tables')
+Line 147: this.app.logger.info('Begin - drop table and init data')
+Line 149: for(let modelName of this.config.drop){
+            await this.app.models[modelName].sync({force: true});
+          }
+Line 150: await this.app.models[modelName].sync({force: true})
+Line 153: this.app.sequelize.drop({cascade: true})
+Line 155: _.uniq(_
+            .filter(this.app.models, (model) => model._schema)
+            .map(model => model._schema))
+Line 160: this.app.sequelize.createSchema(_schema)
+Line 162: this.app.sequelize.sync()
+Line 170: this.app.logger.info('End - drop table  and init data')
+Line 184: _.defaults(options, {batchSize: 5000})
+Line 185: _iterator_1.next()
+
+// File: sequelize/generator/BulkUpdateMysql.js
+// ======================================================================
+Line 5: const _ = require('lodash')
+Line 6: const commonUtils = require('./commonUtils')
+Line 37: {
+    result[item.field] = item.type.toString();
+    return result;
+  }
+Line 38: result[item.field] = item.type.toString()
+
+// File: sequelize/generator/BulkUpdatePostgres.js
+// ======================================================================
+Line 5: const _ = require('lodash')
+Line 6: const commonUtils = require('./commonUtils')
+Line 38: {
+    result[item.field] = item.type.toString();
+    return result;
+  }
+Line 39: result[item.field] = item.type.toString()
+
+// File: sequelize/generator/BulkUpdateSqlite.js
+// ======================================================================
+Line 5: const _ = require('lodash')
+Line 6: const commonUtils = require('./commonUtils')
+Line 37: {
+    result[item.field] = item.type.toString();
+    return result;
+  }
+Line 38: result[item.field] = item.type.toString()
+
+// File: sequelize/generator/commonUtils.js
+// ======================================================================
+Line 5: const _ = require('lodash')
+Line 6: const moment = require('moment')
+Line 7: const momentTz = require('moment-timezone')
+Line 8: _tmp_0 = require('uuid')
+Line 13: momentTz.tz.zone(options.timezone)
+Line 14: momentTz(date)
+Line 18: momentTz(date)
+Line 43: {
+    let set = $s_update.replace(/\$\$column\$\$/g, field)
+      .replace(/\$\$primaryKey\$\$/g, primaryKey)
+      .replace(/\$\$table_name\$\$/g, table_name)
+      .replace(eval(`/temp_${table_name}/g`), temp_table);
+    set += (fieldsLen === index + 1 ? ' ' : ', ');
+    return set;
+  }
+Line 44: let set = $s_update.replace(/\$\$column\$\$/g, field)
+      .replace(/\$\$primaryKey\$\$/g, primaryKey)
+      .replace(/\$\$table_name\$\$/g, table_name)
+      .replace(eval(`/temp_${table_name}/g`), temp_table)
+Line 47: eval(`/temp_${table_name}/g`)
+Line 52: _.isNumber(data)
+Line 80: {
+    const {updateAll = false, allowNull = true, primaryKey = 'id'} = options;
+    let $create = SQL_LIB.CREATE, $insert = SQL_LIB.INSERT, $result = SQL_LIB.UPDATE_FIELDS,
+      values = '', $update = '', temp_table = `temp_${table_name}_${uuid()}`;
+    // refactor create temporary sql
+    $create = $create.replace(/\$\$table_name\$\$/g, table_name).replace(eval(`/temp_${table_name}/g`), temp_table);
+    // refactor insert into temporary sql
+    $insert = $insert.replace(/\$\$table_name\$\$/g, table_name).replace(eval(`/temp_${table_name}/g`), temp_table);
+    // refactor update fields
+    fields = updateAll ? rawAttributes : fields;
+    // refactor values sql
+    data.forEach((row, index) => {
+      let value = '(';
+      rawAttributes.forEach((attribute, index) => {
+        let item = row[attribute];
+        let opt = this._formatData(item, {type: attributeTypes[attribute], dialect: SQL_LIB.dialect});
+        value += `${opt}` + (rawAttributes.length === index + 1 ? ')' : ', ');
+...
+Line 83: uuid()
+Line 85: $create = $create.replace(/\$\$table_name\$\$/g, table_name).replace(eval(`/temp_${table_name}/g`), temp_table)
+Line 87: $insert = $insert.replace(/\$\$table_name\$\$/g, table_name).replace(eval(`/temp_${table_name}/g`), temp_table)
+Line 93: {
+        let item = row[attribute];
+        let opt = this._formatData(item, {type: attributeTypes[attribute], dialect: SQL_LIB.dialect});
+        value += `${opt}` + (rawAttributes.length === index + 1 ? ')' : ', ');
+      }
+Line 94: let item = row[attribute]
+Line 95: let opt = this._formatData(item, {type: attributeTypes[attribute], dialect: SQL_LIB.dialect})
+Line 101: columns.join(',')
+Line 103: $result = $result.replace(/\$\$table_name\$\$/g, table_name).replace(/\$\$primaryKey\$\$/g, primaryKey).replace(eval(`/temp_${table_name}/g`), temp_table)
+Line 107: sequelize.transaction().then((t) => {
+      // create temp table
+      return sequelize.query($create, {transaction: t}).then(() => {
+        // insert into temp table
+        return sequelize.query($insert, {transaction: t});
+      }).then(() => {
+        return sequelize.query($update, {transaction: t});
+      }).then(() => {
+        return t.commit();
+      }).catch(err => {
+        return t.rollback().finally(() => {
+          throw new Error(`dialect ${SQL_LIB.DIALECT} update by temporary is '${err.message || err}'`);
+        });
+      });
+    })
+Line 109: sequelize.query($create, {transaction: t}).then(() => {
+        // insert into temp table
+        return sequelize.query($insert, {transaction: t});
+      }).then(() => {
+        return sequelize.query($update, {transaction: t});
+      }).then(() => {
+        return t.commit();
+      })
+Line 117: t.rollback()
+
+// File: sequelize/generator/index.js
+// ======================================================================
+Line 5: const BulkUpdateMysql = require('./BulkUpdateMysql')
+Line 6: const BulkUpdateSqlite = require('./BulkUpdateSqlite')
+Line 7: const BulkUpdatePostgres = require('./BulkUpdatePostgres')
+
+// File: sequelize/index.js
+// ======================================================================
+Line 1: const ORM = require('./ORM')
+
+// File: sequelize/multipleSchemaUtil.js
+// ======================================================================
+Line 1: const Model = require('./Model')
+Line 2: const _ = require('lodash')
+Line 19: model.init(_.cloneDeep(attributes), schemaOptions)
+Line 28: Object.keys(models)
+Line 29: {
+      const relativeModels = schemaModel[models[name]._schema];
+      models[name].associate(relativeModels);
+    }
+Line 30: const relativeModels = schemaModel[models[name]._schema]
+Line 31: models[name].associate(relativeModels)
+Line 45: Object.keys(allModels)
+Line 51: {
+    schemaModel.public[name] = allModels[name];
+  }
+Line 52: schemaModel.public[name] = allModels[name]
+Line 56: {
+    schemaModel[_schema] = {};
+    const schemaModelNames = allModelnames.filter(name => _.startsWith(name, _schema+'.'));
+
+    schemaModelNames.forEach(name => {
+      const names = name.split('.');
+      if(names.length > 1){
+        const tableName = names[1];
+        schemaModel[_schema][tableName] = allModels[name];
+      }
+    });
+
+    publicModelNames.forEach(name => {
+      schemaModel[_schema][name] = allModels[name];
+    });
+  }
+Line 57: schemaModel[_schema] = {}
+Line 62: {
+        const tableName = names[1];
+        schemaModel[_schema][tableName] = allModels[name];
+      }
+Line 63: const tableName = names[1]
+Line 64: schemaModel[_schema][tableName] = allModels[name]
+Line 68: {
+      schemaModel[_schema][name] = allModels[name];
+    }
+Line 69: schemaModel[_schema][name] = allModels[name]
+
+// File: sequelize/operators.js
+// ======================================================================
+Line 1: const Sequelize = require('sequelize')
+
+// File: sequelize/utils.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 7: {
+  if(!object){
+    return null;
+  }
+  const value = object[key];
+  delete object[key];
+  return value;
+}
+Line 11: const value = object[key]
+Line 12: delete object[key]
+Line 17: _.isObject(object)
+Line 35: {
+    const op = newObject.$null ==='true' ? '$eq' : '$ne';
+    delete newObject.$null;
+    newObject[op] = null;
+  }
+Line 38: newObject[op] = null
+Line 50: {
+  const array = getWithDefault(object, path, []);
+  array.push(value);
+}
+Line 51: const array = getWithDefault(object, path, [])
+Line 52: array.push(value)
+Line 60: parseInt(v)
+Line 61: _.intersection(array, value)
+Line 66: {
+  const array = getWithDefault(object, path, []);
+  array.unshift(value);
+}
+Line 67: const array = getWithDefault(object, path, [])
+Line 72: data
+    .filter(item => item.parentId === parentId)
+    .sort(function(a,b){
+      return a.orderNo-b.orderNo;
+    })

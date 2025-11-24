@@ -1,0 +1,789 @@
+// File: bin/cli-helper.js
+// ======================================================================
+Line 1: module.exports = {
+
+  getCommandLineHelp: function (command, requiredArgs, optionalArgs) {
+    var reqArgs = requiredArgs.reduce(function (res, arg) {return res + ' <' + arg.arg + '>';}, '');
+    var output = 'Usage: ' + command + reqArgs + ' [options]\n';
+    requiredArgs.forEach(function (argument) {
+      output += '  <' + argument.arg + '>' + Array(20 - argument.arg.length).join(' ') + argument.desc + '\n';
+    });
+    output += '\nOptions:\n';
+    optionalArgs.forEach(function (argument) {
+      output += '  --' + argument.arg + Array(20 - argument.arg.length).join(' ') + argument.desc + '\n';
+    });
+    return output;
+  },
+
+  mapCommandLineArgs: function (requiredArgs, optionalArgs) {
+    var options = {}, r, o, a = 2;
+    for (r = 0; r < requiredArgs.length; r += 1) {
+      if (a < process.argv.length && process.argv[a].substr(0, 1) !== '-' && process.argv[a] !== 'JASMINE_CONFIG_PATH=./jasmine.json') {
+        options[requiredArgs[r].option] = process.argv...
+Line 3: {
+    var reqArgs = requiredArgs.reduce(function (res, arg) {return res + ' <' + arg.arg + '>';}, '');
+    var output = 'Usage: ' + command + reqArgs + ' [options]\n';
+    requiredArgs.forEach(function (argument) {
+      output += '  <' + argument.arg + '>' + Array(20 - argument.arg.length).join(' ') + argument.desc + '\n';
+    });
+    output += '\nOptions:\n';
+    optionalArgs.forEach(function (argument) {
+      output += '  --' + argument.arg + Array(20 - argument.arg.length).join(' ') + argument.desc + '\n';
+    });
+    return output;
+  }
+Line 4: var reqArgs = requiredArgs.reduce(function (res, arg) {return res + ' <' + arg.arg + '>';}, '')
+Line 5: var output = 'Usage: ' + command + reqArgs + ' [options]\n'
+Line 7: Array(20 - argument.arg.length).join(' ')
+Line 11: Array(20 - argument.arg.length).join(' ')
+Line 19: {
+        options[requiredArgs[r].option] = process.argv[a++];
+      }
+Line 20: options[requiredArgs[r].option] = process.argv[a++]
+Line 32: switch (optionalArgs[o].type) {
+        case 'file': case 'string': case 'number':
+          if (a + 1 < process.argv.length) {
+            a += 1;
+            options[optionalArgs[o].option] = (optionalArgs[o].type === 'number' ? Number(process.argv[a]) : process.argv[a]);
+          }
+          break;
+        case 'flag':
+          options[optionalArgs[o].option] = true; break;
+        }
+Line 34: {
+            a += 1;
+            options[optionalArgs[o].option] = (optionalArgs[o].type === 'number' ? Number(process.argv[a]) : process.argv[a]);
+          }
+Line 36: options[optionalArgs[o].option] = (optionalArgs[o].type === 'number' ? Number(process.argv[a]) : process.argv[a])
+Line 40: options[optionalArgs[o].option] = true
+
+// File: bin/cli.js
+// ======================================================================
+Line 3: var fs = require('fs')
+Line 4: var helper = require('./cli-helper')
+Line 5: var project = require('../package.json')
+Line 6: var xml2json = require('../lib/xml2json')
+Line 7: var json2xml = require('../lib/json2xml')
+Line 13: _tmp_1.push({ arg: 'src', type: 'file', option: 'src', desc: 'Input file that need to be converted.'})
+Line 16: _tmp_3.push({ arg: 'help', alias: 'h', type: 'flag', option: 'help', desc: 'Display this help content.' })
+Line 17: _tmp_3.push({ arg: 'version', alias: 'v', type: 'flag', option: 'version', desc: 'Display version number of this module.' })
+Line 18: _tmp_3.push({ arg: 'out', type: 'file', option: 'out', desc: 'Output file where the converted result should be written.' })
+Line 19: _tmp_3.push({ arg: 'to-json', type: 'flag', option:'toJason', desc: 'Convert.' })
+Line 20: _tmp_3.push({ arg: 'compact', type: 'flag', option:'compact', desc: 'Compact JSON form (see explanation in www.npmjs.com/package/xml-js).' })
+Line 21: _tmp_3.push({ arg: 'spaces', type: 'number', option:'spaces', desc: 'Specifies amount of space indentation in the output.' })
+Line 22: _tmp_3.push({ arg: 'trim', type: 'flag', option:'trim', desc: 'Any whitespaces surrounding texts will be trimmed.' })
+Line 24: _tmp_3.push({ arg: 'native-type', type: 'flag', option:'nativeType', desc: 'Numbers and boolean will be converted (coerced) to native type instead of text.' })
+Line 25: _tmp_3.push({ arg: 'always-array', type: 'flag', option:'alwaysArray', desc: 'Every element will always be an array type (applicable if --compact is set). If the passed value is an array, only elements with names in the passed array are always made arrays.' })
+Line 26: _tmp_3.push({ arg: 'always-children', type: 'flag', option:'alwaysChildren', desc: 'Every element will always contain sub-elements (applicable if --compact is not set).' })
+Line 27: _tmp_3.push({ arg: 'instruction-attr', type: 'flag', option:'instructionHasAttributes', desc: 'Whether to parse contents of processing instruction as attributes.' })
+Line 28: _tmp_3.push({ arg: 'full-tag', type: 'flag', option:'fullTagEmptyElement', desc: 'XML elements will always be in <a></a> form.' })
+Line 29: _tmp_3.push({ arg: 'no-decl', type: 'flag', option:'ignoreDeclaration', desc: 'Declaration instruction <?xml?> will be ignored.' })
+Line 30: _tmp_3.push({ arg: 'no-decl', type: 'flag', option:'ignoreInstruction', desc: 'Processing instruction <?...?> will be ignored.' })
+Line 31: _tmp_3.push({ arg: 'no-attr', type: 'flag', option:'ignoreAttributes', desc: 'Attributes of elements will be ignored.' })
+Line 32: _tmp_3.push({ arg: 'no-text', type: 'flag', option:'ignoreText', desc: 'Texts of elements will be ignored.' })
+Line 33: _tmp_3.push({ arg: 'no-cdata', type: 'flag', option:'ignoreCdata', desc: 'CData of elements will be ignored.' })
+Line 34: _tmp_3.push({ arg: 'no-doctype', type: 'flag', option:'ignoreDoctype', desc: 'DOCTYPE of elements will be ignored.' })
+Line 35: _tmp_3.push({ arg: 'no-comment', type: 'flag', option:'ignoreComment', desc: 'Comments of elements will be ignored.' })
+Line 36: _tmp_3.push({ arg: 'text-key', type: 'string', option:'textKey', desc: 'To change the default \'text\' key.' })
+Line 37: _tmp_3.push({ arg: 'cdata-key', type: 'string', option:'cdataKey', desc: 'To change the default \'cdata\' key.' })
+Line 38: _tmp_3.push({ arg: 'doctype-key', type: 'string', option:'doctypeKey', desc: 'To change the default \'doctype\' key.' })
+Line 39: _tmp_3.push({ arg: 'comment-key', type: 'string', option:'commentKey', desc: 'To change the default \'comment\' key.' })
+Line 40: _tmp_3.push({ arg: 'attributes-key', type: 'string', option:'attributesKey', desc: 'To change the default \'attributes\' key.' })
+Line 41: _tmp_3.push({ arg: 'declaration-key', type: 'string', option:'declarationKey', desc: 'To change the default \'declaration\' key <?xml?>.' })
+Line 42: _tmp_3.push({ arg: 'instruction-key', type: 'string', option:'instructionKey', desc: 'To change the default \'processing instruction\' key <?...?>.' })
+Line 43: _tmp_3.push({ arg: 'type-key', type: 'string', option:'typeKey', desc: 'To change the default \'type\' key (applicable if --compact is not set).' })
+Line 44: _tmp_3.push({ arg: 'name-key', type: 'string', option:'nameKey', desc: 'To change the default \'name\' key (applicable if --compact is not set).' })
+Line 45: _tmp_3.push({ arg: 'elements-key', type: 'string', option:'elementsKey', desc: 'To change the default \'elements\' key (applicable if --compact is not set).' })
+Line 48: (_tmp_33 = process.stdin)
+Line 49: (_tmp_34 = process.stdin)
+Line 50: var chunk = process.stdin.read()
+Line 55: {
+  process.stdout.write(xml2json(stream, {}) + '\n');
+}
+Line 56: process.stdout.write(xml2json(stream, {}) + '\n')
+Line 59: options = helper.mapCommandLineArgs(requiredArgs, optionalArgs)
+Line 63: process.exit(0)
+Line 66: process.exit(process.argv.length <= 2 ? 1 : 0)
+Line 68: (_tmp_39 = fs.statSync(options.src))
+Line 70: output = xml2json(fs.readFileSync(options.src, 'utf8'), options)
+Line 72: output = json2xml(fs.readFileSync(options.src, 'utf8'), options)
+Line 79: process.exit(0)
+Line 82: process.exit(1)
+
+// File: index.js
+// ======================================================================
+Line 1: module.exports = require('./lib')
+
+// File: lib/array-helper.js
+// ======================================================================
+Line 8: Object.prototype.toString.call( value )
+
+// File: lib/index.js
+// ======================================================================
+Line 3: var xml2js = require('./xml2js')
+Line 4: var xml2json = require('./xml2json')
+Line 5: var js2xml = require('./js2xml')
+Line 6: var json2xml = require('./json2xml')
+
+// File: lib/js2xml.js
+// ======================================================================
+Line 1: var helper = require('./options-helper')
+Line 2: var isArray = require('./array-helper').isArray
+Line 8: helper.ensureFlagExists('ignoreDeclaration', options)
+Line 9: helper.ensureFlagExists('ignoreInstruction', options)
+Line 10: helper.ensureFlagExists('ignoreAttributes', options)
+Line 11: helper.ensureFlagExists('ignoreText', options)
+Line 12: helper.ensureFlagExists('ignoreComment', options)
+Line 13: helper.ensureFlagExists('ignoreCdata', options)
+Line 14: helper.ensureFlagExists('ignoreDoctype', options)
+Line 15: helper.ensureFlagExists('compact', options)
+Line 16: helper.ensureFlagExists('indentText', options)
+Line 17: helper.ensureFlagExists('indentCdata', options)
+Line 18: helper.ensureFlagExists('indentAttributes', options)
+Line 19: helper.ensureFlagExists('indentInstruction', options)
+Line 20: helper.ensureFlagExists('fullTagEmptyElement', options)
+Line 21: helper.ensureFlagExists('noQuotesForNativeAttributes', options)
+Line 24: Array(options.spaces + 1).join(' ')
+Line 51: Array(depth + 1).join(options.spaces)
+Line 54: {
+  if (options.ignoreAttributes) {
+    return '';
+  }
+  if ('attributesFn' in options) {
+    attributes = options.attributesFn(attributes, currentElementName, currentElement);
+  }
+  var key, attr, attrName, quote, result = [];
+  for (key in attributes) {
+    if (attributes.hasOwnProperty(key) && attributes[key] !== null && attributes[key] !== undefined) {
+      quote = options.noQuotesForNativeAttributes && typeof attributes[key] !== 'string' ? '' : '"';
+      attr = '' + attributes[key]; // ensure number and boolean are converted to String
+      attr = attr.replace(/"/g, '&quot;');
+      attrName = 'attributeNameFn' in options ? options.attributeNameFn(key, attr, currentElementName, currentElement) : key;
+      result.push((options.spaces && options.indentAttributes? writeIndentation(options, depth+1, false) : ' '));
+      result.push(attrName + '=' + quote + ('attributeValueFn' in options ? options.attributeValueFn(attr, key, currentElementName, currentElement) : attr) + quote);
+...
+Line 59: options.attributesFn(attributes, currentElementName, currentElement)
+Line 61: var key, attr, attrName, quote, result = [];
+Line 62: _iterator_0.next()
+Line 63: {
+      quote = options.noQuotesForNativeAttributes && typeof attributes[key] !== 'string' ? '' : '"';
+      attr = '' + attributes[key]; // ensure number and boolean are converted to String
+      attr = attr.replace(/"/g, '&quot;');
+      attrName = 'attributeNameFn' in options ? options.attributeNameFn(key, attr, currentElementName, currentElement) : key;
+      result.push((options.spaces && options.indentAttributes? writeIndentation(options, depth+1, false) : ' '));
+      result.push(attrName + '=' + quote + ('attributeValueFn' in options ? options.attributeValueFn(attr, key, currentElementName, currentElement) : attr) + quote);
+    }
+Line 64: quote = options.noQuotesForNativeAttributes && typeof attributes[key] !== 'string' ? '' : '"'
+Line 65: attr = '' + attributes[key]
+Line 68: result.push((options.spaces && options.indentAttributes? writeIndentation(options, depth+1, false) : ' '))
+Line 69: result.push(attrName + '=' + quote + ('attributeValueFn' in options ? options.attributeValueFn(attr, key, currentElementName, currentElement) : attr) + quote)
+Line 72: Object.keys(attributes)
+Line 73: result.push(writeIndentation(options, depth, false))
+Line 75: result.join('')
+Line 84: {
+  if (options.ignoreInstruction) {
+    return '';
+  }
+  var key;
+  for (key in instruction) {
+    if (instruction.hasOwnProperty(key)) {
+      break;
+    }
+  }
+  var instructionName = 'instructionNameFn' in options ? options.instructionNameFn(key, instruction[key], currentElementName, currentElement) : key;
+  if (typeof instruction[key] === 'object') {
+    currentElement = instruction;
+    currentElementName = instructionName;
+    return '<?' + instructionName + writeAttributes(instruction[key][options.attributesKey], options, depth) + '?>';
+  } else {
+    var instructionValue = instruction[key] ? instruction[key] : '';
+    if ('instructionFn' in options) instructionValue = options.instructionFn(instructionValue, key, currentElementName, currentElement);
+    return '<?' + instructionName + (instructionValue ? ' ' + instructionValue : '') + '?>';
+  }
+}
+Line 89: _iterator_1.next()
+Line 94: var instructionName = 'instructionNameFn' in options ? options.instructionNameFn(key, instruction[key], currentElementName, currentElement) : key
+Line 99: {
+    var instructionValue = instruction[key] ? instruction[key] : '';
+    if ('instructionFn' in options) instructionValue = options.instructionFn(instructionValue, key, currentElementName, currentElement);
+    return '<?' + instructionName + (instructionValue ? ' ' + instructionValue : '') + '?>';
+  }
+Line 100: var instructionValue = instruction[key] ? instruction[key] : ''
+Line 158: {
+  currentElement = element;
+  currentElementName = element.name;
+  var xml = [], elementName = 'elementNameFn' in options ? options.elementNameFn(element.name, element) : element.name;
+  xml.push('<' + elementName);
+  if (element[options.attributesKey]) {
+    xml.push(writeAttributes(element[options.attributesKey], options, depth));
+  }
+  var withClosingTag = element[options.elementsKey] && element[options.elementsKey].length || element[options.attributesKey] && element[options.attributesKey]['xml:space'] === 'preserve';
+  if (!withClosingTag) {
+    if ('fullTagEmptyElementFn' in options) {
+      withClosingTag = options.fullTagEmptyElementFn(element.name, element);
+    } else {
+      withClosingTag = options.fullTagEmptyElement;
+    }
+  }
+  if (withClosingTag) {
+    xml.push('>');
+    if (element[options.elementsKey] && element[options.elementsKey].length) {
+      xml.push(writeElements(element[options.elementsKey], options, depth + 1));
+      currentElement = element;
+      curr...
+Line 161: var xml = [], elementName = 'elementNameFn' in options ? options.elementNameFn(element.name, element) : element.name;
+Line 162: xml.push('<' + elementName)
+Line 163: {
+    xml.push(writeAttributes(element[options.attributesKey], options, depth));
+  }
+Line 164: xml.push(writeAttributes(element[options.attributesKey], options, depth))
+Line 166: var withClosingTag = element[options.elementsKey] && element[options.elementsKey].length || element[options.attributesKey] && element[options.attributesKey]['xml:space'] === 'preserve'
+Line 175: xml.push('>')
+Line 176: {
+      xml.push(writeElements(element[options.elementsKey], options, depth + 1));
+      currentElement = element;
+      currentElementName = element.name;
+    }
+Line 177: xml.push(writeElements(element[options.elementsKey], options, depth + 1))
+Line 181: xml.push(options.spaces && hasContent(element, options) ? '\n' + Array(depth + 1).join(options.spaces) : '')
+Line 182: xml.push('</' + elementName + '>')
+Line 184: xml.push('/>')
+Line 186: xml.join('')
+Line 191: writeIndentation(options, depth, firstLine && !xml)
+Line 192: switch (element.type) {
+    case 'element': return xml + indent + writeElement(element, options, depth);
+    case 'comment': return xml + indent + writeComment(element[options.commentKey], options);
+    case 'doctype': return xml + indent + writeDoctype(element[options.doctypeKey], options);
+    case 'cdata': return xml + (options.indentCdata ? indent : '') + writeCdata(element[options.cdataKey], options);
+    case 'text': return xml + (options.indentText ? indent : '') + writeText(element[options.textKey], options);
+    case 'instruction':
+      var instruction = {};
+      instruction[element[options.nameKey]] = element[options.attributesKey] ? element : element[options.instructionKey];
+      return xml + (options.indentInstruction ? indent : '') + writeInstruction(instruction, options, depth);
+    }
+Line 193: writeElement(element, options, depth)
+Line 194: writeComment(element[options.commentKey], options)
+Line 195: writeDoctype(element[options.doctypeKey], options)
+Line 200: instruction[element[options.nameKey]] = element[options.attributesKey] ? element : element[options.instructionKey]
+Line 201: writeInstruction(instruction, options, depth)
+Line 208: _iterator_2.next()
+Line 240: {
+  currentElement = element;
+  currentElementName = name;
+  var elementName = 'elementNameFn' in options ? options.elementNameFn(name, element) : name;
+  if (typeof element === 'undefined' || element === null || element === '') {
+    return 'fullTagEmptyElementFn' in options && options.fullTagEmptyElementFn(name, element) || options.fullTagEmptyElement ? '<' + elementName + '></' + elementName + '>' : '<' + elementName + '/>';
+  }
+  var xml = [];
+  if (name) {
+    xml.push('<' + elementName);
+    if (typeof element !== 'object') {
+      xml.push('>' + writeText(element,options) + '</' + elementName + '>');
+      return xml.join('');
+    }
+    if (element[options.attributesKey]) {
+      xml.push(writeAttributes(element[options.attributesKey], options, depth));
+    }
+    var withClosingTag = hasContentCompact(element, options, true) || element[options.attributesKey] && element[options.attributesKey]['xml:space'] === 'preserve';
+    if (!withClosingTag) {
+      if ('fullTagEmptyElemen...
+Line 247: var xml = []
+Line 248: {
+    xml.push('<' + elementName);
+    if (typeof element !== 'object') {
+      xml.push('>' + writeText(element,options) + '</' + elementName + '>');
+      return xml.join('');
+    }
+    if (element[options.attributesKey]) {
+      xml.push(writeAttributes(element[options.attributesKey], options, depth));
+    }
+    var withClosingTag = hasContentCompact(element, options, true) || element[options.attributesKey] && element[options.attributesKey]['xml:space'] === 'preserve';
+    if (!withClosingTag) {
+      if ('fullTagEmptyElementFn' in options) {
+        withClosingTag = options.fullTagEmptyElementFn(name, element);
+      } else {
+        withClosingTag = options.fullTagEmptyElement;
+      }
+    }
+    if (withClosingTag) {
+      xml.push('>');
+    } else {
+      xml.push('/>');
+      return xml.join('');
+    }
+  }
+Line 249: xml.push('<' + elementName)
+Line 251: xml.push('>' + writeText(element,options) + '</' + elementName + '>')
+Line 252: xml.join('')
+Line 254: {
+      xml.push(writeAttributes(element[options.attributesKey], options, depth));
+    }
+Line 255: xml.push(writeAttributes(element[options.attributesKey], options, depth))
+Line 257: var withClosingTag = hasContentCompact(element, options, true) || element[options.attributesKey] && element[options.attributesKey]['xml:space'] === 'preserve'
+Line 266: xml.push('>')
+Line 268: xml.push('/>')
+Line 269: xml.join('')
+Line 272: xml.push(writeElementsCompact(element, options, depth + 1, false))
+Line 276: xml.push((indent ? writeIndentation(options, depth, false) : '') + '</' + elementName + '>')
+Line 278: xml.join('')
+Line 281: {
+  var i, key, nodes, xml = [];
+  for (key in element) {
+    if (element.hasOwnProperty(key)) {
+      nodes = isArray(element[key]) ? element[key] : [element[key]];
+      for (i = 0; i < nodes.length; ++i) {
+        switch (key) {
+        case options.declarationKey: xml.push(writeDeclaration(nodes[i], options, depth)); break;
+        case options.instructionKey: xml.push((options.indentInstruction ? writeIndentation(options, depth, firstLine) : '') + writeInstruction(nodes[i], options, depth)); break;
+        case options.attributesKey: case options.parentKey: break; // skip
+        case options.textKey: xml.push((options.indentText ? writeIndentation(options, depth, firstLine) : '') + writeText(nodes[i], options)); break;
+        case options.cdataKey: xml.push((options.indentCdata ? writeIndentation(options, depth, firstLine) : '') + writeCdata(nodes[i], options)); break;
+        case options.doctypeKey: xml.push(writeIndentation(options, depth, firstLine) + writeDoctype(nodes[i...
+Line 282: var i, key, nodes, xml = [];
+Line 283: _iterator_3.next()
+Line 284: {
+      nodes = isArray(element[key]) ? element[key] : [element[key]];
+      for (i = 0; i < nodes.length; ++i) {
+        switch (key) {
+        case options.declarationKey: xml.push(writeDeclaration(nodes[i], options, depth)); break;
+        case options.instructionKey: xml.push((options.indentInstruction ? writeIndentation(options, depth, firstLine) : '') + writeInstruction(nodes[i], options, depth)); break;
+        case options.attributesKey: case options.parentKey: break; // skip
+        case options.textKey: xml.push((options.indentText ? writeIndentation(options, depth, firstLine) : '') + writeText(nodes[i], options)); break;
+        case options.cdataKey: xml.push((options.indentCdata ? writeIndentation(options, depth, firstLine) : '') + writeCdata(nodes[i], options)); break;
+        case options.doctypeKey: xml.push(writeIndentation(options, depth, firstLine) + writeDoctype(nodes[i], options)); break;
+        case options.commentKey: xml.push(writeIndentation(options, depth,...
+Line 285: nodes = isArray(element[key]) ? element[key] : [element[key]]
+Line 287: switch (key) {
+        case options.declarationKey: xml.push(writeDeclaration(nodes[i], options, depth)); break;
+        case options.instructionKey: xml.push((options.indentInstruction ? writeIndentation(options, depth, firstLine) : '') + writeInstruction(nodes[i], options, depth)); break;
+        case options.attributesKey: case options.parentKey: break; // skip
+        case options.textKey: xml.push((options.indentText ? writeIndentation(options, depth, firstLine) : '') + writeText(nodes[i], options)); break;
+        case options.cdataKey: xml.push((options.indentCdata ? writeIndentation(options, depth, firstLine) : '') + writeCdata(nodes[i], options)); break;
+        case options.doctypeKey: xml.push(writeIndentation(options, depth, firstLine) + writeDoctype(nodes[i], options)); break;
+        case options.commentKey: xml.push(writeIndentation(options, depth, firstLine) + writeComment(nodes[i], options)); break;
+        default: xml.push(writeIndentation(options, depth, firstLin...
+Line 288: xml.push(writeDeclaration(nodes[i], options, depth))
+Line 289: xml.push((options.indentInstruction ? writeIndentation(options, depth, firstLine) : '') + writeInstruction(nodes[i], options, depth))
+Line 291: xml.push((options.indentText ? writeIndentation(options, depth, firstLine) : '') + writeText(nodes[i], options))
+Line 292: xml.push((options.indentCdata ? writeIndentation(options, depth, firstLine) : '') + writeCdata(nodes[i], options))
+Line 293: xml.push(writeIndentation(options, depth, firstLine) + writeDoctype(nodes[i], options))
+Line 294: xml.push(writeIndentation(options, depth, firstLine) + writeComment(nodes[i], options))
+Line 295: xml.push(writeIndentation(options, depth, firstLine) + writeElementCompact(nodes[i], key, options, depth, hasContentCompact(nodes[i], options)))
+Line 301: xml.join('')
+Line 304: {
+  options = validateOptions(options);
+  var xml = [];
+  currentElement = js;
+  currentElementName = '_root_';
+  if (options.compact) {
+    xml.push(writeElementsCompact(js, options, 0, true));
+  } else {
+    if (js[options.declarationKey]) {
+      xml.push(writeDeclaration(js[options.declarationKey], options, 0));
+    }
+    if (js[options.elementsKey] && js[options.elementsKey].length) {
+      xml.push(writeElements(js[options.elementsKey], options, 0, !xml.length));
+    }
+  }
+  return xml.join('');
+}
+Line 306: var xml = []
+Line 310: xml.push(writeElementsCompact(js, options, 0, true))
+Line 312: {
+      xml.push(writeDeclaration(js[options.declarationKey], options, 0));
+    }
+Line 313: xml.push(writeDeclaration(js[options.declarationKey], options, 0))
+Line 315: {
+      xml.push(writeElements(js[options.elementsKey], options, 0, !xml.length));
+    }
+Line 316: xml.push(writeElements(js[options.elementsKey], options, 0, !xml.length))
+Line 319: xml.join('')
+
+// File: lib/json2xml.js
+// ======================================================================
+Line 1: var js2xml = require('./js2xml.js')
+Line 5: json.toString()
+Line 10: js = JSON.parse(json)
+
+// File: lib/options-helper.js
+// ======================================================================
+Line 1: var isArray = require('./array-helper').isArray
+Line 7: _iterator_0.next()
+Line 8: {
+        copy[key] = options[key];
+      }
+Line 9: copy[key] = options[key]
+Line 16: {
+      options[item] = false;
+    }
+Line 17: options[item] = false
+Line 34: {
+      options[key + 'Key'] = options.compact ? '_' + key : key;
+    }
+Line 35: options[key + 'Key'] = options.compact ? '_' + key : key
+
+// File: lib/xml2js.js
+// ======================================================================
+Line 1: var sax = require('sax')
+Line 3: var helper = require('./options-helper')
+Line 4: var isArray = require('./array-helper').isArray
+Line 12: helper.ensureFlagExists('ignoreDeclaration', options)
+Line 13: helper.ensureFlagExists('ignoreInstruction', options)
+Line 14: helper.ensureFlagExists('ignoreAttributes', options)
+Line 15: helper.ensureFlagExists('ignoreText', options)
+Line 16: helper.ensureFlagExists('ignoreComment', options)
+Line 17: helper.ensureFlagExists('ignoreCdata', options)
+Line 18: helper.ensureFlagExists('ignoreDoctype', options)
+Line 19: helper.ensureFlagExists('compact', options)
+Line 20: helper.ensureFlagExists('alwaysChildren', options)
+Line 21: helper.ensureFlagExists('addParent', options)
+Line 22: helper.ensureFlagExists('trim', options)
+Line 23: helper.ensureFlagExists('nativeType', options)
+Line 24: helper.ensureFlagExists('nativeTypeAttributes', options)
+Line 25: helper.ensureFlagExists('sanitize', options)
+Line 26: helper.ensureFlagExists('instructionHasAttributes', options)
+Line 27: helper.ensureFlagExists('captureSpacesBetweenElements', options)
+Line 71: !currentElement[options[type + 'Key']] &&
+      (isArray(options.alwaysArray) ? options.alwaysArray.indexOf(options[type + 'Key']) !== -1 : options.alwaysArray)
+Line 72: isArray(options.alwaysArray) ? options.alwaysArray.indexOf(options[type + 'Key']) !== -1 : options.alwaysArray
+Line 73: {
+      currentElement[options[type + 'Key']] = [];
+    }
+Line 74: currentElement[options[type + 'Key']] = []
+Line 76: {
+      currentElement[options[type + 'Key']] = [currentElement[options[type + 'Key']]];
+    }
+Line 77: currentElement[options[type + 'Key']] = [currentElement[options[type + 'Key']]]
+Line 79: {
+      value = options[type + 'Fn'](value, currentElement);
+    }
+Line 80: value = options[type + 'Fn'](value, currentElement)
+Line 83: _iterator_0.next()
+Line 85: {
+            value[key] = options.instructionFn(value[key], key, currentElement);
+          }
+Line 86: value[key] = options.instructionFn(value[key], key, currentElement)
+Line 87: {
+            var temp = value[key];
+            delete value[key];
+            value[options.instructionNameFn(key, temp, currentElement)] = temp;
+          }
+Line 88: var temp = value[key]
+Line 89: delete value[key]
+Line 90: value[options.instructionNameFn(key, temp, currentElement)] = temp
+Line 95: {
+      currentElement[options[type + 'Key']].push(value);
+    }
+Line 96: currentElement[options[type + 'Key']].push(value)
+Line 97: {
+      currentElement[options[type + 'Key']] = value;
+    }
+Line 98: currentElement[options[type + 'Key']] = value
+Line 100: {
+    if (!currentElement[options.elementsKey]) {
+      currentElement[options.elementsKey] = [];
+    }
+    var element = {};
+    element[options.typeKey] = type;
+    if (type === 'instruction') {
+      for (key in value) {
+        if (value.hasOwnProperty(key)) {
+          break;
+        }
+      }
+      element[options.nameKey] = 'instructionNameFn' in options ? options.instructionNameFn(key, value, currentElement) : key;
+      if (options.instructionHasAttributes) {
+        element[options.attributesKey] = value[key][options.attributesKey];
+        if ('instructionFn' in options) {
+          element[options.attributesKey] = options.instructionFn(element[options.attributesKey], key, currentElement);
+        }
+      } else {
+        if ('instructionFn' in options) {
+          value[key] = options.instructionFn(value[key], key, currentElement);
+        }
+        element[options.instructionKey] = value[key];
+      }
+    } else {
+      if (type + 'Fn' in option...
+Line 101: {
+      currentElement[options.elementsKey] = [];
+    }
+Line 102: currentElement[options.elementsKey] = []
+Line 105: element[options.typeKey] = type
+Line 106: {
+      for (key in value) {
+        if (value.hasOwnProperty(key)) {
+          break;
+        }
+      }
+      element[options.nameKey] = 'instructionNameFn' in options ? options.instructionNameFn(key, value, currentElement) : key;
+      if (options.instructionHasAttributes) {
+        element[options.attributesKey] = value[key][options.attributesKey];
+        if ('instructionFn' in options) {
+          element[options.attributesKey] = options.instructionFn(element[options.attributesKey], key, currentElement);
+        }
+      } else {
+        if ('instructionFn' in options) {
+          value[key] = options.instructionFn(value[key], key, currentElement);
+        }
+        element[options.instructionKey] = value[key];
+      }
+    }
+Line 107: _iterator_1.next()
+Line 112: element[options.nameKey] = 'instructionNameFn' in options ? options.instructionNameFn(key, value, currentElement) : key
+Line 113: {
+        element[options.attributesKey] = value[key][options.attributesKey];
+        if ('instructionFn' in options) {
+          element[options.attributesKey] = options.instructionFn(element[options.attributesKey], key, currentElement);
+        }
+      }
+Line 114: element[options.attributesKey] = value[key][options.attributesKey]
+Line 115: {
+          element[options.attributesKey] = options.instructionFn(element[options.attributesKey], key, currentElement);
+        }
+Line 116: element[options.attributesKey] = options.instructionFn(element[options.attributesKey], key, currentElement)
+Line 118: {
+        if ('instructionFn' in options) {
+          value[key] = options.instructionFn(value[key], key, currentElement);
+        }
+        element[options.instructionKey] = value[key];
+      }
+Line 119: {
+          value[key] = options.instructionFn(value[key], key, currentElement);
+        }
+Line 120: value[key] = options.instructionFn(value[key], key, currentElement)
+Line 122: element[options.instructionKey] = value[key]
+Line 124: {
+      if (type + 'Fn' in options) {
+        value = options[type + 'Fn'](value, currentElement);
+      }
+      element[options[type + 'Key']] = value;
+    }
+Line 125: {
+        value = options[type + 'Fn'](value, currentElement);
+      }
+Line 126: value = options[type + 'Fn'](value, currentElement)
+Line 128: element[options[type + 'Key']] = value
+Line 130: {
+      element[options.parentKey] = currentElement;
+    }
+Line 131: element[options.parentKey] = currentElement
+Line 133: currentElement[options.elementsKey].push(element)
+Line 139: options.attributesFn(attributes, currentElement)
+Line 143: _iterator_2.next()
+Line 145: attributes[key].trim()
+Line 146: {
+          attributes[key] = nativeType(attributes[key]);
+        }
+Line 147: attributes[key] = nativeType(attributes[key])
+Line 149: options.attributeValueFn(attributes[key], key, currentElement)
+Line 150: {
+          var temp = attributes[key];
+          delete attributes[key];
+          attributes[options.attributeNameFn(key, attributes[key], currentElement)] = temp;
+        }
+Line 151: var temp = attributes[key]
+Line 152: delete attributes[key]
+Line 153: attributes[options.attributeNameFn(key, attributes[key], currentElement)] = temp
+Line 163: {
+    var attrsRegExp = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\w+))\s*/g;
+    var match;
+    while ((match = attrsRegExp.exec(instruction.body)) !== null) {
+      attributes[match[1]] = match[2] || match[3] || match[4];
+    }
+    attributes = manipulateAttributes(attributes);
+  }
+Line 164: var attrsRegExp = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\w+))\s*/g
+Line 166: {
+      attributes[match[1]] = match[2] || match[3] || match[4];
+    }
+Line 167: attributes[match[1]] = match[2] || match[3] || match[4]
+Line 169: manipulateAttributes(attributes)
+Line 171: {
+    if (options.ignoreDeclaration) {
+      return;
+    }
+    currentElement[options.declarationKey] = {};
+    if (Object.keys(attributes).length) {
+      currentElement[options.declarationKey][options.attributesKey] = attributes;
+    }
+    if (options.addParent) {
+      currentElement[options.declarationKey][options.parentKey] = currentElement;
+    }
+  }
+Line 175: currentElement[options.declarationKey] = {}
+Line 176: {
+      currentElement[options.declarationKey][options.attributesKey] = attributes;
+    }
+Line 177: currentElement[options.declarationKey][options.attributesKey] = attributes
+Line 179: {
+      currentElement[options.declarationKey][options.parentKey] = currentElement;
+    }
+Line 180: currentElement[options.declarationKey][options.parentKey] = currentElement
+Line 187: instruction.body.trim()
+Line 190: {
+      value[instruction.name] = {};
+      value[instruction.name][options.attributesKey] = attributes;
+    }
+Line 191: value[instruction.name] = {}
+Line 192: value[instruction.name][options.attributesKey] = attributes
+Line 193: {
+      value[instruction.name] = instruction.body;
+    }
+Line 194: value[instruction.name] = instruction.body
+Line 196: addField('instruction', value)
+Line 200: {
+  var element;
+  if (typeof name === 'object') {
+    attributes = name.attributes;
+    name = name.name;
+  }
+  attributes = manipulateAttributes(attributes);
+  if ('elementNameFn' in options) {
+    name = options.elementNameFn(name, currentElement);
+  }
+  if (options.compact) {
+    element = {};
+    if (!options.ignoreAttributes && attributes && Object.keys(attributes).length) {
+      element[options.attributesKey] = {};
+      var key;
+      for (key in attributes) {
+        if (attributes.hasOwnProperty(key)) {
+          element[options.attributesKey][key] = attributes[key];
+        }
+      }
+    }
+    if (
+      !(name in currentElement) &&
+      (isArray(options.alwaysArray) ? options.alwaysArray.indexOf(name) !== -1 : options.alwaysArray)
+    ) {
+      currentElement[name] = [];
+    }
+    if (currentElement[name] && !isArray(currentElement[name])) {
+      currentElement[name] = [currentElement[name]];
+    }
+    if (isArray(currentElement[name])) {...
+Line 206: manipulateAttributes(attributes)
+Line 212: {
+      element[options.attributesKey] = {};
+      var key;
+      for (key in attributes) {
+        if (attributes.hasOwnProperty(key)) {
+          element[options.attributesKey][key] = attributes[key];
+        }
+      }
+    }
+Line 213: element[options.attributesKey] = {}
+Line 215: _iterator_3.next()
+Line 216: {
+          element[options.attributesKey][key] = attributes[key];
+        }
+Line 217: element[options.attributesKey][key] = attributes[key]
+Line 224: {
+      currentElement[name] = [];
+    }
+Line 225: currentElement[name] = []
+Line 227: {
+      currentElement[name] = [currentElement[name]];
+    }
+Line 228: currentElement[name] = [currentElement[name]]
+Line 230: {
+      currentElement[name].push(element);
+    }
+Line 231: currentElement[name].push(element)
+Line 232: {
+      currentElement[name] = element;
+    }
+Line 233: currentElement[name] = element
+Line 235: {
+    if (!currentElement[options.elementsKey]) {
+      currentElement[options.elementsKey] = [];
+    }
+    element = {};
+    element[options.typeKey] = 'element';
+    element[options.nameKey] = name;
+    if (!options.ignoreAttributes && attributes && Object.keys(attributes).length) {
+      element[options.attributesKey] = attributes;
+    }
+    if (options.alwaysChildren) {
+      element[options.elementsKey] = [];
+    }
+    currentElement[options.elementsKey].push(element);
+  }
+Line 236: {
+      currentElement[options.elementsKey] = [];
+    }
+Line 237: currentElement[options.elementsKey] = []
+Line 240: element[options.typeKey] = 'element'
+Line 241: element[options.nameKey] = name
+Line 242: {
+      element[options.attributesKey] = attributes;
+    }
+Line 243: element[options.attributesKey] = attributes
+Line 245: {
+      element[options.elementsKey] = [];
+    }
+Line 246: element[options.elementsKey] = []
+Line 248: currentElement[options.elementsKey].push(element)
+Line 250: element[options.parentKey] = currentElement
+Line 258: text.trim()
+Line 262: text.trim()
+Line 270: addField('text', text)
+Line 278: comment.trim()
+Line 280: addField('comment', comment)
+Line 283: {
+  var parentElement = currentElement[options.parentKey];
+  if (!options.addParent) {
+    delete currentElement[options.parentKey];
+  }
+  currentElement = parentElement;
+}
+Line 284: var parentElement = currentElement[options.parentKey]
+Line 285: {
+    delete currentElement[options.parentKey];
+  }
+Line 286: delete currentElement[options.parentKey]
+Line 296: cdata.trim()
+Line 298: addField('cdata', cdata)
+Line 307: doctype.trim()
+Line 309: addField('doctype', doctype)
+Line 349: parser.getError()
+Line 353: {
+    var temp = result[options.elementsKey];
+    delete result[options.elementsKey];
+    result[options.elementsKey] = temp;
+    delete result.text;
+  }
+Line 354: var temp = result[options.elementsKey]
+Line 355: delete result[options.elementsKey]
+Line 356: result[options.elementsKey] = temp
+
+// File: lib/xml2json.js
+// ======================================================================
+Line 1: var helper = require('./options-helper')
+Line 2: var xml2js = require('./xml2js')
+
+// File: types/xml-js-tests.ts
+// ======================================================================
+Line 1: var ElementCompact = require("./index").ElementCompact
+Line 2: var convert = require("./index")
+Line 12: _tmp_14.push({ type: 'instruction', name: 'go', instruction: 'there' })
+Line 16: _tmp_18.push({ type: 'comment', comment: 'Hello, World!' })
+Line 20: _tmp_22.push({ type: 'cdata', cdata: '<foo></bar>' })
+Line 24: _tmp_27.push({ type: 'element', name: 'a' })
+Line 27: _tmp_33.push({ type: 'element', name: 'a', attributes: { x: '1.234', y: 'It\'s', z: undefined }})
+Line 30: _tmp_39.push({ type: 'element', name: 'a', elements: [{ type: 'text', text: ' Hi ' }]})
+Line 33: _tmp_47.push({ type: 'element', name: 'a' })
+Line 36: _tmp_54.push({ type: 'element', name: 'a', elements: [{ type: 'element', name: 'b' }]})
+Line 38: const xml = `
+<?xml version="1.0" encoding="utf-8"?>
+<note importance="high" logged="true">
+  <title>Happy</title>
+  <todo>Work</todo>
+  <todo>Play</todo>
+</note>`
+Line 51: convert.xml2json(xml, {compact:true, spaces:4})
+Line 52: convert.xml2json(xml, {compact:false})
+Line 56: _tmp_66.push({type:'element', name:'a'})
+Line 59: convert.json2xml('{"a":{}}', { compact:true, spaces:4})
+Line 60: convert.json2xml('{"elements":[{"type":"element","name":"a"}]}', {compact:false})

@@ -1,0 +1,1182 @@
+// File: ethereum/Currencies.js
+// ======================================================================
+Line 8: var _rxjs = require("rxjs")
+Line 10: var _operators = require("rxjs/operators")
+Line 12: var _utils = require("../utils")
+Line 19: _tmp_1.push({
+        name: 'DAI',
+        symbol: 'DAI',
+        precision: 18,
+        isBaseToken: true,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.DAI.options.address.toLowerCase()
+      })
+Line 26: _tmp_1.push({
+        name: 'EUR',
+        symbol: 'FEUR',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FEUR.options.address.toLowerCase()
+      })
+Line 33: _tmp_1.push({
+        name: 'JPY',
+        symbol: 'FJPY',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FJPY.options.address.toLowerCase()
+      })
+Line 40: _tmp_1.push({
+        name: 'BTC',
+        symbol: 'FBTC',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FBTC.options.address.toLowerCase()
+      })
+Line 47: _tmp_1.push({
+        name: 'ETH',
+        symbol: 'FETH',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FETH.options.address.toLowerCase()
+      })
+Line 54: _tmp_1.push({
+        name: 'AUD',
+        symbol: 'FAUD',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FAUD.options.address.toLowerCase()
+      })
+Line 61: _tmp_1.push({
+        name: 'CAD',
+        symbol: 'FCAD',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FCAD.options.address.toLowerCase()
+      })
+Line 68: _tmp_1.push({
+        name: 'CHF',
+        symbol: 'FCHF',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FCHF.options.address.toLowerCase()
+      })
+Line 75: _tmp_1.push({
+        name: 'XAU',
+        symbol: 'FXAU',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FXAU.options.address.toLowerCase()
+      })
+Line 82: _tmp_1.push({
+        name: 'USOIL',
+        symbol: 'FOIL',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FOIL.options.address.toLowerCase()
+      })
+Line 89: _tmp_1.push({
+        name: 'GBP',
+        symbol: 'FGBP',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: this.apiProvider.tokenContracts.FGBP.options.address.toLowerCase()
+      })
+Line 100: this.apiProvider.baseContracts.moneyMarket.methods.convertAmountToBase(amount).call()
+Line 104: this.apiProvider.baseContracts.moneyMarket.methods.convertAmountFromBase(amount).call().then()
+Line 108: this.apiProvider.baseContracts.moneyMarket.methods.exchangeRate().call().then(result => (0, _utils.fixed18toNumber)(result))
+Line 112: this.tokens().pipe((0, _operators.switchMap)(tokens => {
+        return (0, _rxjs.combineLatest)(...tokens.map(({
+          id
+        }) => this.apiProvider.getTokenContract(id).methods.balanceOf(address).call().then(result => {
+          return {
+            tokenId: id,
+            free: result
+          };
+        })));
+      }))
+Line 115: this.apiProvider.getTokenContract(id).methods.balanceOf(address).call().then(result => {
+          return {
+            tokenId: id,
+            free: result
+          };
+        })
+Line 125: (0, _rxjs.timer)(0, 120000).pipe((0, _operators.switchMap)(() => this.tokens()), (0, _operators.switchMap)(tokens => {
+        const timestamp = +new Date();
+        return Promise.all(tokens.filter(token => !token.isNetworkToken && !token.isBaseToken).map(async ({
+          id
+        }) => {
+          const value = await this.apiProvider.baseContracts.priceOracleInterface.methods.getPrice(id).call();
+          return {
+            tokenId: id,
+            timestamp,
+            value: value
+          };
+        }));
+      }))
+Line 130: this.apiProvider.baseContracts.priceOracleInterface.methods.getPrice(id).call()
+
+// File: ethereum/EthereumApi.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _Currencies = _interopRequireDefault(require("./Currencies"))
+Line 12: var _LaminarContract = _interopRequireDefault(require("./LaminarContract"))
+Line 14: var _Margin = _interopRequireDefault(require("./Margin"))
+Line 16: var _Synthetic = _interopRequireDefault(require("./Synthetic"))
+Line 42: extrinsic.send(signOption).then(result => {
+        actionStatus.data = result;
+        actionStatus.status = 'success';
+        return actionStatus;
+      })
+
+// File: ethereum/LaminarContract.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _web = _interopRequireDefault(require("web3"))
+Line 12: var _protocols = _interopRequireDefault(require("./protocols"))
+Line 18: {
+    this.getNetworkType = async () => this.web3.eth.net.getNetworkType();
+
+    this.protocol = _protocols.default[protocolType];
+    this.provider = provider;
+    this.web3 = new _web.default(this.provider);
+    const abis = this.protocol.abis;
+    const addresses = this.protocol.addresses;
+    this.baseContracts = {
+      marginFlowProtocol: this.createContract(abis.MarginFlowProtocol, addresses.marginProtocol),
+      marginFlowProtocolConfig: this.createContract(abis.MarginFlowProtocolConfig, addresses.marginProtocolConfig),
+      marginFlowProtocolSafety: this.createContract(abis.MarginFlowProtocolSafety, addresses.marginProtocolSafety),
+      marginLiquidityPoolRegistry: this.createContract(abis.MarginLiquidityPoolRegistry, addresses.marginPoolRegistry),
+      syntheticFlowProtocol: this.createContract(abis.SyntheticFlowProtocol, addresses.syntheticProtocol),
+      priceOracleInterface: this.createContract(abis.PriceOracleInterface, addresses.oracle),
+      moneyMarket: this.c...
+Line 21: this.protocol = _protocols.default[protocolType]
+
+// File: ethereum/Margin.js
+// ======================================================================
+Line 8: var _rxjs = require("rxjs")
+Line 10: var _operators = require("rxjs/operators")
+Line 12: var _EthereumApi = require("./EthereumApi")
+Line 23: this.apiProvider.currencies.tokens().pipe((0, _operators.switchMap)(async tokens => {
+        const whiteListRequest = [];
+
+        for (const base of tokens) {
+          for (const quote of tokens) {
+            whiteListRequest.push(this.marginFlowProtocolConfig.methods.tradingPairWhitelist(base.id, quote.id).call().then(result => {
+              return [result, base, quote];
+            }));
+          }
+        }
+
+        const whiteList = await Promise.all(whiteListRequest).then(result => result.filter(([isWhiteList]) => isWhiteList).map(([, base, quote]) => ({
+          base,
+          quote
+        })));
+        return whiteList;
+      }))
+Line 24: const whiteListRequest = []
+Line 26: _iterator_0.next()
+Line 27: _iterator_1.next()
+Line 28: whiteListRequest.push(this.marginFlowProtocolConfig.methods.tradingPairWhitelist(base.id, quote.id).call().then(result => {
+              return [result, base, quote];
+            }))
+Line 29: _tmp_6.push(result)
+Line 34: Promise.all(whiteListRequest).then(result => result.filter(([isWhiteList]) => isWhiteList).map(([, base, quote]) => ({
+          base,
+          quote
+        })))
+Line 43: this.getWhiteListTradePairs().pipe((0, _operators.switchMap)(async whiteList => {
+        const enableTradePairsRequest = [];
+
+        for (const {
+          base,
+          quote
+        } of whiteList) {
+          enableTradePairsRequest.push(this.apiProvider.getMarginPoolInterfaceContract(poolId).methods.allowedTokens(base.id, quote.id).call().then(result => {
+            return [result, base, quote];
+          }));
+        }
+
+        const enableTradePairs = await Promise.all(enableTradePairsRequest).then(result => result.filter(([isEnable]) => isEnable).map(([, base, quote]) => ({
+          base,
+          quote
+        })));
+        return enableTradePairs;
+      }))
+Line 44: const enableTradePairsRequest = []
+Line 46: _iterator_2.next()
+Line 50: enableTradePairsRequest.push(this.apiProvider.getMarginPoolInterfaceContract(poolId).methods.allowedTokens(base.id, quote.id).call().then(result => {
+            return [result, base, quote];
+          }))
+Line 51: _tmp_15.push(result)
+Line 55: Promise.all(enableTradePairsRequest).then(result => result.filter(([isEnable]) => isEnable).map(([, base, quote]) => ({
+          base,
+          quote
+        })))
+Line 64: this.apiProvider.tokenContracts.DAI.methods.balanceOf(address).call()
+Line 69: contract.methods.allowance(account, grantAddress).call()
+Line 82: _tmp_27.push(this.protocol.addresses.marginPoolGeneral.toLowerCase())
+Line 87: Promise.all([methods.liquidityPoolELLLiquidateThreshold().call(), methods.liquidityPoolELLMarginThreshold().call(), methods.liquidityPoolENPLiquidateThreshold().call(), methods.liquidityPoolENPMarginThreshold().call()]).then(([ELLLiquidateThreshold, ELLMarginThreshold, ENPLiquidateThreshold, ENPMarginThreshold]) => {
+        return {
+          ellThreshold: {
+            marginCall: ELLMarginThreshold,
+            stopOut: ELLLiquidateThreshold
+          },
+          enpThreshold: {
+            marginCall: ENPMarginThreshold,
+            stopOut: ENPLiquidateThreshold
+          }
+        };
+      })
+Line 107: this.getEnableTradePairs(poolId).pipe((0, _operators.switchMap)(async tradingPairs => {
+        return Promise.all([this.apiProvider.tokenContracts.DAI.methods.balanceOf(poolId).call(), poolInterface.methods.owner().call(), Promise.all(tradingPairs.map(({
+          base,
+          quote
+        }) => {
+          return Promise.all([poolInterface.methods.getAskSpread(base.id, quote.id).call(), poolInterface.methods.getBidSpread(base.id, quote.id).call()]).then(([askSpread, bidSpread]) => {
+            return {
+              askSpread,
+              bidSpread,
+              pair: {
+                base: base.id,
+                quote: quote.id
+              },
+              enabledTrades: ['LongFive', 'LongTen', 'LongTwenty', 'ShortFive', 'ShortTen', 'ShortTwenty'],
+              pairId: `${base.name.toUpperCase()}${quote.name.toUpperCase()}`
+            };
+          });
+        })), this.marginFlowProtocolSafety.methods.getEnpAndEll(poolId).call(), poolInterface.methods.minLeverageAm...
+Line 108: Promise.all([this.apiProvider.tokenContracts.DAI.methods.balanceOf(poolId).call(), poolInterface.methods.owner().call(), Promise.all(tradingPairs.map(({
+          base,
+          quote
+        }) => {
+          return Promise.all([poolInterface.methods.getAskSpread(base.id, quote.id).call(), poolInterface.methods.getBidSpread(base.id, quote.id).call()]).then(([askSpread, bidSpread]) => {
+            return {
+              askSpread,
+              bidSpread,
+              pair: {
+                base: base.id,
+                quote: quote.id
+              },
+              enabledTrades: ['LongFive', 'LongTen', 'LongTwenty', 'ShortFive', 'ShortTen', 'ShortTwenty'],
+              pairId: `${base.name.toUpperCase()}${quote.name.toUpperCase()}`
+            };
+          });
+        })), this.marginFlowProtocolSafety.methods.getEnpAndEll(poolId).call(), poolInterface.methods.minLeverageAmount().call()]).then(([balance, owner, options, enpAndEll, minLeverageAmount]) => {
+          return {
+...
+Line 112: Promise.all([poolInterface.methods.getAskSpread(base.id, quote.id).call(), poolInterface.methods.getBidSpread(base.id, quote.id).call()]).then(([askSpread, bidSpread]) => {
+            return {
+              askSpread,
+              bidSpread,
+              pair: {
+                base: base.id,
+                quote: quote.id
+              },
+              enabledTrades: ['LongFive', 'LongTen', 'LongTwenty', 'ShortFive', 'ShortTen', 'ShortTwenty'],
+              pairId: `${base.name.toUpperCase()}${quote.name.toUpperCase()}`
+            };
+          })
+Line 113: {
+              askSpread,
+              bidSpread,
+              pair: {
+                base: base.id,
+                quote: quote.id
+              },
+              enabledTrades: ['LongFive', 'LongTen', 'LongTwenty', 'ShortFive', 'ShortTen', 'ShortTwenty'],
+              pairId: `${base.name.toUpperCase()}${quote.name.toUpperCase()}`
+            }
+Line 120: _tmp_53.enabledTrades = ['LongFive', 'LongTen', 'LongTwenty', 'ShortFive', 'ShortTen', 'ShortTwenty']
+Line 124: _tmp_42.push(this.marginFlowProtocolSafety.methods.getEnpAndEll(poolId).call())
+Line 125: {
+            poolId: poolInterface.options.address.toLowerCase(),
+            balance,
+            owner,
+            enp: enpAndEll[0][0],
+            ell: enpAndEll[1][0],
+            options,
+            minLeveragedAmount: minLeverageAmount
+          }
+Line 129: _tmp_62.enp = enpAndEll[0][0]
+Line 130: _tmp_62.ell = enpAndEll[1][0]
+Line 148: this.marginFlowProtocol.methods.withdraw(poolId, amount)
+Line 156: {
+      const [, direction, multiple] = _leverage.match('^(Long|Short)(.*)$') || [];
+      const multipleMap = {
+        Two: 2,
+        Three: 3,
+        Five: 5,
+        Ten: 10,
+        Twenty: 20,
+        Fifty: 50
+      };
+      if (!multipleMap[multiple]) throw new Error('leverage is incorrect');
+      const leverage = direction === 'Short' ? -1 * multipleMap[multiple] : direction === 'Long' ? multipleMap[multiple] : 0;
+      const extrinsic = this.marginFlowProtocol.methods.openPosition(poolId, pair.base, pair.quote, leverage, leveragedAmount, price);
+      return this.apiProvider.extrinsicHelper(extrinsic, {
+        from: account
+      }, {
+        action: 'Open Position'
+      });
+    }
+Line 157: const [, direction, multiple] = _leverage.match('^(Long|Short)(.*)$') || []
+Line 167: const leverage = direction === 'Short' ? -1 * multipleMap[multiple] : direction === 'Long' ? multipleMap[multiple] : 0
+Line 168: this.marginFlowProtocol.methods.openPosition(poolId, pair.base, pair.quote, leverage, leveragedAmount, price)
+Line 186: this.apiProvider.getMarginPoolInterfaceContract(poolId).methods.depositLiquidity(amount)
+Line 220: Promise.all([this.marginFlowProtocol.methods.balances(poolId, account).call(), this.marginFlowProtocol.methods.getExactEquityOfTrader(poolId, account).call(), this.marginFlowProtocol.methods.getExactFreeMargin(poolId, account).call(), this.marginFlowProtocol.methods.getMarginHeld(poolId, account).call(), this.marginFlowProtocolSafety.methods.getMarginLevel(poolId, account).call(), this.marginFlowProtocolSafety.methods.getLeveragedDebitsOfTrader(poolId, account).call()]).then(([balances, equity, freeMargin, marginHeld, marginLevel, leveraged]) => {
+      return {
+        balance: balances,
+        equity,
+        freeMargin,
+        marginHeld,
+        marginLevel: marginLevel[0],
+        unrealizedPl: '0',
+        totalLeveragedPosition: leveraged,
+        accumulatedSwap: '0'
+      };
+    })
+Line 221: {
+        balance: balances,
+        equity,
+        freeMargin,
+        marginHeld,
+        marginLevel: marginLevel[0],
+        unrealizedPl: '0',
+        totalLeveragedPosition: leveraged,
+        accumulatedSwap: '0'
+      }
+Line 226: _tmp_111.marginLevel = marginLevel[0]
+Line 235: Promise.all([this.marginFlowProtocolConfig.methods.traderRiskLiquidateThreshold().call(), this.marginFlowProtocolConfig.methods.traderRiskMarginCallThreshold().call()]).then(([stopOut, marginCall]) => {
+      return {
+        marginCall: marginCall,
+        stopOut: stopOut
+      };
+    })
+
+// File: ethereum/Synthetic.js
+// ======================================================================
+Line 8: var _rxjs = require("rxjs")
+Line 10: var _operators = require("rxjs/operators")
+Line 12: var _EthereumApi = require("./EthereumApi")
+Line 22: this.apiProvider.getTokenContract(token)
+Line 23: contract.methods.allowance(account, grantAddress).call()
+Line 28: this.apiProvider.getTokenContract(token)
+Line 38: _tmp_9.push(this.protocol.addresses.syntheticPoolGeneral.toLowerCase())
+Line 51: this.baseContracts.syntheticFlowProtocol.methods.mint(toToken, poolId, amount)
+Line 76: protocol.methods.withdraw(amount)
+Line 86: {
+      const owner = await poolInterface.methods.owner().call();
+      const getBalancePromise = this.apiProvider.baseTokenContracts.methods.balanceOf(owner).call();
+      const enabledTokens = await Promise.all(tokens.map(token => poolInterface.methods.allowedTokens(token.id).call().then(enabled => [token, enabled]))).then(results => results.filter(([, enabled]) => enabled).map(([token]) => token));
+      const options = await Promise.all(enabledTokens.map(token => Promise.all([poolInterface.methods.getAdditionalCollateralRatio(token.id).call(), poolInterface.methods.getAskSpread(token.id).call(), poolInterface.methods.getBidSpread(token.id).call()]).then(([additionalCollateralRatio, askSpread, bidSpread]) => ({
+        tokenId: token.id,
+        additionalCollateralRatio,
+        askSpread,
+        bidSpread
+      }))));
+      return {
+        poolId: poolInterface.options.address.toLowerCase(),
+        owner: owner,
+        balance: await getBalancePromise,
+        options
+     ...
+Line 87: poolInterface.methods.owner().call()
+Line 88: this.apiProvider.baseTokenContracts.methods.balanceOf(owner).call()
+Line 89: const enabledTokens = await Promise.all(tokens.map(token => poolInterface.methods.allowedTokens(token.id).call().then(enabled => [token, enabled]))).then(results => results.filter(([, enabled]) => enabled).map(([token]) => token))
+Line 90: Promise.all([poolInterface.methods.getAdditionalCollateralRatio(token.id).call(), poolInterface.methods.getAskSpread(token.id).call(), poolInterface.methods.getBidSpread(token.id).call()]).then(([additionalCollateralRatio, askSpread, bidSpread]) => ({
+        tokenId: token.id,
+        additionalCollateralRatio,
+        askSpread,
+        bidSpread
+      }))
+
+// File: ethereum/index.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 27: var _LaminarContract = _interopRequireDefault(require("./LaminarContract"))
+Line 29: var _EthereumApi = _interopRequireDefault(require("./EthereumApi"))
+Line 31: var _protocols = _interopRequireDefault(require("./protocols"))
+
+// File: ethereum/protocols.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _ERC20Detailed = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/ERC20Detailed.json"))
+Line 12: var _FaucetInterface = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/FaucetInterface.json"))
+Line 14: var _MarginFlowProtocol = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MarginFlowProtocol.json"))
+Line 16: var _MarginFlowProtocolConfig = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MarginFlowProtocolConfig.json"))
+Line 18: var _MarginFlowProtocolSafety = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MarginFlowProtocolSafety.json"))
+Line 20: var _MarginLiquidityPoolInterface = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MarginLiquidityPoolInterface.json"))
+Line 22: var _MarginLiquidityPoolRegistry = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MarginLiquidityPoolRegistry.json"))
+Line 24: var _MoneyMarket = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/MoneyMarket.json"))
+Line 26: var _PriceOracleInterface = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/PriceOracleInterface.json"))
+Line 28: var _SimplePriceOracle = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/SimplePriceOracle.json"))
+Line 30: var _SyntheticFlowProtocol = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/SyntheticFlowProtocol.json"))
+Line 32: var _SyntheticFlowToken = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/SyntheticFlowToken.json"))
+Line 34: var _SyntheticLiquidityPoolInterface = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/abi/SyntheticLiquidityPoolInterface.json"))
+Line 36: var _deployment = _interopRequireDefault(require("@laminar/flow-protocol-ethereum/artifacts/kovan/deployment.json"))
+Line 38: _tmp_1.push("SyntheticLiquidityPoolInterface")
+Line 40: _tmp_2.push("fUSOIL")
+
+// File: index.js
+// ======================================================================
+Line 7: var _ethereum = require("./ethereum")
+Line 9: Object.keys(_ethereum)
+Line 20: var _laminar = require("./laminar")
+Line 22: Object.keys(_laminar)
+Line 33: var _types = require("./types")
+Line 35: Object.keys(_types)
+
+// File: laminar/Currencies.js
+// ======================================================================
+Line 8: var _rxjs = require("rxjs")
+Line 10: var _operators = require("rxjs/operators")
+Line 18: _tmp_1.push({
+        name: 'LAMI',
+        symbol: 'LAMI',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: true,
+        id: 'LAMI'
+      })
+Line 25: _tmp_1.push({
+        name: 'USD',
+        symbol: 'AUSD',
+        precision: 18,
+        isBaseToken: true,
+        isNetworkToken: false,
+        id: 'AUSD'
+      })
+Line 32: _tmp_1.push({
+        name: 'EUR',
+        symbol: 'FEUR',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FEUR'
+      })
+Line 39: _tmp_1.push({
+        name: 'JPY',
+        symbol: 'FJPY',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FJPY'
+      })
+Line 46: _tmp_1.push({
+        name: 'BTC',
+        symbol: 'FBTC',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FBTC'
+      })
+Line 53: _tmp_1.push({
+        name: 'ETH',
+        symbol: 'FETH',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FETH'
+      })
+Line 60: _tmp_1.push({
+        name: 'AUD',
+        symbol: 'FAUD',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FAUD'
+      })
+Line 67: _tmp_1.push({
+        name: 'CAD',
+        symbol: 'FCAD',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FCAD'
+      })
+Line 74: _tmp_1.push({
+        name: 'CHF',
+        symbol: 'FCHF',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FCHF'
+      })
+Line 81: _tmp_1.push({
+        name: 'XAU',
+        symbol: 'FXAU',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FXAU'
+      })
+Line 88: _tmp_1.push({
+        name: 'OIL',
+        symbol: 'FOIL',
+        precision: 18,
+        isBaseToken: false,
+        isNetworkToken: false,
+        id: 'FOIL'
+      })
+Line 107: this.tokens().pipe((0, _operators.switchMap)(tokens => {
+        return (0, _rxjs.combineLatest)(...tokens.map(({
+          id
+        }) => this.api.derive.currencies.balance(address, id).pipe((0, _operators.map)(result => {
+          return {
+            tokenId: id,
+            free: result.toString()
+          };
+        }))));
+      }))
+Line 110: this.api.derive.currencies.balance(address, id).pipe((0, _operators.map)(result => {
+          return {
+            tokenId: id,
+            free: result.toString()
+          };
+        }))
+Line 113: result.toString()
+Line 120: this.api.rpc.chain.subscribeNewHeads().pipe((0, _operators.switchMap)(() => this.tokens()), (0, _operators.switchMap)(tokens => {
+        return (0, _rxjs.combineLatest)(tokens.filter(token => !token.isNetworkToken && !token.isBaseToken).map(({
+          id
+        }) => this.api.rpc.oracle.getValue(dataProviderId, id).pipe((0, _operators.map)(result => {
+          return [id, result];
+        }))));
+      }), (0, _operators.map)(values => {
+        return values.map(([tokenId, curr]) => {
+          const result = {
+            tokenId
+          };
+
+          if (!curr.isEmpty) {
+            result.timestamp = curr.value.timestamp.toNumber();
+            result.value = curr.value.value.toString();
+          }
+
+          return result;
+        });
+      }))
+Line 123: this.api.rpc.oracle.getValue(dataProviderId, id).pipe((0, _operators.map)(result => {
+          return [id, result];
+        }))
+Line 124: _tmp_22.push(result)
+Line 133: curr.value.timestamp.toNumber()
+Line 134: curr.value.value.toString()
+Line 143: this.api.tx.currencies.transfer(dest, tokenId, amount)
+
+// File: laminar/LaminarApi.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _defineProperty2 = _interopRequireDefault(require("@babel/runtime/helpers/defineProperty"))
+Line 12: var _api = require("@polkadot/api")
+Line 14: var _operators = require("rxjs/operators")
+Line 16: var _options = require("./options")
+Line 18: var _Margin = _interopRequireDefault(require("./Margin"))
+Line 20: var _Synthetic = _interopRequireDefault(require("./Synthetic"))
+Line 22: var _Currencies = _interopRequireDefault(require("./Currencies"))
+Line 24: Object.getOwnPropertyDescriptor(object, sym)
+Line 26: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+Line 51: extrinsic.signer.toString()
+Line 64: {
+                const [dispatchError] = data;
+                let message = dispatchError.type;
+
+                if (dispatchError.isModule) {
+                  try {
+                    const mod = dispatchError.asModule;
+                    const error = this.api.registry.findMetaError(new Uint8Array([mod.index.toNumber(), mod.error.toNumber()]));
+                    message = `${error.section}.${error.name}`;
+                  } catch (error) {// swallow
+                  }
+                }
+
+                actionStatus.message = message;
+                actionStatus.status = 'error';
+                reject(actionStatus);
+              }
+Line 65: const [dispatchError] = data
+Line 69: {
+                    const mod = dispatchError.asModule;
+                    const error = this.api.registry.findMetaError(new Uint8Array([mod.index.toNumber(), mod.error.toNumber()]));
+                    message = `${error.section}.${error.name}`;
+                  }
+Line 71: const error = this.api.registry.findMetaError(new Uint8Array([mod.index.toNumber(), mod.error.toNumber()]))
+Line 86: extrinsic.signer.toString()
+Line 95: extrinsic.signer.toString()
+Line 102: this.api.isReady.pipe((0, _operators.first)())
+Line 117: _tmp_34.push("LAMI")
+
+// File: laminar/Margin.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _bn = _interopRequireDefault(require("bn.js"))
+Line 12: var _rxjs = require("rxjs")
+Line 14: var _operators = require("rxjs/operators")
+Line 16: var _utils = require("../utils")
+Line 24: this.apiProvider.currencies.tokens().pipe((0, _operators.map)(tokens => {
+        return pair => {
+          const baseToken = tokens.find(({
+            id
+          }) => pair.base === id);
+          const quoteToken = tokens.find(({
+            id
+          }) => pair.quote === id);
+          return `${(baseToken === null || baseToken === void 0 ? void 0 : baseToken.name) || pair.base}${(quoteToken === null || quoteToken === void 0 ? void 0 : quoteToken.name) || pair.quote}`;
+        };
+      }))
+Line 25: {
+          const baseToken = tokens.find(({
+            id
+          }) => pair.base === id);
+          const quoteToken = tokens.find(({
+            id
+          }) => pair.quote === id);
+          return `${(baseToken === null || baseToken === void 0 ? void 0 : baseToken.name) || pair.base}${(quoteToken === null || quoteToken === void 0 ? void 0 : quoteToken.name) || pair.quote}`;
+        }
+Line 26: const baseToken = tokens.find(({
+            id
+          }) => pair.base === id)
+Line 29: const quoteToken = tokens.find(({
+            id
+          }) => pair.quote === id)
+Line 38: this.api.query.marginProtocol.balances.entries(address).pipe((0, _operators.map)(result => result.reduce((total, [, balance]) => {
+        return total.add(new _bn.default(balance.toString()));
+      }, new _bn.default(0)).toString()))
+Line 39: balance.toString()
+Line 44: (0, _rxjs.combineLatest)([this.api.query.marginLiquidityPools.poolTradingPairOptions.entries(poolId), this.api.query.marginLiquidityPools.tradingPairOptions.entries(), this.pairIdHelper()]).pipe((0, _operators.map)(([poolTradingPairOptionsList, tradingPairOptionsList, getPairId]) => {
+        const tradingPairOptionsMap = {};
+
+        for (const tradingPairOptions of tradingPairOptionsList) {
+          const pairId = getPairId(tradingPairOptions[0].args[0].toJSON());
+          const options = tradingPairOptions[1];
+          tradingPairOptionsMap[pairId] = options;
+        }
+
+        return poolTradingPairOptionsList.map(([storageKey, options]) => {
+          const pair = storageKey.args[1].toJSON();
+          const pairId = getPairId(pair);
+          let askSpread = options.askSpread;
+          let bidSpread = options.bidSpread;
+
+          if (tradingPairOptionsMap[pairId]) {
+            const maxSpread = tradingPairOptionsMap[pairId].maxSpread;
+
+            if (!maxSpread.isEmpty)...
+Line 47: for (const tradingPairOptions of tradingPairOptionsList) {
+          const pairId = getPairId(tradingPairOptions[0].args[0].toJSON());
+          const options = tradingPairOptions[1];
+          tradingPairOptionsMap[pairId] = options;
+        }
+Line 48: const pairId = getPairId(tradingPairOptions[0].args[0].toJSON())
+Line 49: const options = tradingPairOptions[1]
+Line 50: tradingPairOptionsMap[pairId] = options
+Line 53: {
+          const pair = storageKey.args[1].toJSON();
+          const pairId = getPairId(pair);
+          let askSpread = options.askSpread;
+          let bidSpread = options.bidSpread;
+
+          if (tradingPairOptionsMap[pairId]) {
+            const maxSpread = tradingPairOptionsMap[pairId].maxSpread;
+
+            if (!maxSpread.isEmpty) {
+              if (!askSpread.isEmpty && maxSpread.value.lt(askSpread.value)) {
+                askSpread = maxSpread;
+              }
+
+              if (!bidSpread.isEmpty && maxSpread.value.lt(bidSpread.value)) {
+                bidSpread = maxSpread;
+              }
+            }
+          }
+
+          const enabledTrades = options.enabledTrades.toJSON();
+          return {
+            pair: pair,
+            pairId: pairId,
+            enabledTrades,
+            askSpread: askSpread.toString(),
+            bidSpread: bidSpread.toString()
+          };
+        }
+Line 54: const pair = storageKey.args[1].toJSON()
+Line 59: {
+            const maxSpread = tradingPairOptionsMap[pairId].maxSpread;
+
+            if (!maxSpread.isEmpty) {
+              if (!askSpread.isEmpty && maxSpread.value.lt(askSpread.value)) {
+                askSpread = maxSpread;
+              }
+
+              if (!bidSpread.isEmpty && maxSpread.value.lt(bidSpread.value)) {
+                bidSpread = maxSpread;
+              }
+            }
+          }
+Line 60: const maxSpread = tradingPairOptionsMap[pairId].maxSpread
+Line 78: askSpread.toString()
+Line 79: bidSpread.toString()
+Line 86: (0, _rxjs.combineLatest)([this.tradingPairOptions(poolId), this.api.query.baseLiquidityPoolsForMargin.pools(poolId), this.api.rpc.margin.poolState(poolId), this.api.query.marginLiquidityPools.poolOptions(poolId), this.api.query.marginLiquidityPools.defaultMinLeveragedAmount()]).pipe((0, _operators.map)(([tradingPairOptions, pool, poolState, poolOptions, defaultMinLeveragedAmount]) => {
+        if (pool.isEmpty) return null;
+        const {
+          owner,
+          balance
+        } = pool.unwrap();
+        const minLeveragedAmount = poolOptions.minLeveragedAmount.gt(defaultMinLeveragedAmount) ? poolOptions.minLeveragedAmount.toString() : defaultMinLeveragedAmount.toString();
+        return {
+          poolId: `${poolId}`,
+          owner: owner.toString(),
+          balance: balance.toString(),
+          enp: poolState.enp.toString(),
+          ell: poolState.ell.toString(),
+          options: tradingPairOptions,
+          minLeveragedAmount
+        };
+      }))
+Line 92: poolOptions.minLeveragedAmount.toString()
+Line 95: owner.toString()
+Line 96: balance.toString()
+Line 97: poolState.enp.toString()
+Line 98: poolState.ell.toString()
+Line 106: {
+        const list = result.map(([, s]) => s);
+        const ellList = list.filter(({
+          ell
+        }) => !ell.isNone).map(({
+          ell
+        }) => ell.unwrap());
+        const enpList = list.filter(({
+          enp
+        }) => !enp.isNone).map(({
+          enp
+        }) => enp.unwrap());
+
+        const getListMaxValue = riskList => {
+          return (0, _utils.permillToFixedU128)(riskList.reduce((a, b) => {
+            return _bn.default.max(a, b);
+          }, new _bn.default(0))).toString();
+        };
+
+        return {
+          ellThreshold: {
+            marginCall: getListMaxValue(ellList.map(({
+              marginCall
+            }) => marginCall)),
+            stopOut: getListMaxValue(ellList.map(({
+              stopOut
+            }) => stopOut))
+          },
+          enpThreshold: {
+            marginCall: getListMaxValue(enpList.map(({
+              marginCall
+            }) => marginCall)),
+            stopOut: getListMaxValue(enpList.map(({
+     ...
+Line 107: const list = result.map(([, s]) => s)
+Line 120: (0, _utils.permillToFixedU128)(riskList.reduce((a, b) => {
+            return _bn.default.max(a, b);
+          }, new _bn.default(0))).toString()
+Line 147: (0, _rxjs.combineLatest)([this.api.rpc.margin.traderState(account, poolId), this.api.query.marginProtocol.balances(account, poolId)]).pipe((0, _operators.map)(([result, balance]) => {
+        const equity = result.equity;
+        const marginLevel = result.margin_level;
+        const unrealizedPl = result.unrealized_pl;
+        return {
+          balance: balance.toString(),
+          freeMargin: result.free_margin.toString(),
+          marginHeld: result.margin_held.toString(),
+          unrealizedPl: unrealizedPl.toString(),
+          accumulatedSwap: equity.sub(balance).sub(unrealizedPl).toString(),
+          equity: equity.toString(),
+          marginLevel: marginLevel.toString(),
+          totalLeveragedPosition: equity.mul(_utils.unit).div(marginLevel).toString()
+        };
+      }))
+Line 152: balance.toString()
+Line 153: result.free_margin.toString()
+Line 154: result.margin_held.toString()
+Line 155: unrealizedPl.toString()
+Line 156: equity.sub(balance).sub(unrealizedPl).toString()
+Line 157: equity.toString()
+Line 158: marginLevel.toString()
+Line 159: equity.mul(_utils.unit).div(marginLevel).toString()
+Line 165: this.api.query.marginProtocol.riskThresholds({
+        base: baseToken,
+        quote: quoteToken
+      }).pipe((0, _operators.map)(result => {
+        if (result.trader.isNone) {
+          return {
+            marginCall: '0',
+            stopOut: '0'
+          };
+        } else {
+          const {
+            marginCall,
+            stopOut
+          } = result.trader.unwrap();
+          return {
+            marginCall: (0, _utils.permillToFixedU128)(marginCall).toString(),
+            stopOut: (0, _utils.permillToFixedU128)(stopOut).toString()
+          };
+        }
+      }))
+Line 180: (0, _utils.permillToFixedU128)(marginCall).toString()
+Line 181: (0, _utils.permillToFixedU128)(stopOut).toString()
+Line 188: (0, _rxjs.combineLatest)([this.api.query.marginLiquidityPools.accumulatedSwapRates.entries(), this.pairIdHelper()]).pipe((0, _operators.map)(([result, getPairId]) => {
+        return result.map(([key, value]) => {
+          const pair = key.args[1].toJSON();
+          const pairId = getPairId(pair);
+          return {
+            poolId: key.args[0].toString(),
+            pair,
+            pairId,
+            long: value.long.toString(),
+            short: value.short.toString()
+          };
+        });
+      }))
+Line 189: {
+          const pair = key.args[1].toJSON();
+          const pairId = getPairId(pair);
+          return {
+            poolId: key.args[0].toString(),
+            pair,
+            pairId,
+            long: value.long.toString(),
+            short: value.short.toString()
+          };
+        }
+Line 190: const pair = key.args[1].toJSON()
+Line 192: {
+            poolId: key.args[0].toString(),
+            pair,
+            pairId,
+            long: value.long.toString(),
+            short: value.short.toString()
+          }
+Line 193: _tmp_65.poolId = key.args[0].toString()
+Line 196: value.long.toString()
+Line 197: value.short.toString()
+Line 204: this.api.query.marginProtocol.positions(positionId).pipe((0, _operators.map)(result => {
+        if (result.isEmpty) return null;
+        const unwrapPosition = result.unwrap();
+        return {
+          owner: unwrapPosition.owner.toString(),
+          poolId: unwrapPosition.poolId.toString(),
+          pair: {
+            base: unwrapPosition.pair.base.toString(),
+            quote: unwrapPosition.pair.quote.toString()
+          },
+          leverage: unwrapPosition.leverage.toString(),
+          leveragedHeld: unwrapPosition.leveragedHeld.toString(),
+          leveragedDebits: unwrapPosition.leveragedDebits.toString(),
+          marginHeld: unwrapPosition.marginHeld.toString(),
+          openAccumulatedSwapRate: unwrapPosition.openAccumulatedSwapRate.toString()
+        };
+      }))
+Line 208: unwrapPosition.owner.toString()
+Line 209: unwrapPosition.poolId.toString()
+Line 211: unwrapPosition.pair.base.toString()
+Line 212: unwrapPosition.pair.quote.toString()
+Line 214: unwrapPosition.leverage.toString()
+Line 215: unwrapPosition.leveragedHeld.toString()
+Line 216: unwrapPosition.leveragedDebits.toString()
+Line 217: unwrapPosition.marginHeld.toString()
+Line 218: unwrapPosition.openAccumulatedSwapRate.toString()
+Line 224: this.api.query.baseLiquidityPoolsForMargin.nextPoolId().pipe((0, _operators.map)(result => [...new Array(result.toNumber())].map((_, i) => `${i}`)))
+Line 228: this.api.query.marginProtocol.positionsByPool.entries(poolId).pipe((0, _operators.map)(allResult => {
+        return allResult.map(([storageKey]) => {
+          const data = storageKey.args[1];
+          return {
+            pair: data[0].toJSON(),
+            positionId: data[1].toString()
+          };
+        });
+      }))
+Line 229: {
+          const data = storageKey.args[1];
+          return {
+            pair: data[0].toJSON(),
+            positionId: data[1].toString()
+          };
+        }
+Line 230: const data = storageKey.args[1]
+Line 231: {
+            pair: data[0].toJSON(),
+            positionId: data[1].toString()
+          }
+Line 232: _tmp_89.pair = data[0].toJSON()
+Line 233: _tmp_89.positionId = data[1].toString()
+Line 240: this.api.query.marginProtocol.positionsByTrader.entries(address).pipe((0, _operators.map)(allResult => {
+        return allResult.filter(([, value]) => {
+          return !value.isEmpty;
+        }).map(([storageKey]) => {
+          const data = storageKey.args[1];
+          return {
+            poolId: data[0].toString(),
+            positionId: data[1].toString()
+          };
+        });
+      }))
+Line 243: {
+          const data = storageKey.args[1];
+          return {
+            poolId: data[0].toString(),
+            positionId: data[1].toString()
+          };
+        }
+Line 244: const data = storageKey.args[1]
+Line 245: {
+            poolId: data[0].toString(),
+            positionId: data[1].toString()
+          }
+Line 246: _tmp_95.poolId = data[0].toString()
+Line 247: _tmp_95.positionId = data[1].toString()
+Line 254: this.api.tx.marginProtocol.openPosition(poolId, pair, leverage, leveragedAmount, price)
+Line 275: this.api.tx.marginProtocol.withdraw(poolId, amount)
+Line 282: this.api.tx.baseLiquidityPoolsForMargin.depositLiquidity(poolId, amount)
+
+// File: laminar/Synthetic.js
+// ======================================================================
+Line 8: var _rxjs = require("rxjs")
+Line 10: var _operators = require("rxjs/operators")
+Line 12: var _utils = require("../utils")
+Line 20: this.api.query.baseLiquidityPoolsForSynthetic.nextPoolId().pipe((0, _operators.map)(result => [...new Array(result.toNumber())].map((_, i) => `${i}`)))
+Line 31: this.api.tx.syntheticProtocol.mint(poolId, toToken, fromAmount, '100000000000000000000000')
+Line 42: (0, _rxjs.combineLatest)([this.api.query.baseLiquidityPoolsForSynthetic.pools(poolId), this.api.query.syntheticLiquidityPools.poolCurrencyOptions.entries(poolId), this.api.query.syntheticLiquidityPools.minAdditionalCollateralRatio(), this.api.query.syntheticLiquidityPools.maxSpread.entries()]).pipe((0, _operators.map)(([pool, liquidityPoolOptions, minAdditionalCollateralRatio, allMaxSpread]) => {
+      if (pool.isEmpty) return null;
+      const {
+        owner,
+        balance
+      } = pool.unwrap();
+      const maxSpreadMap = new Map();
+
+      for (const [storageKey, value] of allMaxSpread) {
+        if (!value.isNone) {
+          maxSpreadMap.set(storageKey.args.toString(), value.unwrap());
+        }
+      }
+
+      return {
+        poolId: poolId,
+        owner: owner.toString(),
+        balance: balance.toString(),
+        options: liquidityPoolOptions.map(([storageKey, options]) => {
+          const tokenId = storageKey.args[1].toString();
+          let {
+            bidSpread,...
+Line 50: _iterator_0.next()
+Line 52: storageKey.args.toString()
+Line 58: owner.toString()
+Line 59: balance.toString()
+Line 60: {
+          const tokenId = storageKey.args[1].toString();
+          let {
+            bidSpread,
+            askSpread,
+            additionalCollateralRatio: poolAdditionalCollateralRatio
+          } = options;
+          const additionalCollateralRatio = poolAdditionalCollateralRatio.isNone || minAdditionalCollateralRatio.gt(poolAdditionalCollateralRatio.unwrap()) ? minAdditionalCollateralRatio : poolAdditionalCollateralRatio.unwrap();
+          const maxSpread = maxSpreadMap.get(tokenId);
+
+          if (maxSpread && !bidSpread.isNone && bidSpread.unwrap().gt(maxSpread)) {
+            bidSpread = maxSpread;
+          }
+
+          if (maxSpread && !askSpread.isNone && askSpread.unwrap().gt(maxSpread)) {
+            bidSpread = maxSpread;
+          }
+
+          return {
+            tokenId: tokenId,
+            askSpread: askSpread.toString(),
+            bidSpread: bidSpread.toString(),
+            additionalCollateralRatio: (0, _utils.permillToFixedU128)(additionalCollateralRatio)...
+Line 61: const tokenId = storageKey.args[1].toString()
+Line 80: askSpread.toString()
+Line 81: bidSpread.toString()
+Line 82: (0, _utils.permillToFixedU128)(additionalCollateralRatio).toString()
+Line 90: this.api.tx.baseLiquidityPoolsForSynthetic.depositLiquidity(poolId, amount)
+
+// File: laminar/index.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 25: var _LaminarApi = _interopRequireDefault(require("./LaminarApi"))
+Line 27: var _rpcProvider = require("@polkadot/rpc-provider")
+Line 29: var _options = require("./options")
+Line 31: Object.keys(_options)
+Line 33: Object.prototype.hasOwnProperty.call(_exportNames, key)
+
+// File: laminar/options.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _defineProperty2 = _interopRequireDefault(require("@babel/runtime/helpers/defineProperty"))
+Line 12: var _objectWithoutProperties2 = _interopRequireDefault(require("@babel/runtime/helpers/objectWithoutProperties"))
+Line 14: var _ormlApiDerive = require("@open-web3/orml-api-derive")
+Line 16: var _types = require("@laminar/types")
+Line 18: Object.getOwnPropertyDescriptor(object, sym)
+Line 20: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+Line 30: {
+  var _laminarTypesBundle$s, _typesBundle$spec;
+
+  let {
+    types = {},
+    rpc = {},
+    derives = {},
+    typesAlias = {},
+    typesBundle = {}
+  } = _ref,
+      otherOptions = (0, _objectWithoutProperties2.default)(_ref, ["types", "rpc", "derives", "typesAlias", "typesBundle"]);
+  return _objectSpread({
+    types: _objectSpread(_objectSpread({}, _types.types), types),
+    typesAlias: _objectSpread(_objectSpread({}, _types.typesAlias), typesAlias),
+    typesBundle: _objectSpread(_objectSpread({}, typesBundle), {}, {
+      spec: _objectSpread(_objectSpread({}, typesBundle.spec), {}, {
+        laminar: _objectSpread(_objectSpread({}, _types.typesBundle === null || _types.typesBundle === void 0 ? void 0 : (_laminarTypesBundle$s = _types.typesBundle.spec) === null || _laminarTypesBundle$s === void 0 ? void 0 : _laminarTypesBundle$s.laminar), typesBundle === null || typesBundle === void 0 ? void 0 : (_typesBundle$spec = typesBundle.spec) === null || _typesBundle$spec === void 0 ? vo...
+Line 33: let {
+    types = {},
+    rpc = {},
+    derives = {},
+    typesAlias = {},
+    typesBundle = {}
+  } = _ref,
+      otherOptions = (0, _objectWithoutProperties2.default)(_ref, ["types", "rpc", "derives", "typesAlias", "typesBundle"]);
+Line 40: let otherOptions = (0, _objectWithoutProperties2.default)(_ref, ["types", "rpc", "derives", "typesAlias", "typesBundle"])
+
+// File: utils/index.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 18: var _memo = _interopRequireDefault(require("./memo"))
+Line 20: var _unit = require("./unit")
+Line 22: Object.keys(_unit)
+Line 24: Object.prototype.hasOwnProperty.call(_exportNames, key)
+Line 34: var _permillToFixedU = require("./permillToFixedU128")
+Line 36: Object.keys(_permillToFixedU)
+Line 38: Object.prototype.hasOwnProperty.call(_exportNames, key)
+Line 48: var _precision = require("./precision")
+Line 50: Object.keys(_precision)
+Line 52: Object.prototype.hasOwnProperty.call(_exportNames, key)
+
+// File: utils/memo.js
+// ======================================================================
+Line 13: var _memo = require("@polkadot/api-derive/util/memo")
+
+// File: utils/permillToFixedU128.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _bn = _interopRequireDefault(require("bn.js"))
+
+// File: utils/precision.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _bn = _interopRequireDefault(require("bn.js"))
+Line 19: {
+      throw new Error(`while converting string to number, invalid string value '${arg}', should be a number matching (^-?[0-9.]+).`);
+    }
+Line 20: throw new Error(`while converting string to number, invalid string value '${arg}', should be a number matching (^-?[0-9.]+).`);
+Line 33: {
+      throw new Error(`while converting number to string, invalid number value '${arg}', should be a number matching (^-?[0-9.]+).`);
+    }
+Line 34: throw new Error(`while converting number to string, invalid number value '${arg}', should be a number matching (^-?[0-9.]+).`);
+Line 49: {
+  let wei;
+
+  if (typeof input === 'string' || typeof input === 'number') {
+    if (new _bn.default(input).toString() !== `${input}`) {
+      throw new Error(`Expect Input ${input} is an integer`);
+    }
+
+    wei = new _bn.default(input);
+  } else {
+    wei = input;
+  }
+
+  const negative = wei.lt(zero);
+
+  if (negative) {
+    wei = wei.mul(negative1);
+  }
+
+  let fraction = wei.mod(base).toString(10);
+
+  while (fraction.length < baseLength) {
+    fraction = `0${fraction}`;
+  }
+
+  [, fraction] = fraction.match(/^([0-9]*[1-9]|0)(0*)/);
+
+  if (fraction === '0') {
+    fraction = '';
+  }
+
+  const whole = wei.div(base).toString(10);
+  let value = `${whole}${fraction && `.${fraction}`}`;
+
+  if (negative) {
+    value = `-${value}`;
+  }
+
+  return value;
+}
+Line 53: new _bn.default(input).toString()
+Line 68: wei.mod(base).toString(10)
+Line 74: [, fraction] = fraction.match(/^([0-9]*[1-9]|0)(0*)/)
+Line 80: wei.div(base).toString(10)
+Line 92: {
+  let ether = numberToString(input); // Is it negative?
+
+  const negative = ether.startsWith('-');
+
+  if (negative) {
+    ether = ether.substring(1);
+  }
+
+  if (ether === '.') {
+    throw new Error(`while converting number ${input} with precision ${baseLength}, invalid value`);
+  } // Split it into a whole and fractional part
+
+
+  const comps = ether.split('.');
+
+  if (comps.length > 2) {
+    throw new Error(`while converting number ${input} with precision ${baseLength},  too many decimal points`);
+  }
+
+  let whole = comps[0];
+  let fraction = comps[1];
+
+  if (!whole) {
+    whole = '0';
+  }
+
+  if (!fraction) {
+    fraction = '0';
+  }
+
+  if (fraction.length > baseLength) {
+    throw new Error(`while converting number ${input} with precision ${baseLength}, too many decimal places`);
+  }
+
+  while (fraction.length < baseLength) {
+    fraction += '0';
+  }
+
+  const wholeBN = new _bn.default(whole);
+  const fractionBN = new _bn.default(fraction);
+  let wei = wholeBN.mul(base).add(fraction...
+Line 112: let whole = comps[0]
+Line 113: let fraction = comps[1]
+Line 139: wei.toString(10)
+
+// File: utils/unit.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 10: var _bn = _interopRequireDefault(require("bn.js"))

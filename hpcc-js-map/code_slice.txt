@@ -1,0 +1,4612 @@
+// File: src/CanvasPinLayer.ts
+// ======================================================================
+Line 1: var CanvasPins = require("./CanvasPins.ts").CanvasPins
+Line 2: var Layer = require("./Layer.ts").Layer
+Line 17: domElement
+            .style("pointer-events", "none")
+            .append("div")
+            .attr("class", this.classID())
+Line 24: this._pinsTransform.node()
+Line 35: base.size()
+Line 45: {
+        Layer.prototype.layerZoomed.apply(this, arguments);
+        const latField = this._db.fieldByLabel(this.latColumn());
+        const longField = this._db.fieldByLabel(this.longColumn());
+        const weightField = this._db.fieldByLabel(this.weightColumn());
+        this.pins
+            .columns(this.columns())
+            .data(this.visible() ? this.data().map(function (row) {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const weight = weightField ? row[weightField.idx] : 1;
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], weight];
+            }) : [])
+            .render()
+            ;
+    }
+Line 47: this._db.fieldByLabel(this.latColumn())
+Line 48: this._db.fieldByLabel(this.longColumn())
+Line 49: this._db.fieldByLabel(this.weightColumn())
+Line 50: this.pins
+            .columns(this.columns())
+            .data(this.visible() ? this.data().map(function (row) {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const weight = weightField ? row[weightField.idx] : 1;
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], weight];
+            }) : [])
+            .render()
+Line 52: {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const weight = weightField ? row[weightField.idx] : 1;
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], weight];
+            }
+Line 53: const lat = latField ? row[latField.idx] : row[0]
+Line 54: const long = longField ? row[longField.idx] : row[1]
+Line 55: const weight = weightField ? row[weightField.idx] : 1
+Line 59: pos[0] *= scale
+Line 60: pos[1] *= scale
+Line 61: _tmp_23.push(transform[0] + pos[0])
+Line 81: CanvasPinLayer.prototype.publishProxy("clusterMode", "pins", "clusterMode")
+Line 82: CanvasPinLayer.prototype.publishProxy("allCircles", "pins", "allCircles")
+Line 83: CanvasPinLayer.prototype.publishProxy("showQuadtree", "pins", "showQuadtree")
+Line 84: CanvasPinLayer.prototype.publishProxy("useAveragePos", "pins", "useAveragePos")
+Line 85: CanvasPinLayer.prototype.publishProxy("shrinkFontToPin", "pins", "shrinkFontToPin")
+Line 86: CanvasPinLayer.prototype.publishProxy("enableClustering", "pins", "enableClustering")
+Line 87: CanvasPinLayer.prototype.publishProxy("useWeightedRadius", "pins", "useWeightedRadius")
+Line 88: CanvasPinLayer.prototype.publishProxy("radiusWeightMult", "pins", "radiusWeightMult")
+Line 89: CanvasPinLayer.prototype.publishProxy("searchRectMult", "pins", "searchRectMult")
+Line 90: CanvasPinLayer.prototype.publishProxy("pinHeight", "pins", "pinHeight")
+Line 91: CanvasPinLayer.prototype.publishProxy("pinWidth", "pins", "pinWidth")
+Line 92: CanvasPinLayer.prototype.publishProxy("pinFontFamily", "pins", "pinFontFamily")
+Line 93: CanvasPinLayer.prototype.publishProxy("pinFontSize", "pins", "pinFontSize")
+Line 94: CanvasPinLayer.prototype.publishProxy("arrowHeight", "pins", "arrowHeight")
+Line 95: CanvasPinLayer.prototype.publishProxy("arrowWidth", "pins", "arrowWidth")
+Line 99: _tmp_47.push("Advanced")
+
+// File: src/CanvasPins.ts
+// ======================================================================
+Line 1: var CanvasWidget = require("@hpcc-js/common").CanvasWidget
+Line 2: var d3quadtree = require("d3-quadtree").quadtree
+Line 34: {
+        const ret: any = [];
+        this._tree.visit((node: any, x1: number, y1: number, x2: number, y2: number) => {
+            let next_exists = false;
+            do {
+                if (!node.length) {
+                    if (node.data && !node.data.already_flagged) {
+                        const is_overlapping = overlaps({ left, right, top, bottom }, node.data);
+                        if (is_overlapping) {
+                            node.data.already_flagged = true;
+                            ret.push(node.data);
+                        }
+                    }
+                }
+                next_exists = node = node.next;
+            } while (next_exists);
+            return x1 >= right || y1 >= bottom || x2 < left || y2 < top;
+        });
+        return ret;
+        function overlaps(r1: Rect, point: CanvasPinRow) {
+            return (point[0] < r1.right || point[0] > r1.left) && (point[1] < r1.bottom || point[1] > r1.top);
+        }
+    }
+Line 35: const ret: any = []
+Line 41: overlaps({ left, right, top, bottom }, node.data)
+Line 44: ret.push(node.data)
+Line 57: {
+        const ret = [];
+        this._tree.visit((node: any, x1: number, y1: number, x2: number, y2: number) => {
+            ret.push([x1, y1, x2 - x1, y2 - y1]);
+        });
+        return ret;
+    }
+Line 58: const ret = []
+Line 59: {
+            ret.push([x1, y1, x2 - x1, y2 - y1]);
+        }
+Line 60: ret.push([x1, y1, x2 - x1, y2 - y1])
+Line 83: this.element().node()
+Line 85: this.data()
+Line 86: _tmp_12.push(...row)
+Line 87: {
+                row.is_cluster = false;
+                row.already_flagged = false;
+                row.weight = row[2];
+                row.fillStyle = "#FFFFFF";
+                row.strokeStyle = "#000000";
+                row.overlap_arr = [];
+                return row;
+            }
+Line 90: row.weight = row[2]
+Line 93: row.overlap_arr = []
+Line 98: this.enableClustering()
+Line 100: this.draw(this._drawData)
+Line 103: {
+        const context = this;
+        this._overlap_count = 0;
+        const arrow_height = 8;
+        const pin_h = this.pinHeight();
+        const pin_w = this.pinWidth();
+        const half_w = pin_w / 2;
+        const half_h = pin_h / 2;
+        const qt = new Quadtree([[0, 0], [this.size().width, this.size().height]], _data, pin_h, pin_w);
+        this._quadtree_rect_arr = qt.getTreeRects();
+        switch (this.clusterMode()) {
+            case "default":
+                const defData = _data.map(row => {
+                    if (!row.already_flagged) {
+                        const mult = this.searchRectMult();
+                        const left = row[0] - half_w * mult;
+                        const top = row[1] - half_h * mult - arrow_height;
+                        const right = row[0] + half_w * mult;
+                        const bottom = row[1] + half_h * mult - arrow_height;
+                        row.overlap_arr = qt.searchRect(left, top, right, bottom).filter(n => ...
+Line 108: this.pinWidth()
+Line 111: const qt = new Quadtree([[0, 0], [this.size().width, this.size().height]], _data, pin_h, pin_w)
+Line 112: qt.getTreeRects()
+Line 113: switch (this.clusterMode()) {
+            case "default":
+                const defData = _data.map(row => {
+                    if (!row.already_flagged) {
+                        const mult = this.searchRectMult();
+                        const left = row[0] - half_w * mult;
+                        const top = row[1] - half_h * mult - arrow_height;
+                        const right = row[0] + half_w * mult;
+                        const bottom = row[1] + half_h * mult - arrow_height;
+                        row.overlap_arr = qt.searchRect(left, top, right, bottom).filter(n => n !== row);
+                        if (row.overlap_arr.length === 0) {
+                            row.already_flagged = false;
+                        }
+                    }
+                    return row;
+                });
+                defData.forEach(data_row => {
+                    if (data_row.already_flagged && data_row.overlap_arr.length) {
+                        defData.push(cluster_arr([da...
+Line 116: {
+                        const mult = this.searchRectMult();
+                        const left = row[0] - half_w * mult;
+                        const top = row[1] - half_h * mult - arrow_height;
+                        const right = row[0] + half_w * mult;
+                        const bottom = row[1] + half_h * mult - arrow_height;
+                        row.overlap_arr = qt.searchRect(left, top, right, bottom).filter(n => n !== row);
+                        if (row.overlap_arr.length === 0) {
+                            row.already_flagged = false;
+                        }
+                    }
+Line 118: const left = row[0] - half_w * mult
+Line 119: const top = row[1] - half_h * mult - arrow_height
+Line 120: const right = row[0] + half_w * mult
+Line 121: const bottom = row[1] + half_h * mult - arrow_height
+Line 130: {
+                        defData.push(cluster_arr([data_row, ...data_row.overlap_arr]));
+                    }
+Line 131: defData.push(cluster_arr([data_row, ...data_row.overlap_arr]))
+Line 136: const gridData = [..._data]
+Line 137: this.gridCellSize()
+Line 138: this.gridCellSize()
+Line 139: Math.ceil(this.size().width / grid_cell_w)
+Line 140: Math.ceil(this.size().height / grid_cell_h)
+Line 151: gridData.push(cluster_arr(overlap_arr, x, y))
+Line 159: {
+            const arr_weight = arr.reduce((a, b) => {
+                b.already_flagged = true;
+                return a + b[2];
+            }, 0);
+            const _x = typeof x !== "undefined" ? x : context.useAveragePos() ? arr.reduce((a, b) => a + b[0] * b[2], 0) / arr_weight : arr[0][0];
+            const _y = typeof y !== "undefined" ? y : context.useAveragePos() ? arr.reduce((a, b) => a + b[1] * b[2], 0) / arr_weight : arr[0][1];
+            return {
+                0: _x,
+                1: _y,
+                weight: arr.reduce((a, b) => a + b[2], 0),
+                is_cluster: true,
+                already_flagged: false,
+                fillStyle: "#FFFFFF",
+                strokeStyle: "#000000",
+                overlap_arr: []
+            };
+        }
+Line 164: const _x = typeof x !== "undefined" ? x : context.useAveragePos() ? arr.reduce((a, b) => a + b[0] * b[2], 0) / arr_weight : arr[0][0]
+Line 165: const _y = typeof y !== "undefined" ? y : context.useAveragePos() ? arr.reduce((a, b) => a + b[1] * b[2], 0) / arr_weight : arr[0][1]
+Line 166: {
+                0: _x,
+                1: _y,
+                weight: arr.reduce((a, b) => a + b[2], 0),
+                is_cluster: true,
+                already_flagged: false,
+                fillStyle: "#FFFFFF",
+                strokeStyle: "#000000",
+                overlap_arr: []
+            }
+Line 169: _tmp_14.weight = arr.reduce((a, b) => a + b[2], 0)
+Line 182: {
+            this._ctx.strokeRect(n[0], n[1], n[2], n[3]);
+        }
+Line 183: this._ctx.strokeRect(n[0], n[1], n[2], n[3])
+Line 189: this.drawQuadtree()
+Line 193: this.pinWidth()
+Line 194: this.radiusWeightMult()
+Line 203: data_arr
+            .filter(n => !n.already_flagged)
+            .sort((a, b) => a[1] > b[1] ? 1 : -1)
+Line 207: {
+                    let _radius = pin_w / 2;
+                    if (this.useWeightedRadius()) {
+                        _radius += pin_w * (weight_bonus * d.weight / heaviest_cluster);
+                    }
+                    drawCirclePin({
+                        icon: d.weight,
+                        left: Math.floor(d[0] - _radius) + 0.5,
+                        top: Math.floor(d[1] - _radius - arrow_height) + 0.5,
+                        radius: _radius,
+                        arrow_height,
+                        arrow_width
+                    });
+                }
+Line 212: drawCirclePin({
+                        icon: d.weight,
+                        left: Math.floor(d[0] - _radius) + 0.5,
+                        top: Math.floor(d[1] - _radius - arrow_height) + 0.5,
+                        radius: _radius,
+                        arrow_height,
+                        arrow_width
+                    })
+Line 214: _tmp_27.left = Math.floor(d[0] - _radius) + 0.5
+Line 215: _tmp_27.top = Math.floor(d[1] - _radius - arrow_height) + 0.5
+Line 220: {
+                    drawSquarePin({
+                        fillStyle: d.fillStyle,
+                        strokeStyle: d.strokeStyle,
+                        icon: d.weight,
+                        left: Math.floor(d[0] - (pin_w / 2)) + 0.5,
+                        top: Math.floor(d[1] - pin_h - arrow_height) + 0.5,
+                        width: pin_w,
+                        height: pin_h,
+                        arrow_height,
+                        arrow_width
+                    });
+                }
+Line 221: drawSquarePin({
+                        fillStyle: d.fillStyle,
+                        strokeStyle: d.strokeStyle,
+                        icon: d.weight,
+                        left: Math.floor(d[0] - (pin_w / 2)) + 0.5,
+                        top: Math.floor(d[1] - pin_h - arrow_height) + 0.5,
+                        width: pin_w,
+                        height: pin_h,
+                        arrow_height,
+                        arrow_width
+                    })
+Line 225: _tmp_28.left = Math.floor(d[0] - (pin_w / 2)) + 0.5
+Line 226: _tmp_28.top = Math.floor(d[1] - pin_h - arrow_height) + 0.5
+Line 243: ctx.fill()
+Line 250: ctx.fillRect(p.left, p.top, p.width, p.height)
+Line 279: ctx.fill()
+Line 296: ctx.fillText(p.icon, x, y)
+Line 300: {
+        const context = this;
+        const retArr = [];
+        const arr = this.data();
+        const box = this.size();
+
+        const coordsWidth = this.bottomRightX() - this.topLeftX();
+        const coordsHeight = this.bottomRightY() - this.topLeftY();
+
+        const pixelValueX = coordsWidth / box.width;
+        const pixelValueY = coordsHeight / box.height;
+
+        arr.forEach(function (n) {
+            const left = Math.abs(n[0] - context.topLeftX());
+            const top = Math.abs(n[1] - context.topLeftY());
+
+            const newX = left / pixelValueX;
+            const newY = top / pixelValueY;
+
+            retArr.push([newX, newY, n[2]]);
+        });
+
+        return retArr;
+    }
+Line 302: const retArr = []
+Line 303: this.data()
+Line 304: this.size()
+Line 306: this.bottomRightX()
+Line 307: this.bottomRightY()
+Line 312: {
+            const left = Math.abs(n[0] - context.topLeftX());
+            const top = Math.abs(n[1] - context.topLeftY());
+
+            const newX = left / pixelValueX;
+            const newY = top / pixelValueY;
+
+            retArr.push([newX, newY, n[2]]);
+        }
+Line 313: const left = Math.abs(n[0] - context.topLeftX())
+Line 314: const top = Math.abs(n[1] - context.topLeftY())
+Line 319: retArr.push([newX, newY, n[2]])
+Line 376: _tmp_31.push("defualt")
+Line 377: _tmp_36.push("Basic")
+Line 379: _tmp_39.push("Basic")
+Line 380: _tmp_42.push("Basic")
+Line 381: _tmp_45.push("Basic")
+Line 382: _tmp_48.push("Basic")
+Line 383: _tmp_51.push("Basic")
+Line 384: _tmp_54.push("Basic")
+Line 385: _tmp_57.push("Basic")
+Line 386: _tmp_60.push("Basic")
+Line 387: _tmp_63.push("Basic")
+Line 388: _tmp_66.push("Basic")
+Line 389: _tmp_69.push("Basic")
+Line 390: _tmp_72.push("Basic")
+Line 392: _tmp_75.push("Basic")
+Line 393: _tmp_78.push("Basic")
+Line 394: _tmp_81.push("Basic")
+Line 395: _tmp_84.push("Basic")
+Line 396: _tmp_87.push("Basic")
+Line 397: _tmp_90.push("Basic")
+
+// File: src/Choropleth.ts
+// ======================================================================
+Line 1: var Palette = require("@hpcc-js/common").Palette
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var topojson = require("topojson-client")
+Line 4: var Layer = require("./Layer.ts").Layer
+Line 6: var ../src/Choropleth.css = require("../src/Choropleth.css")
+Line 20: d3Select(null)
+Line 34: Utility.SimpleSelectionMixin.call(this)
+Line 45: {
+                context._dataMap[item[0]] = item;
+                if (!context._dataMinWeight || item[1] < context._dataMinWeight) {
+                    context._dataMinWeight = item[1];
+                }
+                if (!context._dataMaxWeight || item[1] > context._dataMaxWeight) {
+                    context._dataMaxWeight = item[1];
+                }
+            }
+Line 46: context._dataMap[item[0]] = item
+Line 47: {
+                    context._dataMinWeight = item[1];
+                }
+Line 48: context._dataMinWeight = item[1]
+Line 50: {
+                    context._dataMaxWeight = item[1];
+                }
+Line 51: context._dataMaxWeight = item[1]
+Line 59: this._choroplethData.node()
+Line 95: this._choroplethTransform.append("g")
+            .attr("class", "data")
+Line 98: this._choroplethTransform.append("path")
+            .attr("class", "mesh")
+Line 107: this.useClonedPalette()
+Line 117: this._choropleth.attr("d", "")
+Line 122: this.internalOnly()
+Line 123: this._choropleth
+                .attr("d", base._d3GeoPath(topojson.mesh(this._choroTopology, this._choroTopologyObjects, this.internalOnly() ? function (a, b) { return a !== b; } : function (a, b) { return true; })))
+Line 124: topojson.mesh(this._choroTopology, this._choroTopologyObjects, this.internalOnly() ? function (a, b) { return a !== b; } : function (a, b) { return true; })
+Line 127: this.internalOnly()
+Line 194: _tmp_28.push("Shared")
+Line 195: _tmp_31.push("Intermediate")
+Line 197: _tmp_34.push("Advanced")
+Line 203: _tmp_43.push("Basic")
+
+// File: src/ChoroplethContinents.ts
+// ======================================================================
+Line 1: var ChoroplethCountries = require("./ChoroplethCountries.ts").ChoroplethCountries
+
+// File: src/ChoroplethCounties.ts
+// ======================================================================
+Line 1: var InputField = require("@hpcc-js/common").InputField
+Line 2: var d3Json = require("d3-request").json
+Line 3: var d3Select = require("d3-selection").select
+Line 4: var topojson = require("topojson-client")
+Line 5: var topoJsonFolder = require("./Choropleth.ts").topoJsonFolder
+Line 12: _tmp_26.push({
+        id: "fips",
+        type: "string"
+    })
+Line 15: _tmp_26.push({
+        id: "value",
+        type: "number"
+    })
+Line 34: d3Select(null)
+Line 37: {
+                const code = d[0];
+                return context.tooltipFormat({ label: usCounties.countyNames[code], value: context._dataMap[code] ? context._dataMap[code][1] : "N/A" });
+            }
+Line 38: const code = d[0]
+Line 44: {
+        Choropleth.prototype.layerUpdate.apply(this, arguments);
+
+        this._choroplethData
+            .style("stroke", this.meshVisible() ? null : "black")
+            ;
+
+        this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; });
+        const context = this;
+        this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("mouseout.tooltip", this.tooltip.hide)
+            .on("mousemove.tooltip", this.tooltip.show)
+            .merge(this.ch...
+Line 51: this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; })
+Line 53: this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("mouseout.tooltip", this.tooltip.hide)
+            .on("mousemove.tooltip", this.tooltip.show)
+            .merge(this.choroPaths)
+            .attr("d", function (d) {
+                const retVal = base._d3GeoPath(rFeatures[d.county]);
+                if (!retVal) {
+                    console.warn("Unknown US County:  " + d.county, d);
+                }
+                return retVal;
+            })
+Line 56: this._selection.enter.bind(this._selection)
+Line 58: context._selection.selected(this)
+Line 61: context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this))
+Line 66: {
+                const retVal = base._d3GeoPath(rFeatures[d.county]);
+                if (!retVal) {
+                    console.warn("Unknown US County:  " + d.county, d);
+                }
+                return retVal;
+            }
+Line 67: const retVal = base._d3GeoPath(rFeatures[d.county])
+Line 69: console.warn("Unknown US County:  " + d.county, d)
+Line 73: {
+                const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight);
+                return retVal;
+            }
+Line 74: const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight)
+Line 78: this.choroPaths.exit()
+Line 91: _iterator_0.next()
+Line 92: {
+                            rFeatures[features[key].id] = features[key];
+                        }
+Line 93: rFeatures[features[key].id] = features[key]
+
+// File: src/ChoroplethCountries.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var topojson = require("topojson-client")
+Line 4: var topoJsonFolder = require("./Choropleth.ts").topoJsonFolder
+Line 27: d3Select(null)
+Line 36: {
+        Choropleth.prototype.layerUpdate.apply(this, arguments);
+
+        this._choroplethData
+            .style("stroke", this.meshVisible() ? null : "black")
+            ;
+
+        this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; });
+        const context = this;
+        this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                if (context._dataMap[d[0]]) {
+                    context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this));
+                }
+            })
+            .on("dblclick", function (d) {
+                if (context._dataMap[d[0]]) {
+                    context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(...
+Line 43: this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; })
+Line 45: this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                if (context._dataMap[d[0]]) {
+                    context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this));
+                }
+            })
+            .on("dblclick", function (d) {
+                if (context._dataMap[d[0]]) {
+                    context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this));
+                }
+            })
+            .on("mouseout.tooltip", this.tooltip.hide)
+            .on("mousemove.tooltip", this.tooltip.show)
+            .merge(this.choroPaths)
+            .attr("d", function (d) {
+                const retVal = base._d3GeoPath(rFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn(...
+Line 48: this._selection.enter.bind(this._selection)
+Line 50: {
+                    context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this));
+                }
+Line 51: context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this))
+Line 55: {
+                    context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this));
+                }
+Line 56: context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(this))
+Line 62: {
+                const retVal = base._d3GeoPath(rFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn("Unknown Country:  " + d);
+                }
+                return retVal;
+            }
+Line 63: const retVal = base._d3GeoPath(rFeatures[d[0]])
+Line 65: console.warn("Unknown Country:  " + d)
+Line 69: {
+                const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight);
+                return retVal;
+            }
+Line 70: const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight)
+Line 74: this.choroPaths.exit()
+Line 87: _iterator_0.next()
+Line 88: {
+                            rFeatures[countries.countryNames[features[key].id].name] = features[key];
+                        }
+Line 89: rFeatures[countries.countryNames[features[key].id].name] = features[key]
+
+// File: src/ChoroplethStates.ts
+// ======================================================================
+Line 1: var InputField = require("@hpcc-js/common").InputField
+Line 2: var d3Json = require("d3-request").json
+Line 3: var d3Select = require("d3-selection").select
+Line 4: var topojson = require("topojson-client")
+Line 5: var topoJsonFolder = require("./Choropleth.ts").topoJsonFolder
+Line 12: _tmp_26.push({
+        id: "state",
+        type: "string"
+    })
+Line 15: _tmp_26.push({
+        id: "value",
+        type: "number"
+    })
+Line 34: d3Select(null)
+Line 37: {
+                const code = rFeatures[d[0]].id;
+                return context.tooltipFormat({ label: usStates.stateNames[code].name, value: d[1] });
+            }
+Line 38: const code = rFeatures[d[0]].id
+Line 44: {
+        Choropleth.prototype.layerUpdate.apply(this, arguments);
+
+        this._choroplethData
+            .style("stroke", this.meshVisible() ? null : "black")
+            ;
+
+        this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; });
+        const context = this;
+        this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("mouseout.tooltip", this.tooltip.hide)
+            .on("mousemove.tooltip", this.tooltip.show)
+            .merge(this.ch...
+Line 51: this.choroPaths = this._choroplethData.selectAll(".shape").data(this.visible() ? this.data() : [], function (d) { return d[0]; })
+Line 53: this.choroPaths.enter().append("path")
+            .attr("class", "shape")
+            .attr("vector-effect", "non-scaling-stroke")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("mouseout.tooltip", this.tooltip.hide)
+            .on("mousemove.tooltip", this.tooltip.show)
+            .merge(this.choroPaths)
+            .attr("d", function (d) {
+                const retVal = base._d3GeoPath(rFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn("Unknown US State:  " + d[0]);
+                }
+                return retVal;
+            })
+Line 56: this._selection.enter.bind(this._selection)
+Line 58: context._selection.selected(this)
+Line 61: context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this))
+Line 66: {
+                const retVal = base._d3GeoPath(rFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn("Unknown US State:  " + d[0]);
+                }
+                return retVal;
+            }
+Line 67: const retVal = base._d3GeoPath(rFeatures[d[0]])
+Line 68: {
+                    console.warn("Unknown US State:  " + d[0]);
+                }
+Line 69: console.warn("Unknown US State:  " + d[0])
+Line 73: {
+                const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight);
+                return retVal;
+            }
+Line 74: const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight)
+Line 78: this.choroPaths.exit()
+Line 91: _iterator_0.next()
+Line 92: {
+                            rFeatures[usStates.stateNames[features[key].id].code] = features[key];
+                        }
+Line 93: rFeatures[usStates.stateNames[features[key].id].code] = features[key]
+
+// File: src/ChoroplethStatesHeat.ts
+// ======================================================================
+Line 1: var Layered = require("./Layered.ts").Layered
+
+// File: src/GMap.ts
+// ======================================================================
+Line 1: var HTMLWidget = require("@hpcc-js/common").HTMLWidget
+Line 2: var AbsoluteSurface = require("@hpcc-js/layout").AbsoluteSurface
+Line 3: var promiseTimeout = require("@hpcc-js/util").promiseTimeout
+Line 4: var d3Map = require("d3-collection").map
+Line 5: var _GoogleMapsLoader = require("google-maps")
+Line 9: var ../src/GMap.css = require("../src/GMap.css")
+Line 16: function requireGoogleMapTimeout = function requireGoogleMapTimeout(ms: number) {
+    timout = ms;
+}
+Line 21: function requireGoogleMap = function requireGoogleMap(customGoogle?: any) {
+    if (!_googleMapPromise) {
+        _googleMapPromise = promiseTimeout(timout, new Promise<void>(function (resolve, reject) {
+            if (google) {
+                resolve();
+            } else if (customGoogle) {
+                google = customGoogle;
+                resolve();
+            } else {
+                if (!window.__hpcc_gmap_apikey) {
+                    console.warn("__hpcc_gmap_apikey does not contain a valid API key, reverting to developers key (expect limited performance)");
+                }
+                try {
+                    GoogleMapsLoader.KEY = window.__hpcc_gmap_apikey || "AIzaSyDwGn2i1i_pMZvnqYJN1BksD_tjYaCOWKg";
+                    GoogleMapsLoader.LIBRARIES = ["geometry", "drawing"];
+                    GoogleMapsLoader.load(function (_google) {
+                        google = _google;
+                        resolve();
+                    });
+                } catch (e) {
+                    co...
+Line 31: console.warn("__hpcc_gmap_apikey does not contain a valid API key, reverting to developers key (expect limited performance)")
+Line 33: {
+                    GoogleMapsLoader.KEY = window.__hpcc_gmap_apikey || "AIzaSyDwGn2i1i_pMZvnqYJN1BksD_tjYaCOWKg";
+                    GoogleMapsLoader.LIBRARIES = ["geometry", "drawing"];
+                    GoogleMapsLoader.load(function (_google) {
+                        google = _google;
+                        resolve();
+                    });
+                }
+Line 35: GoogleMapsLoader.LIBRARIES = ["geometry", "drawing"]
+Line 36: GoogleMapsLoader.load(function (_google) {
+                        google = _google;
+                        resolve();
+                    })
+Line 41: console.warn(`Failed to initialize Google Map API:  ${e.message}`)
+Line 46: console.warn(`Timed out initializing Google Map API after ${timout}ms.`)
+Line 54: google.maps.OverlayView.call(this)
+Line 65: context.draw()
+Line 68: context.draw()
+Line 78: {
+        this.div = document.createElement("div");
+
+        this._viewportSurface.target(null)
+            .target(this.div)
+            .units("pixels");
+
+        const panes = this.getPanes();
+        panes.overlayMouseTarget.appendChild(this.div);
+    }
+Line 85: this.getPanes()
+Line 86: panes.overlayMouseTarget.appendChild(this.div)
+Line 95: projection.fromLatLngToDivPixel(bounds.getCenter())
+Line 96: projection.fromLatLngToDivPixel(bounds.getSouthWest())
+Line 97: projection.fromLatLngToDivPixel(bounds.getNorthEast())
+Line 118: this._viewportSurface
+                .resize({ width: 0, height: 0 })
+                .widgetX(min.x)
+                .widgetY(min.y)
+                .widgetWidth(max.x - min.x)
+                .widgetHeight(max.y - min.y)
+Line 126: {
+                this._viewportSurface.render();
+                this._prevMin = min;
+                this._prevMax = max;
+            }
+Line 127: this._viewportSurface.render()
+Line 135: projection.fromLatLngToDivPixel(new google.maps.LatLng(85, -179.9))
+Line 136: projection.fromLatLngToDivPixel(new google.maps.LatLng(-85, 179.9))
+Line 144: {
+            this._worldSurface
+                .widgetX(worldMin.x)
+                .widgetY(worldMin.y)
+                .widgetWidth(worldMax.x - worldMin.x)
+                .widgetHeight(worldMax.y - worldMin.y)
+                .render()
+                ;
+            this._prevWorldMin = worldMax;
+            this._prevWorldMax = worldMax;
+        }
+Line 145: this._worldSurface
+                .widgetX(worldMin.x)
+                .widgetY(worldMin.y)
+                .widgetWidth(worldMax.x - worldMin.x)
+                .widgetHeight(worldMax.y - worldMin.y)
+                .render()
+Line 170: {
+        this._userShapes = [];
+        this.mapContext = mapObj;
+    }
+Line 171: this._userShapes = []
+Line 180: this._userShapes.push(_)
+Line 199: {
+        const retVal: any = {};
+
+        const createShapes = {
+            circle: (_) => {
+                retVal.type = "circle";
+                retVal.pos = {
+                    lat: _.center.lat(),
+                    lng: _.center.lng()
+                };
+                retVal.radius = _.radius;
+            },
+            rectangle: (_) => {
+                retVal.type = "rectangle";
+                retVal.bounds = {
+                    ne: _.bounds.getNorthEast(),
+                    sw: _.bounds.getSouthWest()
+                };
+            },
+            polygon: (_) => {
+                retVal.type = _.__hpcc_type;
+
+                const vertices = _.getPath();
+
+                retVal.vertices = [];
+
+                for (let i = 0; i < vertices.length; i++) {
+                    retVal.vertices.push(vertices.getAt(i));
+                }
+            },
+            polyline: (_) => {
+                createShapes.polygon(_);
+            }
+        };
+
+        createShapes...
+Line 214: _.bounds.getNorthEast()
+Line 215: _.bounds.getSouthWest()
+Line 218: {
+                retVal.type = _.__hpcc_type;
+
+                const vertices = _.getPath();
+
+                retVal.vertices = [];
+
+                for (let i = 0; i < vertices.length; i++) {
+                    retVal.vertices.push(vertices.getAt(i));
+                }
+            }
+Line 223: retVal.vertices = []
+Line 226: retVal.vertices.push(vertices.getAt(i))
+Line 234: createShapes[shape.__hpcc_type](shape)
+Line 246: const shapes = JSON.parse(_shapes)
+Line 313: {
+            const shape = createShapes[shapes[i].type](shapes[i], this.mapContext._googleMap);
+            this.mapContext.onDrawingComplete({ type: shapes[i].type, overlay: shape });
+        }
+Line 314: const shape = createShapes[shapes[i].type](shapes[i], this.mapContext._googleMap)
+Line 315: this.mapContext.onDrawingComplete({ type: shapes[i].type, overlay: shape })
+Line 348: projection.fromLatLngToDivPixel(new google.maps.LatLng(lat, long))
+Line 383: this.type()
+Line 403: this.scaleControl()
+Line 423: {
+        super.enter(domNode, element);
+        const context = this;
+        this._googleGeocoder = new google.maps.Geocoder();
+        this._googleMapNode = element.append("div")
+            .style("width", this.width() + "px")
+            .style("height", this.height() + "px")
+            ;
+        this._googleMap = new google.maps.Map(this._googleMapNode.node(), {
+            zoom: this.zoom(),
+            center: new google.maps.LatLng(this.centerLat(), this.centerLong()),
+            mapTypeId: this.getMapType(),
+            disableDefaultUI: true
+        });
+        this._overlay = createOverlay(this._googleMap, this._worldSurface, this._viewportSurface);
+        this._googleMap.addListener("center_changed", function () {
+            context.centerLat(context._googleMap.center.lat());
+            context._prevCenterLat = context.centerLat();
+            context.centerLong(context._googleMap.center.lng());
+            context._prevCenterLong = context.centerLong();
+          ...
+Line 431: this._googleMapNode.node()
+Line 432: this.zoom()
+Line 444: context.zoom(context._googleMap.getZoom())
+Line 445: context.zoom()
+Line 446: context._overlay.draw()
+Line 449: context.zoom(context._googleMap.zoom)
+Line 450: context.zoom()
+Line 459: this._circleMap = d3Map([])
+Line 460: this._pinMap = d3Map([])
+Line 464: this.zoom()
+Line 474: new google.maps.drawing.DrawingManager({
+            drawingMode: google.maps.drawing.OverlayType.MARKER,
+            drawingControl: true,
+            drawingControlOptions: {
+                position: google.maps.ControlPosition.TOP_CENTER,
+                drawingModes: ["polygon", "rectangle", "circle"]
+            },
+            rectangleOptions: defOptions,
+            circleOptions: defOptions,
+            polygonOptions: defOptions
+        })
+Line 477: _tmp_96.drawingControlOptions = {
+                position: google.maps.ControlPosition.TOP_CENTER,
+                drawingModes: ["polygon", "rectangle", "circle"]
+            }
+Line 479: _tmp_97.drawingModes = ["polygon", "rectangle", "circle"]
+Line 486: this.drawingState()
+Line 487: this._userShapes.load(this.drawingState())
+Line 498: this._googleMap.setMapTypeId(this.getMapType())
+Line 504: {
+                    const bounds = results[0].geometry.bounds || results[0].geometry.viewport;
+                    context._googleMap.fitBounds(bounds);
+                    if (context.streetView() && context.useComputedHeading()) {
+                        context.streetViewAt({
+                            lat: results[0].geometry.location.lat(),
+                            lng: results[0].geometry.location.lng()
+                        }, 50);
+                    }
+                }
+Line 505: const bounds = results[0].geometry.bounds || results[0].geometry.viewport
+Line 507: {
+                        context.streetViewAt({
+                            lat: results[0].geometry.location.lat(),
+                            lng: results[0].geometry.location.lng()
+                        }, 50);
+                    }
+Line 508: context.streetViewAt({
+                            lat: results[0].geometry.location.lat(),
+                            lng: results[0].geometry.location.lng()
+                        }, 50)
+Line 509: _tmp_107.lat = results[0].geometry.location.lat()
+Line 510: _tmp_107.lng = results[0].geometry.location.lng()
+Line 527: this.zoom()
+Line 528: this.zoom()
+Line 530: this.zoom()
+Line 549: this.drawingTools()
+Line 568: requireGoogleMap().then(() => {
+            super.render.apply(context, args);
+        })
+Line 589: context.showStreetViewMarker()
+Line 605: {
+        function rowID(row) {
+            return row[0] + "_" + row[1];
+        }
+
+        const circle_enter = [];
+        const circle_update = [];
+        const circle_exit = d3Map(this._circleMap.keys(), function (d: any) { return d; });
+        this.data().forEach(function (row) {
+            circle_exit.remove(rowID(row));
+            if (row[3] && !this._circleMap.has(rowID(row))) {
+                circle_enter.push(row);
+            } else if (row[3] && this._circleMap.has(rowID(row))) {
+                circle_update.push(row);
+            } else if (!row[3] && this._circleMap.has(rowID(row))) {
+                circle_exit.set(rowID(row), true);
+            }
+        }, this);
+
+        circle_enter.forEach(function (row) {
+            const marker = this.createCircle(row[0], row[1], row[3]);
+            this._circleMap.set(rowID(row), marker);
+        }, this);
+
+        circle_update.forEach(function (row) {
+            // this._pinMap.get(rowID(row)).setIcon(this.createIc...
+Line 610: const circle_enter = []
+Line 611: const circle_update = []
+Line 612: this._circleMap.keys()
+Line 613: this.data()
+Line 616: circle_enter.push(row)
+Line 618: circle_update.push(row)
+Line 624: {
+            const marker = this.createCircle(row[0], row[1], row[3]);
+            this._circleMap.set(rowID(row), marker);
+        }
+Line 625: const marker = this.createCircle(row[0], row[1], row[3])
+Line 634: circle_exit.each(function (row) {
+            context._circleMap.get(row).setMap(null);
+            context._circleMap.remove(row);
+        })
+Line 640: {
+        function rowID(row) {
+            return row[0] + "_" + row[1];
+        }
+
+        const pin_enter = [];
+        const pin_update = [];
+        const pin_exit = d3Map(this._pinMap.keys(), function (d: any) { return d; });
+        this.data().forEach(function (row) {
+            pin_exit.remove(rowID(row));
+            if (row[2] && !this._pinMap.has(rowID(row))) {
+                pin_enter.push(row);
+            } else if (row[2] && this._pinMap.has(rowID(row))) {
+                pin_update.push(row);
+            } else if (!row[2] && this._pinMap.has(rowID(row))) {
+                pin_exit.set(rowID(row), true);
+            }
+        }, this);
+
+        pin_enter.forEach(function (row) {
+            const marker = this.createMarker(row[0], row[1], row[2]);
+            this._pinMap.set(rowID(row), marker);
+        }, this);
+
+        pin_update.forEach(function (row) {
+            this._pinMap.get(rowID(row)).setIcon(this.createIcon(row[2]));
+        }, this);
+
+        const...
+Line 645: const pin_enter = []
+Line 646: const pin_update = []
+Line 647: this._pinMap.keys()
+Line 648: this.data()
+Line 651: pin_enter.push(row)
+Line 653: pin_update.push(row)
+Line 659: {
+            const marker = this.createMarker(row[0], row[1], row[2]);
+            this._pinMap.set(rowID(row), marker);
+        }
+Line 660: const marker = this.createMarker(row[0], row[1], row[2])
+Line 664: {
+            this._pinMap.get(rowID(row)).setIcon(this.createIcon(row[2]));
+        }
+Line 665: this._pinMap.get(rowID(row)).setIcon(this.createIcon(row[2]))
+Line 669: pin_exit.each(function (row) {
+            context._pinMap.get(row).setMap(null);
+            context._pinMap.remove(row);
+        })
+Line 713: {
+            const gLatLong = new google.maps.LatLng(item[0], item[1]);
+            latlngbounds.extend(gLatLong);
+            ++foundCount;
+        }
+Line 714: const gLatLong = new google.maps.LatLng(item[0], item[1])
+Line 716: ++foundCount
+Line 732: this.data()
+Line 770: window.addEventListener("keydown", function (e: any) {
+                if (e.keyIdentifier === "Control" || e.ctrlKey === true) {
+                    ctrl = true;
+                }
+            })
+Line 775: window.addEventListener("keyup", function (e) {
+                if (e.ctrlKey === false) {
+                    ctrl = false;
+                }
+            })
+Line 784: context.drawingState(
+                        JSON.stringify(context._userShapes.save()))
+Line 785: context._userShapes.save()
+Line 790: this.drawingState(
+                JSON.stringify(this._userShapes.save()))
+Line 791: this._userShapes.save()
+Line 795: console.warn("Data not found for this location.")
+Line 863: _tmp_186.push("satellite")
+Line 864: _tmp_191.push("Basic")
+Line 865: _tmp_194.push("Basic")
+Line 866: _tmp_197.push("Basic")
+Line 867: _tmp_200.push("Basic")
+Line 869: _tmp_204.push("Basic")
+Line 870: _tmp_207.push("Basic")
+Line 871: _tmp_210.push("Basic")
+Line 872: _tmp_213.push("Basic")
+Line 873: _tmp_216.push("Basic")
+Line 874: _tmp_219.push("Basic")
+Line 875: _tmp_222.push("Basic")
+Line 876: _tmp_225.push("Basic")
+Line 877: _tmp_228.push("Basic")
+Line 878: w.drawingTools()
+Line 880: _tmp_234.push("Basic")
+
+// File: src/GMapCounties.ts
+// ======================================================================
+Line 1: var Widget = require("@hpcc-js/common").Widget
+Line 2: var ChoroplethCounties = require("./ChoroplethCounties.ts").ChoroplethCounties
+Line 3: var GMapLayered = require("./GMapLayered.ts").GMapLayered
+Line 20: _tmp_7.push("weight")
+Line 25: context.dblclick(row, col, sel)
+Line 34: _tmp_9.push(this._counties)
+Line 40: this._counties.data(this.data())
+Line 62: {
+                        this.zoomTo([
+                            [tl[1], tl[0]],
+                            [br[1], br[0]]
+                        ]);
+                    }
+Line 63: this.zoomTo([
+                            [tl[1], tl[0]],
+                            [br[1], br[0]]
+                        ])
+Line 64: _tmp_14.push([tl[1], tl[0]])
+Line 65: _tmp_14.push([br[1], br[0]])
+Line 71: callback(w)
+Line 77: super.exit(domNode, element)
+
+// File: src/GMapGraph.ts
+// ======================================================================
+Line 1: var Shape = require("@hpcc-js/common").Shape
+Line 2: var Graph = require("@hpcc-js/graph").Graph
+Line 3: var GMap = require("./GMap.ts").GMap
+Line 12: new Graph()
+            .layout("None")
+            .zoomable(false)
+Line 19: {
+            const vertices = [];
+            const edges = [];
+            let prevAddr = null;
+            context.data().forEach(function (row) {
+                const pos2 = context._viewportSurface.project(row[0], row[1]);
+                const newAddr = new Shape()
+                    .shape("circle")
+                    .radius(3)
+                    .data(row)
+                    .pos(pos2)
+                    ;
+                vertices.push(newAddr);
+                if (prevAddr) {
+                    edges.push(new Edge()
+                        .sourceVertex(prevAddr)
+                        .targetVertex(newAddr)
+                        .sourceMarker("none")
+                        .targetMarker("arrow")
+                    );
+                }
+                prevAddr = newAddr;
+            });
+            this.data({ vertices, edges });
+            const retVal = origRender.apply(this, arguments);
+            /*
+            this.graphData.nodeValues().forEach(function...
+Line 20: const vertices = []
+Line 21: const edges = []
+Line 23: {
+                const pos2 = context._viewportSurface.project(row[0], row[1]);
+                const newAddr = new Shape()
+                    .shape("circle")
+                    .radius(3)
+                    .data(row)
+                    .pos(pos2)
+                    ;
+                vertices.push(newAddr);
+                if (prevAddr) {
+                    edges.push(new Edge()
+                        .sourceVertex(prevAddr)
+                        .targetVertex(newAddr)
+                        .sourceMarker("none")
+                        .targetMarker("arrow")
+                    );
+                }
+                prevAddr = newAddr;
+            }
+Line 24: const pos2 = context._viewportSurface.project(row[0], row[1])
+Line 25: new Shape()
+                    .shape("circle")
+                    .radius(3)
+                    .data(row)
+Line 31: vertices.push(newAddr)
+Line 33: edges.push(new Edge()
+                        .sourceVertex(prevAddr)
+                        .targetVertex(newAddr)
+                        .sourceMarker("none")
+                        .targetMarker("arrow")
+                    )
+Line 42: this.data({ vertices, edges })
+
+// File: src/GMapHeat.ts
+// ======================================================================
+Line 1: var HeatMap = require("@hpcc-js/other").HeatMap
+Line 2: var GMap = require("./GMap.ts").GMap
+Line 16: this.data(context.data().map(function (row) {
+                const pos = context._viewportSurface.project(row[0], row[1]);
+                return [pos.x, pos.y, row[4]];
+            }))
+Line 17: const pos = context._viewportSurface.project(row[0], row[1])
+Line 18: _tmp_4.push(row[4])
+
+// File: src/GMapLayered.ts
+// ======================================================================
+Line 1: var Widget = require("@hpcc-js/common").Widget
+Line 2: var AbsoluteSurface = require("@hpcc-js/layout").AbsoluteSurface
+Line 3: var google = require("./GMap.ts").google
+Line 4: var Layered = require("./Layered.ts").Layered
+Line 17: this
+            .zoomable(false)
+            .zoomDuration(10)
+Line 28: {
+        super.render((w) => {
+            const projection = this.getProjection();
+            if (projection) {
+                // TODO - global usage should not be used - see GMap.ts
+                const center = new (window as any).google.maps.LatLng(0, 0);
+                const pos = projection.fromLatLngToDivPixel(center);
+                const widgetX = this.surface.widgetX();
+                const widgetY = this.surface.widgetY();
+                const translate = [(pos.x - widgetX), (pos.y - widgetY)];
+                const zoom = this.gmap._googleMap.getZoom();
+                this.zoomTo(translate, zoomFactor * (1 << zoom), 0);
+            }
+            if (callback) {
+                callback(w);
+            }
+        });
+        return this;
+    }
+Line 29: super.render((w) => {
+            const projection = this.getProjection();
+            if (projection) {
+                // TODO - global usage should not be used - see GMap.ts
+                const center = new (window as any).google.maps.LatLng(0, 0);
+                const pos = projection.fromLatLngToDivPixel(center);
+                const widgetX = this.surface.widgetX();
+                const widgetY = this.surface.widgetY();
+                const translate = [(pos.x - widgetX), (pos.y - widgetY)];
+                const zoom = this.gmap._googleMap.getZoom();
+                this.zoomTo(translate, zoomFactor * (1 << zoom), 0);
+            }
+            if (callback) {
+                callback(w);
+            }
+        })
+Line 31: {
+                // TODO - global usage should not be used - see GMap.ts
+                const center = new (window as any).google.maps.LatLng(0, 0);
+                const pos = projection.fromLatLngToDivPixel(center);
+                const widgetX = this.surface.widgetX();
+                const widgetY = this.surface.widgetY();
+                const translate = [(pos.x - widgetX), (pos.y - widgetY)];
+                const zoom = this.gmap._googleMap.getZoom();
+                this.zoomTo(translate, zoomFactor * (1 << zoom), 0);
+            }
+Line 34: projection.fromLatLngToDivPixel(center)
+Line 37: const translate = [(pos.x - widgetX), (pos.y - widgetY)]
+Line 42: callback(w)
+Line 64: projection.fromDivPixelToLatLng(new google.maps.Point(x, y))
+Line 84: this.layered.preRender().then(() => {
+                this.layered.render(w => {
+                    if (callback) {
+                        callback(w);
+                    }
+                });
+            })
+Line 85: this.layered.render(w => {
+                    if (callback) {
+                        callback(w);
+                    }
+                })
+Line 87: callback(w)
+
+// File: src/GMapPin.ts
+// ======================================================================
+Line 1: var GMapLayered = require("./GMapLayered.ts").GMapLayered
+Line 2: var Pins = require("./Pins.ts").Pins
+Line 13: _tmp_4.push("long")
+Line 24: if (this.data().length === 0) return [];
+        const columns = this.columns();
+        this._view = this._db.rollupView([this.latitudeColumn(), this.longitudeColumn()]);
+        return this._view.entries().map(function (row) {
+            const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.colorColumn())],
+                tooltip: firstRow[columns.indexOf(this.tooltipColumn())],
+                origRow: firstRow
+            }];
+        }, this);
+    }
+Line 27: his._view = this._db.rollupView([this.latitudeColumn(), this.longitudeColumn()]);
+Line 28: const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.colorColumn())],
+                tooltip: firstRow[columns.indexOf(this.tooltipColumn())],
+                origRow: firstRow
+            }];
+        },
+Line 29: const irstRow = row.values[0].value[0];
+Line 30: row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.colorColumn())],
+                tooltip: firstRow[columns.indexOf(this.tooltipColumn())],
+                origRow: firstRow
+            }];
+Line 31: _tmp_10.illColor: = firstRow[olumns.indexOf(this.colorColumn())]]
+Line 32: _tmp_10.ooltip: = firstRow[olumns.indexOf(this.tooltipColumn())]]
+Line 42: _tmp_12.push(his..pins)
+Line 51: this._prevChecksum = this._db.checksum();
+            this.zoomTo(this._pins.pinsData().map(function (row) { return [row.lat, row.long]; }));
+        }
+Line 53: his.zoomTo(this._pins.pinsData().map(function (row) { return [row.lat, row.long]; }));
+Line 65: this.streetViewAt({
+                lat: +row[this.latitudeColumn()],
+                lng: +row[this.longitudeColumn()]
+            });
+        }
+Line 66: his.streetViewAt({
+                lat: +row[this.latitudeColumn()],
+                lng: +row[this.longitudeColumn()]
+            });
+Line 67: _tmp_21.at: = row[this.latitudeColumn()],
+Line 68: _tmp_21.ng: = row[this.longitudeColumn()]
+
+// File: src/GMapPinLine.ts
+// ======================================================================
+Line 1: var GMapLayered = require("./GMapLayered.ts").GMapLayered
+Line 2: var Lines = require("./Lines.ts").Lines
+Line 3: var Pins = require("./Pins.ts").Pins
+Line 18: _tmp_5.push("long")
+Line 28: if (this.data().length === 0) return [];
+        const columns = this.columns();
+        this._fromView = this._db.rollupView([this.fromLatitudeColumn(), this.fromLongitudeColumn()]);
+        this._toView = this._db.rollupView([this.toLatitudeColumn(), this.toLongitudeColumn()]);
+        const fromRetVal = this._fromView.entries().map(function (row) {
+            const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.fromColorColumn())] || this.fromPinColor(),
+                tooltip: firstRow[columns.indexOf(this.fromTooltipColumn())],
+                origRow: firstRow
+            }];
+        }, this);
+        const toRetVal = this._toView.entries().map(function (row) {
+            const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.toColorColumn())] || this.toPinColor(),
+                tooltip:...
+Line 31: his._fromView = this._db.rollupView([this.fromLatitudeColumn(), this.fromLongitudeColumn()]);
+Line 32: his._toView = this._db.rollupView([this.toLatitudeColumn(), this.toLongitudeColumn()]);
+Line 33: const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.fromColorColumn())] || this.fromPinColor(),
+                tooltip: firstRow[columns.indexOf(this.fromTooltipColumn())],
+                origRow: firstRow
+            }];
+        },
+Line 34: const irstRow = row.values[0].value[0];
+Line 35: row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.fromColorColumn())] || this.fromPinColor(),
+                tooltip: firstRow[columns.indexOf(this.fromTooltipColumn())],
+                origRow: firstRow
+            }];
+Line 36: _tmp_13.illColor: = irstRow[columns.indexOf(this.fromColorColumn())] || this.fromPinColor(),
+Line 37: _tmp_13.ooltip: = firstRow[olumns.indexOf(this.fromTooltipColumn())]]
+Line 41: const firstRow = row.values[0].value[0];
+            return [row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.toColorColumn())] || this.toPinColor(),
+                tooltip: firstRow[columns.indexOf(this.toTooltipColumn())],
+                origRow: firstRow
+            }];
+        },
+Line 42: const irstRow = row.values[0].value[0];
+Line 43: row.key, row.values[0].key, {
+                fillColor: firstRow[columns.indexOf(this.toColorColumn())] || this.toPinColor(),
+                tooltip: firstRow[columns.indexOf(this.toTooltipColumn())],
+                origRow: firstRow
+            }];
+Line 44: _tmp_17.illColor: = irstRow[columns.indexOf(this.toColorColumn())] || this.toPinColor(),
+Line 45: _tmp_17.ooltip: = firstRow[olumns.indexOf(this.toTooltipColumn())]]
+Line 52: if (this.data().length === 0) return [];
+        this._linesView = this._db.rollupView([this.fromLatitudeColumn(), this.fromLongitudeColumn(), this.toLatitudeColumn(), this.toLongitudeColumn()]);
+        return this._linesView.data();
+    }
+Line 54: his._linesView = this._db.rollupView([this.fromLatitudeColumn(), this.fromLongitudeColumn(), this.toLatitudeColumn(), this.toLongitudeColumn()]);
+Line 62: _tmp_22.push(his..lines,)
+Line 63: _tmp_22.push(his..pins)
+Line 73: this._prevChecksum = this._db.checksum();
+            this.zoomTo(this._pins.pinsData().map(function (row) { return [row.lat, row.long]; }));
+        }
+Line 75: his.zoomTo(this._pins.pinsData().map(function (row) { return [row.lat, row.long]; }));
+
+// File: src/GeoHash.ts
+// ======================================================================
+Line 1: var CommonUtility = require("@hpcc-js/common").Utility
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var Layer = require("./Layer.ts").Layer
+Line 4: var Utility = require("./Utility.ts")
+Line 6: var ../src/GeoHash.css = require("../src/GeoHash.css")
+Line 25: this.data()
+Line 26: {
+                    this._dataMinWeight = item[1];
+                }
+Line 27: this._dataMinWeight = item[1]
+Line 29: {
+                    this._dataMaxWeight = item[1];
+                }
+Line 30: this._dataMaxWeight = item[1]
+Line 41: svgElement
+            .append("g")
+            .attr("class", "map_GeoHash")
+Line 46: d3Select(null)
+Line 49: {
+        Layer.prototype.layerUpdate.apply(this, arguments);
+
+        this._palette = this._palette.switch(this.paletteID());
+        if (this.useClonedPalette()) {
+            this._palette = this._palette.cloneNotExists(this.paletteID() + "_" + this.id());
+        }
+
+        this._geoHashTransform.style("opacity", this.opacity());
+
+        this.geoHashPaths = this._geoHashTransform.selectAll(".data").data(this.visible() ? this.data() : [], function (d) { return d[0]; });
+        const context = this;
+        this.geoHashPaths.enter().append("path")
+            .attr("class", "data")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .merge(this.geoHash...
+Line 53: this.useClonedPalette()
+Line 59: this.geoHashPaths = this._geoHashTransform.selectAll(".data").data(this.visible() ? this.data() : [], function (d) { return d[0]; })
+Line 61: this.geoHashPaths.enter().append("path")
+            .attr("class", "data")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this));
+            })
+            .merge(this.geoHashPaths)
+            .attr("d", function (d) {
+                const pos = context.geohash.bounds(d[0]);
+                const route = {
+                    type: "LineString",
+                    coordinates: [
+                        [pos.sw.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.sw.lat],
+                        [pos.sw.lon, pos.sw.lat]
+                    ]
+                };
+                return base._d3GeoPath(route);
+            })
+Line 63: this._selection.enter.bind(this._selection)
+Line 65: context._selection.selected(this)
+Line 68: context.dblclick(context.rowToObj(d), "weight", context._selection.selected(this))
+Line 71: {
+                const pos = context.geohash.bounds(d[0]);
+                const route = {
+                    type: "LineString",
+                    coordinates: [
+                        [pos.sw.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.sw.lat],
+                        [pos.sw.lon, pos.sw.lat]
+                    ]
+                };
+                return base._d3GeoPath(route);
+            }
+Line 72: const pos = context.geohash.bounds(d[0])
+Line 73: const route = {
+                    type: "LineString",
+                    coordinates: [
+                        [pos.sw.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.sw.lat],
+                        [pos.sw.lon, pos.sw.lat]
+                    ]
+                }
+Line 75: _tmp_25.coordinates = [
+                        [pos.sw.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.ne.lat],
+                        [pos.ne.lon, pos.sw.lat],
+                        [pos.sw.lon, pos.sw.lat]
+                    ]
+Line 76: _tmp_26.push([pos.sw.lon, pos.ne.lat])
+Line 77: _tmp_26.push([pos.ne.lon, pos.ne.lat])
+Line 78: _tmp_26.push([pos.ne.lon, pos.sw.lat])
+Line 79: _tmp_26.push([pos.sw.lon, pos.sw.lat])
+Line 84: {
+                const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight);
+                return retVal;
+            }
+Line 85: const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight)
+Line 89: this.geoHashPaths.exit()
+Line 132: _tmp_36.push("Shared")
+Line 133: _tmp_39.push("Intermediate")
+Line 135: _tmp_42.push("Advanced")
+
+// File: src/Graph.ts
+// ======================================================================
+Line 1: var Pins = require("./Pins.ts").Pins
+Line 3: var ../src/Graph.css = require("../src/Graph.css")
+Line 6: dataEdges = [];
+Line 9: {
+        super();
+    }
+Line 14: const retVal = Pins.prototype.importJSON.apply(this, arguments)
+Line 15: {
+            this.dataEdges = [];
+            let prevPin = null;
+            _.forEach(function (row) {
+                if (prevPin) {
+                    this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin.long, prevPin.lat], [row.long, row.lat]]
+                    });
+                }
+                if (row.eol) {
+                    prevPin = null;
+                } else {
+                    prevPin = row;
+                }
+            }, this);
+        }
+Line 16: this.dataEdges = []
+Line 19: {
+                    this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin.long, prevPin.lat], [row.long, row.lat]]
+                    });
+                }
+Line 20: this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin.long, prevPin.lat], [row.long, row.lat]]
+                    })
+Line 22: _tmp_2.coordinates = [[prevPin.long, prevPin.lat], [row.long, row.lat]]
+Line 37: {
+            this.dataEdges = [];
+            let prevPin = null;
+            _.forEach(function (row) {
+                if (prevPin) {
+                    this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin[1], prevPin[0]], [row[1], row[0]]]
+                    });
+                }
+                prevPin = row;
+            }, this);
+        }
+Line 38: this.dataEdges = []
+Line 41: {
+                    this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin[1], prevPin[0]], [row[1], row[0]]]
+                    });
+                }
+Line 42: this.dataEdges.push({
+                        type: "LineString",
+                        coordinates: [[prevPin[1], prevPin[0]], [row[1], row[0]]]
+                    })
+Line 44: _tmp_8.coordinates = [[prevPin[1], prevPin[0]], [row[1], row[0]]]
+Line 56: svgElement.append("defs").append("marker")
+            .attr("class", "marker")
+            .attr("id", this._id + "_arrowHead")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 10)
+            .attr("refY", 5)
+            .attr("markerWidth", 16)
+            .attr("markerHeight", 16)
+            .attr("markerUnits", "strokeWidth")
+            .attr("orient", "auto")
+            .append("polyline")
+            .attr("points", "0,0 10,5 0,10 1,5")
+Line 73: {
+        Pins.prototype.layerUpdate.apply(this, arguments);
+
+        this._edgesTransform
+            .style("opacity", this.opacity())
+            ;
+
+        const edgesPaths = this._edgesTransform.selectAll(".dataEdge").data(this.visible() ? this.dataEdges : []);
+        this._edgesPaths = edgesPaths.enter().append("path")
+            .attr("class", "dataEdge")
+            .attr("marker-end", "url(#" + this._id + "_arrowHead)")
+            .merge(edgesPaths)
+            .attr("d", base._d3GeoPath)
+            ;
+        edgesPaths.exit().remove();
+    }
+Line 80: const edgesPaths = this._edgesTransform.selectAll(".dataEdge").data(this.visible() ? this.dataEdges : [])
+Line 81: edgesPaths.enter().append("path")
+            .attr("class", "dataEdge")
+            .attr("marker-end", "url(#" + this._id + "_arrowHead)")
+            .merge(edgesPaths)
+            .attr("d", base._d3GeoPath)
+Line 87: edgesPaths.exit()
+Line 92: this._edgesPaths
+            .attr("stroke-width", `${0.5 / base.zoomScale()}px`)
+
+// File: src/Graticule.ts
+// ======================================================================
+Line 1: var d3GeoGraticule = require("d3-geo").geoGraticule
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var Layer = require("./Layer.ts").Layer
+Line 5: var ../src/Graticule.css = require("../src/Graticule.css")
+Line 9: d3Select(null)
+Line 23: svgElement.append("path")
+            .datum(this._graticule)
+            .attr("class", "graticule")
+            .attr("vector-effect", "non-scaling-stroke")
+Line 28: svgElement.append("path")
+            .datum(this._graticule.outline)
+            .attr("class", "graticuleOutline")
+            .attr("vector-effect", "non-scaling-stroke")
+Line 37: this._graticulePath.attr("d", "")
+Line 38: this._graticuleOutlinePath.attr("d", "")
+Line 44: this._graticulePath
+                .attr("d", base._d3GeoPath)
+Line 47: this._graticuleOutlinePath
+                .attr("d", base._d3GeoPath)
+Line 94: _tmp_16.push("Advanced")
+
+// File: src/Heat.ts
+// ======================================================================
+Line 1: var HeatMap = require("@hpcc-js/other").HeatMap
+Line 2: var Layer = require("./Layer.ts").Layer
+Line 4: var ../src/Heat.css = require("../src/Heat.css")
+Line 18: domElement
+            .style("pointer-events", "none")
+            .append("div")
+            .attr("class", this.classID())
+Line 26: this._heatTransform.node()
+Line 38: base.size()
+Line 48: {
+        Layer.prototype.layerZoomed.apply(this, arguments);
+        const latField = this._db.fieldByLabel(this.latColumn());
+        const longField = this._db.fieldByLabel(this.longColumn());
+        this.heat
+            .columns(this.columns())
+            .data(this.visible() ? this.data().map(function (row) {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], row[4] || 0.5];
+            }) : [])
+            .render()
+            ;
+    }
+Line 50: this._db.fieldByLabel(this.latColumn())
+Line 51: this._db.fieldByLabel(this.longColumn())
+Line 52: this.heat
+            .columns(this.columns())
+            .data(this.visible() ? this.data().map(function (row) {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], row[4] || 0.5];
+            }) : [])
+            .render()
+Line 54: {
+                const lat = latField ? row[latField.idx] : row[0];
+                const long = longField ? row[longField.idx] : row[1];
+                const transform = base.zoomTranslate();
+                const pos = base.project(lat, long);
+                const scale = base.zoomScale();
+                pos[0] *= scale;
+                pos[1] *= scale;
+                return [transform[0] + pos[0], transform[1] + pos[1], row[4] || 0.5];
+            }
+Line 55: const lat = latField ? row[latField.idx] : row[0]
+Line 56: const long = longField ? row[longField.idx] : row[1]
+Line 60: pos[0] *= scale
+Line 61: pos[1] *= scale
+Line 62: _tmp_22.push(transform[1] + pos[1])
+Line 84: _tmp_29.push("Advanced")
+
+// File: src/IChoropleth.ts
+// ======================================================================
+Line 1: var Palette = require("@hpcc-js/common").Palette
+
+// File: src/Layer.ts
+// ======================================================================
+Line 1: var ITooltip = require("@hpcc-js/api").ITooltip
+Line 2: var Layered = require("./Layered.ts").Layered
+
+// File: src/Layered.ts
+// ======================================================================
+Line 1: var SVGZoomWidget = require("@hpcc-js/common").SVGZoomWidget
+Line 2: var d3GeoPath = require("d3-geo").geoPath
+Line 3: var d3Select = require("d3-selection").select
+Line 4: var projectionTypes = require("./Projection.ts").types
+Line 5: var ./Utility = require("./Utility")
+Line 7: var ../src/Layered.css = require("../src/Layered.css")
+Line 112: if (lat >= 90)
+            lat = 89;
+        else if (lat <= -90)
+            lat = -89;
+        const pos = this._d3GeoProjection([long, lat]);
+        if (pos) {
+            // pos[0] *= this._zoom.scale();
+            // pos[1] *= this._zoom.scale();
+            // pos[0] += this._zoom.translate()[0];
+            // os[1] += this._zoom.translate()[1];
+        }
+        return pos;
+    }
+Line 117: const os = this._d3GeoProjection([long, lat]);
+Line 132: _tmp_27.push(y)
+Line 179: _tmp_34.push("Basic")
+Line 180: _tmp_37.push("Basic")
+Line 181: _tmp_40.push("Basic")
+Line 182: _tmp_44.push("Basic")
+Line 191: _tmp_49.push(,)
+Line 197: _tmp_52.push(])
+
+// File: src/Lines.ts
+// ======================================================================
+Line 1: var Layer = require("./Layer.ts").Layer
+Line 3: var ../src/Lines.css = require("../src/Lines.css")
+Line 15: {
+            this.dataEdges = [];
+            _.forEach(function (row) {
+                this.dataEdges.push({
+                    type: "LineString",
+                    coordinates: [[row[1], row[0]], [row[3], row[2]]]
+                });
+            }, this);
+        }
+Line 16: this.dataEdges = []
+Line 17: {
+                this.dataEdges.push({
+                    type: "LineString",
+                    coordinates: [[row[1], row[0]], [row[3], row[2]]]
+                });
+            }
+Line 18: this.dataEdges.push({
+                    type: "LineString",
+                    coordinates: [[row[1], row[0]], [row[3], row[2]]]
+                })
+Line 20: _tmp_2.coordinates = [[row[1], row[0]], [row[3], row[2]]]
+Line 30: svgElement.append("defs").append("marker")
+            .attr("class", "marker")
+            .attr("id", this._id + "_arrowHead")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 10)
+            .attr("refY", 5)
+            .attr("markerWidth", 16)
+            .attr("markerHeight", 16)
+            .attr("markerUnits", "strokeWidth")
+            .attr("orient", "auto")
+            .append("polyline")
+            .attr("points", "0,0 10,5 0,10 1,5")
+Line 47: {
+        Layer.prototype.layerUpdate.apply(this, arguments);
+
+        this._edgesTransform
+            .style("opacity", this.opacity())
+            ;
+
+        const edgesPaths = this._edgesTransform.selectAll(".dataEdge").data(this.visible() ? this.dataEdges : []);
+        this._edgesPaths = edgesPaths.enter().append("path")
+            .attr("class", "dataEdge")
+            .attr("marker-end", "url(#" + this._id + "_arrowHead)")
+            .merge(edgesPaths)
+            .attr("d", base._d3GeoPath)
+            ;
+        edgesPaths.exit().remove();
+    }
+Line 54: const edgesPaths = this._edgesTransform.selectAll(".dataEdge").data(this.visible() ? this.dataEdges : [])
+Line 55: edgesPaths.enter().append("path")
+            .attr("class", "dataEdge")
+            .attr("marker-end", "url(#" + this._id + "_arrowHead)")
+            .merge(edgesPaths)
+            .attr("d", base._d3GeoPath)
+Line 61: edgesPaths.exit()
+Line 66: this._edgesPaths
+            .attr("stroke-width", `${0.5 / base.zoomScale()}px`)
+Line 78: _tmp_33.push("Advanced")
+
+// File: src/OpenStreet.ts
+// ======================================================================
+Line 1: var d3Select = require("d3-selection").select
+Line 2: var d3Tile = require("d3-tile").tile
+Line 3: var Layer = require("./Layer.ts").Layer
+Line 9: var ../src/OpenStreet.css = require("../src/OpenStreet.css")
+Line 27: Layer.prototype.layerEnter.apply(this, arguments);
+        base.zoomExtent([0.1, constScale * 4]);
+
+        this._openStreet = svgElement.append("g");
+        this._copyright = svgElement.append("text")
+            .attr("x", -100)
+            .attr("y", -100)
+            .style("opacity", 0.5)
+            .text(OpenStreet._copyrightText)
+            ;
+        this._copyrightBBox = this._copyright.node().getBBox();
+    }
+Line 29: ase.zoomExtent([0.1, constScale * 4]);
+Line 43: _tmp_10.push(ase.height()])
+Line 57: const scale = base.zoomScale();
+        const transform = base.zoomTranslate();
+        const tiles = this._tile
+            .scale(scale * constScale)
+            .translate(transform)()
+            ;
+
+        const tilesScale = tiles.scale / scale;
+        const tilesTranslate = [
+            tiles.translate[0] / tiles.scale,
+            tiles.translate[1] / tiles.scale
+        ];
+
+        const zoomLevel = Math.round(tilesScale * 1000);
+        if (this._prevZoomLevel !== zoomLevel) {
+            this._prevZoomLevel = zoomLevel;
+            this._zoomLayerID++;
+        }
+        const scaleG = this._openStreet.selectAll(".scaleG").data([this._zoomLayerID], d => d);
+        const scaleGUpdate = scaleG.enter().append("g")
+            .attr("class", "scaleG")
+            .attr("transform", stringify(tilesScale, tilesTranslate))
+            .merge(scaleG)
+            ;
+        scaleG.exit()
+            .style("opacity", 1)
+            .transition().duration(1000)
+            .style("...
+Line 66: const ilesTranslate = [
+            tiles.translate[0] / tiles.scale,
+            tiles.translate[1] / tiles.scale
+        ];
+Line 67: _tmp_17.push(iles.translate[0] / tiles.scale,)
+Line 68: _tmp_17.push(iles.translate[1] / tiles.scale)
+Line 76: const caleG = this._openStreet.selectAll(".scaleG").data([this._zoomLayerID], d => d);
+Line 107: http://" + "abc"[d.y % 3] + ".tile.openstreetmap.org/" + d.z + "/" + d.x + "/" + d.y + ".png";
+Line 121: _tmp_46.push("OpenStreetMap Hot")
+
+// File: src/Pins.ts
+// ======================================================================
+Line 1: var Platform = require("@hpcc-js/common").Platform
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var Layer = require("./Layer.ts").Layer
+Line 4: var MapUtility = require("./Utility.ts")
+Line 6: var ../src/Pins.css = require("../src/Pins.css")
+Line 15: Utility.SimpleSelectionMixin.call(this)
+Line 20: this._db.fieldByLabel(this.geohashColumn())
+Line 21: this._db.fieldByLabel(this.tooltipColumn())
+Line 22: this._db.fieldByLabel(this.latColumn())
+Line 23: this._db.fieldByLabel(this.longColumn())
+Line 25: {
+            const lat = latField ? row[latField.idx] : row[0];
+            const long = longField ? row[longField.idx] : row[1];
+            if (context.omitNullLatLong() && lat === 0 && long === 0) {
+                return false;
+            }
+            return true;
+        }
+Line 26: const lat = latField ? row[latField.idx] : row[0]
+Line 27: const long = longField ? row[longField.idx] : row[1]
+Line 32: {
+            const lat = latField ? row[latField.idx] : row[0];
+            const long = longField ? row[longField.idx] : row[1];
+            const retVal = {
+                idx,
+                lat,
+                long,
+                ext: row[2] instanceof Object ? row[2] : {},
+                origRow: row
+            };
+            if (geohashField) {
+                try {
+                    const pos = this._geohash.bounds(row[geohashField.idx]);
+                    retVal.lat = (pos.ne.lat + pos.sw.lat) / 2;
+                    retVal.long = (pos.ne.lon + pos.sw.lon) / 2;
+                } catch (e) {
+                }
+            }
+            if (tooltipField) {
+                retVal.ext.tooltip = row[tooltipField.idx];
+            }
+            return retVal;
+        }
+Line 33: const lat = latField ? row[latField.idx] : row[0]
+Line 34: const long = longField ? row[longField.idx] : row[1]
+Line 35: const retVal = {
+                idx,
+                lat,
+                long,
+                ext: row[2] instanceof Object ? row[2] : {},
+                origRow: row
+            }
+Line 39: _tmp_8.ext = row[2] instanceof Object ? row[2] : {}
+Line 43: {
+                    const pos = this._geohash.bounds(row[geohashField.idx]);
+                    retVal.lat = (pos.ne.lat + pos.sw.lat) / 2;
+                    retVal.long = (pos.ne.lon + pos.sw.lon) / 2;
+                }
+Line 44: const pos = this._geohash.bounds(row[geohashField.idx])
+Line 50: {
+                retVal.ext.tooltip = row[tooltipField.idx];
+            }
+Line 51: retVal.ext.tooltip = row[tooltipField.idx]
+Line 62: d3Select(null)
+Line 68: {
+        Layer.prototype.layerUpdate.apply(this, arguments);
+
+        this._pinsTransform
+            .style("opacity", this.opacity())
+            ;
+
+        this.pinsPaths = this._pinsTransform.selectAll(".pin").data(this.visible() ? this.pinsData() : [], d => d.idx);
+        const context = this;
+        const updatesPaths = this.pinsPaths.enter().append("g")
+            .attr("class", "pin")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d.origRow), "geohash", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d.origRow), "geohash", context._selection.selected(this));
+            })
+            .on("mouseover", function (d) {
+                if (!Platform.isIE) {
+                    this.parentNode.appendChild(this);
+                }
+            })
+            .on("mouseout.tooltip", ...
+Line 75: this.pinsPaths = this._pinsTransform.selectAll(".pin").data(this.visible() ? this.pinsData() : [], d => d.idx)
+Line 77: this.pinsPaths.enter().append("g")
+            .attr("class", "pin")
+            .call(this._selection.enter.bind(this._selection))
+            .on("click", function (d) {
+                context.click(context.rowToObj(d.origRow), "geohash", context._selection.selected(this));
+            })
+            .on("dblclick", function (d) {
+                context.dblclick(context.rowToObj(d.origRow), "geohash", context._selection.selected(this));
+            })
+            .on("mouseover", function (d) {
+                if (!Platform.isIE) {
+                    this.parentNode.appendChild(this);
+                }
+            })
+            .on("mouseout.tooltip", function (d) {
+                if (d.ext && d.ext.tooltip) {
+                    context.tooltip.hide.apply(this, arguments);
+                }
+            })
+            .on("mousemove.tooltip", function (d) {
+                if (d.ext && d.ext.tooltip) {
+                    context.tooltip.show.apply(this, arguments);
+         ...
+Line 79: this._selection.enter.bind(this._selection)
+Line 81: context._selection.selected(this)
+Line 84: context.dblclick(context.rowToObj(d.origRow), "geohash", context._selection.selected(this))
+Line 87: {
+                    this.parentNode.appendChild(this);
+                }
+Line 88: this.parentNode.appendChild(this)
+Line 102: d3Select(this)
+Line 103: element.append("path")
+                    .attr("class", "data")
+Line 106: element.append("text")
+                    .attr("text-anchor", "middle")
+Line 110: updatesPaths.selectAll("text")
+            .style("stroke", this.fontColor())
+            .style("fill", this.fontColor())
+            .style("font-size", this.fontSize())
+            .style("font-family", this.fontFamily())
+            .style("dominant-baseline", this.textBaseline())
+            .attr("dx", 0)
+            .attr("dy", this.pinTextDY())
+            .text(function (d) {
+                return d.ext && d.ext.text ? d.ext.text : "";
+            })
+Line 113: this.fontSize()
+Line 115: this.textBaseline()
+Line 122: updatesPaths.selectAll("path.data")
+            .attr("d", svgPath)
+            .attr("stroke-width", this.strokeWidth() + "px")
+Line 139: this.pinsPaths.exit()
+Line 144: this.pinsPaths
+            .attr("transform", function (d) {
+                let pos = base.project(d.lat, d.long);
+                if (!pos) {
+                    pos = [0, 0];
+                }
+                return "translate(" + pos[0] + ", " + pos[1] + ")scale(" + (1 / base.zoomScale()) + ")";
+            })
+Line 147: {
+                    pos = [0, 0];
+                }
+Line 148: _tmp_53.push(0)
+Line 174: this.rectanglePinPath()
+Line 179: this.pinWidth()
+Line 181: this.cornerRadius()
+Line 201: this.pinWidth()
+Line 203: this.cornerRadius()
+Line 329: _tmp_65.push("Advanced")
+Line 331: _tmp_70.push("Basic")
+Line 333: _tmp_73.push("Basic")
+Line 336: _tmp_78.push("Shared")
+Line 337: _tmp_81.push("Shared")
+Line 338: _tmp_84.push("Shared")
+Line 340: _tmp_86.push("rectangle-pin")
+Line 341: _tmp_93.push("rectangle-pin")
+Line 342: _tmp_98.push("rectangle-pin")
+Line 344: _tmp_103.push("rectangle-pin")
+Line 345: _tmp_108.push("rectangle-pin")
+Line 346: _tmp_113.push("rectangle-pin")
+Line 348: _tmp_116.push("Basic")
+Line 350: _tmp_118.push("text-before-edge")
+
+// File: src/Projection.ts
+// ======================================================================
+Line 1: var d3Geo = require("d3-geo")
+Line 2: var albersUsaPr = require("./Utility.ts").albersUsaPr
+Line 24: _iterator_0.next()
+Line 26: types.push(key)
+Line 27: {
+            projections[key] = albersUsaPr;
+        }
+Line 28: projections[key] = albersUsaPr
+Line 29: {
+            projections[key] = d3Geo[`geo${key}`];
+        }
+Line 30: projections[key] = d3Geo[`geo${key}`]
+Line 35: {
+    const retVal = projections[id];
+    if (retVal) {
+        return retVal();
+    }
+    console.warn("Unknown projection:  " + id);
+    return d3Geo.geoMercator();
+}
+Line 36: const retVal = projections[id]
+Line 40: console.warn("Unknown projection:  " + id)
+
+// File: src/TestHeatMap.ts
+// ======================================================================
+Line 1: var Layered = require("./Layered.ts").Layered
+
+// File: src/TopoJSONChoropleth.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var topojson = require("topojson-client")
+Line 4: var topoJsonFolder = require("./Choropleth.ts").topoJsonFolder
+Line 22: d3Select(null)
+Line 26: {
+                const columns = context.columns();
+                const series = columns && columns.length ? columns[0] : "Location";
+                const origData = d && d.length ? d[d.length - 1] : [""];
+                return context.tooltipFormat({ label: origData[0], series, value: d[1] });
+            }
+Line 28: const series = columns && columns.length ? columns[0] : "Location"
+Line 29: const origData = d && d.length ? d[d.length - 1] : [""]
+Line 35: {
+        Choropleth.prototype.layerUpdate.apply(this, arguments);
+        const data = [];
+        const context = this;
+        this.data().forEach(function (row) {
+            if (isNaN(row[0])) {
+                for (const key in context._choroTopologyIndex) {
+                    for (const key2 in context._choroTopologyIndex[key]) {
+                        if (key2 === row[0]) {
+                            context._choroTopologyIndex[key][key2].forEach(function (idx) {
+                                data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]));
+                            });
+                        }
+                    }
+                }
+            } else {
+                data.push(row.concat([row]));
+            }
+        });
+        this.choroPaths = this._choroplethData.selectAll(".data").data(this.visible() ? data : [], function (d) { return d[0]; });
+        this.choroPaths.enter().append("path")
+            .attr("class", "dat...
+Line 37: const data = []
+Line 39: this.data()
+Line 41: for (const key in context._choroTopologyIndex) {
+                    for (const key2 in context._choroTopologyIndex[key]) {
+                        if (key2 === row[0]) {
+                            context._choroTopologyIndex[key][key2].forEach(function (idx) {
+                                data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]));
+                            });
+                        }
+                    }
+                }
+Line 42: for (const key2 in context._choroTopologyIndex[key]) {
+                        if (key2 === row[0]) {
+                            context._choroTopologyIndex[key][key2].forEach(function (idx) {
+                                data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]));
+                            });
+                        }
+                    }
+Line 43: {
+                            context._choroTopologyIndex[key][key2].forEach(function (idx) {
+                                data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]));
+                            });
+                        }
+Line 44: context._choroTopologyIndex[key][key2].forEach(function (idx) {
+                                data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]));
+                            })
+Line 45: data.push([idx].concat(row.filter(function (d, i) { return i > 0; })).concat([row]))
+Line 50: {
+                data.push(row.concat([row]));
+            }
+Line 51: data.push(row.concat([row]))
+Line 54: this.choroPaths = this._choroplethData.selectAll(".data").data(this.visible() ? data : [], function (d) { return d[0]; })
+Line 55: this.choroPaths.enter().append("path")
+            .attr("class", "data")
+            .call(this._selection.enter.bind(this._selection))
+Line 57: this._selection.enter.bind(this._selection)
+Line 59: {
+                    context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(context));
+                }
+Line 60: context.click(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(context))
+Line 64: {
+                    context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(context));
+                }
+Line 65: context.dblclick(context.rowToObj(context._dataMap[d[0]]), "weight", context._selection.selected(context))
+Line 71: this.choroPaths
+            .attr("d", function (d) {
+                const retVal = base._d3GeoPath(context._choroTopologyFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn("Unknown Country:  " + d);
+                }
+                return retVal;
+            })
+Line 72: {
+                const retVal = base._d3GeoPath(context._choroTopologyFeatures[d[0]]);
+                if (!retVal) {
+                    console.warn("Unknown Country:  " + d);
+                }
+                return retVal;
+            }
+Line 73: const retVal = base._d3GeoPath(context._choroTopologyFeatures[d[0]])
+Line 75: console.warn("Unknown Country:  " + d)
+Line 79: {
+                const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight);
+                return retVal;
+            }
+Line 80: const retVal = context._palette(d[1], context._dataMinWeight, context._dataMaxWeight)
+Line 84: this.choroPaths.exit()
+Line 125: _tmp_33.push("CHLI")
+
+// File: src/Utility.ts
+// ======================================================================
+Line 1: var geoConicEqualArea = require("d3-geo").geoConicEqualArea
+Line 22: {
+        const bounds = [[x0, y0], [x1, y1]];
+        x1 = y1 = -(y0 = x0 = Infinity);
+        return bounds;
+    }
+Line 23: const bounds = [[x0, y0], [x1, y1]]
+Line 29: {
+    const w = extent[1][0] - extent[0][0];
+    const h = extent[1][1] - extent[0][1];
+    const clip = projection.clipExtent && projection.clipExtent();
+
+    projection
+        .scale(150)
+        .translate([0, 0]);
+
+    if (clip != null) projection.clipExtent(null);
+
+    geoStream(object, projection.stream(boundsStream));
+
+    const b = boundsStream.result();
+    const k = Math.min(w / (b[1][0] - b[0][0]), h / (b[1][1] - b[0][1]));
+    const x = +extent[0][0] + (w - k * (b[1][0] + b[0][0])) / 2;
+    const y = +extent[0][1] + (h - k * (b[1][1] + b[0][1])) / 2;
+
+    if (clip != null) projection.clipExtent(clip);
+
+    return projection
+        .scale(k * 150)
+        .translate([x, y]);
+}
+Line 30: const w = extent[1][0] - extent[0][0]
+Line 31: const h = extent[1][1] - extent[0][1]
+Line 36: _tmp_1.push(0)
+Line 43: const k = Math.min(w / (b[1][0] - b[0][0]), h / (b[1][1] - b[0][1]))
+Line 44: const x = +extent[0][0] + (w - k * (b[1][0] + b[0][0])) / 2
+Line 45: const y = +extent[0][1] + (h - k * (b[1][1] + b[0][1])) / 2
+Line 51: _tmp_3.push(y)
+Line 55: _tmp_4.push([0, 0])
+Line 239: {
+        // based on github.com/davetroy/geohash-js
+
+        geohash = geohash.toLowerCase();
+        direction = direction.toLowerCase();
+
+        if (geohash.length === 0) throw new Error("Invalid geohash");
+        if ("nsew".indexOf(direction) === -1) throw new Error("Invalid direction");
+
+        const neighbour = {
+            n: ["p0r21436x8zb9dcf5h7kjnmqesgutwvy", "bc01fg45238967deuvhjyznpkmstqrwx"],
+            s: ["14365h7k9dcfesgujnmqp0r2twvyx8zb", "238967debc01fg45kmstqrwxuvhjyznp"],
+            e: ["bc01fg45238967deuvhjyznpkmstqrwx", "p0r21436x8zb9dcf5h7kjnmqesgutwvy"],
+            w: ["238967debc01fg45kmstqrwxuvhjyznp", "14365h7k9dcfesgujnmqp0r2twvyx8zb"]
+        };
+        const border = {
+            n: ["prxz", "bcfguvyz"],
+            s: ["028b", "0145hjnp"],
+            e: ["bcfguvyz", "prxz"],
+            w: ["0145hjnp", "028b"]
+        };
+
+        const lastCh = geohash.slice(-1);    // last character of hash
+        let parent = geohash.slice(0, -1); // hash w...
+Line 248: const neighbour = {
+            n: ["p0r21436x8zb9dcf5h7kjnmqesgutwvy", "bc01fg45238967deuvhjyznpkmstqrwx"],
+            s: ["14365h7k9dcfesgujnmqp0r2twvyx8zb", "238967debc01fg45kmstqrwxuvhjyznp"],
+            e: ["bc01fg45238967deuvhjyznpkmstqrwx", "p0r21436x8zb9dcf5h7kjnmqesgutwvy"],
+            w: ["238967debc01fg45kmstqrwxuvhjyznp", "14365h7k9dcfesgujnmqp0r2twvyx8zb"]
+        }
+Line 249: _tmp_29.n = ["p0r21436x8zb9dcf5h7kjnmqesgutwvy", "bc01fg45238967deuvhjyznpkmstqrwx"]
+Line 250: _tmp_29.s = ["14365h7k9dcfesgujnmqp0r2twvyx8zb", "238967debc01fg45kmstqrwxuvhjyznp"]
+Line 251: _tmp_29.e = ["bc01fg45238967deuvhjyznpkmstqrwx", "p0r21436x8zb9dcf5h7kjnmqesgutwvy"]
+Line 252: _tmp_29.w = ["238967debc01fg45kmstqrwxuvhjyznp", "14365h7k9dcfesgujnmqp0r2twvyx8zb"]
+Line 254: const border = {
+            n: ["prxz", "bcfguvyz"],
+            s: ["028b", "0145hjnp"],
+            e: ["bcfguvyz", "prxz"],
+            w: ["0145hjnp", "028b"]
+        }
+Line 255: _tmp_34.n = ["prxz", "bcfguvyz"]
+Line 256: _tmp_34.s = ["028b", "0145hjnp"]
+Line 257: _tmp_34.e = ["bcfguvyz", "prxz"]
+Line 258: _tmp_34.w = ["0145hjnp", "028b"]
+Line 268: this.adjacent(parent, direction)
+Line 284: this.adjacent(geohash, "n")
+Line 285: this.adjacent(this.adjacent(geohash, "n"), "e")
+Line 286: this.adjacent(geohash, "e")
+Line 287: this.adjacent(this.adjacent(geohash, "s"), "e")
+Line 288: this.adjacent(geohash, "s")
+Line 289: this.adjacent(this.adjacent(geohash, "s"), "w")
+Line 290: this.adjacent(geohash, "w")
+Line 291: this.adjacent(this.adjacent(geohash, "n"), "w")
+Line 296: {
+        if (isNaN(n) || n >= 90) n = 89;
+        if (isNaN(e) || e > 180) e = 180;
+        if (isNaN(s) || s <= -90) s = -89;
+        if (isNaN(w) || w < -180) w = -180;
+        precision = precision || 1;
+        const geoHashNW = this.encode(n, w, precision);
+        const geoHashNE = this.encode(n, e, precision);
+        const geoHashSE = this.encode(s, e, precision);
+        let currRowHash = geoHashNW;
+        let col = 0;
+        let maxCol = -1;
+        const geoHashes = [geoHashNW, geoHashSE];
+        let currHash = this.adjacent(geoHashNW, "e");
+        while (currHash !== geoHashSE) {
+            geoHashes.push(currHash);
+            ++col;
+            if (currHash === geoHashNE || maxCol === col) {
+                maxCol = col + 1;
+                col = 0;
+                currHash = this.adjacent(currRowHash, "s");
+                currRowHash = currHash;
+            } else {
+                currHash = this.adjacent(currHash, "e");
+            }
+        }
+        return ...
+Line 308: const geoHashes = [geoHashNW, geoHashSE]
+Line 309: this.adjacent(geoHashNW, "e")
+Line 311: geoHashes.push(currHash)
+Line 316: this.adjacent(currRowHash, "s")
+Line 319: this.adjacent(currHash, "e")
+Line 350: streams[i].polygonStart()
+Line 356: {
+    let cache;
+    let cacheStream;
+
+    const ε = 1e-6;
+
+    const lower48 = geoAlbers();
+    let lower48Point;
+
+    // EPSG:3338
+    const alaska = geoConicEqualArea()
+        .rotate([154, 0])
+        .center([-2, 58.5])
+        .parallels([55, 65]);
+    let alaskaPoint;
+
+    // ESRI:102007
+    const hawaii = geoConicEqualArea()
+        .rotate([157, 0])
+        .center([-3, 19.9])
+        .parallels([8, 18]);
+    let hawaiiPoint;
+
+    // XXX? You should check that this is a standard PR projection!
+    const puertoRico = geoConicEqualArea()
+        .rotate([66, 0])
+        .center([0, 18])
+        .parallels([8, 18]);
+    let puertoRicoPoint;
+
+    let point;
+    const pointStream = { point: (x, y) => { point = [x, y]; } } as GeoStream;
+
+    const albersUsa: any = function (coordinates) {
+        const x = coordinates[0];
+        const y = coordinates[1];
+        point = null;
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+        (lower48Point.poin...
+Line 367: _tmp_47.push(154)
+Line 368: _tmp_48.push(58.5)
+Line 369: _tmp_49.push(55)
+Line 374: _tmp_53.push(157)
+Line 375: _tmp_54.push(19.9)
+Line 376: _tmp_55.push(18)
+Line 381: _tmp_59.push(66)
+Line 382: _tmp_60.push(18)
+Line 383: _tmp_61.push(18)
+Line 387: const pointStream = { point: (x, y) => { point = [x, y]; } } as GeoStream
+Line 389: {
+        const x = coordinates[0];
+        const y = coordinates[1];
+        point = null;
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+        (lower48Point.point(x, y), point) ||
+            (alaskaPoint.point(x, y), point) ||
+            (hawaiiPoint.point(x, y), point) ||
+            (puertoRicoPoint.point(x, y), point);
+        return point;
+    }
+Line 390: const x = coordinates[0]
+Line 391: const y = coordinates[1]
+Line 401: {
+        const k = lower48.scale();
+        const t = lower48.translate();
+        const x = (coordinates[0] - t[0]) / k;
+        const y = (coordinates[1] - t[1]) / k;
+        return (y >= 0.120 && y < 0.234 && x >= -0.425 && x < -0.214 ? alaska
+            : y >= 0.166 && y < 0.234 && x >= -0.214 && x < -0.115 ? hawaii
+                : y >= 0.204 && y < 0.234 && x >= 0.320 && x < 0.380 ? puertoRico
+                    : lower48).invert(coordinates);
+    }
+Line 404: const x = (coordinates[0] - t[0]) / k
+Line 405: const y = (coordinates[1] - t[1]) / k
+Line 417: _tmp_65.push(lower48.stream(cacheStream = stream))
+Line 418: _tmp_65.push(alaska.stream(stream))
+Line 419: _tmp_65.push(hawaii.stream(stream))
+Line 420: _tmp_65.push(puertoRico.stream(stream))
+Line 442: {
+        if (!arguments.length) return lower48.translate();
+        const k = lower48.scale();
+        const x = +_[0];
+        const y = +_[1];
+
+        lower48Point = lower48
+            .translate(_)
+            .clipExtent([[x - 0.455 * k, y - 0.238 * k], [x + 0.455 * k, y + 0.238 * k]])
+            .stream(pointStream);
+
+        alaskaPoint = alaska
+            .translate([x - 0.307 * k, y + 0.201 * k])
+            .clipExtent([[x - 0.425 * k + ε, y + 0.120 * k + ε], [x - 0.214 * k - ε, y + 0.234 * k - ε]])
+            .stream(pointStream);
+
+        hawaiiPoint = hawaii
+            .translate([x - 0.205 * k, y + 0.212 * k])
+            .clipExtent([[x - 0.214 * k + ε, y + 0.166 * k + ε], [x - 0.115 * k - ε, y + 0.234 * k - ε]])
+            .stream(pointStream);
+
+        puertoRicoPoint = puertoRico
+            .translate([x + 0.350 * k, y + 0.224 * k])
+            .clipExtent([[x + 0.320 * k, y + 0.204 * k], [x + 0.380 * k, y + 0.234 * k]])
+            .stream(pointStream);
+
+ ...
+Line 445: const x = +_[0]
+Line 446: const y = +_[1]
+Line 448: lower48Point = lower48
+            .translate(_)
+            .clipExtent([[x - 0.455 * k, y - 0.238 * k], [x + 0.455 * k, y + 0.238 * k]])
+            .stream(pointStream)
+Line 450: [[x - 0.455 * k, y - 0.238 * k], [x + 0.455 * k, y + 0.238 * k]]
+Line 453: alaskaPoint = alaska
+            .translate([x - 0.307 * k, y + 0.201 * k])
+            .clipExtent([[x - 0.425 * k + ε, y + 0.120 * k + ε], [x - 0.214 * k - ε, y + 0.234 * k - ε]])
+            .stream(pointStream)
+Line 454: _tmp_73.push(y + 0.201 * k)
+Line 455: [[x - 0.425 * k + ε, y + 0.120 * k + ε], [x - 0.214 * k - ε, y + 0.234 * k - ε]]
+Line 458: hawaiiPoint = hawaii
+            .translate([x - 0.205 * k, y + 0.212 * k])
+            .clipExtent([[x - 0.214 * k + ε, y + 0.166 * k + ε], [x - 0.115 * k - ε, y + 0.234 * k - ε]])
+            .stream(pointStream)
+Line 459: _tmp_79.push(y + 0.212 * k)
+Line 460: [[x - 0.214 * k + ε, y + 0.166 * k + ε], [x - 0.115 * k - ε, y + 0.234 * k - ε]]
+Line 463: puertoRicoPoint = puertoRico
+            .translate([x + 0.350 * k, y + 0.224 * k])
+            .clipExtent([[x + 0.320 * k, y + 0.204 * k], [x + 0.380 * k, y + 0.234 * k]])
+            .stream(pointStream)
+Line 464: _tmp_85.push(y + 0.224 * k)
+Line 465: [[x + 0.320 * k, y + 0.204 * k], [x + 0.380 * k, y + 0.234 * k]]
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var __package__.ts = require("./__package__.ts")
+Line 2: var _CanvasPinLayer.ts = require("./CanvasPinLayer.ts")
+Line 3: var _CanvasPins.ts = require("./CanvasPins.ts")
+Line 4: var _Choropleth.ts = require("./Choropleth.ts")
+Line 5: var _ChoroplethContinents.ts = require("./ChoroplethContinents.ts")
+Line 6: var _ChoroplethCounties.ts = require("./ChoroplethCounties.ts")
+Line 7: var _ChoroplethCountries.ts = require("./ChoroplethCountries.ts")
+Line 8: var _ChoroplethStates.ts = require("./ChoroplethStates.ts")
+Line 9: var _ChoroplethStatesHeat.ts = require("./ChoroplethStatesHeat.ts")
+Line 10: var _GeoHash.ts = require("./GeoHash.ts")
+Line 11: var _GMap.ts = require("./GMap.ts")
+Line 12: var _GMapCounties.ts = require("./GMapCounties.ts")
+Line 13: var _GMapGraph.ts = require("./GMapGraph.ts")
+Line 14: var _GMapHeat.ts = require("./GMapHeat.ts")
+Line 15: var _GMapLayered.ts = require("./GMapLayered.ts")
+Line 16: var _GMapPin.ts = require("./GMapPin.ts")
+Line 17: var _GMapPinLine.ts = require("./GMapPinLine.ts")
+Line 18: var _Graph.ts = require("./Graph.ts")
+Line 19: var _Graticule.ts = require("./Graticule.ts")
+Line 20: var _Heat.ts = require("./Heat.ts")
+Line 21: var _IChoropleth.ts = require("./IChoropleth.ts")
+Line 22: var _Layer.ts = require("./Layer.ts")
+Line 23: var _Layered.ts = require("./Layered.ts")
+Line 24: var _Lines.ts = require("./Lines.ts")
+Line 25: var _OpenStreet.ts = require("./OpenStreet.ts")
+Line 26: var _Pins.ts = require("./Pins.ts")
+Line 27: var _Projection.ts = require("./Projection.ts")
+Line 28: var _TopoJSONChoropleth.ts = require("./TopoJSONChoropleth.ts")
+Line 30: var Leaflet = require("./leaflet/index.ts")
+
+// File: src/leaflet/AlbersPR.ts
+// ======================================================================
+Line 1: var Transformation = require("./leaflet-shim.ts").Transformation
+Line 2: var resolve = require("../Projection.ts").resolve
+Line 3: var TileLayer = require("./TileLayer.ts").TileLayer
+Line 9: {
+        let point = projAlbersUsaPr([latLng.lng, latLng.lat]);
+        if (!point) {
+            point = projAlbers([latLng.lng, latLng.lat]);
+        }
+        return new Point(point[0], point[1]);
+    }
+Line 10: let point = projAlbersUsaPr([latLng.lng, latLng.lat])
+Line 11: {
+            point = projAlbers([latLng.lng, latLng.lat]);
+        }
+Line 12: point = projAlbers([latLng.lng, latLng.lat])
+Line 17: {
+            const latLng = projAlbers.invert([point.x, point.y]);
+            return new LatLng(latLng[1], latLng[0]);
+        }
+Line 18: const latLng = projAlbers.invert([point.x, point.y])
+Line 45: _tmp_13.push(-123)
+
+// File: src/leaflet/Blank.ts
+// ======================================================================
+Line 1: var TileLayer = require("./TileLayer.ts").TileLayer
+
+// File: src/leaflet/Circles.ts
+// ======================================================================
+Line 1: var Circle = require("./leaflet-shim.ts").Circle
+Line 2: var D3SurfaceLayer = require("./FeatureLayer.ts").D3SurfaceLayer
+Line 10: {
+        super.layerUpdate(map);
+        const columns = this.columns();
+        const latIdx = columns.indexOf(this.latitudeColumn());
+        const longIdx = columns.indexOf(this.longitudeColumn());
+        const strokeColorIdx = columns.indexOf(this.strokeColorColumn());
+        const fillColorIdx = columns.indexOf(this.fillColorColumn());
+        this.clear();
+        this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).forEach(row => {
+            this.add(new Circle([row[latIdx], row[longIdx]], {
+                color: this.propValue(strokeColorIdx, row, this.strokeColor()),
+                fill: true,
+                fillColor: this.propValue(fillColorIdx, row, this.fillColor()),
+                fillOpacity: this.fillOpacity(),
+                radius: this.radius(),
+                origRow: row
+            } as any).on("click", e => this.clickHandler(e, row)));
+        });
+    }
+Line 18: this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).forEach(row => {
+            this.add(new Circle([row[latIdx], row[longIdx]], {
+                color: this.propValue(strokeColorIdx, row, this.strokeColor()),
+                fill: true,
+                fillColor: this.propValue(fillColorIdx, row, this.fillColor()),
+                fillOpacity: this.fillOpacity(),
+                radius: this.radius(),
+                origRow: row
+            } as any).on("click", e => this.clickHandler(e, row)));
+        })
+Line 19: _tmp_5.push(row[longIdx])
+Line 26: this.clickHandler(e, row)
+Line 66: _tmp_22.push("Advanced")
+Line 67: _tmp_25.push("Basic")
+Line 72: {
+        super.layerUpdate(map, projection);
+        const element = this._lfd3._rootGroup;
+        projection = projection || this._lfd3.projection;
+        const columns = this.columns();
+        const latIdx = columns.indexOf(this.latitudeColumn());
+        const longIdx = columns.indexOf(this.longitudeColumn());
+        const strokeColorIdx = columns.indexOf(this.strokeColorColumn());
+        const fillColorIdx = columns.indexOf(this.fillColorColumn());
+        function toLatLng(d) {
+            return {
+                lat: +d[latIdx],
+                lng: +d[longIdx]
+            };
+        }
+        const updateSelection = element.selectAll("circle").data(this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])));
+        updateSelection.enter()
+            .append("circle")
+            .merge(updateSelection)
+            .attr("cx", d => projection.latLngToLayerPoint(toLatLng(d)).x)
+            .attr("cy", d => projection.latLngToLayerPoint(toLa...
+Line 82: {
+                lat: +d[latIdx],
+                lng: +d[longIdx]
+            }
+Line 83: _tmp_26.lat = +d[latIdx]
+Line 84: _tmp_26.lng = +d[longIdx]
+Line 87: const updateSelection = element.selectAll("circle").data(this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])))
+Line 88: updateSelection.enter()
+            .append("circle")
+            .merge(updateSelection)
+            .attr("cx", d => projection.latLngToLayerPoint(toLatLng(d)).x)
+            .attr("cy", d => projection.latLngToLayerPoint(toLatLng(d)).y)
+            .attr("r", Math.max(3 / projection.scale, this.radius() / projection.metresPerPixel)) // d => projection.metersToPixels(toLatLng(d), this.radius()))
+            .style("fill-opacity", this.fillOpacity())
+            .style("stroke", row => this.propValue(strokeColorIdx, row, this.strokeColor()))
+            .attr("stroke-width", Math.max(1 / projection.scale, 1 / projection.metresPerPixel))
+Line 91: toLatLng(d)
+Line 92: toLatLng(d)
+Line 99: updateSelection.exit()
+Line 138: _tmp_55.push("Advanced")
+Line 139: _tmp_58.push("Basic")
+
+// File: src/leaflet/ClusterCircles.ts
+// ======================================================================
+Line 1: var Palette = require("@hpcc-js/common").Palette
+Line 2: var DivIcon = require("./leaflet-shim.ts").DivIcon
+Line 3: var d3Hsl = require("d3-color").hsl
+Line 4: var d3Format = require("d3-format").format
+Line 5: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 7: var ../../src/leaflet/ClusterCircles.css = require("../../src/leaflet/ClusterCircles.css")
+Line 19: borderColor.toString()
+Line 23: {
+        super.layerUpdate(map);
+        this._palette = this._palette.switch(this.paletteID());
+        if (this.useClonedPalette()) {
+            this._palette = this._palette.cloneNotExists(this.paletteID() + "_" + this.id());
+        }
+
+        const latFunc = this.cellFunc(this.latitudeColumn(), 0);
+        const longFunc = this.cellFunc(this.longitudeColumn(), 0);
+        const latLongFunc = (row): [number, number] => [+latFunc(row), +longFunc(row)];
+        const weightFunc = this.cellFunc(this.weightColumn(), 0);
+
+        const data: any[][] = this.data();
+
+        const extent = d3Extent(data, weightFunc);
+
+        const format = this.weightFormat() ? d3Format(this.weightFormat()) : _ => _;
+
+        this.clear();
+        data.forEach(row => {
+            const circle = new Marker(latLongFunc(row), {
+                icon: this.createIcon(weightFunc(row), this._palette(weightFunc(row), extent[0], extent[1]), format),
+                origRow: row
+            } as any).on("cli...
+Line 26: this.useClonedPalette()
+Line 30: this.cellFunc(this.latitudeColumn(), 0)
+Line 31: this.cellFunc(this.longitudeColumn(), 0)
+Line 32: const latLongFunc = (row): [number, number] => [+latFunc(row), +longFunc(row)]
+Line 33: this.cellFunc(this.weightColumn(), 0)
+Line 35: const data: any[][] = this.data()
+Line 37: d3Extent(data, weightFunc)
+Line 39: d3Format(this.weightFormat())
+Line 43: new Marker(latLongFunc(row), {
+                icon: this.createIcon(weightFunc(row), this._palette(weightFunc(row), extent[0], extent[1]), format),
+                origRow: row
+            } as any)
+Line 44: _tmp_9.icon = this.createIcon(weightFunc(row), this._palette(weightFunc(row), extent[0], extent[1]), format)
+Line 46: this.clickHandler(e, row)
+Line 88: _tmp_22.push("Advanced")
+
+// File: src/leaflet/Countries.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var topojson = require("topojson-client")
+Line 3: var topoJsonFolder = require("../Choropleth.ts").topoJsonFolder
+Line 4: var World = require("./World.ts").World
+Line 16: new Promise((resolve, reject) => {
+                if (countries) {
+                    resolve(countries);
+                }
+                d3Json(`${topoJsonFolder()}/countries.json`, function (_countries) {
+                    countries = _countries;
+                    resolve(countries);
+                });
+            }).then((countries: any) => {
+                this._features = topojson.feature(countries.topology, countries.topology.objects.countries).features;
+                for (const key in this._features) {
+                    if (this._features[key].id) {
+                        const code = this._features[key].id;
+                        const name = countries.countryNames[code]?.name;
+                        this._features[key].properties.hpccID = name;
+                    }
+                }
+            })
+Line 26: _iterator_0.next()
+Line 27: {
+                        const code = this._features[key].id;
+                        const name = countries.countryNames[code]?.name;
+                        this._features[key].properties.hpccID = name;
+                    }
+Line 28: const code = this._features[key].id
+Line 29: const name = countries.countryNames[code]?.name
+Line 30: this._features[key].properties.hpccID = name
+Line 38: {
+        const row = this._dataMap[featureID];
+        const value = row && row[1] || "";
+        return this.tooltipText(this.rowToObj(row), `<b>${featureID}</b>:  ${value}`);
+    }
+Line 39: const row = this._dataMap[featureID]
+Line 40: const value = row && row[1] || ""
+Line 41: this.rowToObj(row)
+
+// File: src/leaflet/DrawLayer.ts
+// ======================================================================
+Line 1: var LatLngExpression = require("./leaflet-shim.ts").LatLngExpression
+Line 2: var hashSum = require("@hpcc-js/util").hashSum
+Line 3: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 37: this.enableCircle()
+Line 53: {
+            polylines: this._polylines.map(p => p.getLatLngs() as LatLngExpression[]),
+            polygons: this._polygons.map(p => p.getLatLngs()),
+            rectangles: this._rectangles.map(r => r.getBounds()),
+            circles: this._circles.map(c => ({ center: c.getLatLng(), radius: c.getRadius() }))
+        }
+Line 54: _tmp_1.polylines = this._polylines.map(p => p.getLatLngs() as LatLngExpression[])
+Line 61: {
+        this.clear();
+        this._polylines = (_.polylines || []).map(p => new Polyline(p));
+        this._polygons = (_.polygons || []).map(p => new Polygon(p));
+        this._rectangles = (_.rectangles || []).map(r => new Rectangle(r));
+        this._circles = (_.circles || []).map(c => new Circle(c.center, { radius: c.radius }));
+        this._polylines.forEach(_ => this.add(_));
+        this._polygons.forEach(_ => this.add(_));
+        this._rectangles.forEach(_ => this.add(_));
+        this._circles.forEach(_ => this.add(_));
+    }
+Line 63: this._polylines = (_.polylines || []).map(p => new Polyline(p))
+Line 64: this._polygons = (_.polygons || []).map(p => new Polygon(p))
+Line 65: this._rectangles = (_.rectangles || []).map(r => new Rectangle(r))
+Line 66: this._circles = (_.circles || []).map(c => new Circle(c.center, { radius: c.radius }))
+Line 82: this._polylines.push(layer)
+Line 85: this._polygons.push(layer)
+Line 88: this._rectangles.push(layer)
+Line 91: this._circles.push(layer)
+
+// File: src/leaflet/FeatureLayer.ts
+// ======================================================================
+Line 1: var HTMLWidget = require("@hpcc-js/common").HTMLWidget
+Line 2: var MarkerClusterGroup = require("./leaflet-shim.ts").MarkerClusterGroup
+Line 3: var Leaflet = require("./Leaflet.ts").Leaflet
+Line 4: var ILayer = require("./TileLayer.ts").ILayer
+Line 10: {
+        super();
+        this._layer = cluster ? new MarkerClusterGroup() : new FeatureGroup();
+        (this._layer as any).__hpcc_layer = this;
+        Utility.SimpleSelectionMixin.call(this);
+        this.layers([this]);
+    }
+Line 14: Utility.SimpleSelectionMixin.call(this)
+Line 15: this.layers([this])
+Line 32: this._layer.addLayer(layer)
+Line 65: d3Select(this._layer.getPane())
+Line 66: d3Select(this._layer.getPane())
+Line 75: map.addLayer(this._layer)
+Line 76: d3Select(map.getContainer())
+Line 101: FeatureLayer.prototype.publishReset(["layers"])
+Line 115: new D3SvgOverlay()
+        .drawCallback((selection, projection) => this.layerUpdate(undefined, projection))
+
+// File: src/leaflet/GMap.ts
+// ======================================================================
+Line 1: var _GoogleMapsLoader = require("google-maps")
+Line 3: var GoogleMutant = require("./leaflet-shim.ts").GoogleMutant
+Line 4: var requireGoogleMap = require("../GMap.ts").requireGoogleMap
+Line 5: var TileLayer = require("./TileLayer.ts").TileLayer
+Line 17: this._initPromise = requireGoogleMap()
+Line 44: _tmp_6.push("Basic")
+
+// File: src/leaflet/HeatLayer.ts
+// ======================================================================
+Line 1: var LatLngBounds = require("./leaflet-shim.ts").LatLngBounds
+Line 2: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 10: {
+        super.layerUpdate(map);
+        this.style("opacity", this.opacity());
+        const columns = this.columns();
+        const latIdx = this.latitudeColumn_exists() ? columns.indexOf(this.latitudeColumn()) : 0;
+        const longIdx = this.longitudeColumn_exists() ? columns.indexOf(this.longitudeColumn()) : 1;
+        const weightIdx = columns.indexOf(this.weightColumn());
+        this.clear();
+        let bounds: LatLngBounds;
+        const data = this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).map(row => {
+            if (!bounds) {
+                bounds = new LatLngBounds([row[latIdx], row[longIdx]]);
+            } else {
+                bounds.extend([row[latIdx], row[longIdx]]);
+            }
+            return [row[latIdx], row[longIdx], this.weightColumn_exists() ? row[weightIdx] : 0.5];
+        });
+        const heat = new LHeatLayer(data, {
+            minOpacity: this.minOpacity(),
+            max: this.max(),
+            ra...
+Line 16: this.weightColumn()
+Line 19: const data = this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).map(row => {
+            if (!bounds) {
+                bounds = new LatLngBounds([row[latIdx], row[longIdx]]);
+            } else {
+                bounds.extend([row[latIdx], row[longIdx]]);
+            }
+            return [row[latIdx], row[longIdx], this.weightColumn_exists() ? row[weightIdx] : 0.5];
+        })
+Line 20: {
+                bounds = new LatLngBounds([row[latIdx], row[longIdx]]);
+            }
+Line 21: bounds = new LatLngBounds([row[latIdx], row[longIdx]])
+Line 22: {
+                bounds.extend([row[latIdx], row[longIdx]]);
+            }
+Line 23: bounds.extend([row[latIdx], row[longIdx]])
+Line 25: _tmp_6.push(this.weightColumn_exists() ? row[weightIdx] : 0.5)
+Line 31: this.blur()
+Line 32: this.gradient()
+Line 71: _tmp_17.push("Basic")
+Line 73: _tmp_21.push("Basic")
+Line 74: _tmp_24.push("Basic")
+Line 75: _tmp_27.push("Basic")
+Line 76: _tmp_30.push("Basic")
+Line 77: _tmp_33.push("Basic")
+
+// File: src/leaflet/Icons.ts
+// ======================================================================
+Line 1: var Icon = require("./leaflet-shim.ts").Icon
+Line 2: var Markers = require("./Markers.ts").Markers
+Line 15: new Icon({
+                    iconUrl: this.propValue(iconUrlIdx, row, this.iconUrl()),
+                    iconSize: [this.iconWidth(), this.iconHeight()],
+                    iconAnchor: [this.iconAnchorX(), this.iconAnchorY()],
+                    props: {
+                        owner: this,
+                        row
+                    }
+                })
+Line 17: _tmp_3.iconSize = [this.iconWidth(), this.iconHeight()]
+Line 18: _tmp_3.iconAnchor = [this.iconAnchorX(), this.iconAnchorY()]
+
+// File: src/leaflet/Leaflet.ts
+// ======================================================================
+Line 1: var HTMLWidget = require("@hpcc-js/common").HTMLWidget
+Line 2: var LatLngBounds = require("./leaflet-shim.ts").LatLngBounds
+Line 3: var AlbersLayer = require("./AlbersPR.ts").AlbersLayer
+Line 4: var BlankLayer = require("./Blank.ts").BlankLayer
+Line 5: var GMapLayer = require("./GMap.ts").GMapLayer
+Line 6: var MapBoxLayer = require("./MapBox.ts").MapBoxLayer
+Line 7: var OpenStreetLayer = require("./OpenStreet.ts").OpenStreetLayer
+Line 8: var TileLayer = require("./TileLayer.ts").TileLayer
+Line 10: var ../../src/leaflet/Leaflet.css = require("../../src/leaflet/Leaflet.css")
+Line 19: _tmp_2.push(new Button().faChar("fa-plus").tooltip("Zoom in")
+                .on("click", () => {
+                    this.zoomPlus();
+                }))
+Line 21: this.zoomPlus()
+Line 23: _tmp_2.push(new Button().faChar("fa-minus").tooltip("Zoom out")
+                .on("click", () => {
+                    this.zoomMinus();
+                }))
+Line 27: _tmp_2.push(new Spacer())
+Line 28: _tmp_2.push(new Button().faChar("fa-arrows-alt").tooltip("Zoom to fit")
+                .on("click", () => {
+                    this.zoomToFit();
+                }))
+Line 82: {
+        const added: ILayer[] = [...sLayers];
+        const updated: ILayer[] = [];
+        const removed: ILayer[] = [];
+        this._leafletMap.eachLayer(layer => {
+            const idx = added.indexOf((layer as any).__hpcc_layer);
+            if (idx >= 0) {
+                updated.push((layer as any).__hpcc_layer);
+                added.splice(idx, 1);
+            } else if ((layer as any).__hpcc_layer) {
+                removed.push((layer as any).__hpcc_layer);
+            }
+        });
+        added.forEach(sl => {
+            sl.layerEnter(this._leafletMap);
+            sl.layerUpdate(this._leafletMap);
+        });
+        updated.forEach(sl => {
+            sl.layerUpdate(this._leafletMap);
+        });
+        removed.forEach(sl => {
+            sl.layerExit(this._leafletMap);
+        });
+    }
+Line 83: const added: ILayer[] = [...sLayers]
+Line 84: const updated: ILayer[] = []
+Line 85: const removed: ILayer[] = []
+Line 89: updated.push((layer as any).__hpcc_layer)
+Line 92: removed.push((layer as any).__hpcc_layer)
+Line 147: {
+        super.update(domNode, element);
+        this._leafletElement
+            .style("width", `${this.width()}px`)
+            .style("height", `${this.height()}px`)
+            ;
+
+        const baseLayer = this.baseLayer();
+        if (this._prevCRS !== baseLayer.crs()) {
+            this._prevCRS = baseLayer.crs();
+            if (this._leafletMap) {
+                this.syncLayers([], domNode, element);
+                this._leafletMap.remove();
+                this._leafletElement.html("");
+            }
+            this._leafletMap = new Map(this._leafletElement.node(), {
+                trackResize: false,
+                zoomControl: false,
+                zoomSnap: this.mapType() === "AlbersPR" ? 0.1 : 1,
+                crs: baseLayer.crs(),
+                maxZoom: (baseLayer as any).getMaxZoom ? (baseLayer as any).getMaxZoom() : 18
+            });
+            this._leafletMap.setView([this.defaultLat(), this.defaultLong()], this.defaultZoom());
+            this._leaf...
+Line 155: {
+            this._prevCRS = baseLayer.crs();
+            if (this._leafletMap) {
+                this.syncLayers([], domNode, element);
+                this._leafletMap.remove();
+                this._leafletElement.html("");
+            }
+            this._leafletMap = new Map(this._leafletElement.node(), {
+                trackResize: false,
+                zoomControl: false,
+                zoomSnap: this.mapType() === "AlbersPR" ? 0.1 : 1,
+                crs: baseLayer.crs(),
+                maxZoom: (baseLayer as any).getMaxZoom ? (baseLayer as any).getMaxZoom() : 18
+            });
+            this._leafletMap.setView([this.defaultLat(), this.defaultLong()], this.defaultZoom());
+            this._leafletMap["attributionControl"].setPrefix(baseLayer.attribution());
+            this._leafletMap.on("zoomend", e => this.layers().forEach(layer => layer.zoomEnd(e)));
+            this._leafletMap.on("moveend", e => this.layers().forEach(layer => layer.moveEnd(e)));
+            th...
+Line 157: {
+                this.syncLayers([], domNode, element);
+                this._leafletMap.remove();
+                this._leafletElement.html("");
+            }
+Line 158: this.syncLayers([], domNode, element)
+Line 160: this._leafletElement.html("")
+Line 162: this._leafletElement.node()
+Line 169: this._leafletMap.setView([this.defaultLat(), this.defaultLong()], this.defaultZoom())
+Line 170: this._leafletMap["attributionControl"].setPrefix(baseLayer.attribution())
+Line 177: this.syncLayers([baseLayer, ...this.layers()], domNode, element)
+Line 184: this._iconBar
+            .visible(this.showToolbar())
+            .render((w: IconBar) => {
+                const bbox = w.getBBox();
+                w.element()
+                    .style("z-index", 5000)
+                    .style("left", `${this.width() - bbox.width - 4}px`)
+                    ;
+            })
+Line 198: super.exit(domNode, element)
+Line 201: {
+        const promises = [this.baseLayer().init(), ...this.layers().map(l => l.init())];
+        Promise.all(promises).then(() => {
+            super.render(callback);
+        });
+        return this;
+    }
+Line 202: const promises = [this.baseLayer().init(), ...this.layers().map(l => l.init())]
+Line 203: Promise.all(promises).then(() => {
+            super.render(callback);
+        })
+Line 204: super.render(callback)
+Line 233: _tmp_74.push("OpenStreet")
+
+// File: src/leaflet/MapBox.ts
+// ======================================================================
+Line 1: var LeafletTileLayer = require("./leaflet-shim.ts").TileLayer
+Line 2: var TileLayer = require("./TileLayer.ts").TileLayer
+Line 24: console.warn("__hpcc_mapbox_apikey does not contain a valid API key, reverting to developers key (expect limited performance)")
+Line 27: <operator>.formatString("https://api.mapbox.com/styles/v1/mapbox/{id}/tiles/{z}/{x}/{y}?access_token=", hpcc_mapbox_apikey, "")
+Line 28: _tmp_2.attribution = "Map data &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, Imagery © <a href="https://www.mapbox.com/">Mapbox</a>"
+
+// File: src/leaflet/Markers.ts
+// ======================================================================
+Line 1: var Direction = require("./leaflet-shim.ts").Direction
+Line 2: var ClusterLayer = require("./FeatureLayer.ts").ClusterLayer
+Line 32: this._db.checksum()
+Line 37: {
+            this._hashSum = hashSum;
+            this.clear();
+            this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).forEach(row => {
+                const marker = new Marker([row[latIdx], row[longIdx]], markerOptions(row))
+                    .on("click", e => this.clickHandler(e, marker, row))
+                    ;
+                const tooltipText = this.tooltipText(this.rowToObj(row), this.propValue(tooltipIdx, row, ""));
+                if (tooltipText) {
+                    marker.bindTooltip(tooltipText, {
+                        direction: this.tooltipDirection(),
+                        offset: point(this.tooltipOffsetX(), this.tooltipOffsetY())
+                    });
+                }
+                const popupText = this.popupText(this.rowToObj(row), this.propValue(popupIdx, row, ""));
+                if (popupText) {
+                    marker.bindPopup(popupText, {
+                        offset: point(this.popupOffsetX...
+Line 40: this.data().filter(row => !this.omitNullLatLong() || (!!row[latIdx] && !!row[longIdx])).forEach(row => {
+                const marker = new Marker([row[latIdx], row[longIdx]], markerOptions(row))
+                    .on("click", e => this.clickHandler(e, marker, row))
+                    ;
+                const tooltipText = this.tooltipText(this.rowToObj(row), this.propValue(tooltipIdx, row, ""));
+                if (tooltipText) {
+                    marker.bindTooltip(tooltipText, {
+                        direction: this.tooltipDirection(),
+                        offset: point(this.tooltipOffsetX(), this.tooltipOffsetY())
+                    });
+                }
+                const popupText = this.popupText(this.rowToObj(row), this.propValue(popupIdx, row, ""));
+                if (popupText) {
+                    marker.bindPopup(popupText, {
+                        offset: point(this.popupOffsetX(), this.popupOffsetY())
+                    });
+                }
+          ...
+Line 41: const marker = new Marker([row[latIdx], row[longIdx]], markerOptions(row))
+                    .on("click", e => this.clickHandler(e, marker, row))
+Line 42: this.clickHandler(e, marker, row)
+Line 44: this.rowToObj(row)
+Line 47: this.tooltipDirection()
+Line 51: this.rowToObj(row)
+Line 54: this.popupOffsetY()
+Line 66: this.rowToObj(row)
+Line 102: _tmp_17.push("Basic")
+Line 104: _tmp_21.push("center")
+
+// File: src/leaflet/OpenStreet.ts
+// ======================================================================
+Line 1: var LeafletTileLayer = require("./leaflet-shim.ts").TileLayer
+Line 2: var TileLayer = require("./TileLayer.ts").TileLayer
+Line 21: _tmp_2.attribution = "Map data &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>"
+
+// File: src/leaflet/Path.ts
+// ======================================================================
+Line 1: var Map = require("./leaflet-shim.ts").Map
+Line 2: var d3GeoPath = require("d3-geo").geoPath
+Line 3: var resolve = require("../Projection.ts").resolve
+Line 4: var D3SurfaceLayer = require("./FeatureLayer.ts").D3SurfaceLayer
+Line 13: {
+        const columns = this.columns();
+        const latIdx = columns.indexOf(this.latitudeColumn());
+        const longIdx = columns.indexOf(this.longitudeColumn());
+        const retVal = [];
+        let prevLatLng;
+        this.data().forEach(row => {
+            const currLatLng: Coordinate = [row[longIdx], row[latIdx]];
+            if (prevLatLng) {
+                retVal.push({
+                    type: "LineString",
+                    coordinates: [currLatLng, prevLatLng]
+                });
+            }
+            prevLatLng = currLatLng;
+        });
+        return retVal;
+    }
+Line 17: const retVal = []
+Line 19: {
+            const currLatLng: Coordinate = [row[longIdx], row[latIdx]];
+            if (prevLatLng) {
+                retVal.push({
+                    type: "LineString",
+                    coordinates: [currLatLng, prevLatLng]
+                });
+            }
+            prevLatLng = currLatLng;
+        }
+Line 20: const currLatLng: Coordinate = [row[longIdx], row[latIdx]]
+Line 21: {
+                retVal.push({
+                    type: "LineString",
+                    coordinates: [currLatLng, prevLatLng]
+                });
+            }
+Line 22: retVal.push({
+                    type: "LineString",
+                    coordinates: [currLatLng, prevLatLng]
+                })
+Line 24: _tmp_2.coordinates = [currLatLng, prevLatLng]
+Line 41: {
+        super.layerUpdate(map, projection);
+        const element = this._lfd3._rootGroup;
+        projection = projection || this._lfd3.projection;
+
+        const updateDefs = this._lfd3.svg().selectAll("defs").data([undefined]);
+        updateDefs.enter().append("defs").append("marker")
+            .attr("class", "marker")
+            .attr("id", this._id + "_arrowHead")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 10)
+            .attr("refY", 5)
+            .attr("markerWidth", 12)
+            .attr("markerHeight", 12)
+            .attr("markerUnits", "strokeWidth")
+            .attr("orient", "auto")
+            .append("polyline")
+            .attr("points", "0,0 10,5 0,10 1,5")
+            ;
+        this._lfd3.svg().select("defs > marker")
+            .style("fill", this.strokeColor())
+            .style("stroke", null)
+            ;
+
+        const center = projection.latLngToLayerPoint({ lat: 0, lng: 0 });
+        const geoTransform = resolve("Mercat...
+Line 46: const updateDefs = this._lfd3.svg().selectAll("defs").data([undefined])
+Line 47: updateDefs.enter().append("defs").append("marker")
+            .attr("class", "marker")
+            .attr("id", this._id + "_arrowHead")
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 10)
+            .attr("refY", 5)
+            .attr("markerWidth", 12)
+            .attr("markerHeight", 12)
+            .attr("markerUnits", "strokeWidth")
+            .attr("orient", "auto")
+            .append("polyline")
+            .attr("points", "0,0 10,5 0,10 1,5")
+Line 68: _tmp_29.push(center.y)
+Line 72: element.selectAll(".dataEdge").data(this.lineData().filter(row => !this.isNull2(row.coordinates)))
+Line 73: updateSelection.enter().append("path")
+            .attr("class", "dataEdge")
+            .attr("marker-end", "url(#" + this._id + "_arrowHead)")
+            .merge(updateSelection)
+            .attr("d", geoPath)
+            .style("stroke", this.strokeColor())
+            .style("fill", "none")
+            .attr("stroke-width", 1 / projection.scale)
+Line 82: updateSelection.exit()
+Line 106: _tmp_50.push("Basic")
+Line 111: {
+        const columns = this.columns();
+        const latIdx = columns.indexOf(this.latitudeColumn());
+        const longIdx = columns.indexOf(this.longitudeColumn());
+        const lat2Idx = columns.indexOf(this.latitude2Column());
+        const long2Idx = columns.indexOf(this.longitude2Column());
+        const retVal = [];
+        this.data().forEach(row => {
+            const currLatLng: Coordinate = [row[longIdx], row[latIdx]];
+            const currLatLng2: Coordinate = [row[long2Idx], row[lat2Idx]];
+            retVal.push({
+                type: "LineString",
+                coordinates: [currLatLng, currLatLng2]
+            });
+        });
+        return retVal;
+    }
+Line 116: this.longitude2Column()
+Line 117: const retVal = []
+Line 118: {
+            const currLatLng: Coordinate = [row[longIdx], row[latIdx]];
+            const currLatLng2: Coordinate = [row[long2Idx], row[lat2Idx]];
+            retVal.push({
+                type: "LineString",
+                coordinates: [currLatLng, currLatLng2]
+            });
+        }
+Line 119: const currLatLng: Coordinate = [row[longIdx], row[latIdx]]
+Line 120: const currLatLng2: Coordinate = [row[long2Idx], row[lat2Idx]]
+Line 121: retVal.push({
+                type: "LineString",
+                coordinates: [currLatLng, currLatLng2]
+            })
+Line 123: _tmp_54.coordinates = [currLatLng, currLatLng2]
+
+// File: src/leaflet/Pins.ts
+// ======================================================================
+Line 1: var BeautifyIcon = require("./leaflet-shim.ts").BeautifyIcon
+Line 2: var Markers = require("./Markers.ts").Markers
+Line 12: this.faCharColumn()
+Line 18: BeautifyIcon({
+                    iconShape: "marker",
+                    icon: this.propValue(faCharIdx, row, this.faChar()),
+                    textColor: this.propValue(faCharColorIdx, row, this.faCharColor()),
+                    borderColor: this.propValue(strokeColorIdx, row, this.strokeColor()),
+                    backgroundColor: this.propValue(fillColorIdx, row, this.fillColor()),
+                    props: {
+                        owner: this,
+                        row
+                    }
+                })
+
+// File: src/leaflet/Polygons.ts
+// ======================================================================
+Line 1: var Palette = require("@hpcc-js/common").Palette
+Line 2: var LeafletEvent = require("./leaflet-shim.ts").LeafletEvent
+Line 3: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 6: _tmp_0.push(d[0])
+Line 24: _tmp_1.push(shiftFunc(p[0]))
+Line 31: {
+        const [lhsCount, rhsCount] = points.reduce(calcSpread, [0, 0]);
+        if (lhsCount && rhsCount) {
+            return points.map(shiftPoint(lhsCount > rhsCount));
+        }
+        return points;
+    }
+Line 32: const [lhsCount, rhsCount] = points.reduce(calcSpread, [0, 0])
+Line 43: {
+        this._palette = this._palette.switch(this.paletteID());
+        if (this.useClonedPalette()) {
+            this._palette = this._palette.cloneNotExists(this.paletteID() + "_" + this.id());
+        }
+
+        const polyFunc = this.cellFunc(this.polygonColumn(), []);
+        const weightFunc = this.cellFunc(this.weightColumn(), 0);
+
+        const data = this.data();
+
+        const extent = d3Extent(data, weightFunc);
+
+        this.clear();
+        data.forEach(row => {
+            this.add(new Polygon(this.fixDateLine(polyFunc(row)).map(lngLat2LatLng), {
+                color: this._palette(extent[1], extent[0], extent[1]),
+                fillColor: this._palette(weightFunc(row), extent[0], extent[1]),
+                fillOpacity: this.opacity(),
+                weight: 1,
+                origRow: row
+            } as any).on("click", e => this.clickHandler(e, row)));
+        });
+    }
+Line 45: this.useClonedPalette()
+Line 49: const polyFunc = this.cellFunc(this.polygonColumn(), [])
+Line 50: this.cellFunc(this.weightColumn(), 0)
+Line 52: this.data()
+Line 54: d3Extent(data, weightFunc)
+Line 58: new Polygon(this.fixDateLine(polyFunc(row)).map(lngLat2LatLng), {
+                color: this._palette(extent[1], extent[0], extent[1]),
+                fillColor: this._palette(weightFunc(row), extent[0], extent[1]),
+                fillOpacity: this.opacity(),
+                weight: 1,
+                origRow: row
+            } as any)
+Line 59: _tmp_9.color = this._palette(extent[1], extent[0], extent[1])
+Line 60: _tmp_9.fillColor = this._palette(weightFunc(row), extent[0], extent[1])
+Line 64: this.clickHandler(e, row)
+Line 109: _tmp_16.push("Shared")
+Line 110: _tmp_19.push("Intermediate")
+Line 113: _tmp_26.push("Advanced")
+
+// File: src/leaflet/Region.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var topojson = require("topojson-client")
+Line 3: var topoJsonFolder = require("../Choropleth.ts").topoJsonFolder
+Line 4: var World = require("./World.ts").World
+Line 6: const topo_indexes = {
+    "GB": ["administrative_area_level_3", "administrative_area_level_2", "administrative_area_level_1"],
+    "IE": ["administrative_area_level_2", "administrative_area_level_1"],
+    "ND": ["administrative_area_level_2", "administrative_area_level_1"]
+}
+Line 7: _tmp_3.GB = ["administrative_area_level_3", "administrative_area_level_2", "administrative_area_level_1"]
+Line 8: _tmp_3.IE = ["administrative_area_level_2", "administrative_area_level_1"]
+Line 9: _tmp_3.ND = ["administrative_area_level_2", "administrative_area_level_1"]
+Line 17: {
+        _cachedRegion[id] = {
+            topology: undefined,
+            nameIdx: {},
+            codeIdx: {}
+        };
+    }
+Line 18: _cachedRegion[id] = {
+            topology: undefined,
+            nameIdx: {},
+            codeIdx: {}
+        }
+Line 34: cachedRegion(regionID)
+Line 35: cachedRegion(regionID)
+Line 39: cachedRegion(regionID)
+Line 46: cachedRegion(regionID)
+Line 47: cachedRegion(regionID)
+Line 50: {
+                const { nameIdx, codeIdx } = cachedRegion(regionID);
+                topo_indexes[regionID]?.forEach(level => {
+                    for (const name in index[level]) {
+                        const codes = index[level][name];
+                        if (Array.isArray(codes)) {
+                            if (!nameIdx[name]) {
+                                nameIdx[name] = { code: undefined, codes: [] };
+                            }
+                            nameIdx[name].codes = nameIdx[name].codes.concat(codes);
+                            if (codes.length === 1) {
+                                nameIdx[name].code = nameIdx[name].codes[0];
+                            }
+                            codes.forEach(code => {
+                                if (!codeIdx[code]) {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+                                if (codes.length <= codeIdx...
+Line 51: cachedRegion(regionID)
+Line 52: {
+                    for (const name in index[level]) {
+                        const codes = index[level][name];
+                        if (Array.isArray(codes)) {
+                            if (!nameIdx[name]) {
+                                nameIdx[name] = { code: undefined, codes: [] };
+                            }
+                            nameIdx[name].codes = nameIdx[name].codes.concat(codes);
+                            if (codes.length === 1) {
+                                nameIdx[name].code = nameIdx[name].codes[0];
+                            }
+                            codes.forEach(code => {
+                                if (!codeIdx[code]) {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+                                if (codes.length <= codeIdx[code].score) {
+                                    codeIdx[code].name = name;
+                                    codeIdx[code]...
+Line 53: for (const name in index[level]) {
+                        const codes = index[level][name];
+                        if (Array.isArray(codes)) {
+                            if (!nameIdx[name]) {
+                                nameIdx[name] = { code: undefined, codes: [] };
+                            }
+                            nameIdx[name].codes = nameIdx[name].codes.concat(codes);
+                            if (codes.length === 1) {
+                                nameIdx[name].code = nameIdx[name].codes[0];
+                            }
+                            codes.forEach(code => {
+                                if (!codeIdx[code]) {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+                                if (codes.length <= codeIdx[code].score) {
+                                    codeIdx[code].name = name;
+                                    codeIdx[code].score = codes.length;...
+Line 54: const codes = index[level][name]
+Line 55: {
+                            if (!nameIdx[name]) {
+                                nameIdx[name] = { code: undefined, codes: [] };
+                            }
+                            nameIdx[name].codes = nameIdx[name].codes.concat(codes);
+                            if (codes.length === 1) {
+                                nameIdx[name].code = nameIdx[name].codes[0];
+                            }
+                            codes.forEach(code => {
+                                if (!codeIdx[code]) {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+                                if (codes.length <= codeIdx[code].score) {
+                                    codeIdx[code].name = name;
+                                    codeIdx[code].score = codes.length;
+                                }
+                                codeIdx[code].names.push(name);
+                            });
+            ...
+Line 56: {
+                                nameIdx[name] = { code: undefined, codes: [] };
+                            }
+Line 57: nameIdx[name] = { code: undefined, codes: [] }
+Line 59: nameIdx[name].codes = nameIdx[name].codes.concat(codes)
+Line 60: {
+                                nameIdx[name].code = nameIdx[name].codes[0];
+                            }
+Line 61: nameIdx[name].code = nameIdx[name].codes[0]
+Line 63: {
+                                if (!codeIdx[code]) {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+                                if (codes.length <= codeIdx[code].score) {
+                                    codeIdx[code].name = name;
+                                    codeIdx[code].score = codes.length;
+                                }
+                                codeIdx[code].names.push(name);
+                            }
+Line 64: {
+                                    codeIdx[code] = { name: undefined, score: 9999, names: [] };
+                                }
+Line 65: codeIdx[code] = { name: undefined, score: 9999, names: [] }
+Line 67: {
+                                    codeIdx[code].name = name;
+                                    codeIdx[code].score = codes.length;
+                                }
+Line 68: codeIdx[code].name = name
+Line 69: codeIdx[code].score = codes.length
+Line 71: codeIdx[code].names.push(name)
+Line 81: {
+        const expandedRetVal = [];
+        const nameIdx = cachedRegion(this.region()).nameIdx;
+        _.forEach(row => {
+            const codes = nameIdx[row[0]]?.codes;
+            if (codes) {
+                codes?.forEach(code => {
+                    expandedRetVal.push([code, row[1], row]);
+                });
+            } else {
+                expandedRetVal.push([row[0], row[1], row]);
+            }
+        });
+        return super.updateDataMap(expandedRetVal);
+    }
+Line 82: const expandedRetVal = []
+Line 83: cachedRegion(this.region())
+Line 84: {
+            const codes = nameIdx[row[0]]?.codes;
+            if (codes) {
+                codes?.forEach(code => {
+                    expandedRetVal.push([code, row[1], row]);
+                });
+            } else {
+                expandedRetVal.push([row[0], row[1], row]);
+            }
+        }
+Line 85: const codes = nameIdx[row[0]]?.codes
+Line 87: {
+                    expandedRetVal.push([code, row[1], row]);
+                }
+Line 88: expandedRetVal.push([code, row[1], row])
+Line 90: {
+                expandedRetVal.push([row[0], row[1], row]);
+            }
+Line 91: expandedRetVal.push([row[0], row[1], row])
+Line 102: this._initPromise = Promise.all([
+                this.fetchTopo(regionID),
+                this.fetchTopoIdx(regionID)
+            ]).then(([region, index]: [any, any]) => {
+                this._features = topojson.feature(region, region.objects.PolbndA).features;
+                for (const key in this._features) {
+                    const code = this._features[key].id || key;
+                    this._features[key].properties.hpccID = code;
+                }
+                this.updateDataMap(this.data());
+            })
+Line 103: _tmp_19.push(this.fetchTopo(regionID))
+Line 104: _tmp_19.push(this.fetchTopoIdx(regionID))
+Line 107: for (const key in this._features) {
+                    const code = this._features[key].id || key;
+                    this._features[key].properties.hpccID = code;
+                }
+Line 108: const code = this._features[key].id || key
+Line 109: this._features[key].properties.hpccID = code
+Line 111: this.data()
+Line 117: {
+        const row = this._dataMap[featureID];
+        const codeIdx = cachedRegion(this.region()).codeIdx;
+        const value = row && row[1] || "";
+        const featureName = codeIdx[featureID]?.names.map(name => {
+            if (codeIdx[featureID]?.name === name) {
+                return `<u>${name}</u>`;
+            }
+            return name;
+        }).join(", ");
+        return this.tooltipText(this.rowToObj(row), `<b>${row && row[2][0] || featureName || featureID}</b>:  ${value}`);
+    }
+Line 118: const row = this._dataMap[featureID]
+Line 119: cachedRegion(this.region())
+Line 120: const value = row && row[1] || ""
+Line 121: const featureName = codeIdx[featureID]?.names.map(name => {
+            if (codeIdx[featureID]?.name === name) {
+                return `<u>${name}</u>`;
+            }
+            return name;
+        }).join(", ")
+Line 127: this.rowToObj(row)
+Line 137: _tmp_21.push("CHLI")
+
+// File: src/leaflet/Text.ts
+// ======================================================================
+Line 1: var BeautifyIcon = require("./leaflet-shim.ts").BeautifyIcon
+Line 2: var d3Format = require("d3-format").format
+Line 3: var Markers = require("./Markers.ts").Markers
+Line 18: this.text()
+Line 19: this.textSize(text, this.fontFamily(), this.fontSize())
+Line 21: d3Format(this.textFormat())
+Line 24: BeautifyIcon({
+                    iconShape: "rectangle",
+                    iconAnchor: [
+                        (textSize.width / 2) + this.textOffsetX(),
+                        (textSize.height / 2) + this.textOffsetY()
+                    ],
+                    html: `<span style="
+                        ${this.fontFamily_exists() ? `font-family:${this.fontFamily()};` : ""}
+                        font-size:${this.fontSize()}px;
+                        pointer-events: none;
+                        white-space:nowrap;
+                        ">${text}</span>`,
+                    textColor: this.propValue(textColorIdx, row, this.textColor()),
+                    borderColor: this.propValue(strokeColorIdx, row, this.strokeColor()),
+                    backgroundColor: this.propValue(fillColorIdx, row, this.fillColor()),
+                    props: {
+                        owner: this,
+                        row
+                    }
+                })
+Line 27: _tmp_3.push((textSize.width / 2) + this.textOffsetX())
+Line 28: _tmp_3.push((textSize.height / 2) + this.textOffsetY())
+Line 32: this.fontSize()
+
+// File: src/leaflet/TileLayer.ts
+// ======================================================================
+Line 1: var Widget = require("@hpcc-js/common").Widget
+Line 2: var LeafletEvent = require("./leaflet-shim.ts").LeafletEvent
+Line 41: this._layer.addLayer(layer)
+Line 62: map.addLayer(this._layer)
+
+// File: src/leaflet/TopoJSON.ts
+// ======================================================================
+Line 1: var GeoJSON = require("./leaflet-shim.ts").GeoJSON
+Line 2: var d3Json = require("d3-request").json
+Line 3: var topojson = require("topojson-client")
+Line 4: var topoJsonFolder = require("../Choropleth.ts").topoJsonFolder
+Line 5: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 64: _iterator_0.next()
+Line 65: {
+                    geojson = topojson.feature(data, data.objects[key]);
+                    super.addData.call(this, geojson);
+                }
+Line 66: geojson = topojson.feature(data, data.objects[key])
+Line 67: super.addData.call(this, geojson)
+Line 72: super.addData.call(this, data)
+Line 93: _iterator_1.next()
+Line 94: {
+                            rFeatures[usStates.stateNames[features[key].id].code] = features[key];
+                        }
+Line 95: rFeatures[usStates.stateNames[features[key].id].code] = features[key]
+Line 115: _iterator_2.next()
+Line 116: {
+                            rFeatures[features[key].id] = features[key];
+                        }
+Line 117: rFeatures[features[key].id] = features[key]
+Line 128: this.initCounties()
+
+// File: src/leaflet/US.ts
+// ======================================================================
+Line 1: var LatLngBounds = require("./leaflet-shim.ts").LatLngBounds
+Line 2: var World = require("./World.ts").World
+Line 12: _tmp_2.push(retVal.getNorth())
+
+// File: src/leaflet/USCounties.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var topojson = require("topojson-client")
+Line 3: var topoJsonFolder = require("../Choropleth.ts").topoJsonFolder
+Line 4: var US = require("./US.ts").US
+Line 13: new Promise((resolve, reject) => {
+                if (usCounties) {
+                    resolve(usCounties);
+                }
+                d3Json(`${topoJsonFolder()}/us-counties.json`, function (_usCounties) {
+                    usCounties = _usCounties;
+                    resolve(usCounties);
+                });
+            }).then((usCounties: any) => {
+                this._features = topojson.feature(usCounties.topology, usCounties.topology.objects.counties).features;
+                for (const key in this._features) {
+                    if (this._features[key].id) {
+                        const code = this._features[key].id;
+                        const name = usCounties.countyNames[code];
+                        this._features[key].properties.hpccID = code;
+                        usCountyNames[code] = name;
+                    }
+                }
+
+            })
+Line 23: _iterator_0.next()
+Line 24: {
+                        const code = this._features[key].id;
+                        const name = usCounties.countyNames[code];
+                        this._features[key].properties.hpccID = code;
+                        usCountyNames[code] = name;
+                    }
+Line 25: const code = this._features[key].id
+Line 26: const name = usCounties.countyNames[code]
+Line 27: this._features[key].properties.hpccID = code
+Line 28: usCountyNames[code] = name
+Line 37: {
+        const row = this._dataMap[featureID];
+        const value = row && row[1] || "";
+        return this.tooltipText(this.rowToObj(row), `<b>${usCountyNames[featureID]}</b>:  ${value}`);
+    }
+Line 38: const row = this._dataMap[featureID]
+Line 39: const value = row && row[1] || ""
+Line 40: this.rowToObj(row)
+
+// File: src/leaflet/USStates.ts
+// ======================================================================
+Line 1: var d3Json = require("d3-request").json
+Line 2: var topojson = require("topojson-client")
+Line 3: var topoJsonFolder = require("../Choropleth.ts").topoJsonFolder
+Line 4: var US = require("./US.ts").US
+Line 13: new Promise((resolve, reject) => {
+                if (usStates) {
+                    resolve(usStates);
+                }
+                d3Json(`${topoJsonFolder()}/us-states.json`, function (_usStates) {
+                    usStates = _usStates;
+                    resolve(usStates);
+                });
+            }).then((usStates: any) => {
+                this._features = topojson.feature(usStates.topology, usStates.topology.objects.states).features;
+                for (const key in this._features) {
+                    if (this._features[key].id) {
+                        const { code, name } = usStates.stateNames[this._features[key].id];
+                        this._features[key].properties.hpccID = code;
+                        usStateNames[code] = name;
+                    }
+                }
+            })
+Line 23: _iterator_0.next()
+Line 24: {
+                        const { code, name } = usStates.stateNames[this._features[key].id];
+                        this._features[key].properties.hpccID = code;
+                        usStateNames[code] = name;
+                    }
+Line 25: const { code, name } = usStates.stateNames[this._features[key].id]
+Line 26: this._features[key].properties.hpccID = code
+Line 27: usStateNames[code] = name
+Line 35: {
+        const row = this._dataMap[featureID];
+        const value = row && row[1] || "";
+        return this.tooltipText(this.rowToObj(row), `<b>${usStateNames[featureID]}</b>:  ${value}`);
+    }
+Line 36: const row = this._dataMap[featureID]
+Line 37: const value = row && row[1] || ""
+Line 38: this.rowToObj(row)
+
+// File: src/leaflet/World.ts
+// ======================================================================
+Line 1: var SVGGlowFilter = require("@hpcc-js/common").SVGGlowFilter
+Line 2: var LatLngBounds = require("./leaflet-shim.ts").LatLngBounds
+Line 3: var d3Select = require("d3-selection").select
+Line 4: var FeatureLayer = require("./FeatureLayer.ts").FeatureLayer
+Line 5: var TopoJSON = require("./TopoJSON.ts").TopoJSON
+Line 7: var ../../src/leaflet/World.css = require("../../src/leaflet/World.css")
+Line 20: Utility.SimpleSelectionMixin.call(this)
+Line 30: _tmp_4.push(-180)
+Line 32: _tmp_7.push(retVal.getNorth())
+Line 41: {
+            context._dataMap[item[0]] = item;
+            if (!context._dataMinWeight || item[1] < context._dataMinWeight) {
+                context._dataMinWeight = item[1];
+            }
+            if (!context._dataMaxWeight || item[1] > context._dataMaxWeight) {
+                context._dataMaxWeight = item[1];
+            }
+        }
+Line 42: context._dataMap[item[0]] = item
+Line 43: {
+                context._dataMinWeight = item[1];
+            }
+Line 44: context._dataMinWeight = item[1]
+Line 46: {
+                context._dataMaxWeight = item[1];
+            }
+Line 47: context._dataMaxWeight = item[1]
+Line 60: {
+        const d = this._dataMap[feature.properties.hpccID];
+        const fillColor = d ? this._palette(d[1], this._dataMinWeight, this._dataMaxWeight) : "transparent";
+        return {
+            color: this.meshVisible() ? this.meshColor() : undefined,
+            opacity: 1,
+            weight: this.meshStrokeWidth(),
+            fillColor,
+            fillOpacity: this.opacity()
+        };
+    }
+Line 61: const d = this._dataMap[feature.properties.hpccID]
+Line 62: const fillColor = d ? this._palette(d[1], this._dataMinWeight, this._dataMaxWeight) : "transparent"
+Line 81: d3Select(map.getContainer())
+Line 94: this.clickHandler(e, l, l.feature.properties.hpccID)
+Line 105: this.useClonedPalette()
+Line 109: this._topoJson.setStyle(feature => this.styleFeature(feature))
+Line 113: {
+        const sel = this._selection.click(e.originalEvent.target);
+        this.click(this.rowToObj(this._dataMap[featureID]), this.columns()[0], sel);
+        return sel;
+    }
+Line 115: this.click(this.rowToObj(this._dataMap[featureID]), this.columns()[0], sel)
+Line 123: {
+        const row = this._dataMap[featureID];
+        const value = row && row[1] || "";
+        return this.tooltipText(this.rowToObj(row), `<b>${featureID}</b>:  ${value}`);
+    }
+Line 124: const row = this._dataMap[featureID]
+Line 125: const value = row && row[1] || ""
+Line 126: this.rowToObj(row)
+Line 164: _tmp_30.push("Shared")
+Line 165: _tmp_33.push("Intermediate")
+Line 167: _tmp_36.push("Advanced")
+
+// File: src/leaflet/index.ts
+// ======================================================================
+Line 1: var _Circles.ts = require("./Circles.ts")
+Line 2: var _ClusterCircles.ts = require("./ClusterCircles.ts")
+Line 3: var _Countries.ts = require("./Countries.ts")
+Line 4: var _DrawLayer.ts = require("./DrawLayer.ts")
+Line 5: var _FeatureLayer.ts = require("./FeatureLayer.ts")
+Line 6: var _HeatLayer.ts = require("./HeatLayer.ts")
+Line 7: var _Icons.ts = require("./Icons.ts")
+Line 8: var _Leaflet.ts = require("./Leaflet.ts")
+Line 9: var _Markers.ts = require("./Markers.ts")
+Line 10: var _Polygons.ts = require("./Polygons.ts")
+Line 11: var _Path.ts = require("./Path.ts")
+Line 12: var _Pins.ts = require("./Pins.ts")
+Line 13: var _Region.ts = require("./Region.ts")
+Line 14: var _Text.ts = require("./Text.ts")
+Line 15: var _TileLayer.ts = require("./TileLayer.ts")
+Line 16: var _USCounties.ts = require("./USCounties.ts")
+Line 17: var _USStates.ts = require("./USStates.ts")
+Line 18: var _World.ts = require("./World.ts")
+
+// File: src/leaflet/leaflet-shim.ts
+// ======================================================================
+Line 1: var LatLngExpression = require("leaflet").LatLngExpression
+Line 3: var leaflet/dist/leaflet.css = require("leaflet/dist/leaflet.css")
+Line 5: var leaflet-draw = require("leaflet-draw")
+Line 6: var leaflet-draw/dist/leaflet.draw.css = require("leaflet-draw/dist/leaflet.draw.css")
+Line 7: var leaflet.markercluster = require("leaflet.markercluster")
+Line 8: var leaflet.markercluster/dist/MarkerCluster.css = require("leaflet.markercluster/dist/MarkerCluster.css")
+Line 9: var leaflet.markercluster/dist/MarkerCluster.Default.css = require("leaflet.markercluster/dist/MarkerCluster.Default.css")
+Line 11: var _Leaflet.GoogleMutant.ts = require("./plugins/Leaflet.GoogleMutant.ts")
+Line 12: var _BeautifyIcon.ts = require("./plugins/BeautifyIcon.ts")
+Line 13: var _D3SvgOverlay.ts = require("./plugins/D3SvgOverlay.ts")
+Line 14: var _HeatLayer.ts = require("./plugins/HeatLayer.ts")
+
+// File: src/leaflet/plugins/BeautifyIcon.ts
+// ======================================================================
+Line 1: var point = require("leaflet").point
+Line 3: var ./BeautifyIcon.css = require("./BeautifyIcon.css")
+Line 11: const defaults = {
+
+    iconColor: "#1EB300",
+
+    iconAnchor: {
+        "marker": [14, 34]
+        , "circle": [11, 10]
+        , "circle-dot": [5, 5]
+        , "rectangle-dot": [5, 6]
+        , "doughnut": [8, 8]
+    },
+
+    popupAnchor: {
+        "marker": [0, -25]
+        , "circle": [-3, -76]
+        , "circle-dot": [0, -2]
+        , "rectangle-dot": [0, -2]
+        , "doughnut": [0, -2]
+    },
+
+    innerIconAnchor: {
+        marker: [-2, 5]
+        , circle: [0, 2]
+    },
+
+    iconSize: {
+        "marker": [28, 28]
+        , "circle": [22, 22]
+        , "circle-dot": [2, 2]
+        , "rectangle-dot": [2, 2]
+        , "doughnut": [15, 15]
+    }
+}
+Line 15: _tmp_0.iconAnchor = {
+        "marker": [14, 34]
+        , "circle": [11, 10]
+        , "circle-dot": [5, 5]
+        , "rectangle-dot": [5, 6]
+        , "doughnut": [8, 8]
+    }
+Line 16: _tmp_1.marker = [14, 34]
+Line 17: _tmp_1.circle = [11, 10]
+Line 18: _tmp_1.circle-dot = [5, 5]
+Line 19: _tmp_1.rectangle-dot = [5, 6]
+Line 20: _tmp_1.doughnut = [8, 8]
+Line 23: _tmp_0.popupAnchor = {
+        "marker": [0, -25]
+        , "circle": [-3, -76]
+        , "circle-dot": [0, -2]
+        , "rectangle-dot": [0, -2]
+        , "doughnut": [0, -2]
+    }
+Line 24: _tmp_7.marker = [0, -25]
+Line 25: _tmp_7.circle = [-3, -76]
+Line 26: _tmp_7.circle-dot = [0, -2]
+Line 27: _tmp_7.rectangle-dot = [0, -2]
+Line 28: _tmp_7.doughnut = [0, -2]
+Line 31: _tmp_0.innerIconAnchor = {
+        marker: [-2, 5]
+        , circle: [0, 2]
+    }
+Line 32: _tmp_13.marker = [-2, 5]
+Line 33: _tmp_13.circle = [0, 2]
+Line 36: _tmp_0.iconSize = {
+        "marker": [28, 28]
+        , "circle": [22, 22]
+        , "circle-dot": [2, 2]
+        , "rectangle-dot": [2, 2]
+        , "doughnut": [15, 15]
+    }
+Line 37: _tmp_16.marker = [28, 28]
+Line 38: _tmp_16.circle = [22, 22]
+Line 39: _tmp_16.circle-dot = [2, 2]
+Line 40: _tmp_16.rectangle-dot = [2, 2]
+Line 41: _tmp_16.doughnut = [15, 15]
+Line 45: {
+
+    options: {
+        icon: "leaf"
+        , iconSize: defaults.iconSize.circle
+        , iconAnchor: defaults.iconAnchor.marker
+        , iconShape: "marker"
+        , iconStyle: ""
+        , innerIconAnchor: [0, 3] // circle with fa or glyphicon or marker with text
+        , innerIconStyle: ""
+        , isAlphaNumericIcon: false
+        , text: 1
+        , borderColor: defaults.iconColor
+        , borderWidth: 2
+        , borderStyle: "solid"
+        , backgroundColor: "white"
+        , textColor: defaults.iconColor
+        , customClasses: ""
+        , spin: false
+        , prefix: "fa"
+        , html: ""
+    },
+
+    initialize(options) {
+
+        this.applyDefaults(options);
+        this.options = (!options || !options.html) ? Util.setOptions(this, options) : options;
+    },
+
+    applyDefaults(options) {
+
+        if (options) {
+            if (!options.iconSize && options.iconShape) {
+                options.iconSize = defaults.iconSize[options.iconShape];
+            }
+
+   ...
+Line 47: _tmp_22.options = {
+        icon: "leaf"
+        , iconSize: defaults.iconSize.circle
+        , iconAnchor: defaults.iconAnchor.marker
+        , iconShape: "marker"
+        , iconStyle: ""
+        , innerIconAnchor: [0, 3] // circle with fa or glyphicon or marker with text
+        , innerIconStyle: ""
+        , isAlphaNumericIcon: false
+        , text: 1
+        , borderColor: defaults.iconColor
+        , borderWidth: 2
+        , borderStyle: "solid"
+        , backgroundColor: "white"
+        , textColor: defaults.iconColor
+        , customClasses: ""
+        , spin: false
+        , prefix: "fa"
+        , html: ""
+    }
+Line 53: _tmp_23.innerIconAnchor = [0, 3]
+Line 77: {
+                options.iconSize = defaults.iconSize[options.iconShape];
+            }
+Line 78: options.iconSize = defaults.iconSize[options.iconShape]
+Line 81: {
+                options.iconAnchor = defaults.iconAnchor[options.iconShape];
+            }
+Line 82: options.iconAnchor = defaults.iconAnchor[options.iconShape]
+Line 85: {
+                options.popupAnchor = defaults.popupAnchor[options.iconShape];
+            }
+Line 86: options.popupAnchor = defaults.popupAnchor[options.iconShape]
+Line 92: { // if circle with text
+                        options.innerIconAnchor = [0, -1];
+                    }
+Line 93: options.innerIconAnchor = [0, -1]
+Line 94: {// marker with icon
+                        options.innerIconAnchor = defaults.innerIconAnchor[options.iconShape];
+                    }
+Line 95: options.innerIconAnchor = defaults.innerIconAnchor[options.iconShape]
+Line 111: {
+            const wrapperDiv = document.createElement("div");
+            wrapperDiv.className = "beautify-marker" + (options.props.owner._currSelRow === options.props.row ? " selected" : "");
+            wrapperDiv.appendChild(iconDiv);
+            return wrapperDiv;
+        }
+Line 114: wrapperDiv.appendChild(iconDiv)
+Line 181: iconDiv.getAttribute("style")
+Line 183: iconDiv.setAttribute("style", cStyle)
+
+// File: src/leaflet/plugins/D3SvgOverlay.ts
+// ======================================================================
+Line 1: var d3GeoTransform = require("d3-geo").geoTransform
+Line 2: var d3Select = require("d3-selection").select
+Line 3: var L = require("leaflet")
+Line 5: var ./D3SvgOverlay.css = require("./D3SvgOverlay.css")
+Line 55: _tmp_2.push(-180)
+Line 57: this.selection.node()
+Line 61: catch (e) {
+            sw = [-90, -180];
+        }
+Line 62: _tmp_8.push(-180)
+Line 67: catch (e) {
+            ne = [90, 180];
+        }
+Line 68: _tmp_11.push(180)
+Line 94: {
+        const newZoom = this._undef(evt.zoom) ? this.map._zoom : evt.zoom; // "viewreset" event in Leaflet has not zoom/center parameters like zoomanim
+        this._zoomDiff = newZoom - this._zoom;
+        this._scale = Math.pow(2, this._zoomDiff);
+        this.projection.scale = this._scale;
+        this._shift = this.map.latLngToLayerPoint(this._wgsOrigin)._subtract(this._wgsInitialShift.multiplyBy(this._scale));
+        const shift = ["translate(", this._shift.x, ",", this._shift.y, ") "];
+        const scale = ["scale(", this._scale, ",", this._scale, ") "];
+        this._rootGroup.attr("transform", shift.concat(scale).join(""));
+
+        if (this.options["zoomDraw"]) { this.draw(); }
+    }
+Line 100: const shift = ["translate(", this._shift.x, ",", this._shift.y, ") "]
+Line 101: const scale = ["scale(", this._scale, ",", this._scale, ") "]
+Line 102: this._rootGroup.attr("transform", shift.concat(scale).join(""))
+Line 104: this.draw()
+Line 107: {
+        this.map = map;
+        const _layer = this;
+
+        // SVG element
+        this._svg = L.svg();
+        map.addLayer(this._svg);
+        this._rootGroup = d3Select(this._svg._rootGroup).classed("d3-overlay", true);
+        this._rootGroup.classed("leaflet-zoom-hide", this.options["zoomDraw"]);
+        this.selection = this._rootGroup;
+
+        // Init shift/scale invariance helper values
+        this._pixelOrigin = map.getPixelOrigin();
+        this._wgsOrigin = L.latLng([0, 0]);
+        this._wgsInitialShift = this.map.latLngToLayerPoint(this._wgsOrigin);
+        this._zoom = this.map.getZoom();
+        this._shift = L.point(0, 0);
+        this._scale = 1;
+
+        // Create projection object
+        this.projection = {
+            latLngToLayerPoint(latLng, zoom) {
+                zoom = _layer._undef(zoom) ? _layer._zoom : zoom;
+                const projectedPoint = _layer.map.project(L.latLng(latLng), zoom);
+                return projectedPoint._subtract(_layer._pi...
+Line 113: map.addLayer(this._svg)
+Line 114: d3Select(this._svg._rootGroup)
+Line 115: this._rootGroup.classed("leaflet-zoom-hide", this.options["zoomDraw"])
+Line 120: this._wgsOrigin = L.latLng([0, 0])
+Line 152: this.map.getZoom.bind(this.map)
+Line 153: this.map.getBounds.bind(this.map)
+Line 157: this.draw()
+Line 172: map.addLayer(this)
+
+// File: src/leaflet/plugins/HeatLayer.ts
+// ======================================================================
+Line 1: var L = require("leaflet")
+Line 2: var _simpleheat = require("simpleheat")
+Line 43: this._latlngs.push(latlng)
+Line 57: L.Util.requestAnimFrame(this._redraw, this)
+Line 62: {
+        this._map = map;
+
+        if (!this._canvas) {
+            this._initCanvas();
+        }
+
+        map._panes.overlayPane.appendChild(this._canvas);
+
+        map.on("moveend", this._reset, this);
+
+        if (map.options.zoomAnimation && L.Browser.any3d) {
+            map.on("zoomanim", this._animateZoom, this);
+        }
+
+        this._reset();
+        return this;
+    }
+Line 69: map._panes.overlayPane.appendChild(this._canvas)
+Line 82: map.getPanes()
+Line 93: map.addLayer(this)
+Line 97: {
+        const canvas: any = this._canvas = L.DomUtil.create("canvas", "leaflet-heatmap-layer leaflet-layer");
+
+        const originProp = L.DomUtil.testProp(["transformOrigin", "WebkitTransformOrigin", "msTransformOrigin"]);
+        canvas.style[originProp as string] = "50% 50%";
+
+        const size = this._map.getSize();
+        canvas.width = size.x;
+        canvas.height = size.y;
+
+        const animated = this._map.options.zoomAnimation && L.Browser.any3d;
+        L.DomUtil.addClass(canvas, "leaflet-zoom-" + (animated ? "animated" : "hide"));
+
+        this._heat = simpleheat(canvas);
+        this._updateOptions();
+    }
+Line 100: const originProp = L.DomUtil.testProp(["transformOrigin", "WebkitTransformOrigin", "msTransformOrigin"])
+Line 101: canvas.style[originProp as string] = "50% 50%"
+Line 108: L.DomUtil.addClass(canvas, "leaflet-zoom-" + (animated ? "animated" : "hide"))
+Line 114: {
+        this._heat.radius(this.options["radius"] || this._heat.defaultRadius, this.options["blur"]);
+
+        if (this.options["gradient"]) {
+            this._heat.gradient(this.options["gradient"]);
+        }
+        if (this.options["max"]) {
+            this._heat.max(this.options["max"]);
+        }
+    }
+Line 115: this._heat.radius(this.options["radius"] || this._heat.defaultRadius, this.options["blur"])
+Line 117: {
+            this._heat.gradient(this.options["gradient"]);
+        }
+Line 118: this._heat.gradient(this.options["gradient"])
+Line 120: {
+            this._heat.max(this.options["max"]);
+        }
+Line 121: this._heat.max(this.options["max"])
+Line 125: {
+        const topLeft = this._map.containerPointToLayerPoint([0, 0]);
+        L.DomUtil.setPosition(this._canvas, topLeft);
+
+        const size = this._map.getSize();
+
+        if (this._heat._width !== size.x) {
+            this._canvas.width = this._heat._width = size.x;
+        }
+        if (this._heat._height !== size.y) {
+            this._canvas.height = this._heat._height = size.y;
+        }
+
+        this._redraw();
+    }
+Line 126: const topLeft = this._map.containerPointToLayerPoint([0, 0])
+Line 141: {
+        const data = [];
+        const r = this._heat._r;
+        const size = this._map.getSize();
+        const bounds = new L.Bounds(L.point([-r, -r]), size.add([r, r]));
+        const max = this.options["max"] === undefined ? 1 : this.options["max"];
+        const maxZoom = this.options["maxZoom"] === undefined ? this._map.getMaxZoom() : this.options["maxZoom"];
+        const v = 1 / Math.pow(2, Math.max(0, Math.min(maxZoom - this._map.getZoom(), 12)));
+        const cellSize = r / 2;
+        const grid = [];
+        const panePos = this._map["_getMapPanePos"]();
+        const offsetX = panePos.x % cellSize;
+        const offsetY = panePos.y % cellSize;
+        let i;
+        let len;
+        let p;
+        let cell;
+        let x;
+        let y;
+        let j;
+        let len2;
+        let k;
+
+        // console.time('process');
+        for (i = 0, len = this._latlngs.length; i < len; i++) {
+            p = this._map.latLngToContainerPoint(this._latlngs[i]);
+            if (b...
+Line 142: const data = []
+Line 145: const bounds = new L.Bounds(L.point([-r, -r]), size.add([r, r]))
+Line 146: const max = this.options["max"] === undefined ? 1 : this.options["max"]
+Line 147: const maxZoom = this.options["maxZoom"] === undefined ? this._map.getMaxZoom() : this.options["maxZoom"]
+Line 150: const grid = []
+Line 151: const panePos = this._map["_getMapPanePos"]()
+Line 165: {
+            p = this._map.latLngToContainerPoint(this._latlngs[i]);
+            if (bounds.contains(p)) {
+                x = Math.floor((p.x - offsetX) / cellSize) + 2;
+                y = Math.floor((p.y - offsetY) / cellSize) + 2;
+
+                const alt =
+                    this._latlngs[i].alt !== undefined ? this._latlngs[i].alt :
+                        this._latlngs[i][2] !== undefined ? +this._latlngs[i][2] : 1;
+                k = alt * v;
+
+                grid[y] = grid[y] || [];
+                cell = grid[y][x];
+
+                if (!cell) {
+                    grid[y][x] = [p.x, p.y, k];
+
+                } else {
+                    cell[0] = (cell[0] * cell[2] + p.x * k) / (cell[2] + k); // x
+                    cell[1] = (cell[1] * cell[2] + p.y * k) / (cell[2] + k); // y
+                    cell[2] += k; // cumulated intensity value
+                }
+            }
+        }
+Line 166: p = this._map.latLngToContainerPoint(this._latlngs[i])
+Line 167: {
+                x = Math.floor((p.x - offsetX) / cellSize) + 2;
+                y = Math.floor((p.y - offsetY) / cellSize) + 2;
+
+                const alt =
+                    this._latlngs[i].alt !== undefined ? this._latlngs[i].alt :
+                        this._latlngs[i][2] !== undefined ? +this._latlngs[i][2] : 1;
+                k = alt * v;
+
+                grid[y] = grid[y] || [];
+                cell = grid[y][x];
+
+                if (!cell) {
+                    grid[y][x] = [p.x, p.y, k];
+
+                } else {
+                    cell[0] = (cell[0] * cell[2] + p.x * k) / (cell[2] + k); // x
+                    cell[1] = (cell[1] * cell[2] + p.y * k) / (cell[2] + k); // y
+                    cell[2] += k; // cumulated intensity value
+                }
+            }
+Line 171: const alt =
+                    this._latlngs[i].alt !== undefined ? this._latlngs[i].alt :
+                        this._latlngs[i][2] !== undefined ? +this._latlngs[i][2] : 1
+Line 172: this._latlngs[i].alt !== undefined ? this._latlngs[i].alt : this._latlngs[i][2] !== undefined ? +this._latlngs[i][2] : 1
+Line 173: this._latlngs[i][2] !== undefined ? +this._latlngs[i][2] : 1
+Line 176: grid[y] = grid[y] || []
+Line 177: cell = grid[y][x]
+Line 179: {
+                    grid[y][x] = [p.x, p.y, k];
+
+                }
+Line 180: grid[y][x] = [p.x, p.y, k]
+Line 182: {
+                    cell[0] = (cell[0] * cell[2] + p.x * k) / (cell[2] + k); // x
+                    cell[1] = (cell[1] * cell[2] + p.y * k) / (cell[2] + k); // y
+                    cell[2] += k; // cumulated intensity value
+                }
+Line 183: cell[0] = (cell[0] * cell[2] + p.x * k) / (cell[2] + k)
+Line 184: cell[1] = (cell[1] * cell[2] + p.y * k) / (cell[2] + k)
+Line 185: cell[2] += k
+Line 192: {
+                    cell = grid[i][j];
+                    if (cell) {
+                        data.push([
+                            Math.round(cell[0]),
+                            Math.round(cell[1]),
+                            Math.min(cell[2], max)
+                        ]);
+                    }
+                }
+Line 193: cell = grid[i][j]
+Line 194: {
+                        data.push([
+                            Math.round(cell[0]),
+                            Math.round(cell[1]),
+                            Math.min(cell[2], max)
+                        ]);
+                    }
+Line 195: data.push([
+                            Math.round(cell[0]),
+                            Math.round(cell[1]),
+                            Math.min(cell[2], max)
+                        ])
+Line 196: _tmp_26.push(Math.round(cell[0]))
+Line 197: _tmp_26.push(Math.round(cell[1]))
+Line 198: _tmp_26.push(Math.min(cell[2], max))
+Line 207: this._heat.data(data).draw(this.options["minOpacity"])
+Line 213: {
+        const scale = this._map.getZoomScale(e.zoom);
+        const offset = this._map["_getCenterOffset"](e.center)._multiplyBy(-scale).subtract(this._map["_getMapPanePos"]());
+
+        if (L.DomUtil.setTransform) {
+            L.DomUtil.setTransform(this._canvas, offset, scale);
+
+        } else {
+            this._canvas.style[L.DomUtil.TRANSFORM] = (L.DomUtil as any).getTranslateString(offset) + " scale(" + scale + ")";
+        }
+    }
+Line 214: this._map.getZoomScale(e.zoom)
+Line 215: const offset = this._map["_getCenterOffset"](e.center)._multiplyBy(-scale).subtract(this._map["_getMapPanePos"]())
+Line 218: L.DomUtil.setTransform(this._canvas, offset, scale)
+Line 220: {
+            this._canvas.style[L.DomUtil.TRANSFORM] = (L.DomUtil as any).getTranslateString(offset) + " scale(" + scale + ")";
+        }
+Line 221: this._canvas.style[L.DomUtil.TRANSFORM] = (L.DomUtil as any).getTranslateString(offset) + " scale(" + scale + ")"
+
+// File: src/leaflet/plugins/Leaflet.GoogleMutant.ts
+// ======================================================================
+Line 16: var LRUMap = require("./lru_map.js").LRUMap
+Line 18: {
+    let checkCounter = 0,
+        intervalId = null;
+
+    intervalId = setInterval(function () {
+        if (checkCounter >= 20) {
+            clearInterval(intervalId);
+            throw new Error("window.google not found after 10 seconds");
+        }
+        if (!!window.google && !!window.google.maps && !!window.google.maps.Map) {
+            clearInterval(intervalId);
+            callback.call(context);
+        }
+        ++checkCounter;
+    }, 500);
+}
+Line 22: intervalId = setInterval(function () {
+        if (checkCounter >= 20) {
+            clearInterval(intervalId);
+            throw new Error("window.google not found after 10 seconds");
+        }
+        if (!!window.google && !!window.google.maps && !!window.google.maps.Map) {
+            clearInterval(intervalId);
+            callback.call(context);
+        }
+        ++checkCounter;
+    }, 500)
+Line 29: callback.call(context)
+Line 47: L.GridLayer.prototype.initialize.call(this, options)
+Line 55: this._onMutatedImage.bind(this)
+Line 59: L.GridLayer.prototype.onAdd.call(this, map)
+Line 65: {
+            map._controlCorners.bottomleft.appendChild(this._logoContainer);
+        }
+Line 66: map._controlCorners.bottomleft.appendChild(this._logoContainer)
+Line 68: {
+            map._controlCorners.bottomright.appendChild(this._attributionContainer);
+        }
+Line 69: map._controlCorners.bottomright.appendChild(this._attributionContainer)
+Line 90: L.GridLayer.prototype.onRemove.call(this, map)
+Line 111: {
+            var Constructor = google.maps[googleLayerName];
+            var googleLayer = new Constructor(options);
+            googleLayer.setMap(this._mutant);
+            this._subLayers[googleLayerName] = googleLayer;
+        }
+Line 112: var Constructor = google.maps[googleLayerName]
+Line 115: this._subLayers[googleLayerName] = googleLayer
+Line 123: {
+            var googleLayer = this._subLayers && this._subLayers[googleLayerName];
+            if (googleLayer) {
+                googleLayer.setMap(null);
+                delete this._subLayers[googleLayerName];
+            }
+        }
+Line 124: var googleLayer = this._subLayers && this._subLayers[googleLayerName]
+Line 125: {
+                googleLayer.setMap(null);
+                delete this._subLayers[googleLayerName];
+            }
+Line 127: delete this._subLayers[googleLayerName]
+Line 133: {
+        if (!this._mutantContainer) {
+            this._mutantContainer = L.DomUtil.create(
+                "div",
+                "leaflet-google-mutant leaflet-top leaflet-left"
+            );
+            this._mutantContainer.id = "_MutantContainer_" + L.Util.stamp(this._mutantContainer);
+            this._mutantContainer.style.pointerEvents = "none";
+            this._mutantContainer.style.visibility = "hidden";
+
+            L.DomEvent.off(this._mutantContainer);
+        }
+        this._map.getContainer().appendChild(this._mutantContainer);
+
+        this.setOpacity(this.options.opacity);
+        const style = this._mutantContainer.style;
+        if (this._map.options.zoomSnap < 1) {
+            // Fractional zoom needs a bigger mutant container in order to load more (smaller) tiles
+            style.width = "180%";
+            style.height = "180%";
+        } else {
+            style.width = "100%";
+            style.height = "100%";
+        }
+        style.zIndex = -1;
+
+     ...
+Line 145: this._map.getContainer().appendChild(this._mutantContainer)
+Line 162: {
+        if (this._mutant) {
+            return;
+        }
+
+        var options = {
+            center: { lat: 0, lng: 0 },
+            zoom: 0,
+            tilt: 0,
+            mapTypeId: this.options.type,
+            disableDefaultUI: true,
+            keyboardShortcuts: false,
+            draggable: false,
+            disableDoubleClickZoom: true,
+            scrollwheel: false,
+            styles: this.options.styles || [],
+            backgroundColor: "transparent",
+        };
+        if (this.options.mapId != null) {
+            options.mapId = this.options.mapId;
+        }
+        var map = new google.maps.Map(this._mutantContainer, options);
+
+        this._mutant = map;
+
+        this._update();
+
+        // 🍂event spawned
+        // Fired when the mutant has been created.
+        this.fire("spawned", { mapObject: map });
+
+        this._waitControls();
+        this.once('controls_ready', this._setupAttribution);
+    }
+Line 167: var options = {
+            center: { lat: 0, lng: 0 },
+            zoom: 0,
+            tilt: 0,
+            mapTypeId: this.options.type,
+            disableDefaultUI: true,
+            keyboardShortcuts: false,
+            draggable: false,
+            disableDoubleClickZoom: true,
+            scrollwheel: false,
+            styles: this.options.styles || [],
+            backgroundColor: "transparent",
+        }
+Line 177: _tmp_25.styles = this.options.styles || []
+Line 191: this.fire("spawned", { mapObject: map })
+Line 194: this.once('controls_ready', this._setupAttribution)
+Line 198: this._onMutations.bind(this)
+Line 205: Array.prototype.forEach.call(node.querySelectorAll("img"), this._boundOnMutatedImage)
+Line 208: {
+        const id = setInterval(() => {
+            const layoutManager = this._mutant.__gm.layoutManager;
+            if (!layoutManager) { return; }
+            clearInterval(id);
+            let positions;
+            // iterate through obfuscated key names to find positions set (atm: layoutManager.o)
+            Object.keys(layoutManager).forEach(function (key) {
+                const el = layoutManager[key];
+                if (el.get) {
+                    if (el.get(1) instanceof Node) {
+                        positions = el;
+                    }
+                }
+            });
+            // 🍂event controls_ready
+            // Fired when controls positions get available (passed in `positions` property).
+            this.fire("controls_ready", { positions });
+        }, 50);
+    }
+Line 209: const id = setInterval(() => {
+            const layoutManager = this._mutant.__gm.layoutManager;
+            if (!layoutManager) { return; }
+            clearInterval(id);
+            let positions;
+            // iterate through obfuscated key names to find positions set (atm: layoutManager.o)
+            Object.keys(layoutManager).forEach(function (key) {
+                const el = layoutManager[key];
+                if (el.get) {
+                    if (el.get(1) instanceof Node) {
+                        positions = el;
+                    }
+                }
+            });
+            // 🍂event controls_ready
+            // Fired when controls positions get available (passed in `positions` property).
+            this.fire("controls_ready", { positions });
+        }, 50)
+Line 215: {
+                const el = layoutManager[key];
+                if (el.get) {
+                    if (el.get(1) instanceof Node) {
+                        positions = el;
+                    }
+                }
+            }
+Line 216: const el = layoutManager[key]
+Line 225: this.fire("controls_ready", { positions })
+Line 229: {
+        if (!this._map) {
+            return;
+        }
+        // https://developers.google.com/maps/documentation/javascript/reference/control#ControlPosition
+        const pos = google.maps.ControlPosition;
+        const ctr = this._attributionContainer = ev.positions.get(pos.BOTTOM_RIGHT);
+        L.DomUtil.addClass(ctr, "leaflet-control leaflet-control-attribution");
+        L.DomEvent.disableClickPropagation(ctr);
+        ctr.style.height = "14px";
+        this._map._controlCorners.bottomright.appendChild(ctr);
+
+        this._logoContainer = ev.positions.get(pos.BOTTOM_LEFT);
+        this._logoContainer.style.pointerEvents = "auto";
+        this._map._controlCorners.bottomleft.appendChild(this._logoContainer);
+    }
+Line 236: L.DomUtil.addClass(ctr, "leaflet-control leaflet-control-attribution")
+Line 239: this._map._controlCorners.bottomright.appendChild(ctr)
+Line 243: this._map._controlCorners.bottomleft.appendChild(this._logoContainer)
+Line 247: {
+            var mutation = mutations[i];
+            for (var j = 0; j < mutation.addedNodes.length; ++j) {
+                var node = mutation.addedNodes[j];
+
+                if (node instanceof HTMLImageElement) {
+                    this._onMutatedImage(node);
+                } else if (node instanceof HTMLElement) {
+                    Array.prototype.forEach.call(
+                        node.querySelectorAll("img"),
+                        this._boundOnMutatedImage
+                    );
+                }
+            }
+        }
+Line 248: var mutation = mutations[i]
+Line 249: {
+                var node = mutation.addedNodes[j];
+
+                if (node instanceof HTMLImageElement) {
+                    this._onMutatedImage(node);
+                } else if (node instanceof HTMLElement) {
+                    Array.prototype.forEach.call(
+                        node.querySelectorAll("img"),
+                        this._boundOnMutatedImage
+                    );
+                }
+            }
+Line 250: var node = mutation.addedNodes[j]
+Line 255: Array.prototype.forEach.call(
+                        node.querySelectorAll("img"),
+                        this._boundOnMutatedImage
+                    )
+Line 256: node.querySelectorAll("img")
+Line 277: {
+            coords = {
+                z: match[1],
+                x: match[2],
+                y: match[3],
+            };
+            if (this._imagesPerTile > 1) {
+                imgNode.style.zIndex = 1;
+                sublayer = 1;
+            }
+        }
+Line 278: coords = {
+                z: match[1],
+                x: match[2],
+                y: match[3],
+            }
+Line 279: _tmp_44.z = match[1]
+Line 280: _tmp_44.x = match[2]
+Line 281: _tmp_44.y = match[3]
+Line 289: {
+                coords = {
+                    x: match[1],
+                    y: match[2],
+                    z: match[3],
+                };
+            }
+Line 290: coords = {
+                    x: match[1],
+                    y: match[2],
+                    z: match[3],
+                }
+Line 291: _tmp_46.x = match[1]
+Line 292: _tmp_46.y = match[2]
+Line 293: _tmp_46.z = match[3]
+Line 308: {
+                // Use the tile for *all* pending callbacks. They'll be cloned anyway.
+                this._tileCallbacks[key].forEach((callback) => callback(imgNode));
+                delete this._tileCallbacks[key];
+            }
+Line 310: this._tileCallbacks[key].forEach((callback) => callback(imgNode))
+Line 311: delete this._tileCallbacks[key]
+Line 322: done.bind(this, null, tileContainer)
+Line 327: {
+                tileContainer.appendChild(this._clone(imgNode));
+                --tileContainer.dataset.pending;
+            }
+Line 328: tileContainer.appendChild(this._clone(imgNode))
+Line 330: {
+                this._tileCallbacks[key2] = this._tileCallbacks[key2] || [];
+                this._tileCallbacks[key2].push(
+                    function (c /*, k2*/) {
+                        return function (imgNode) {
+                            c.appendChild(this._clone(imgNode));
+                            --c.dataset.pending;
+                            if (!parseInt(c.dataset.pending)) {
+                                done();
+                            }
+                        }.bind(this);
+                    }.bind(this)(tileContainer /*, key2*/)
+                );
+            }
+Line 331: this._tileCallbacks[key2] = this._tileCallbacks[key2] || []
+Line 332: this._tileCallbacks[key2].push(
+                    function (c /*, k2*/) {
+                        return function (imgNode) {
+                            c.appendChild(this._clone(imgNode));
+                            --c.dataset.pending;
+                            if (!parseInt(c.dataset.pending)) {
+                                done();
+                            }
+                        }.bind(this);
+                    }.bind(this)(tileContainer /*, key2*/)
+                )
+Line 333: function (c /*, k2*/) {
+                        return function (imgNode) {
+                            c.appendChild(this._clone(imgNode));
+                            --c.dataset.pending;
+                            if (!parseInt(c.dataset.pending)) {
+                                done();
+                            }
+                        }.bind(this);
+                    }.bind(this)
+Line 334: function (imgNode) {
+                            c.appendChild(this._clone(imgNode));
+                            --c.dataset.pending;
+                            if (!parseInt(c.dataset.pending)) {
+                                done();
+                            }
+                        }.bind(this)
+Line 335: c.appendChild(this._clone(imgNode))
+Line 337: parseInt(c.dataset.pending)
+Line 338: done()
+Line 346: parseInt(tileContainer.dataset.pending)
+Line 347: L.Util.requestAnimFrame(done)
+Line 403: L.GridLayer.prototype._update.call(this, center)
+Line 411: callback.call(context || this, { target: this })
+
+// File: src/leaflet/plugins/lru_map.ts
+// ======================================================================
+Line 54: {
+        this.key = key;
+        this.value = value;
+        this[NEWER] = undefined;
+        this[OLDER] = undefined;
+    }
+Line 57: this[NEWER] = undefined
+Line 58: this[OLDER] = undefined
+Line 92: {
+        if (entry === this.newest) {
+            // Already the most recenlty used entry, so no need to update the list
+            return;
+        }
+        // HEAD--------------TAIL
+        //   <.older   .newer>
+        //  <--- add direction --
+        //   A  B  C  <D>  E
+        if (entry[NEWER]) {
+            if (entry === this.oldest) {
+                this.oldest = entry[NEWER];
+            }
+            entry[NEWER][OLDER] = entry[OLDER]; // C <-- E.
+        }
+        if (entry[OLDER]) {
+            entry[OLDER][NEWER] = entry[NEWER]; // C. --> E
+        }
+        entry[NEWER] = undefined; // D --x
+        entry[OLDER] = this.newest; // D. --> E
+        if (this.newest) {
+            this.newest[NEWER] = entry; // E. <-- D
+        }
+        this.newest = entry;
+    }
+Line 101: {
+            if (entry === this.oldest) {
+                this.oldest = entry[NEWER];
+            }
+            entry[NEWER][OLDER] = entry[OLDER]; // C <-- E.
+        }
+Line 102: {
+                this.oldest = entry[NEWER];
+            }
+Line 103: this.oldest = entry[NEWER]
+Line 105: entry[NEWER][OLDER] = entry[OLDER]
+Line 107: {
+            entry[OLDER][NEWER] = entry[NEWER]; // C. --> E
+        }
+Line 108: entry[OLDER][NEWER] = entry[NEWER]
+Line 110: entry[NEWER] = undefined
+Line 111: entry[OLDER] = this.newest
+Line 112: {
+            this.newest[NEWER] = entry; // E. <-- D
+        }
+Line 113: this.newest[NEWER] = entry
+Line 118: {
+        let entry,
+            limit = this.limit || Number.MAX_VALUE;
+        this._keymap.clear();
+        const it = entries[Symbol.iterator]();
+        for (let itv = it.next(); !itv.done; itv = it.next()) {
+            const e = new Entry(itv.value[0], itv.value[1]);
+            this._keymap.set(e.key, e);
+            if (!entry) {
+                this.oldest = e;
+            } else {
+                entry[NEWER] = e;
+                e[OLDER] = entry;
+            }
+            entry = e;
+            if (limit-- == 0) {
+                throw new Error("overflow");
+            }
+        }
+        this.newest = entry;
+        this.size = this._keymap.size;
+    }
+Line 122: const it = entries[Symbol.iterator]()
+Line 123: {
+            const e = new Entry(itv.value[0], itv.value[1]);
+            this._keymap.set(e.key, e);
+            if (!entry) {
+                this.oldest = e;
+            } else {
+                entry[NEWER] = e;
+                e[OLDER] = entry;
+            }
+            entry = e;
+            if (limit-- == 0) {
+                throw new Error("overflow");
+            }
+        }
+Line 124: const e = new Entry(itv.value[0], itv.value[1])
+Line 128: {
+                entry[NEWER] = e;
+                e[OLDER] = entry;
+            }
+Line 129: entry[NEWER] = e
+Line 130: e[OLDER] = entry
+Line 163: {
+            // link previous tail to the new tail (entry)
+            this.newest[NEWER] = entry;
+            entry[OLDER] = this.newest;
+        }
+Line 165: this.newest[NEWER] = entry
+Line 166: entry[OLDER] = this.newest
+Line 186: {
+            if (this.oldest[NEWER]) {
+                // advance the list
+                this.oldest = this.oldest[NEWER];
+                this.oldest[OLDER] = undefined;
+            } else {
+                // the cache is exhausted
+                this.oldest = undefined;
+                this.newest = undefined;
+            }
+            // Remove last strong reference to <entry> and remove links from the purged
+            // entry being returned:
+            entry[NEWER] = entry[OLDER] = undefined;
+            this._keymap.delete(entry.key);
+            --this.size;
+            return [entry.key, entry.value];
+        }
+Line 187: {
+                // advance the list
+                this.oldest = this.oldest[NEWER];
+                this.oldest[OLDER] = undefined;
+            }
+Line 189: this.oldest = this.oldest[NEWER]
+Line 190: this.oldest[OLDER] = undefined
+Line 198: entry[NEWER] = entry[OLDER] = undefined
+Line 201: _tmp_10.push(entry.value)
+Line 222: {
+            // relink the older entry with the newer entry
+            entry[OLDER][NEWER] = entry[NEWER];
+            entry[NEWER][OLDER] = entry[OLDER];
+        }
+Line 224: entry[OLDER][NEWER] = entry[NEWER]
+Line 225: entry[NEWER][OLDER] = entry[OLDER]
+Line 226: {
+            // remove the link to us
+            entry[NEWER][OLDER] = undefined;
+            // link the newer entry to head
+            this.oldest = entry[NEWER];
+        }
+Line 228: entry[NEWER][OLDER] = undefined
+Line 230: this.oldest = entry[NEWER]
+Line 231: {
+            // remove the link to us
+            entry[OLDER][NEWER] = undefined;
+            // link the newer entry to head
+            this.newest = entry[OLDER];
+        }
+Line 233: entry[OLDER][NEWER] = undefined
+Line 235: this.newest = entry[OLDER]
+Line 273: {
+            fun.call(thisObj, entry.value, entry.key, this);
+            entry = entry[NEWER];
+        }
+Line 274: fun.call(thisObj, entry.value, entry.key, this)
+Line 275: entry = entry[NEWER]
+Line 284: {
+            s[i++] = { key: entry.key, value: entry.value };
+            entry = entry[NEWER];
+        }
+Line 285: s[i++] = { key: entry.key, value: entry.value }
+Line 286: entry = entry[NEWER]
+Line 295: {
+            s += String(entry.key) + ":" + entry.value;
+            entry = entry[NEWER];
+            if (entry) {
+                s += " < ";
+            }
+        }
+Line 297: entry = entry[NEWER]
+Line 314: {
+        this.entry = ent[NEWER];
+        return { done: false, value: [ent.key, ent.value] };
+    }
+Line 315: this.entry = ent[NEWER]
+Line 316: _tmp_22.push(ent.value)
+Line 330: {
+        this.entry = ent[NEWER];
+        return { done: false, value: ent.key };
+    }
+Line 331: this.entry = ent[NEWER]
+Line 346: {
+        this.entry = ent[NEWER];
+        return { done: false, value: ent.value };
+    }
+Line 347: this.entry = ent[NEWER]

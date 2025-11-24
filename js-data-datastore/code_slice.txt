@@ -1,0 +1,663 @@
+// File: lib/create/_create.js
+// ======================================================================
+Line 1: var co     = require('co')
+Line 2: var JSData = require('js-data')
+Line 30: {
+
+    // Make sure we have an ID
+    attrs[resource.idAttribute] = attrs[resource.idAttribute] || ( yield self.generateId(resource) );
+
+    // Generate the key for this entity
+    var key = self.datastore.key([resource.name, attrs[resource.idAttribute]]);
+
+    // Always return a promise
+    return new utils.Promise(function (resolve, reject) {
+
+      // Check if it already exists
+      self.datastore.get(key, function(err, entity) {
+        var exists = !!entity;
+
+        // Upsert if needed
+        if ( exists && options.upsert ) {
+          return self._update( resource, attrs, options )
+                     .then(resolve, reject);
+        }
+
+        // Reject if it already exists
+        if ( exists ) {
+          return reject("Entity already exists");
+        }
+
+        // Let's save it then
+        self.datastore.save({
+          key  : key,
+          data : attrs
+        }, function(err) {
+          if ( err ) {
+            return reject(err);
+          }
+
+          return re...
+Line 33: attrs[resource.idAttribute] = attrs[resource.idAttribute] || ( yield self.generateId(resource) )
+Line 36: var key = self.datastore.key([resource.name, attrs[resource.idAttribute]])
+Line 47: self._update( resource, attrs, options )
+                     .then(resolve, reject)
+Line 57: self.datastore.save({
+          key  : key,
+          data : attrs
+        }, function(err) {
+          if ( err ) {
+            return reject(err);
+          }
+
+          return resolve([ attrs, {} ]);
+        })
+Line 65: _tmp_9.push(attrs)
+
+// File: lib/create/_createMany.js
+// ======================================================================
+Line 1: var JSData = require('js-data')
+Line 5: {
+  var tasks = [],
+      self  = this;
+  Object.keys(props).forEach(function (key) {
+    tasks.push(self.create(resource, props[key]));
+  });
+  return utils.Promise
+    .all(tasks)
+    .then(function (results) {
+      return [results, {}];
+    });
+}
+Line 6: var tasks = [],
+      self  = this;
+Line 8: {
+    tasks.push(self.create(resource, props[key]));
+  }
+Line 9: tasks.push(self.create(resource, props[key]))
+Line 11: utils.Promise
+    .all(tasks)
+    .then(function (results) {
+      return [results, {}];
+    })
+Line 14: _tmp_3.push(results)
+
+// File: lib/create/index.js
+// ======================================================================
+Line 2: adapter._create     = require('./_create')
+Line 3: adapter._createMany = require('./_createMany')
+
+// File: lib/delete/_destroy.js
+// ======================================================================
+Line 1: var co     = require('co')
+Line 2: var JSData = require('js-data')
+Line 5: {
+
+  // Keep a reference to ourselves
+  var self = this;
+
+  // Build the key
+  var key = self.datastore.key([ resource.name, id ]);
+
+  // Return a promise & go async
+  return co(function*() {
+
+    // Destroy the key
+    yield self.datastore.delete(key);
+
+    // Report our success (delete would've thrown if something went wrong)
+    return [ undefined, {} ];
+  });
+}
+Line 11: var key = self.datastore.key([ resource.name, id ])
+Line 20: _tmp_3.push(undefined)
+
+// File: lib/delete/_destroyAll.js
+// ======================================================================
+Line 1: var co = require('co')
+Line 23: _tmp_2.push(undefined)
+
+// File: lib/delete/index.js
+// ======================================================================
+Line 2: adapter._destroy    = require('./_destroy')
+Line 3: adapter._destroyAll = require('./_destroyAll')
+
+// File: lib/helpers/generateId.js
+// ======================================================================
+Line 2: var utils           = require('js-data').utils
+Line 44: {
+    // ------- START GENERATION -------
+
+    // The easy & fast bit of generation
+    output = output || '';
+    while (output.length < minLength) {
+      output += randomChar(alphabet);
+    }
+
+    // The slow bit of generation
+    var key = self.datastore.key([ resource.name, output ]);
+    self.datastore.get(key, function(err, entity) {
+      // Error = no entity = good
+      if ( err ) {
+        return resolve( output );
+      }
+      // Found entity = bad, ID needs to be longer
+      if ( entity ) {
+        return longerId(resolve,reject,output + randomChar(alphabet));
+      }
+      // No entity = good
+      return resolve(output);
+    });
+
+    // ------- END GENERATION -------
+  }
+Line 54: var key = self.datastore.key([ resource.name, output ])
+Line 62: longerId(resolve,reject,output + randomChar(alphabet))
+
+// File: lib/helpers/index.js
+// ======================================================================
+Line 2: adapter.generateId     = require('./generateId')
+Line 3: adapter.normalizeQuery = require('./normalizeQuery')
+Line 4: adapter.reserved       = require('./reserved')
+
+// File: lib/helpers/normalizeQuery.js
+// ======================================================================
+Line 1: var utils = require('js-data').utils
+Line 3: {
+
+  // Keep a reference to ourselves
+  var self = this;
+
+  // Sanity checks
+  query         = query         || {};
+  query.limit   = query.limit   || 0;
+  query.orderBy = query.orderBy || [];
+  query.skip    = query.skip    || 0;
+  query.where   = query.where   || {};
+
+  // Transform non-keyword properties to "where" clause configuration
+  utils.forOwn(query, function (config, keyword) {
+    if (self.reserved.indexOf(keyword) >= 0) {
+      return undefined;
+    }
+    if (utils.isObject(config)) {
+      query.where[keyword] = config;
+    } else {
+      query.where[keyword] = {
+        '==' : config
+      };
+    }
+    if ( query.where[keyword]['==='] ) {
+      query.where[keyword]['=='] = query.where[keyword]['==='];
+      delete query.where[keyword]['==='];
+    }
+    if ( query.where[keyword]['='] ) {
+      query.where[keyword]['=='] = query.where[keyword]['='];
+      delete query.where[keyword]['='];
+    }
+    delete query[keyword];
+    return undefined;
+  });
+
+  if (!query.limit) ...
+Line 11: query.orderBy = query.orderBy || []
+Line 16: {
+    if (self.reserved.indexOf(keyword) >= 0) {
+      return undefined;
+    }
+    if (utils.isObject(config)) {
+      query.where[keyword] = config;
+    } else {
+      query.where[keyword] = {
+        '==' : config
+      };
+    }
+    if ( query.where[keyword]['==='] ) {
+      query.where[keyword]['=='] = query.where[keyword]['==='];
+      delete query.where[keyword]['==='];
+    }
+    if ( query.where[keyword]['='] ) {
+      query.where[keyword]['=='] = query.where[keyword]['='];
+      delete query.where[keyword]['='];
+    }
+    delete query[keyword];
+    return undefined;
+  }
+Line 20: {
+      query.where[keyword] = config;
+    }
+Line 21: query.where[keyword] = config
+Line 22: {
+      query.where[keyword] = {
+        '==' : config
+      };
+    }
+Line 23: query.where[keyword] = {
+        '==' : config
+      }
+Line 27: {
+      query.where[keyword]['=='] = query.where[keyword]['==='];
+      delete query.where[keyword]['==='];
+    }
+Line 28: query.where[keyword]['=='] = query.where[keyword]['===']
+Line 29: delete query.where[keyword]['===']
+Line 31: {
+      query.where[keyword]['=='] = query.where[keyword]['='];
+      delete query.where[keyword]['='];
+    }
+Line 32: query.where[keyword]['=='] = query.where[keyword]['=']
+Line 33: delete query.where[keyword]['=']
+Line 35: delete query[keyword]
+
+// File: lib/helpers/reserved.js
+// ======================================================================
+Line 2: _tmp_0.push("limit")
+Line 3: _tmp_0.push("orderBy")
+Line 4: _tmp_0.push("skip")
+Line 5: _tmp_0.push("where")
+
+// File: lib/index.js
+// ======================================================================
+Line 1: var JSData  = require('js-data')
+Line 2: var Adapter = require('js-data-adapter').Adapter
+Line 5: Adapter.call(this, opts)
+Line 32: var keyfileContents = require(opts.config.keyFilename)
+Line 51: this.datastore = require('@google-cloud/datastore')(opts.config)
+
+// File: lib/read/_find.js
+// ======================================================================
+Line 1: var utils = require('js-data').utils
+Line 10: _tmp_1.push(undefined)
+Line 14: {
+
+    // Build the key
+    var key = self.datastore.key([resource.name, id]);
+
+    // Try to fetch the record
+    self.datastore.get(key, function (err, entity) {
+
+      // Gracefully pass the error to the promise
+      if (err) {
+        return reject(err);
+      }
+
+      // Or resolve with the entity
+      return resolve([entity, {}]);
+    });
+  }
+Line 17: var key = self.datastore.key([resource.name, id])
+Line 28: _tmp_7.push(entity)
+
+// File: lib/read/_findAll.js
+// ======================================================================
+Line 1: var JSData = require('js-data')
+Line 20: {
+
+    // Initialize query list
+    var unprocessed = [ params ],
+        queries     = [];
+
+    // Convert IN operators to multiple queries
+    while (unprocessed.length) {
+      (function(query) {
+        var hasIn = false;
+        Object.keys(query.where).forEach(function (keyword) {
+          if (hasIn) {
+            return;
+          }
+          var config = query.where[keyword];
+          if (Array.isArray(config.in)) {
+            hasIn         = true;
+            var newParams = JSON.parse(JSON.stringify(query)),
+                list      = newParams.where[keyword].in;
+            delete newParams.where[keyword].in;
+            // Add a query for every IN element
+            while (list.length) {
+              newParams.where[keyword]['=='] = list.shift();
+              unprocessed.push(self.normalizeQuery(JSON.parse(JSON.stringify(newParams))));
+            }
+          }
+        });
+        if (!hasIn) {
+          queries.push(query);
+        }
+      })(unprocessed.shift())...
+Line 23: var unprocessed = [ params ],
+        queries     = [];
+Line 24: var queries     = []
+Line 30: {
+          if (hasIn) {
+            return;
+          }
+          var config = query.where[keyword];
+          if (Array.isArray(config.in)) {
+            hasIn         = true;
+            var newParams = JSON.parse(JSON.stringify(query)),
+                list      = newParams.where[keyword].in;
+            delete newParams.where[keyword].in;
+            // Add a query for every IN element
+            while (list.length) {
+              newParams.where[keyword]['=='] = list.shift();
+              unprocessed.push(self.normalizeQuery(JSON.parse(JSON.stringify(newParams))));
+            }
+          }
+        }
+Line 34: var config = query.where[keyword]
+Line 35: {
+            hasIn         = true;
+            var newParams = JSON.parse(JSON.stringify(query)),
+                list      = newParams.where[keyword].in;
+            delete newParams.where[keyword].in;
+            // Add a query for every IN element
+            while (list.length) {
+              newParams.where[keyword]['=='] = list.shift();
+              unprocessed.push(self.normalizeQuery(JSON.parse(JSON.stringify(newParams))));
+            }
+          }
+Line 37: var newParams = JSON.parse(JSON.stringify(query)),
+                list      = newParams.where[keyword].in;
+Line 38: var list      = newParams.where[keyword].in
+Line 39: delete newParams.where[keyword].in
+Line 41: {
+              newParams.where[keyword]['=='] = list.shift();
+              unprocessed.push(self.normalizeQuery(JSON.parse(JSON.stringify(newParams))));
+            }
+Line 42: newParams.where[keyword]['=='] = list.shift()
+Line 43: unprocessed.push(self.normalizeQuery(JSON.parse(JSON.stringify(newParams))))
+Line 48: queries.push(query)
+Line 58: {
+        var config = params.where[keyword];
+        Object.keys(config).forEach(function (operator) {
+          if (operatorMap[operator]) {
+            var value = config[operator];
+            if ('undefined' === typeof value) {
+              return;
+            }
+            if (keyword === resource.idAttribute) {
+              value   = self.datastore.key([resource.name, value]);
+              keyword = '__key__';
+            }
+            query = query.filter(keyword, operatorMap[operator], value);
+          }
+        });
+      }
+Line 59: var config = params.where[keyword]
+Line 60: Object.keys(config)
+Line 61: {
+            var value = config[operator];
+            if ('undefined' === typeof value) {
+              return;
+            }
+            if (keyword === resource.idAttribute) {
+              value   = self.datastore.key([resource.name, value]);
+              keyword = '__key__';
+            }
+            query = query.filter(keyword, operatorMap[operator], value);
+          }
+Line 62: var value = config[operator]
+Line 66: {
+              value   = self.datastore.key([resource.name, value]);
+              keyword = '__key__';
+            }
+Line 67: value   = self.datastore.key([resource.name, value])
+Line 70: query = query.filter(keyword, operatorMap[operator], value)
+Line 77: self.datastore.runQuery(query, function (err, entities) {
+          if (err) {
+            return fail(err);
+          }
+          return success(entities);
+        })
+Line 79: fail(err)
+Line 87: utils.Promise
+      .all(queries)
+      .then(function (results) {
+
+        // Flatten the result array
+        results = Array.prototype.concat.apply([], results);
+
+        // Deduplicate the result
+        var seen = [];
+        results  = results.filter(function (entity) {
+          if (seen.indexOf(entity[resource.idAttribute]) < 0) {
+            seen.push(entity[resource.idAttribute]);
+            return true;
+          }
+          return false;
+        });
+
+        // Let js-data handle all filters we do not support
+        var jsdQuery = new JSData.Query({
+          index : {
+            getAll : function () {
+              return results;
+            }
+          }
+        });
+
+        // Return the output of that
+        resolve([jsdQuery.filter(params).run(), {}]);
+      })
+Line 89: {
+
+        // Flatten the result array
+        results = Array.prototype.concat.apply([], results);
+
+        // Deduplicate the result
+        var seen = [];
+        results  = results.filter(function (entity) {
+          if (seen.indexOf(entity[resource.idAttribute]) < 0) {
+            seen.push(entity[resource.idAttribute]);
+            return true;
+          }
+          return false;
+        });
+
+        // Let js-data handle all filters we do not support
+        var jsdQuery = new JSData.Query({
+          index : {
+            getAll : function () {
+              return results;
+            }
+          }
+        });
+
+        // Return the output of that
+        resolve([jsdQuery.filter(params).run(), {}]);
+      }
+Line 92: results = Array.prototype.concat.apply([], results)
+Line 95: var seen = []
+Line 97: {
+            seen.push(entity[resource.idAttribute]);
+            return true;
+          }
+Line 98: seen.push(entity[resource.idAttribute])
+Line 114: resolve([jsdQuery.filter(params).run(), {}])
+
+// File: lib/read/index.js
+// ======================================================================
+Line 2: adapter._find    = require('./_find')
+Line 3: adapter._findAll = require('./_findAll')
+
+// File: lib/relations/index.js
+// ======================================================================
+Line 2: adapter.loadBelongsTo           = require('./loadBelongsTo')
+Line 3: adapter.loadHasMany             = require('./loadHasMany')
+Line 4: adapter.loadHasManyLocalKeys    = require('./loadHasManyLocalKeys')
+Line 5: adapter.loadHasManyForeignKeys  = require('./loadHasManyForeignKeys')
+Line 6: adapter.loadHasOne              = require('./loadHasOne')
+Line 7: adapter.makeHasManyForeignKey   = require('./makeHasManyForeignKey')
+Line 8: adapter.makeHasManyLocalKeys    = require('./makeHasManyLocalKeys')
+Line 9: adapter.makeBelongsToForeignKey = require('./makeBelongsToForeignKey')
+
+// File: lib/relations/makeHasManyLocalKeys.js
+// ======================================================================
+Line 1: var jsData = require('js-data')
+Line 4: {
+  var localKeys = [],
+      itemKeys  = utils.get(record, def.localKeys) || [];
+  itemKeys      = utils.isArray(itemKeys) ? itemKeys : Object.keys(itemKeys);
+  localKeys     = localKeys.concat(itemKeys);
+  return localKeys.filter(function (element, index) {
+    if (!element) return false;
+    return index === localKeys.indexOf(element);
+  });
+}
+Line 5: var localKeys = [],
+      itemKeys  = utils.get(record, def.localKeys) || [];
+Line 6: var itemKeys  = utils.get(record, def.localKeys) || []
+Line 7: Object.keys(itemKeys)
+
+// File: lib/update/_update.js
+// ======================================================================
+Line 1: var co     = require('co')
+Line 2: var JSData = require('js-data')
+Line 5: {
+
+  // Keep a reference to ourselves
+  var self = this;
+
+  // Build the key
+  var key = self.datastore.key([resource.name, id]);
+
+  // Return a promise & go async
+  return co(function* () {
+
+    // Fetch the original, because we're updating
+    var entity = (yield self.datastore.get(key)).shift();
+
+    // Overwrite properties
+    Object.keys(attrs).forEach(function (prop) {
+      var value = attrs[prop];
+      if ('undefined' === typeof value) {
+        return;
+      }
+      entity[prop] = value;
+    });
+
+    // Save it again
+    yield self.datastore.update({
+      key  : key,
+      data : entity
+    });
+
+    // Report our success
+    return [entity, {}];
+  });
+}
+Line 11: var key = self.datastore.key([resource.name, id])
+Line 20: {
+      var value = attrs[prop];
+      if ('undefined' === typeof value) {
+        return;
+      }
+      entity[prop] = value;
+    }
+Line 21: var value = attrs[prop]
+Line 25: entity[prop] = value
+Line 35: _tmp_7.push(entity)
+
+// File: lib/update/_updateAll.js
+// ======================================================================
+Line 1: var co     = require('co')
+Line 2: var JSData = require('js-data')
+Line 18: {
+        var value = attrs[prop];
+        if ('undefined' === typeof value) {
+          return;
+        }
+        original[prop] = value;
+      }
+Line 19: var value = attrs[prop]
+Line 23: original[prop] = value
+Line 26: {
+        key  : original[self.datastore.KEY],
+        data : original
+      }
+Line 27: _tmp_2.key = original[self.datastore.KEY]
+Line 41: _tmp_4.push(result)
+
+// File: lib/update/_updateMany.js
+// ======================================================================
+Line 1: var co     = require('co')
+Line 2: var JSData = require('js-data')
+Line 11: {
+
+    // Convert the records into update commands
+    var tasks = [];
+    while (records.length) {
+      (function (record) {
+        tasks.push(co(function* () {
+
+          // Fetch the original data
+          var entity = (yield self._find(resource, record[resource.idAttribute])).shift();
+
+          // Overwrite properties
+          Object.keys(record).forEach(function (prop) {
+            var value = record[prop];
+            if ('undefined' === typeof value) {
+              return;
+            }
+            entity[prop] = value;
+          });
+
+          // Create the update command
+          return {
+            key  : entity[self.datastore.KEY],
+            data : entity
+          };
+        }));
+      })(records.shift());
+    }
+
+    // Wait for all of them to complete
+    tasks = yield tasks;
+    yield self.datastore.update(tasks);
+    var output = tasks.map(function(task) {
+      return task.data;
+    });
+
+    // Report our success (update would've thrown otherwise)
+    retu...
+Line 14: var tasks = []
+Line 17: tasks.push(co(function* () {
+
+          // Fetch the original data
+          var entity = (yield self._find(resource, record[resource.idAttribute])).shift();
+
+          // Overwrite properties
+          Object.keys(record).forEach(function (prop) {
+            var value = record[prop];
+            if ('undefined' === typeof value) {
+              return;
+            }
+            entity[prop] = value;
+          });
+
+          // Create the update command
+          return {
+            key  : entity[self.datastore.KEY],
+            data : entity
+          };
+        }))
+Line 20: var entity = (yield self._find(resource, record[resource.idAttribute])).shift()
+Line 23: {
+            var value = record[prop];
+            if ('undefined' === typeof value) {
+              return;
+            }
+            entity[prop] = value;
+          }
+Line 24: var value = record[prop]
+Line 28: entity[prop] = value
+Line 32: {
+            key  : entity[self.datastore.KEY],
+            data : entity
+          }
+Line 33: _tmp_2.key = entity[self.datastore.KEY]
+Line 48: _tmp_4.push(output)
+
+// File: lib/update/index.js
+// ======================================================================
+Line 2: adapter._update     = require('./_update')
+Line 3: adapter._updateAll  = require('./_updateAll')
+Line 4: adapter._updateMany = require('./_updateMany')

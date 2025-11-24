@@ -1,0 +1,517 @@
+// File: bin/luna.js
+// ======================================================================
+Line 3: var execute = require("../src/index.js").execute
+Line 4: var yargs = require("yargs")
+Line 5: var hideBin = require("yargs/helpers").hideBin
+
+// File: src/client/livereload.js
+// ======================================================================
+Line 9: socket.addEventListener('open', function () {
+		console.log('Livereload client successfully connected to server');
+	})
+Line 13: socket.addEventListener('message', function (event) {
+		const message = JSON.parse(event.data);
+
+		switch (message.action) {
+			case 'reload':
+				window.location.reload();
+				break;
+		}
+	})
+Line 14: const message = JSON.parse(event.data)
+
+// File: src/index.js
+// ======================================================================
+Line 1: var path = require("node:path")
+Line 2: var fileURLToPath = require("node:url").fileURLToPath
+Line 4: var checkRequirements = require("./tasks/prepare.js").checkRequirements
+Line 5: var startApplicationDevelopmentBuild = require("./tasks/build/application.js").startApplicationDevelopmentBuild
+Line 6: var exportStaticSite = require("./tasks/export/index.js")
+Line 7: var generateAPI = require("./tasks/export/api-generator.js").generateAPI
+Line 8: var setConfig = require("./config.js").setConfig
+Line 9: var startLunaJS = require("./run.js").startLunaJS
+Line 23: _tmp_0.currentDirectory = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+Line 51: startApplicationDevelopmentBuild(async () => {
+			await startLunaJS();
+		})
+Line 73: exportStaticSite()
+Line 85: exports.execute = execute
+
+// File: src/run.js
+// ======================================================================
+Line 1: var spawn = require("child_process").spawn
+Line 2: var path = require("path")
+Line 4: var getConfig = require("./config.js").getConfig
+Line 9: {
+	if (currentLunaProcess !== null) {
+		waitForProcessToBeKilled.then(() => startLunaJS());
+
+		currentLunaProcess.kill();
+		currentLunaProcess = null;
+		return;
+	}
+
+	const { settings } = getConfig();
+	const { baseDirectory } = settings._generated;
+
+	const generatedStartScript = path.join(getConfig().currentWorkingDirectory, 'node_modules/@webtides/luna-js', 'start.js');
+
+	const child = spawn('node', [generatedStartScript]);
+
+	child.stdout.pipe(process.stdout);
+	child.stderr.pipe(process.stderr);
+
+	waitForProcessToBeKilled = new Promise((resolve) => {
+		child.on('close', () => {
+			resolve();
+		});
+	});
+
+	currentLunaProcess = child;
+
+	return new Promise((resolve) => {
+		let _resolved = false;
+
+		child.stdout.on('data', (data) => {
+			if (!_resolved && new String(data).indexOf('luna-js listening at port') === 0) {
+				_resolved = true;
+				resolve();
+			}
+		});
+	});
+}
+Line 11: waitForProcessToBeKilled.then(() => startLunaJS())
+Line 13: currentLunaProcess.kill()
+Line 21: path.join(getConfig().currentWorkingDirectory, 'node_modules/@webtides/luna-js', 'start.js')
+Line 23: const child = spawn('node', [generatedStartScript])
+Line 25: child.stdout.pipe(process.stdout)
+Line 26: child.stderr.pipe(process.stderr)
+Line 50: currentLunaProcess.kill()
+
+// File: src/tasks/build.js
+// ======================================================================
+Line 1: var rollup = require("rollup")
+Line 2: var loadConfigFile = require("rollup/dist/loadConfigFile.js").loadConfigFile
+Line 18: callback()
+Line 48: _iterator_0.next()
+Line 51: for (const outputOptions of option.output) {
+			await bundle.write(option.output[0]);
+		}
+Line 52: await bundle.write(option.output[0])
+
+// File: src/tasks/export/api-generator.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var fs = require("fs")
+Line 3: var rimraf = require("rimraf")
+Line 4: var loadManifest = require("@webtides/luna-js/src/framework/config.js").loadManifest
+Line 6: var startRollup = require("../build.js").startRollup
+Line 7: var buildComponentsForApplication = require("../build/application.js").buildComponentsForApplication
+Line 8: var generateStaticSite = require("./static-site-generator.js").generateStaticSite
+Line 9: var getConfig = require("../../config.js").getConfig
+Line 10: var loadConfig = require("../prepare.js").loadConfig
+Line 12: {
+	const settings = await loadConfig();
+	const manifest = await loadManifest();
+
+	const pathToEntry = path.join(
+		getConfig().currentDirectory,
+		serverless ? 'build/entries/api.serverless.js' : 'build/entries/api.js',
+	);
+	let entryBlueprint = fs.readFileSync(pathToEntry, { encoding: 'utf-8' });
+
+	const port = settings.port ?? 3005;
+	const fallbackApiRoute = settings.api?.fallback ?? false;
+
+	entryBlueprint = entryBlueprint.split('__PORT__').join(port);
+	entryBlueprint = entryBlueprint
+		.split('__FALLBACK_API_ROUTE__')
+		.join(fallbackApiRoute ? `"${fallbackApiRoute}"` : 'false');
+
+	entryBlueprint = entryBlueprint.split('__SERVE_STATIC_SITE__').join(withStaticSite ? 'true' : 'false');
+
+	const imports = [];
+	let index = 0;
+	for (const api of manifest.apis) {
+		const { basePath, relativePath, route } = api;
+
+		const pathToApiFile = path.posix.join(basePath, relativePath).split('\\').join('/');
+		imports.push(`
+            import * as api${index} from "../..${pathToApiFile}";
+      ...
+Line 14: loadManifest()
+Line 16: path.join(
+		getConfig().currentDirectory,
+		serverless ? 'build/entries/api.serverless.js' : 'build/entries/api.js',
+	)
+Line 20: let entryBlueprint = fs.readFileSync(pathToEntry, { encoding: 'utf-8' })
+Line 25: entryBlueprint.split('__PORT__').join(port)
+Line 26: entryBlueprint
+		.split('__FALLBACK_API_ROUTE__')
+		.join(fallbackApiRoute ? `"${fallbackApiRoute}"` : 'false')
+Line 30: entryBlueprint.split('__SERVE_STATIC_SITE__').join(withStaticSite ? 'true' : 'false')
+Line 32: const imports = []
+Line 34: _iterator_0.next()
+Line 37: path.posix.join(basePath, relativePath).split('\\').join('/')
+Line 38: imports.push(`
+            import * as api${index} from "../..${pathToApiFile}";
+            apisToRegister.push({
+                route: "${route}",
+                module: api${index},
+            });
+        `)
+Line 50: _iterator_1.next()
+Line 53: path.posix.join(basePath, relativePath).split('\\').join('/')
+Line 54: imports.push(`
+            import * as hook${index} from "../..${pathToHookFile}";
+            hooksToRegister.push({
+                module: hook${index}
+            });
+        `)
+Line 64: entryBlueprint = entryBlueprint.split('__IMPORTS__').join(imports.join('\r\n'))
+Line 72: path.join(buildDirectory, 'entry.apis.js')
+Line 88: rimraf.sync(outputDirectory)
+Line 93: generateApiEntry({ withStaticSite, serverless })
+Line 100: path.join(getConfig().currentDirectory, 'build/configs/rollup.config.api.js')
+
+// File: src/tasks/export/index.js
+// ======================================================================
+Line 1: var generateStaticSite = require("./static-site-generator.js").generateStaticSite
+Line 2: var buildComponentsForApplication = require("../build/application.js").buildComponentsForApplication
+
+// File: src/tasks/export/static-site-generator.js
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var path = require("path")
+Line 3: var glob = require("glob")
+Line 5: var fetch = require("node-fetch")
+Line 6: var rimraf = require("rimraf")
+Line 8: var startLunaJS = require("../../run.js").startLunaJS
+Line 9: var getConfig = require("../../config.js").getConfig
+Line 22: route.endsWith('/')
+Line 28: const pages = JSON.parse(fs.readFileSync(settings._generated.manifest, 'UTF-8')).pages
+Line 37: {
+	const chunkSize = 100;
+	let i, j;
+
+	const chunks = [];
+
+	for (i = 0, j = entryPoints.length; i < j; i += chunkSize) {
+		chunks.push(entryPoints.slice(i, i + chunkSize));
+	}
+
+	return chunks;
+}
+Line 41: const chunks = []
+Line 44: chunks.push(entryPoints.slice(i, i + chunkSize))
+Line 52: {
+	const { settings } = getConfig();
+
+	outputDirectory = outputDirectory || settings.export.output;
+
+	const entryChunks = groupEntryPoints(await getStaticSiteEntryPoints());
+	if (clean) {
+		// Clean the export output directory before exporting again.
+		rimraf.sync(outputDirectory);
+	}
+
+	await startLunaJS();
+
+	const url = `http://localhost:${settings.port}`;
+
+	for (const entryChunk of entryChunks) {
+		await Promise.all(
+			entryChunk.map(async (route) => {
+				const response = await fetch(`${url}/${route}`);
+				const renderedPage = await response.text();
+
+				let pageDirectory = path.join(outputDirectory, 'public', route);
+
+				try {
+					fs.mkdirSync(pageDirectory, { recursive: true });
+				} catch {}
+
+				fs.writeFileSync(path.join(pageDirectory, 'index.html'), renderedPage, {
+					encoding: 'UTF-8',
+				});
+			}),
+		);
+	}
+
+	const directoriesToCopy = [...(settings.export?.api?.include ?? [])].map((directory) => {
+		const inputPath = path.posix.join(settings.build.output, directory...
+Line 57: groupEntryPoints(await getStaticSiteEntryPoints())
+Line 60: rimraf.sync(outputDirectory)
+Line 65: <operator>.formatString("http://localhost:", settings.port, "")
+Line 67: _iterator_0.next()
+Line 70: const response = await fetch(`${url}/${route}`)
+Line 71: response.text()
+Line 73: path.join(outputDirectory, 'public', route)
+Line 79: path.join(pageDirectory, 'index.html')
+Line 86: const directoriesToCopy = [...(settings.export?.api?.include ?? [])].map((directory) => {
+		const inputPath = path.posix.join(settings.build.output, directory);
+		return {
+			input: inputPath,
+			output: path.posix.join(outputDirectory, directory),
+			isFile: fs.lstatSync(inputPath).isFile(),
+		};
+	})
+Line 87: path.posix.join(settings.build.output, directory)
+Line 90: path.posix.join(outputDirectory, directory)
+Line 91: _tmp_12.isFile = fs.lstatSync(inputPath).isFile()
+Line 95: directoriesToCopy.push({
+		input: settings.publicDirectory,
+		output: path.posix.join(outputDirectory, 'public'),
+	})
+Line 97: path.posix.join(outputDirectory, 'public')
+Line 100: for (const directory of directoriesToCopy) {
+		const filesToCopy = directory.isFile ? [directory.input] : glob.sync(path.join(directory.input, '**/*'));
+
+		filesToCopy.forEach((file) => {
+			if (fs.lstatSync(file).isDirectory()) {
+				return;
+			}
+
+			const relativePath = directory.isFile ? '.' : file.substring(directory.input.length);
+			const publicAssetDirectory = path.dirname(path.join(directory.output, relativePath));
+
+			fs.mkdirSync(publicAssetDirectory, { recursive: true });
+			fs.copyFileSync(file, path.join(directory.output, relativePath));
+		});
+	}
+Line 101: const filesToCopy = directory.isFile ? [directory.input] : glob.sync(path.join(directory.input, '**/*'))
+Line 104: (_tmp_18 = fs.lstatSync(file))
+Line 109: path.join(directory.output, relativePath)
+Line 112: fs.copyFileSync(file, path.join(directory.output, relativePath))
+
+// File: src/tasks/prepare.js
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var genericPath = require("node:path")
+Line 4: var deepmerge = require("deepmerge")
+Line 5: var inquirer = require("inquirer")
+Line 7: var getConfig = require("../config.js").getConfig
+Line 8: var defaultSettings = require("./prepare/luna.config.base.js")
+Line 14: path.join(currentWorkingDirectory, 'luna.config.js')
+Line 24: const importedConfigFile = await import(pathToConfigFile)
+Line 25: config = deepmerge(
+				defaultSettings,
+				typeof importedConfigFile.__esModule ? importedConfigFile.default : importedConfigFile,
+			)
+Line 41: path.join(config.build.output, 'public')
+Line 44: path.join(config.build.output, 'generated')
+Line 45: path.join(config.build.output, 'generated', 'application')
+Line 47: path.join(config.build.output, 'generated', 'manifest.json')
+Line 48: path.join(config.build.output, 'generated', 'manifest.client.json')
+Line 57: {
+	fs.copyFileSync(
+		path.join(getConfig().currentDirectory, 'src/tasks/prepare', 'luna.config.example.js'),
+		getPathToConfigFile(getConfig().currentWorkingDirectory),
+	);
+
+	const settings = await loadConfig();
+
+	settings.pages?.input?.forEach((page) => fs.mkdirSync(page, { recursive: true }));
+	settings.hooks?.input?.forEach((hook) => fs.mkdirSync(hook));
+	settings.api?.input?.forEach((api) => fs.mkdirSync(api));
+	settings.components?.bundles.forEach((component) => {
+		fs.mkdirSync(component.input, { recursive: true });
+	});
+
+	fs.mkdirSync(path.join(getConfig().currentWorkingDirectory, 'views/layouts'), { recursive: true });
+	fs.mkdirSync(path.join(getConfig().currentWorkingDirectory, 'assets/css'), { recursive: true });
+
+	const filesToCopy = [
+		{ from: 'src/tasks/prepare/page.example.js', to: path.join(settings.pages.input[0], 'index.js') },
+		{
+			from: 'src/tasks/prepare/component.example.js',
+			to: path.join(settings.components.bundles[0].input, 'example-component.js'),
+		}...
+Line 58: fs.copyFileSync(
+		path.join(getConfig().currentDirectory, 'src/tasks/prepare', 'luna.config.example.js'),
+		getPathToConfigFile(getConfig().currentWorkingDirectory),
+	)
+Line 59: path.join(getConfig().currentDirectory, 'src/tasks/prepare', 'luna.config.example.js')
+Line 72: path.join(getConfig().currentWorkingDirectory, 'views/layouts')
+Line 73: path.join(getConfig().currentWorkingDirectory, 'assets/css')
+Line 75: const filesToCopy = [
+		{ from: 'src/tasks/prepare/page.example.js', to: path.join(settings.pages.input[0], 'index.js') },
+		{
+			from: 'src/tasks/prepare/component.example.js',
+			to: path.join(settings.components.bundles[0].input, 'example-component.js'),
+		},
+		{
+			from: 'src/tasks/prepare/layout.example.js',
+			to: path.join(getConfig().currentWorkingDirectory, 'views/layouts', 'default.js'),
+		},
+		{
+			from: 'src/tasks/prepare/assets/main.example.css',
+			to: path.join(getConfig().currentWorkingDirectory, 'assets/css', 'main.css'),
+		},
+	]
+Line 76: _tmp_9.push({ from: 'src/tasks/prepare/page.example.js', to: path.join(settings.pages.input[0], 'index.js') })
+Line 77: _tmp_9.push({
+			from: 'src/tasks/prepare/component.example.js',
+			to: path.join(settings.components.bundles[0].input, 'example-component.js'),
+		})
+Line 79: _tmp_11.to = path.join(settings.components.bundles[0].input, 'example-component.js')
+Line 81: _tmp_9.push({
+			from: 'src/tasks/prepare/layout.example.js',
+			to: path.join(getConfig().currentWorkingDirectory, 'views/layouts', 'default.js'),
+		})
+Line 83: path.join(getConfig().currentWorkingDirectory, 'views/layouts', 'default.js')
+Line 85: _tmp_9.push({
+			from: 'src/tasks/prepare/assets/main.example.css',
+			to: path.join(getConfig().currentWorkingDirectory, 'assets/css', 'main.css'),
+		})
+Line 87: path.join(getConfig().currentWorkingDirectory, 'assets/css', 'main.css')
+Line 92: fs.copyFileSync(path.join(getConfig().currentDirectory, from), to)
+Line 97: path.join(getConfig().currentWorkingDirectory, 'luna.config.js')
+Line 105: _tmp_16.push({
+					type: 'confirm',
+					default: false,
+					name: 'createConfig',
+					describe: 'Would you like to create a config file?',
+				})
+
+// File: src/tasks/prepare/component.example.js
+// ======================================================================
+Line 1: var Component = require("@webtides/luna-js").Component
+
+// File: src/tasks/prepare/luna.config.example.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 3: export default {
+	build: {
+		output: '.build',
+
+		server: {
+			resolveNodeModules: [],
+		},
+	},
+
+	pages: {
+		input: [path.join(process.cwd(), 'views/pages')],
+	},
+
+	layouts: {
+		input: [path.join(process.cwd(), 'views/layouts')],
+	},
+
+	api: {
+		input: [path.join(process.cwd(), 'api')],
+	},
+
+	components: {
+		bundles: [
+			{
+				input: path.join(process.cwd(), 'views/components'),
+				output: 'assets',
+
+				styles: {
+					output: 'assets/css/base.css',
+					plugins: () => [],
+				},
+			},
+		],
+	},
+
+	hooks: {
+		input: [path.join(process.cwd(), 'hooks')],
+	},
+
+	assets: {
+		styles: {
+			bundles: [
+				{
+					input: [path.join(process.cwd(), 'assets/css/main.css')],
+
+					output: 'assets/css/main.css',
+					plugins: () => [],
+				},
+			],
+		},
+
+		static: {
+			sources: [],
+		},
+	},
+
+	export: {
+		output: '.export',
+
+		api: {
+			output: {
+				directory: '.api',
+				filename: 'api-server.js',
+			},
+		},
+	},
+};
+Line 12: _tmp_0.pages = {
+		input: [path.join(process.cwd(), 'views/pages')],
+	}
+Line 13: _tmp_3.input = [path.join(process.cwd(), 'views/pages')]
+Line 16: _tmp_0.layouts = {
+		input: [path.join(process.cwd(), 'views/layouts')],
+	}
+Line 17: _tmp_5.input = [path.join(process.cwd(), 'views/layouts')]
+Line 20: _tmp_0.api = {
+		input: [path.join(process.cwd(), 'api')],
+	}
+Line 21: _tmp_7.input = [path.join(process.cwd(), 'api')]
+Line 26: _tmp_10.push({
+				input: path.join(process.cwd(), 'views/components'),
+				output: 'assets',
+
+				styles: {
+					output: 'assets/css/base.css',
+					plugins: () => [],
+				},
+			})
+Line 27: path.join(process.cwd(), 'views/components')
+Line 38: _tmp_0.hooks = {
+		input: [path.join(process.cwd(), 'hooks')],
+	}
+Line 39: _tmp_13.input = [path.join(process.cwd(), 'hooks')]
+Line 42: _tmp_0.assets = {
+		styles: {
+			bundles: [
+				{
+					input: [path.join(process.cwd(), 'assets/css/main.css')],
+
+					output: 'assets/css/main.css',
+					plugins: () => [],
+				},
+			],
+		},
+
+		static: {
+			sources: [],
+		},
+	}
+Line 43: _tmp_15.styles = {
+			bundles: [
+				{
+					input: [path.join(process.cwd(), 'assets/css/main.css')],
+
+					output: 'assets/css/main.css',
+					plugins: () => [],
+				},
+			],
+		}
+Line 44: _tmp_16.bundles = [
+				{
+					input: [path.join(process.cwd(), 'assets/css/main.css')],
+
+					output: 'assets/css/main.css',
+					plugins: () => [],
+				},
+			]
+Line 45: _tmp_17.push({
+					input: [path.join(process.cwd(), 'assets/css/main.css')],
+
+					output: 'assets/css/main.css',
+					plugins: () => [],
+				})
+Line 46: _tmp_18.input = [path.join(process.cwd(), 'assets/css/main.css')]

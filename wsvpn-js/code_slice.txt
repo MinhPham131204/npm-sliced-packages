@@ -1,0 +1,234 @@
+// File: lib/index.js
+// ======================================================================
+Line 1: var _base.js = require("./wsvpn/base.js")
+Line 2: var _websocket.js = require("./wsvpn/websocket.js")
+Line 3: var _webtransport.js = require("./wsvpn/webtransport.js")
+Line 4: var _errors.js = require("./util/errors.js")
+Line 5: var _params.js = require("./util/params.js")
+
+// File: lib/util/buffer_queue.js
+// ======================================================================
+Line 2: {
+        this.buf = [];
+        this.buflen = 0;
+    }
+Line 3: this.buf = []
+Line 7: this.buf.push(data)
+Line 49: this.read(count)
+
+// File: lib/wsvpn/base.js
+// ======================================================================
+Line 1: var ClosedError = require("../util/errors.js").ClosedError
+Line 33: _tmp_4.push("fragmentation")
+Line 40: {
+        const minTime = Date.now() - 30000;
+        const rmIdx = [];
+        for (const [idx, defrag] of this.defragBuffer.entries()) {
+            if (defrag.time < minTime) {
+                rmIdx.push(idx);
+            }
+        }
+        for (const idx of rmIdx) {
+            this.defragBuffer.delete(idx);
+        }
+    }
+Line 42: const rmIdx = []
+Line 43: _iterator_0.next()
+Line 45: rmIdx.push(idx)
+Line 48: _iterator_1.next()
+Line 52: {
+        await this.closeNoEvent();
+        const readyPromise = new Promise((resolve, reject) => {
+            this.readyResolver = {
+                resolve,
+                reject,
+            };
+        });
+        await this.connectInternal();
+        await this.sendCommand("version", {
+            version: "wsvpn web",
+            protocol_version: 12,
+            enabled_features: [...this.localFeatures],
+        });
+        this.defragCleanupInterval = setInterval(this.defragCleanup.bind(this), 1000);
+        return readyPromise;
+    }
+Line 53: this.closeNoEvent()
+Line 61: await this.sendCommand("version", {
+            version: "wsvpn web",
+            protocol_version: 12,
+            enabled_features: [...this.localFeatures],
+        })
+Line 64: _tmp_11.enabled_features = [...this.localFeatures]
+Line 66: this.defragCleanupInterval = setInterval(this.defragCleanup.bind(this), 1000)
+Line 98: data = JSON.parse(dataStr)
+Line 105: switch (data.command) {
+                case "reply":
+                    const replyPromise = this.replyPromises.get(data.id);
+                    if (replyPromise) {
+                        this.replyPromises.delete(data.id);
+                        if (data.parameters.ok) {
+                            replyPromise.resolve(data.parameters.message);
+                        }
+                        else {
+                            replyPromise.reject(new Error(data.parameters.message));
+                        }
+                    }
+                    return;
+                case "version":
+                    this.remoteFeatures = new Set(data.parameters.enabled_features);
+                    this.usedFeatures = new Set([...this.localFeatures].filter(f => this.remoteFeatures.has(f)));
+                    this.fragmentationEnabled = this.usedFeatures.has("fragmentation");
+                    break;
+                case "init":
+                    this.dispatchEvent(new InitEven...
+Line 120: this.usedFeatures = new Set([...this.localFeatures].filter(f => this.remoteFeatures.has(f)))
+Line 134: e.toString()
+Line 143: {
+        if (!this.fragmentationEnabled) {
+            await this.handlePacket(data);
+            return;
+        }
+        const d8 = new Uint8Array(data);
+        const fragIdent = d8[0];
+        if (fragIdent === 0b10000000) {
+            await this.handlePacket(data.slice(1));
+            return;
+        }
+        const fragIndex = fragIdent & 0b01111111;
+        const isLastFragment = (fragIdent & 0b10000000) === 0b10000000;
+        const packetId = (d8[1] << 24) | (d8[2] << 16) | (d8[3] << 8) | d8[4];
+        let defrag = this.defragBuffer.get(packetId);
+        if (!defrag) {
+            defrag = {
+                lastIndex: -1000,
+                time: 0,
+                totalLen: 0,
+                data: new Map(),
+            };
+            this.defragBuffer.set(packetId, defrag);
+        }
+        defrag.time = Date.now();
+        const fragData = data.slice(5);
+        defrag.data.set(fragIndex, fragData);
+        defrag.totalLen += fragData.byteLength;
+        if (isLa...
+Line 145: this.handlePacket(data)
+Line 149: const fragIdent = d8[0]
+Line 151: this.handlePacket(data.slice(1))
+Line 156: const packetId = (d8[1] << 24) | (d8[2] << 16) | (d8[3] << 8) | d8[4]
+Line 184: this.handlePacket(pkt)
+Line 189: this.sendDataInternal(packet)
+Line 193: {
+            const data = new ArrayBuffer(packet.byteLength + 1);
+            const d8 = new Uint8Array(data);
+            d8[0] = 0b10000000;
+            d8.set(p8, 1);
+            await this.sendDataInternal(d8);
+            return;
+        }
+Line 196: d8[0] = 0b10000000
+Line 198: this.sendDataInternal(d8)
+Line 203: {
+            const left = packet.byteLength - offset;
+            const useLen = Math.min(this.maxPacketSize, left);
+            const data = new ArrayBuffer(useLen + 5);
+            const d8 = new Uint8Array(data);
+            d8[0] = fragIndex;
+            if (left < this.maxPacketSize) {
+                d8[0] |= 0b10000000;
+            }
+            d8[1] = (packetId >>> 24) & 0xFF;
+            d8[2] = (packetId >>> 16) & 0xFF;
+            d8[3] = (packetId >>> 8) & 0xFF;
+            d8[4] = packetId & 0xFF;
+            d8.set(new Uint8Array(packet, offset, useLen), 5);
+            await this.sendDataInternal(data);
+            fragIndex++;
+        }
+Line 208: d8[0] = fragIndex
+Line 209: {
+                d8[0] |= 0b10000000;
+            }
+Line 210: d8[0] |= 0b10000000
+Line 212: d8[1] = (packetId >>> 24) & 0xFF
+Line 213: d8[2] = (packetId >>> 16) & 0xFF
+Line 214: d8[3] = (packetId >>> 8) & 0xFF
+Line 215: d8[4] = packetId & 0xFF
+Line 217: this.sendDataInternal(data)
+Line 239: this.closeNoEvent()
+
+// File: lib/wsvpn/websocket.js
+// ======================================================================
+Line 1: var NotReadyError = require("../util/errors.js").NotReadyError
+Line 2: var WSVPNBase = require("./base.js").WSVPNBase
+Line 15: this.websocketOnMessage.bind(this)
+Line 44: {
+        if (!this.webSocket) {
+            throw new NotReadyError();
+        }
+        this.webSocket.send(dataStr);
+    }
+Line 48: this.webSocket.send(dataStr)
+Line 50: {
+        if (!this.webSocket) {
+            throw new NotReadyError();
+        }
+        this.webSocket.send(data);
+    }
+Line 54: this.webSocket.send(data)
+
+// File: lib/wsvpn/webtransport.js
+// ======================================================================
+Line 1: var ArrayBufferQueue = require("../util/buffer_queue.js").ArrayBufferQueue
+Line 2: var NotReadyError = require("../util/errors.js").NotReadyError
+Line 3: var WSVPNBase = require("./base.js").WSVPNBase
+Line 20: this.streamReader()
+Line 27: {
+        if (!this.controlWriter) {
+            throw new NotReadyError();
+        }
+        const controlU8Array = new Uint8Array(dataStr.length + 3);
+        controlU8Array[0] = 0;
+        controlU8Array[1] = (dataStr.length >> 8) & 0xFF;
+        controlU8Array[2] = dataStr.length & 0xFF;
+        for (let i = 0; i < dataStr.length; i++) {
+            controlU8Array[i + 3] = dataStr.charCodeAt(i);
+        }
+        await this.controlWriter.write(controlU8Array);
+    }
+Line 32: controlU8Array[0] = 0
+Line 33: controlU8Array[1] = (dataStr.length >> 8) & 0xFF
+Line 34: controlU8Array[2] = dataStr.length & 0xFF
+Line 35: {
+            controlU8Array[i + 3] = dataStr.charCodeAt(i);
+        }
+Line 36: controlU8Array[i + 3] = dataStr.charCodeAt(i)
+Line 38: await this.controlWriter.write(controlU8Array)
+Line 44: {
+                    this.commandLen = (dLen[0] << 8) | dLen[1];
+                    this.commandState = 2;
+                    return true;
+                }
+Line 45: this.commandLen = (dLen[0] << 8) | dLen[1]
+Line 55: const dataStr = String.fromCharCode(...dataU8)
+Line 72: this.controlReader.read()
+Line 89: switch (typ[0]) {
+                    case 0:
+                        this.commandState = 1;
+                        this.commandDecoder(buf);
+                        break;
+                    case 1:
+                        await this.controlWriter.write(new Uint8Array([2]));
+                    case 2:
+                        break;
+                }
+Line 95: await this.controlWriter.write(new Uint8Array([2]))
+Line 103: {
+        if (!this.dataWriter) {
+            throw new NotReadyError();
+        }
+        await this.dataWriter.write(new Uint8Array(data));
+    }
+Line 107: await this.dataWriter.write(new Uint8Array(data))
+Line 115: this.dataReader.read()

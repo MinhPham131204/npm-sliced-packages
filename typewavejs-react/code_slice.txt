@@ -1,0 +1,579 @@
+// File: src/hooks/usePrevious.js
+// ======================================================================
+Line 1: var useEffect = require("react").useEffect
+
+// File: src/index.jsx
+// ======================================================================
+Line 1: var _typewave = require("./typewave")
+
+// File: src/typewave.jsx
+// ======================================================================
+Line 1: var forwardRef = require("react").forwardRef
+Line 9: var PropTypes = require("prop-types")
+Line 10: var uuidv4 = require("uuid").v4
+Line 11: var processEvents = require("./utils/eventsUtils").processEvents
+Line 16: var addElementsByPreference = require("./utils/elementsUtils").addElementsByPreference
+Line 22: var ./typewave.css = require("./typewave.css")
+Line 38: {
+	const intervalRef = useRef();
+
+	const [initialized, setInitialized] = useState(false);
+
+	// OPTIONS
+	const [cursorCharacter, setCursorCharacter] = useState(cursorCharacterProp);
+	const [typeSpeed, setTypeSpeed] = useState(typeSpeedProp);
+	const [moveSpeed, setMoveSpeed] = useState(moveSpeedProp);
+	const [deleteSpeed, setDeleteSpeed] = useState(deleteSpeedProp);
+
+	// ELEMENTS
+	const [elements, setElements] = useState([]);
+	const [cursorIndex, setCursorIndex] = useState(0);
+	const elementsSize = useMemo(() => countCharacters(elements), [elements]);
+
+	// EVENTS
+	const [events, setEvents] = useState([]);
+	const [eventIndex, setEventIndex] = useState(0);
+	const currentEvent = useMemo(
+		() => (events[eventIndex] ? { ...events[eventIndex] } : null),
+		[events, eventIndex]
+	);
+
+	// CURSOR
+	const cursor = (
+		<span id="cursor" key={uuidv4()} className="typewave__cursor">
+			{cursorCharacter}
+		</span>
+	);
+
+	const onType = () => setElements((prevElements) => {
+		const { value, instant, an...
+Line 41: const [initialized, setInitialized] = useState(false)
+Line 44: const [cursorCharacter, setCursorCharacter] = useState(cursorCharacterProp)
+Line 45: const [typeSpeed, setTypeSpeed] = useState(typeSpeedProp)
+Line 46: const [moveSpeed, setMoveSpeed] = useState(moveSpeedProp)
+Line 47: const [deleteSpeed, setDeleteSpeed] = useState(deleteSpeedProp)
+Line 50: const [elements, setElements] = useState([])
+Line 51: const [cursorIndex, setCursorIndex] = useState(0)
+Line 52: const elementsSize = useMemo(() => countCharacters(elements), [elements])
+Line 55: const [events, setEvents] = useState([])
+Line 56: const [eventIndex, setEventIndex] = useState(0)
+Line 59: _tmp_11.push(eventIndex)
+Line 77: {
+			const { element, parentId } = elements[index];
+			if (parentId)
+				return addElementsById(prevElements, parentId, element, cursorIndex !== 0 ? cursorIndex : null);
+			else
+				return addElementsByPreference(prevElements, element, cursorIndex !== 0 ? cursorIndex : null, 'outerMost');
+		}
+Line 78: const { element, parentId } = elements[index]
+Line 124: setTypeSpeed(typeSpeed)
+Line 125: setMoveSpeed(moveSpeed)
+Line 170: _tmp_25 = getAnimationFunction()
+Line 173: getAnimationFunction()
+Line 175: intervalRef.current = setTimeout(() => {
+			if (animationFunction) animationFunction();
+
+			// LOOP EVENT DOESN'T INCREMENT THE EVENT INDEX
+			if (currentEvent.type === 'loop')
+				return;
+
+			const { type, animation, remove } = currentEvent;
+			const { index, size } = animation ?? {};
+
+			// IF THE EVENT IS TO BE REMOVED AFTER COMPLETION, IF THERE IS NO ANIMATION OR IF THE ANIMATION IS FINISHED, THEN REMOVE THE EVENT
+			if (remove && (!animation || index >= size - 1)) {
+				setEvents((prevEvents) => prevEvents.filter((_, index) => index != eventIndex));
+				return;
+			}
+
+			// IF THERE IS NO ANIMATION, THEN MOVE TO THE NEXT EVENT
+			if (!animation) {
+				setEventIndex(eventIndex + 1);
+				return;
+			}
+
+			// INCREMENT ANIMATION INDEX
+			// NOTE: WE MUST USE THE OUTER INDEX TO AVOID DOUBLED UPDATES DUE TO REACT STRICK MODE, IF WE USE THE INNER INDEX, THE INDEX WILL BE INCREMENTED TWICE
+			// NOTE 2: WE CAN'T USE THE OUTER EVENTS (UNLIKE THE OUTER INDEX) BECAUSE IMMEDIATE EVENTS MAY ...
+Line 200: {
+				const newEvents = [...prevEvents];
+				newEvents[eventIndex] = {
+					...newEvents[eventIndex],
+					animation: {
+						...newEvents[eventIndex].animation,
+						index: index + 1
+					}
+				};
+				return newEvents;
+			}
+Line 201: const newEvents = [...prevEvents]
+Line 202: newEvents[eventIndex] = {
+					...newEvents[eventIndex],
+					animation: {
+						...newEvents[eventIndex].animation,
+						index: index + 1
+					}
+				}
+Line 203: ...newEvents[eventIndex]
+Line 204: _tmp_30.animation = {
+						...newEvents[eventIndex].animation,
+						index: index + 1
+					}
+Line 205: ...newEvents[eventIndex].animation
+Line 225: clearTimeout(intervalRef.current)
+Line 230: {
+		setInitialized(true);
+		setElements([]);
+		setEventIndex(0);
+		setEvents(processEvents(eventsProp));
+		return cancelAnimation;
+	}
+Line 232: setElements([])
+Line 236: _tmp_32.push(eventsProp)
+Line 245: _tmp_33.push(currentEvent)
+Line 254: _tmp_34.push(currentEvent)
+Line 259: {
+			const newEvents = [...prevEvents];
+			const priorityEvents = processEvents(priorityEventsProp, true);
+			const priorityIndex = newEvents.findLastIndex(event => event.priority);
+			newEvents.splice(priorityIndex >= 0 ? priorityIndex + 1 : eventIndex, 0, ...priorityEvents);
+			return newEvents;
+		}
+Line 260: const newEvents = [...prevEvents]
+Line 266: _tmp_36.push(priorityEventsProp)
+Line 309: memo(TypeWave)
+
+// File: src/utils/elementsUtils.jsx
+// ======================================================================
+Line 1: var isValidElement = require("react").isValidElement
+Line 2: var uuidv4 = require("uuid").v4
+Line 49: cloneElement(element, {
+            id,
+            key: id,
+            children: Children.map(element.props.children, _addIdsToElements)
+        })
+Line 76: {
+    if (method !== 'depth' && method !== 'breadth')
+        throw new Error('Method must be depth or breadth');
+
+    if (elements == null) return elements;
+
+    let index = 0;
+
+    const toProcess = typeof elements === 'string' ?
+        [{ element: elements, depth: 0 }]
+        :
+        Children.map(elements, child => ({ element: child, depth: 0 }));
+
+    while (toProcess.length > 0) {
+        const { element, parent, childIndex, depth } = toProcess.shift();
+
+        if (!element) continue;
+        yield {
+            element,
+            parent,
+            iterationIndex: index,
+            childIndex,
+            depth
+        };
+
+        index++;
+
+        if (isValidElement(element) && element.props.children) {
+            const entries = Children.map(
+                element.props.children,
+                (child, childIndex) => ({
+                    element: child,
+                    parent: element,
+                    childIndex,
+                    depth: depth + 1
+  ...
+Line 84: const toProcess = typeof elements === 'string' ?
+        [{ element: elements, depth: 0 }]
+        :
+        Children.map(elements, child => ({ element: child, depth: 0 }))
+Line 85: _tmp_5.push({ element: elements, depth: 0 })
+Line 117: toProcess.push(...entries)
+Line 123: Array.from(iterateElements(elements, method))
+Line 127: _iterator_0.next()
+Line 136: {
+    let index = 0;
+    let entries = [];
+
+    for (let entry of iterateElements(elements)) {
+        if (typeof entry.element === 'string') {
+            let newElement = entry.element[0];
+            for (const e of entries)
+                newElement = cloneElement(e.element, null, newElement);
+
+            yield {
+                index,
+                element: newElement,
+                parentId: entries.length > 0 ? entries.at(-1)?.parent?.props.id : entry.parent?.props.id
+            };
+
+            entries = [];
+            index++;
+
+            for (let i = 1; i < entry.element.length; i++) {
+                yield {
+                    index,
+                    element: entry.element[i],
+                    parentId: entry.parent?.props.id
+                };
+                index++;
+            }
+        } else if (isValidElement(entry.element) && entry.element.type === 'br') {
+            let newElement = entry.element;
+            for (const e of entries)
+             ...
+Line 138: let entries = []
+Line 140: _iterator_1.next()
+Line 141: {
+            let newElement = entry.element[0];
+            for (const e of entries)
+                newElement = cloneElement(e.element, null, newElement);
+
+            yield {
+                index,
+                element: newElement,
+                parentId: entries.length > 0 ? entries.at(-1)?.parent?.props.id : entry.parent?.props.id
+            };
+
+            entries = [];
+            index++;
+
+            for (let i = 1; i < entry.element.length; i++) {
+                yield {
+                    index,
+                    element: entry.element[i],
+                    parentId: entry.parent?.props.id
+                };
+                index++;
+            }
+        }
+Line 142: let newElement = entry.element[0]
+Line 143: _iterator_2.next()
+Line 144: cloneElement(e.element, null, newElement)
+Line 152: entries = []
+Line 156: {
+                    index,
+                    element: entry.element[i],
+                    parentId: entry.parent?.props.id
+                }
+Line 158: _tmp_12.element = entry.element[i]
+Line 163: {
+            let newElement = entry.element;
+            for (const e of entries)
+                newElement = cloneElement(e.element, null, newElement);
+
+            yield {
+                index,
+                element: newElement,
+                parentId: entries.length > 0 ? entries.at(-1)?.parent?.props.id : entry.parent?.props.id
+            };
+
+            entries = [];
+            index++;
+        }
+Line 165: _iterator_3.next()
+Line 166: cloneElement(e.element, null, newElement)
+Line 174: entries = []
+Line 183: Array.from(iterateAnimation(elements))
+Line 203: cloneElement(
+                element,
+                { key: index },
+                _generateLineBreaks(element.props.children)
+            )
+Line 275: (
+            typeof currentElement === 'string' &&
+            insertingTextIndex >= currentTextIndex &&
+            (
+                insertingTextIndex < currentTextIndex + currentElement.length ||
+                (
+                    insertingTextIndex === currentTextIndex + currentElement.length &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+                        )
+                    )
+                )
+            )
+        )
+        ||
+        (
+            (
+                isValidElement(currentElement) ||
+                Array.isArray(currentElement)
+            ) &&
+            insertingTextIndex === currentTextIndex &...
+Line 276: typeof currentElement === 'string' &&
+            insertingTextIndex >= currentTextIndex &&
+            (
+                insertingTextIndex < currentTextIndex + currentElement.length ||
+                (
+                    insertingTextIndex === currentTextIndex + currentElement.length &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+                        )
+                    )
+                )
+            )
+Line 279: insertingTextIndex < currentTextIndex + currentElement.length ||
+                (
+                    insertingTextIndex === currentTextIndex + currentElement.length &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+                        )
+                    )
+                )
+Line 281: insertingTextIndex === currentTextIndex + currentElement.length &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+                        )
+                    )
+Line 283: (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+                        )
+Line 289: currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0
+Line 290: countCharacters(elements[currentElementIndex + 1]) > 0
+Line 298: (
+                isValidElement(currentElement) ||
+                Array.isArray(currentElement)
+            ) &&
+            insertingTextIndex === currentTextIndex &&
+            (
+                (
+                    position === 'before' &&
+                    contentLength > 0 &&
+                    (
+                        (
+                            currentElementIndex === 0 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== 0 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex - 1] !== 'string'
+                        )
+                    )
+                )
+                ||
+                (
+                    position === 'after' &&
+                    (
+                        (
+                            currentElementIndex === elements.leng...
+Line 304: (
+                    position === 'before' &&
+                    contentLength > 0 &&
+                    (
+                        (
+                            currentElementIndex === 0 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== 0 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex - 1] !== 'string'
+                        )
+                    )
+                )
+                ||
+                (
+                    position === 'after' &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1...
+Line 305: position === 'before' &&
+                    contentLength > 0 &&
+                    (
+                        (
+                            currentElementIndex === 0 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== 0 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex - 1] !== 'string'
+                        )
+                    )
+Line 308: (
+                            currentElementIndex === 0 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== 0 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex - 1] !== 'string'
+                        )
+Line 314: currentElementIndex !== 0 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex - 1] !== 'string'
+Line 315: countCharacters(elements[currentElementIndex + 1]) > 0
+Line 316: typeof elements[currentElementIndex - 1] !== 'string'
+Line 322: position === 'after' &&
+                    (
+                        (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex + 1] !== 'string'
+                        )
+                    )
+Line 324: (
+                            currentElementIndex === elements.length - 1 &&
+                            depth === 0
+                        )
+                        ||
+                        (
+                            currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex + 1] !== 'string'
+                        )
+Line 330: currentElementIndex !== elements.length - 1 &&
+                            countCharacters(elements[currentElementIndex + 1]) > 0 &&
+                            typeof elements[currentElementIndex + 1] !== 'string'
+Line 331: countCharacters(elements[currentElementIndex + 1]) > 0
+Line 332: typeof elements[currentElementIndex + 1] !== 'string'
+Line 376: _tmp_16.push(content)
+Line 379: _tmp_17.push(elements)
+Line 394: {
+        if (!Array.isArray(_elements))
+            _elements = [_elements];
+
+        const newElements = [];
+
+        _elements.map((currentElement, currentElementIndex) => {
+            const _shouldInsert = (position) => shouldInsert({
+                elements: _elements,
+                parent: _parent,
+                depth: _depth,
+
+                currentElement,
+                currentElementIndex,
+                insertingTextIndex,
+                currentTextIndex,
+                totalLength,
+                content,
+                contentLength,
+                position
+            });
+
+            if (typeof currentElement === 'string') {
+                if (_shouldInsert()) {
+                    const firstSlice = currentElement.slice(0, insertingTextIndex - currentTextIndex);
+                    const lastSlice = currentElement.slice(insertingTextIndex - currentTextIndex);
+
+                    if (typeof content === 'string') {
+                        newElements.pu...
+Line 396: _tmp_18.push(_elements)
+Line 398: const newElements = []
+Line 401: shouldInsert({
+                elements: _elements,
+                parent: _parent,
+                depth: _depth,
+
+                currentElement,
+                currentElementIndex,
+                insertingTextIndex,
+                currentTextIndex,
+                totalLength,
+                content,
+                contentLength,
+                position
+            })
+Line 422: newElements.push(`${firstSlice}${content}${lastSlice}`)
+Line 424: newElements.push(firstSlice)
+Line 425: newElements.push(content)
+Line 426: newElements.push(lastSlice)
+Line 431: newElements.push(currentElement)
+Line 437: newElements.push(content)
+Line 441: newElements.push(_addElements(currentElement, _parent, _depth + 1))
+Line 444: newElements.push(content)
+Line 449: newElements.push(content)
+Line 458: newElements.push(
+                        cloneElement(
+                            currentElement,
+                            { id, key: id },
+                            _addElements(currentElement.props.children, currentElement, _depth + 1)
+                        )
+                    )
+Line 459: cloneElement(
+                            currentElement,
+                            { id, key: id },
+                            _addElements(currentElement.props.children, currentElement, _depth + 1)
+                        )
+Line 466: newElements.push(currentElement)
+Line 470: newElements.push(content)
+Line 474: newElements.push(currentElement)
+Line 493: shouldInsertById({ ...entry, id })
+Line 529: cloneElement(child,
+                    {
+                        key: uuidv4(),
+                        children: updatedChildren
+                    })
+Line 565: cloneElement(currentElement, {}, ...newChildren)
+
+// File: src/utils/eventsUtils.jsx
+// ======================================================================
+Line 1: var convertFragmentsToArrays = require("./elementsUtils").convertFragmentsToArrays
+Line 11: _tmp_0.push("type")
+Line 12: _tmp_0.push("move")
+Line 13: _tmp_0.push("delete")
+Line 14: _tmp_0.push("pause")
+Line 15: _tmp_0.push("loop")
+Line 16: _tmp_0.push("options")
+Line 29: convertFragmentsToArrays(newElements)
+Line 30: addIdsToElements(newElements)
+Line 32: getAnimationList(newElements)
+Line 42: ['delete', 'move'].includes(event.type)
+Line 55: processEvent(event, priority)
+Line 60: ['type', 'move', 'delete'].includes(type)

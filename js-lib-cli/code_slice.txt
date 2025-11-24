@@ -1,0 +1,4176 @@
+// File: bin/index.js
+// ======================================================================
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 4: const yargs = require('yargs')
+Line 6: const log = require('../util/log')
+Line 8: _tmp_0 = require('./run-prompts')
+Line 9: _tmp_1 = require('../util/file')
+Line 10: _tmp_2 = require('./init')
+Line 11: _tmp_3 = require('./update')
+Line 13: log.init()
+Line 22: _tmp_12.push("new")
+Line 55: {
+      runInitPrompts(argv._[1], yargs.argv).then(function (answers) {
+        init(argv, answers);
+      });
+    }
+Line 56: runInitPrompts(argv._[1], yargs.argv).then(function (answers) {
+        init(argv, answers);
+      })
+Line 57: init(argv, answers)
+Line 61: _tmp_27.push("update")
+Line 69: const json = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'jslib.json'), {
+        encoding: 'utf8',
+      }),
+    )
+Line 70: fs.readFileSync(path.resolve(process.cwd(), 'jslib.json'), {
+        encoding: 'utf8',
+      })
+
+// File: bin/init.js
+// ======================================================================
+Line 1: const configjs = require('../module-js/config')
+Line 2: const configts = require('../module-ts/config')
+Line 3: const modulejs = require('../module-js')
+Line 4: const modulets = require('../module-ts')
+Line 5: const pkg = require('../package.json')
+Line 6: _tmp_3 = require('../util/file')
+Line 8: {
+  const cmdPath = process.cwd();
+  const { name, npmname, umdname, username, type, manager } = Object.assign(
+    {},
+    argv,
+    answers,
+  );
+  const pathname = String(typeof argv._[1] !== 'undefined' ? argv._[1] : name);
+
+  const option = {
+    pathname, // 创建的名字
+    name: String(name), // 项目名字 readme
+    npmname: String(npmname), // 发布到npm的名字，有可能和项目名字不一样，比如带scope
+    umdname: String(umdname),
+    username: String(username),
+    type,
+    manager,
+    version: pkg.version,
+  };
+
+  // 运行命令
+  if (!pathname) {
+    console.error('error: jslib create need name');
+    return;
+  }
+
+  // 仅初始化配置文件
+  if (argv.config) {
+    if (option.type === 'js') {
+      configjs.init(cmdPath, '', option);
+    } else if (option.type === 'ts') {
+      configts.init(cmdPath, '', option);
+    }
+    return;
+  }
+
+  if (checkProjectExists(cmdPath, pathname) && !argv.force) {
+    console.error(
+      'error: The project is already existed! If you really want to override it, use --force argv to bootstrap!',
+...
+Line 15: const pathname = String(typeof argv._[1] !== 'undefined' ? argv._[1] : name)
+Line 37: configjs.init(cmdPath, '', option)
+Line 39: configts.init(cmdPath, '', option)
+Line 52: modulejs.init(cmdPath, option)
+Line 54: modulets.init(cmdPath, option)
+
+// File: bin/run-prompts.js
+// ======================================================================
+Line 1: const inquirer = require('inquirer')
+Line 2: const validate = require('validate-npm-package-name')
+Line 6: inquirer.prompt(promptList).then((answers) => {
+      resolve(answers);
+    })
+Line 17: promptList.push({
+    type: 'input',
+    message: 'project name:',
+    name: 'name',
+    default: pathname,
+    validate: function (val) {
+      if (!val) {
+        return 'Please enter name';
+      }
+      return true;
+    },
+  })
+Line 31: promptList.push({
+      type: 'input',
+      message: 'npm package name:',
+      name: 'npmname',
+      default: pathname,
+      validate: function (val) {
+        if (!validate(val).validForNewPackages) {
+          return 'Forbidden npm name';
+        }
+        return true;
+      },
+    })
+Line 37: validate(val)
+Line 45: promptList.push({
+      type: 'input',
+      message: 'UMD name for package:',
+      name: 'umdname',
+      default: pathname,
+      validate: function (val) {
+        if (!val) {
+          return 'Please enter name';
+        }
+        return true;
+      },
+    })
+Line 59: promptList.push({
+      type: 'input',
+      message: 'github user name:',
+      name: 'username',
+      validate: function (val) {
+        if (!val) {
+          return 'Please enter name';
+        }
+        return true;
+      },
+    })
+Line 71: {
+    promptList.push({
+      type: 'list',
+      message: 'select template:',
+      name: 'type',
+      choices: ['JavaScript', 'TypeScript'],
+      filter: function (value) {
+        return {
+          TypeScript: 'ts',
+          JavaScript: 'js',
+        }[value];
+      },
+    });
+  }
+Line 72: promptList.push({
+      type: 'list',
+      message: 'select template:',
+      name: 'type',
+      choices: ['JavaScript', 'TypeScript'],
+      filter: function (value) {
+        return {
+          TypeScript: 'ts',
+          JavaScript: 'js',
+        }[value];
+      },
+    })
+Line 76: _tmp_7.choices = ['JavaScript', 'TypeScript']
+Line 85: {
+    promptList.push({
+      type: 'list',
+      message: 'package manager:',
+      name: 'manager',
+      choices: ['npm', 'no install'],
+      filter: function (value) {
+        return {
+          npm: 'npm',
+          'no install': null,
+        }[value];
+      },
+    });
+  }
+Line 86: promptList.push({
+      type: 'list',
+      message: 'package manager:',
+      name: 'manager',
+      choices: ['npm', 'no install'],
+      filter: function (value) {
+        return {
+          npm: 'npm',
+          'no install': null,
+        }[value];
+      },
+    })
+Line 90: _tmp_10.choices = ['npm', 'no install']
+
+// File: bin/update.js
+// ======================================================================
+Line 1: const pkg = require('../package.json')
+Line 2: const modulejs = require('../module-js')
+Line 3: const modulets = require('../module-ts')
+
+// File: module-js/build.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/build-rollup.cjs.tmpl`),
+    path.resolve(cmdPath, name, 'config/rollup.cjs'),
+    option,
+  )
+Line 46: util.copyTmpl(
+    path.resolve(__dirname, `./template/build-rollup.cjs.tmpl`),
+    path.resolve(cmdPath, 'config/rollup.cjs'),
+    option,
+  )
+
+// File: module-js/config.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/jslib.json.tmpl`),
+    path.resolve(cmdPath, name, 'jslib.json'),
+    option,
+  )
+
+// File: module-js/demo.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/demo-global.html.tmpl`),
+    path.resolve(cmdPath, name, 'demo/demo-global.html'),
+    option,
+  )
+
+// File: module-js/index.js
+// ======================================================================
+Line 1: const ora = require('ora')
+Line 3: const config = require('./config')
+Line 4: const root = require('./root')
+Line 5: const lint = require('./lint')
+Line 6: const packagejson = require('./package')
+Line 7: const demo = require('./demo')
+Line 8: const build = require('./build')
+Line 9: const test = require('./test')
+Line 10: const manager = require('./manager')
+Line 13: root.init(cmdPath, option.pathname, option)
+Line 14: config.init(cmdPath, option.pathname, option)
+Line 15: packagejson.init(cmdPath, option.pathname, option)
+Line 16: demo.init(cmdPath, option.pathname, option)
+Line 17: lint.init(cmdPath, option.pathname, option)
+Line 18: build.init(cmdPath, option.pathname, option)
+Line 19: test.init(cmdPath, option.pathname, option)
+Line 20: manager.init(cmdPath, option.pathname, option).then(
+    () => {
+      spinner.succeed('Create lib successfully');
+    },
+    () => {
+      spinner.fail('Create lib failure');
+    },
+  )
+Line 25: spinner.fail('Create lib failure')
+
+// File: module-js/lint.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 18: util.copyFile(
+    path.resolve(__dirname, `./template/base/.lintstagedrc.cjs`),
+    path.resolve(cmdPath, '.lintstagedrc.cjs'),
+  )
+Line 22: util.copyFile(
+    path.resolve(__dirname, `./template/base/.prettierignore`),
+    path.resolve(cmdPath, '.prettierignore'),
+  )
+Line 26: util.copyFile(
+    path.resolve(__dirname, `./template/base/.prettierrc.json`),
+    path.resolve(cmdPath, '.prettierrc.json'),
+  )
+Line 30: util.copyFile(
+    path.resolve(__dirname, `./template/base/commitlint.config.js`),
+    path.resolve(cmdPath, 'commitlint.config.js'),
+  )
+Line 34: util.copyFile(
+    path.resolve(__dirname, `./template/base/.eslintrc.cjs`),
+    path.resolve(cmdPath, '.eslintrc.cjs'),
+  )
+Line 38: util.copyFile(
+    path.resolve(__dirname, `./template/base/.eslintignore`),
+    path.resolve(cmdPath, '.eslintignore'),
+  )
+
+// File: module-js/manager.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: _tmp_3 = require('child_process')
+Line 3: const ora = require('ora')
+Line 4: const shell = require('shelljs')
+Line 18: shell.exec('git init', {
+      cwd: path.resolve(cmdPath, name),
+    })
+Line 25: {
+    const spinner = ora();
+
+    spinner.start(`Installing packages from npm, wait for a second...`);
+
+    exec(
+      `${manager} install`,
+      {
+        cwd: path.resolve(cmdPath, name),
+      },
+      function (error, _stdout, _stderr) {
+        if (error) {
+          reject();
+          return;
+        }
+        spinner.succeed(`Install packages successfully!`);
+        resolve();
+      },
+    );
+  }
+Line 30: exec(
+      `${manager} install`,
+      {
+        cwd: path.resolve(cmdPath, name),
+      },
+      function (error, _stdout, _stderr) {
+        if (error) {
+          reject();
+          return;
+        }
+        spinner.succeed(`Install packages successfully!`);
+        resolve();
+      },
+    )
+
+// File: module-js/package.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 34: util.readJSON(path.resolve(__dirname, `./template/base/package.json`))
+
+// File: module-js/root.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: _tmp_1 = require('../util/copy')
+Line 10: const log = require('../util/log')
+Line 12: log.init()
+Line 24: copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, name, './.gitignore'),
+  )
+Line 28: copyTmpl(
+    path.resolve(__dirname, `./template/license.tmpl`),
+    path.resolve(cmdPath, name, './LICENSE'),
+    option,
+  )
+Line 33: copyTmpl(
+    path.resolve(__dirname, `./template/README.en.md.tmpl`),
+    path.resolve(cmdPath, name, './README.md'),
+    option,
+  )
+Line 38: copyTmpl(
+    path.resolve(__dirname, `./template/README.zh.md.tmpl`),
+    path.resolve(cmdPath, name, './README.zh.md'),
+    option,
+  )
+Line 45: {
+  console.log('root: update');
+  copyFile(
+    path.resolve(__dirname, `./template/base/.editorconfig`),
+    path.resolve(cmdPath, '.editorconfig'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/extensions.json`),
+    path.resolve(cmdPath, '.vscode/extensions.json'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/settings.json`),
+    path.resolve(cmdPath, '.vscode/settings.json'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/FUNDING.yml`),
+    path.resolve(cmdPath, '.github/FUNDING.yml'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/ci.yml`),
+    path.resolve(cmdPath, '.github/workflows/ci.yml'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/release.yml`),
+    path.resolve(cmdPath, '.github/workflows/release.yml'),
+  );
+
+  copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, './.gitignore'),
+  );...
+Line 47: copyFile(
+    path.resolve(__dirname, `./template/base/.editorconfig`),
+    path.resolve(cmdPath, '.editorconfig'),
+  )
+Line 52: copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/extensions.json`),
+    path.resolve(cmdPath, '.vscode/extensions.json'),
+  )
+Line 57: copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/settings.json`),
+    path.resolve(cmdPath, '.vscode/settings.json'),
+  )
+Line 62: copyFile(
+    path.resolve(__dirname, `./template/base/.github/FUNDING.yml`),
+    path.resolve(cmdPath, '.github/FUNDING.yml'),
+  )
+Line 67: copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/ci.yml`),
+    path.resolve(cmdPath, '.github/workflows/ci.yml'),
+  )
+Line 72: copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/release.yml`),
+    path.resolve(cmdPath, '.github/workflows/release.yml'),
+  )
+Line 77: copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, './.gitignore'),
+  )
+Line 84: replaceFileLine(
+    path.resolve(cmdPath, 'README.md'),
+    /\[Build Status\]/,
+    `[![CI](https://github.com/${option.username}/${option.name}/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/${option.username}/${option.name}/actions/workflows/ci.yml)`,
+  )
+Line 87: <operator>.formatString("[![CI](https://github.com/", option.username, "/", option.name, "/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/", option.username, "/", option.name, "/actions/workflows/ci.yml)")
+Line 89: deleteFileLine(path.resolve(cmdPath, 'README.md'), /\[Coveralls\]/)
+
+// File: module-js/template/base/commitlint.config.js
+// ======================================================================
+Line 1: module.exports = {
+  extends: ['@commitlint/config-conventional'],
+}
+Line 2: _tmp_0.extends = ['@commitlint/config-conventional']
+
+// File: module-js/template/base/config/rollup.cjs
+// ======================================================================
+Line 1: var babel = require('@rollup/plugin-babel')
+Line 3: var pkg = require('../package.json')
+Line 20: _tmp_1.push([
+        '@babel/preset-env',
+        {
+          targets: {
+            browsers:
+              'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+            node: '14',
+          },
+          modules: false,
+          loose: false,
+        },
+      ])
+Line 21: _tmp_2.push("@babel/preset-env")
+Line 22: _tmp_2.push({
+          targets: {
+            browsers:
+              'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+            node: '14',
+          },
+          modules: false,
+          loose: false,
+        })
+Line 34: _tmp_5.push([
+        '@babel/plugin-transform-runtime',
+        {
+          corejs: 3,
+          versions: '^7.23.2',
+          helpers: true,
+          regenerator: false,
+        },
+      ])
+Line 35: _tmp_6.push("@babel/plugin-transform-runtime")
+Line 36: _tmp_6.push({
+          corejs: 3,
+          versions: '^7.23.2',
+          helpers: true,
+          regenerator: false,
+        })
+
+// File: module-js/template/base/demo/demo-node.js
+// ======================================================================
+Line 1: var base = require('../dist/index.js')
+
+// File: module-js/template/base/demo/js/require.js
+// ======================================================================
+Line 11: {
+  var req,
+    s,
+    head,
+    baseElement,
+    dataMain,
+    src,
+    interactiveScript,
+    currentlyAddingScript,
+    mainScript,
+    subPath,
+    version = '2.3.5',
+    commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm,
+    cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g,
+    jsSuffixRegExp = /\.js$/,
+    currDirRegExp = /^\.\//,
+    op = Object.prototype,
+    ostring = op.toString,
+    hasOwn = op.hasOwnProperty,
+    isBrowser = !!(
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      window.document
+    ),
+    isWebWorker = !isBrowser && typeof importScripts !== 'undefined',
+    //PS3 indicates loaded and complete, but need to wait for complete
+    //specifically. Sequence is 'loading', 'loaded', execution,
+    // then 'complete'. The UA check is unfortunate, but not sure how
+    //to feature test w/o causing perf issues.
+    readyRegExp =
+      isBrowser && navigator.platform === 'PLAYSTATION 3'
+        ? /^comple...
+Line 12: var req,
+    s,
+    head,
+    baseElement,
+    dataMain,
+    src,
+    interactiveScript,
+    currentlyAddingScript,
+    mainScript,
+    subPath,
+    version = '2.3.5',
+    commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm,
+    cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g,
+    jsSuffixRegExp = /\.js$/,
+    currDirRegExp = /^\.\//,
+    op = Object.prototype,
+    ostring = op.toString,
+    hasOwn = op.hasOwnProperty,
+    isBrowser = !!(
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      window.document
+    ),
+    isWebWorker = !isBrowser && typeof importScripts !== 'undefined',
+    //PS3 indicates loaded and complete, but need to wait for complete
+    //specifically. Sequence is 'loading', 'loaded', execution,
+    // then 'complete'. The UA check is unfortunate, but not sure how
+    //to feature test w/o causing perf issues.
+    readyRegExp =
+      isBrowser && navigator.platform === 'PLAYSTATION 3'
+        ? /^complete$/...
+Line 23: var commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm
+Line 24: var cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g
+Line 35: var isWebWorker = !isBrowser && typeof importScripts !== 'undefined'
+Line 46: var isOpera =
+      typeof opera !== 'undefined' && opera.toString() === '[object Opera]'
+Line 47: typeof opera !== 'undefined' && opera.toString() === '[object Opera]'
+Line 50: var globalDefQueue = []
+Line 58: function isFunction = function isFunction(it) {
+    return ostring.call(it) === '[object Function]';
+  }
+Line 59: ostring.call(it)
+Line 63: ostring.call(it)
+Line 74: func(ary[i], i, ary)
+Line 89: func(ary[i], i, ary)
+Line 97: hasOwn.call(obj, prop)
+Line 111: _iterator_0.next()
+Line 113: func(obj[prop], prop)
+Line 126: eachProp(source, function (value, prop) {
+        if (force || !hasProp(target, prop)) {
+          if (
+            deepStringMixin &&
+            typeof value === 'object' &&
+            value &&
+            !isArray(value) &&
+            !isFunction(value) &&
+            !(value instanceof RegExp)
+          ) {
+            if (!target[prop]) {
+              target[prop] = {};
+            }
+            mixin(target[prop], value, force, deepStringMixin);
+          } else {
+            target[prop] = value;
+          }
+        }
+      })
+Line 135: {
+            if (!target[prop]) {
+              target[prop] = {};
+            }
+            mixin(target[prop], value, force, deepStringMixin);
+          }
+Line 136: {
+              target[prop] = {};
+            }
+Line 137: target[prop] = {}
+Line 139: mixin(target[prop], value, force, deepStringMixin)
+Line 140: {
+            target[prop] = value;
+          }
+Line 141: target[prop] = value
+Line 158: document.getElementsByTagName('script')
+Line 172: each(value.split('.'), function (part) {
+      g = g[part];
+    })
+Line 173: g = g[part]
+Line 187: var e = new Error(msg + '\nhttp://requirejs.org/docs/errors.html#' + id)
+Line 189: e.requireModules = requireModules
+Line 207: cfg = requirejs
+Line 214: cfg = require
+Line 218: {
+    var inCheckLoaded,
+      Module,
+      context,
+      handlers,
+      checkLoadedTimeoutId,
+      config = {
+        //Defaults. Do not set a default for map
+        //config to speed up normalize(), which
+        //will run faster if there is no default.
+        waitSeconds: 7,
+        baseUrl: './',
+        paths: {},
+        bundles: {},
+        pkgs: {},
+        shim: {},
+        config: {},
+      },
+      registry = {},
+      //registry of just enabled modules, to speed
+      //cycle breaking code when lots of modules
+      //are registered, but not activated.
+      enabledRegistry = {},
+      undefEvents = {},
+      defQueue = [],
+      defined = {},
+      urlFetched = {},
+      bundlesMap = {},
+      requireCounter = 1,
+      unnormalizedCounter = 1;
+
+    /**
+     * Trims the . and .. from an array of path segments.
+     * It will keep a leading path segment if a .. will become
+     * the first path segment, to help with module name lookups,
+     * which act like paths,...
+Line 219: var inCheckLoaded,
+      Module,
+      context,
+      handlers,
+      checkLoadedTimeoutId,
+      config = {
+        //Defaults. Do not set a default for map
+        //config to speed up normalize(), which
+        //will run faster if there is no default.
+        waitSeconds: 7,
+        baseUrl: './',
+        paths: {},
+        bundles: {},
+        pkgs: {},
+        shim: {},
+        config: {},
+      },
+      registry = {},
+      //registry of just enabled modules, to speed
+      //cycle breaking code when lots of modules
+      //are registered, but not activated.
+      enabledRegistry = {},
+      undefEvents = {},
+      defQueue = [],
+      defined = {},
+      urlFetched = {},
+      bundlesMap = {},
+      requireCounter = 1,
+      unnormalizedCounter = 1;
+Line 242: var defQueue = []
+Line 260: {
+        part = ary[i];
+        if (part === '.') {
+          ary.splice(i, 1);
+          i -= 1;
+        } else if (part === '..') {
+          // If at the start, or previous value is still ..,
+          // keep them so that when converted to a path it may
+          // still work when converted to a path, even though
+          // as an ID it is less than ideal. In larger point
+          // releases, may be better to just kick out an error.
+          if (i === 0 || (i === 1 && ary[2] === '..') || ary[i - 1] === '..') {
+            continue;
+          } else if (i > 0) {
+            ary.splice(i - 1, 2);
+            i -= 2;
+          }
+        }
+      }
+Line 261: part = ary[i]
+Line 291: {
+      var pkgMain,
+        mapValue,
+        nameParts,
+        i,
+        j,
+        nameSegment,
+        lastIndex,
+        foundMap,
+        foundI,
+        foundStarMap,
+        starI,
+        normalizedBaseParts,
+        baseParts = baseName && baseName.split('/'),
+        map = config.map,
+        starMap = map && map['*'];
+
+      //Adjust any relative paths.
+      if (name) {
+        name = name.split('/');
+        lastIndex = name.length - 1;
+
+        // If wanting node ID compatibility, strip .js from end
+        // of IDs. Have to do this here, and not in nameToUrl
+        // because node allows either .js or non .js to map
+        // to same file.
+        if (config.nodeIdCompat && jsSuffixRegExp.test(name[lastIndex])) {
+          name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '');
+        }
+
+        // Starts with a '.' so need the baseName
+        if (name[0].charAt(0) === '.' && baseParts) {
+          //Convert baseName to array, and lop off the last part,...
+Line 292: var pkgMain,
+        mapValue,
+        nameParts,
+        i,
+        j,
+        nameSegment,
+        lastIndex,
+        foundMap,
+        foundI,
+        foundStarMap,
+        starI,
+        normalizedBaseParts,
+        baseParts = baseName && baseName.split('/'),
+        map = config.map,
+        starMap = map && map['*'];
+Line 306: var starMap = map && map['*']
+Line 317: {
+          name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '');
+        }
+Line 318: name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '')
+Line 332: trimDots(name)
+Line 333: name.join('/')
+Line 341: nameParts.slice(0, i).join('/')
+Line 347: baseParts.slice(0, j).join('/')
+Line 379: nameParts.join('/')
+Line 392: each(scripts(), function (scriptNode) {
+          if (
+            scriptNode.getAttribute('data-requiremodule') === name &&
+            scriptNode.getAttribute('data-requirecontext') ===
+              context.contextName
+          ) {
+            scriptNode.parentNode.removeChild(scriptNode);
+            return true;
+          }
+        })
+Line 394: scriptNode.getAttribute('data-requiremodule')
+Line 395: scriptNode.getAttribute('data-requirecontext')
+Line 411: (_tmp_7 = context.require)
+Line 417: _tmp_9.push(id)
+Line 433: _tmp_10.push(prefix)
+Line 451: {
+      var url,
+        pluginModule,
+        suffix,
+        nameParts,
+        prefix = null,
+        parentName = parentModuleMap ? parentModuleMap.name : null,
+        originalName = name,
+        isDefine = true,
+        normalizedName = '';
+
+      //If no name, then it means it is a require call, generate an
+      //internal name.
+      if (!name) {
+        isDefine = false;
+        name = '_@r' + (requireCounter += 1);
+      }
+
+      nameParts = splitPrefix(name);
+      prefix = nameParts[0];
+      name = nameParts[1];
+
+      if (prefix) {
+        prefix = normalize(prefix, parentName, applyMap);
+        pluginModule = getOwn(defined, prefix);
+      }
+
+      //Account for relative paths if there is a base name.
+      if (name) {
+        if (prefix) {
+          if (isNormalized) {
+            normalizedName = name;
+          } else if (pluginModule && pluginModule.normalize) {
+            //Plugin is loaded, use its normalize method.
+            normalizedName = pluginModule....
+Line 466: name = '_@r' + (requireCounter += 1)
+Line 470: prefix = nameParts[0]
+Line 471: name = nameParts[1]
+Line 501: {
+          //A regular module.
+          normalizedName = normalize(name, parentName, applyMap);
+
+          //Normalized name may be a plugin ID due to map config
+          //application in normalize. The map config values must
+          //already be normalized, so do not need to redo that part.
+          nameParts = splitPrefix(normalizedName);
+          prefix = nameParts[0];
+          normalizedName = nameParts[1];
+          isNormalized = true;
+
+          url = context.nameToUrl(normalizedName);
+        }
+Line 509: prefix = nameParts[0]
+Line 510: normalizedName = nameParts[1]
+Line 541: {
+        mod = registry[id] = new context.Module(depMap);
+      }
+Line 542: mod = registry[id] = new context.Module(depMap)
+Line 553: {
+          fn(defined[id]);
+        }
+Line 554: fn(defined[id])
+Line 567: var ids = err.requireModules
+Line 573: each(ids, function (id) {
+          var mod = getOwn(registry, id);
+          if (mod) {
+            //Set error on module, so it skips timeout checks.
+            mod.error = err;
+            if (mod.events.error) {
+              notified = true;
+              mod.emit('error', err);
+            }
+          }
+        })
+Line 580: mod.emit('error', err)
+Line 597: {
+        each(globalDefQueue, function (queueItem) {
+          var id = queueItem[0];
+          if (typeof id === 'string') {
+            context.defQueueMap[id] = true;
+          }
+          defQueue.push(queueItem);
+        });
+        globalDefQueue = [];
+      }
+Line 598: each(globalDefQueue, function (queueItem) {
+          var id = queueItem[0];
+          if (typeof id === 'string') {
+            context.defQueueMap[id] = true;
+          }
+          defQueue.push(queueItem);
+        })
+Line 599: var id = queueItem[0]
+Line 600: {
+            context.defQueueMap[id] = true;
+          }
+Line 601: context.defQueueMap[id] = true
+Line 603: defQueue.push(queueItem)
+Line 605: globalDefQueue = []
+Line 609: handlers = {
+      require: function (mod) {
+        if (mod.require) {
+          return mod.require;
+        } else {
+          return (mod.require = context.makeRequire(mod.map));
+        }
+      },
+      exports: function (mod) {
+        mod.usingExports = true;
+        if (mod.map.isDefine) {
+          if (mod.exports) {
+            return (defined[mod.map.id] = mod.exports);
+          } else {
+            return (mod.exports = defined[mod.map.id] = {});
+          }
+        }
+      },
+      module: function (mod) {
+        if (mod.module) {
+          return mod.module;
+        } else {
+          return (mod.module = {
+            id: mod.map.id,
+            uri: mod.map.url,
+            config: function () {
+              return getOwn(config.config, mod.map.id) || {};
+            },
+            exports: mod.exports || (mod.exports = {}),
+          });
+        }
+      },
+    }
+Line 643: {
+      //Clean up machinery used for waiting modules.
+      delete registry[id];
+      delete enabledRegistry[id];
+    }
+Line 645: delete registry[id]
+Line 646: delete enabledRegistry[id]
+Line 653: mod.emit('error', mod.error)
+Line 654: {
+        traced[id] = true;
+        each(mod.depMaps, function (depMap, i) {
+          var depId = depMap.id,
+            dep = getOwn(registry, depId);
+
+          //Only force things that have not completed
+          //being defined, so still in the registry,
+          //and only if it has not been matched up
+          //in the module already.
+          if (dep && !mod.depMatched[i] && !processed[depId]) {
+            if (getOwn(traced, depId)) {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            } else {
+              breakCycle(dep, traced, processed);
+            }
+          }
+        });
+        processed[id] = true;
+      }
+Line 655: traced[id] = true
+Line 656: each(mod.depMaps, function (depMap, i) {
+          var depId = depMap.id,
+            dep = getOwn(registry, depId);
+
+          //Only force things that have not completed
+          //being defined, so still in the registry,
+          //and only if it has not been matched up
+          //in the module already.
+          if (dep && !mod.depMatched[i] && !processed[depId]) {
+            if (getOwn(traced, depId)) {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            } else {
+              breakCycle(dep, traced, processed);
+            }
+          }
+        })
+Line 665: {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            }
+Line 666: mod.defineDep(i, defined[depId])
+Line 673: processed[id] = true
+Line 677: {
+      var err,
+        usingPathFallback,
+        waitInterval = config.waitSeconds * 1000,
+        //It is possible to disable the wait interval by using waitSeconds of 0.
+        expired =
+          waitInterval &&
+          context.startTime + waitInterval < new Date().getTime(),
+        noLoads = [],
+        reqCalls = [],
+        stillLoading = false,
+        needCycleCheck = true;
+
+      //Do not bother if this call was a result of a cycle break.
+      if (inCheckLoaded) {
+        return;
+      }
+
+      inCheckLoaded = true;
+
+      //Figure out the state of all the modules.
+      eachProp(enabledRegistry, function (mod) {
+        var map = mod.map,
+          modId = map.id;
+
+        //Skip things that are not enabled or in error state.
+        if (!mod.enabled) {
+          return;
+        }
+
+        if (!map.isDefine) {
+          reqCalls.push(mod);
+        }
+
+        if (!mod.error) {
+          //If the module should be executed, and it has not
+          //been inited and t...
+Line 678: var err,
+        usingPathFallback,
+        waitInterval = config.waitSeconds * 1000,
+        //It is possible to disable the wait interval by using waitSeconds of 0.
+        expired =
+          waitInterval &&
+          context.startTime + waitInterval < new Date().getTime(),
+        noLoads = [],
+        reqCalls = [],
+        stillLoading = false,
+        needCycleCheck = true;
+Line 685: var noLoads = []
+Line 686: var reqCalls = []
+Line 698: eachProp(enabledRegistry, function (mod) {
+        var map = mod.map,
+          modId = map.id;
+
+        //Skip things that are not enabled or in error state.
+        if (!mod.enabled) {
+          return;
+        }
+
+        if (!map.isDefine) {
+          reqCalls.push(mod);
+        }
+
+        if (!mod.error) {
+          //If the module should be executed, and it has not
+          //been inited and time is up, remember it.
+          if (!mod.inited && expired) {
+            if (hasPathFallback(modId)) {
+              usingPathFallback = true;
+              stillLoading = true;
+            } else {
+              noLoads.push(modId);
+              removeScript(modId);
+            }
+          } else if (!mod.inited && mod.fetched && map.isDefine) {
+            stillLoading = true;
+            if (!map.prefix) {
+              //No reason to keep looking for unfinished
+              //loading. If the only stillLoading is a
+              //plugin resource though, keep going,
+              ...
+Line 708: reqCalls.push(mod)
+Line 719: noLoads.push(modId)
+Line 720: removeScript(modId)
+Line 750: each(reqCalls, function (mod) {
+          breakCycle(mod, {}, {});
+        })
+Line 761: {
+          checkLoadedTimeoutId = setTimeout(function () {
+            checkLoadedTimeoutId = 0;
+            checkLoaded();
+          }, 50);
+        }
+Line 762: checkLoadedTimeoutId = setTimeout(function () {
+            checkLoadedTimeoutId = 0;
+            checkLoaded();
+          }, 50)
+Line 772: {
+      this.events = getOwn(undefEvents, map.id) || {};
+      this.map = map;
+      this.shim = getOwn(config.shim, map.id);
+      this.depExports = [];
+      this.depMaps = [];
+      this.depMatched = [];
+      this.pluginMaps = {};
+      this.depCount = 0;
+
+      /* this.exports this.factory
+               this.depMaps = [],
+               this.enabled, this.fetched
+            */
+    }
+Line 776: this.depExports = []
+Line 777: this.depMaps = []
+Line 778: this.depMatched = []
+Line 807: bind(this, function (err) {
+            this.emit('error', err);
+          })
+Line 808: this.emit('error', err)
+Line 842: {
+          this.depMatched[i] = true;
+          this.depCount -= 1;
+          this.depExports[i] = depExports;
+        }
+Line 843: this.depMatched[i] = true
+Line 845: this.depExports[i] = depExports
+Line 861: {
+          context.makeRequire(this.map, {
+            enableBuildCallback: true,
+          })(
+            this.shim.deps || [],
+            bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            }),
+          );
+        }
+Line 862: context.makeRequire(this.map, {
+            enableBuildCallback: true,
+          })(
+            this.shim.deps || [],
+            bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            }),
+          )
+Line 865: this.shim.deps || []
+Line 866: bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            })
+Line 867: this.load()
+Line 872: this.load()
+Line 880: {
+          urlFetched[url] = true;
+          context.load(this.map.id, url);
+        }
+Line 881: urlFetched[url] = true
+Line 882: context.load(this.map.id, url)
+Line 905: this.fetch()
+Line 908: this.emit('error', this.error)
+Line 929: exports = context.execCb(id, factory, depExports, exports)
+Line 934: exports = context.execCb(id, factory, depExports, exports)
+Line 950: {
+                err.requireMap = this.map;
+                err.requireModules = this.map.isDefine ? [this.map.id] : null;
+                err.requireType = this.map.isDefine ? 'define' : 'require';
+                return onError((this.error = err));
+              }
+Line 952: err.requireModules = this.map.isDefine ? [this.map.id] : null
+Line 953: err.requireType = this.map.isDefine ? 'define' : 'require'
+Line 963: {
+              defined[id] = exports;
+
+              if (req.onResourceLoad) {
+                var resLoadMaps = [];
+                each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                });
+                req.onResourceLoad(context, this.map, resLoadMaps);
+              }
+            }
+Line 964: defined[id] = exports
+Line 966: {
+                var resLoadMaps = [];
+                each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                });
+                req.onResourceLoad(context, this.map, resLoadMaps);
+              }
+Line 967: var resLoadMaps = []
+Line 968: each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                })
+Line 969: resLoadMaps.push(depMap.normalizedMap || depMap)
+Line 988: this.emit('defined', this.exports)
+Line 994: {
+        var map = this.map,
+          id = map.id,
+          //Map already normalized the prefix.
+          pluginMap = makeModuleMap(map.prefix);
+
+        //Mark this as a dependency for this plugin, so it
+        //can be traced for cycles.
+        this.depMaps.push(pluginMap);
+
+        on(
+          pluginMap,
+          'defined',
+          bind(this, function (plugin) {
+            var load,
+              normalizedMap,
+              normalizedMod,
+              bundleId = getOwn(bundlesMap, this.map.id),
+              name = this.map.name,
+              parentName = this.map.parentMap ? this.map.parentMap.name : null,
+              localRequire = context.makeRequire(map.parentMap, {
+                enableBuildCallback: true,
+              });
+
+            //If current map is not normalized, wait for that
+            //normalized name to load instead of continuing.
+            if (this.map.unnormalized) {
+              //Normalize the ID if the plugin allows it.
+              ...
+Line 1002: this.depMaps.push(pluginMap)
+Line 1007: bind(this, function (plugin) {
+            var load,
+              normalizedMap,
+              normalizedMod,
+              bundleId = getOwn(bundlesMap, this.map.id),
+              name = this.map.name,
+              parentName = this.map.parentMap ? this.map.parentMap.name : null,
+              localRequire = context.makeRequire(map.parentMap, {
+                enableBuildCallback: true,
+              });
+
+            //If current map is not normalized, wait for that
+            //normalized name to load instead of continuing.
+            if (this.map.unnormalized) {
+              //Normalize the ID if the plugin allows it.
+              if (plugin.normalize) {
+                name =
+                  plugin.normalize(name, function (name) {
+                    return normalize(name, parentName, true);
+                  }) || '';
+              }
+
+              //prefix and name should already be normalized, no need
+              //for applying map config again either.
+           ...
+Line 1039: bind(this, function (value) {
+                  this.map.normalizedMap = normalizedMap;
+                  this.init(
+                    [],
+                    function () {
+                      return value;
+                    },
+                    null,
+                    {
+                      enabled: true,
+                      ignore: true,
+                    },
+                  );
+                })
+Line 1041: this.init(
+                    [],
+                    function () {
+                      return value;
+                    },
+                    null,
+                    {
+                      enabled: true,
+                      ignore: true,
+                    },
+                  )
+Line 1059: this.depMaps.push(normalizedMap)
+Line 1064: bind(this, function (err) {
+                      this.emit('error', err);
+                    })
+Line 1065: this.emit('error', err)
+Line 1079: this.load()
+Line 1083: bind(this, function (value) {
+              this.init(
+                [],
+                function () {
+                  return value;
+                },
+                null,
+                {
+                  enabled: true,
+                },
+              );
+            })
+Line 1084: this.init(
+                [],
+                function () {
+                  return value;
+                },
+                null,
+                {
+                  enabled: true,
+                },
+              )
+Line 1096: load.error = bind(this, function (err) {
+              this.inited = true;
+              this.error = err;
+              err.requireModules = [id];
+
+              //Remove temp unnormalized modules for this module,
+              //since they will never be resolved otherwise now.
+              eachProp(registry, function (mod) {
+                if (mod.map.id.indexOf(id + '_unnormalized') === 0) {
+                  cleanRegistry(mod.map.id);
+                }
+              });
+
+              onError(err);
+            })
+Line 1099: err.requireModules = [id]
+Line 1103: eachProp(registry, function (mod) {
+                if (mod.map.id.indexOf(id + '_unnormalized') === 0) {
+                  cleanRegistry(mod.map.id);
+                }
+              })
+Line 1114: {
+              /*jslint evil: true */
+              var moduleName = map.name,
+                moduleMap = makeModuleMap(moduleName),
+                hasInteractive = useInteractive;
+
+              //As of 2.1.0, support just passing the text, to reinforce
+              //fromText only being called once per resource. Still
+              //support old style of passing moduleName but discard
+              //that moduleName in favor of the internal ref.
+              if (textAlt) {
+                text = textAlt;
+              }
+
+              //Turn off interactive script matching for IE for any define
+              //calls in the text, then turn it back on at the end.
+              if (hasInteractive) {
+                useInteractive = false;
+              }
+
+              //Prime the system by creating a module instance for
+              //it.
+              getModule(moduleMap);
+
+              //Transfer any config to this other module.
+              if (hasProp(config.config, id))...
+Line 1139: {
+                config.config[moduleName] = config.config[id];
+              }
+Line 1140: config.config[moduleName] = config.config[id]
+Line 1143: {
+                req.exec(text);
+              }
+Line 1144: req.exec(text)
+Line 1151: _tmp_52.push(id)
+Line 1162: this.depMaps.push(moduleMap)
+Line 1165: context.completeLoad(moduleName)
+Line 1169: localRequire([moduleName], load)
+Line 1175: plugin.load(map.name, localRequire, load, config)
+Line 1180: this.pluginMaps[pluginMap.id] = pluginMap
+Line 1183: {
+        enabledRegistry[this.map.id] = this;
+        this.enabled = true;
+
+        //Set flag mentioning that the module is enabling,
+        //so that immediate calls to the defined callbacks
+        //for dependencies do not trigger inadvertent load
+        //with the depCount still being zero.
+        this.enabling = true;
+
+        //Enable each dependency
+        each(
+          this.depMaps,
+          bind(this, function (depMap, i) {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = han...
+Line 1184: enabledRegistry[this.map.id] = this
+Line 1194: each(
+          this.depMaps,
+          bind(this, function (depMap, i) {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check(...
+Line 1196: {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                }),
+              );
+
+              if (this.errback)...
+Line 1199: {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                }),
+              );
+
+              if (this.errback) {
+                on(depMap, 'error', bind(this, this.errback));
+              }...
+Line 1208: this.depMaps[i] = depMap
+Line 1212: {
+                this.depExports[i] = handler(this);
+                return;
+              }
+Line 1213: this.depExports[i] = handler(this)
+Line 1222: bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                })
+Line 1232: bind(this, this.errback)
+Line 1240: bind(this, function (err) {
+                    this.emit('error', err);
+                  })
+Line 1241: this.emit('error', err)
+Line 1248: mod = registry[id]
+Line 1261: eachProp(
+          this.pluginMaps,
+          bind(this, function (pluginMap) {
+            var mod = getOwn(registry, pluginMap.id);
+            if (mod && !mod.enabled) {
+              context.enable(pluginMap, this);
+            }
+          }),
+        )
+Line 1263: bind(this, function (pluginMap) {
+            var mod = getOwn(registry, pluginMap.id);
+            if (mod && !mod.enabled) {
+              context.enable(pluginMap, this);
+            }
+          })
+Line 1276: {
+        var cbs = this.events[name];
+        if (!cbs) {
+          cbs = this.events[name] = [];
+        }
+        cbs.push(cb);
+      }
+Line 1277: var cbs = this.events[name]
+Line 1278: {
+          cbs = this.events[name] = [];
+        }
+Line 1279: cbs = this.events[name] = []
+Line 1281: cbs.push(cb)
+Line 1284: {
+        each(this.events[name], function (cb) {
+          cb(evt);
+        });
+        if (name === 'error') {
+          //Now that the error handler was triggered, remove
+          //the listeners, since this broken Module instance
+          //can stay around for a while in the registry.
+          delete this.events[name];
+        }
+      }
+Line 1285: each(this.events[name], function (cb) {
+          cb(evt);
+        })
+Line 1288: {
+          //Now that the error handler was triggered, remove
+          //the listeners, since this broken Module instance
+          //can stay around for a while in the registry.
+          delete this.events[name];
+        }
+Line 1292: delete this.events[name]
+Line 1299: {
+        getModule(makeModuleMap(args[0], null, true)).init(args[1], args[2]);
+      }
+Line 1300: getModule(makeModuleMap(args[0], null, true)).init(args[1], args[2])
+Line 1337: _tmp_18.id = node && node.getAttribute('data-requiremodule')
+Line 1351: onError(
+            makeError(
+              'mismatch',
+              'Mismatched anonymous define() module: ' + args[args.length - 1],
+            ),
+          )
+Line 1352: makeError(
+              'mismatch',
+              'Mismatched anonymous define() module: ' + args[args.length - 1],
+            )
+Line 1354: 'Mismatched anonymous define() module: ' + args[args.length - 1]
+Line 1366: context = {
+      config: config,
+      contextName: contextName,
+      registry: registry,
+      defined: defined,
+      urlFetched: urlFetched,
+      defQueue: defQueue,
+      defQueueMap: {},
+      Module: Module,
+      makeModuleMap: makeModuleMap,
+      nextTick: req.nextTick,
+      onError: onError,
+
+      /**
+       * Set a configuration for the context.
+       * @param {Object} cfg config object to integrate.
+       */
+      configure: function (cfg) {
+        //Make sure the baseUrl ends in a slash.
+        if (cfg.baseUrl) {
+          if (cfg.baseUrl.charAt(cfg.baseUrl.length - 1) !== '/') {
+            cfg.baseUrl += '/';
+          }
+        }
+
+        // Convert old style urlArgs string to a function.
+        if (typeof cfg.urlArgs === 'string') {
+          var urlArgs = cfg.urlArgs;
+          cfg.urlArgs = function (id, url) {
+            return (url.indexOf('?') === -1 ? '?' : '&') + urlArgs;
+          };
+        }
+
+        //Save off the paths since they require speci...
+Line 1409: eachProp(cfg, function (value, prop) {
+          if (objs[prop]) {
+            if (!config[prop]) {
+              config[prop] = {};
+            }
+            mixin(config[prop], value, true, true);
+          } else {
+            config[prop] = value;
+          }
+        })
+Line 1410: {
+            if (!config[prop]) {
+              config[prop] = {};
+            }
+            mixin(config[prop], value, true, true);
+          }
+Line 1411: {
+              config[prop] = {};
+            }
+Line 1412: config[prop] = {}
+Line 1414: mixin(config[prop], value, true, true)
+Line 1415: {
+            config[prop] = value;
+          }
+Line 1416: config[prop] = value
+Line 1422: eachProp(cfg.bundles, function (value, prop) {
+            each(value, function (v) {
+              if (v !== prop) {
+                bundlesMap[v] = prop;
+              }
+            });
+          })
+Line 1423: each(value, function (v) {
+              if (v !== prop) {
+                bundlesMap[v] = prop;
+              }
+            })
+Line 1424: {
+                bundlesMap[v] = prop;
+              }
+Line 1425: bundlesMap[v] = prop
+Line 1433: eachProp(cfg.shim, function (value, id) {
+            //Normalize the structure
+            if (isArray(value)) {
+              value = {
+                deps: value,
+              };
+            }
+            if ((value.exports || value.init) && !value.exportsFn) {
+              value.exportsFn = context.makeShimExports(value);
+            }
+            shim[id] = value;
+          })
+Line 1443: shim[id] = value
+Line 1450: each(cfg.packages, function (pkgObj) {
+            var location, name;
+
+            pkgObj = typeof pkgObj === 'string' ? { name: pkgObj } : pkgObj;
+
+            name = pkgObj.name;
+            location = pkgObj.location;
+            if (location) {
+              config.paths[name] = pkgObj.location;
+            }
+
+            //Save pointer to main module ID for pkg name.
+            //Remove leading dot in main, so main paths are normalized,
+            //and remove any trailing .js, since different package
+            //envs have different conventions: some use a module name,
+            //some use a file name.
+            config.pkgs[name] =
+              pkgObj.name +
+              '/' +
+              (pkgObj.main || 'main')
+                .replace(currDirRegExp, '')
+                .replace(jsSuffixRegExp, '');
+          })
+Line 1457: {
+              config.paths[name] = pkgObj.location;
+            }
+Line 1458: config.paths[name] = pkgObj.location
+Line 1466: config.pkgs[name] =
+              pkgObj.name +
+              '/' +
+              (pkgObj.main || 'main')
+                .replace(currDirRegExp, '')
+                .replace(jsSuffixRegExp, '')
+Line 1478: eachProp(registry, function (mod, id) {
+          //If module already has init called, since it is too
+          //late to modify them, and ignore unnormalized ones
+          //since they are transient.
+          if (!mod.inited && !mod.map.unnormalized) {
+            mod.map = makeModuleMap(id, null, true);
+          }
+        })
+Line 1490: {
+          context.require(cfg.deps || [], cfg.callback);
+        }
+Line 1491: context.require(cfg.deps || [], cfg.callback)
+Line 1529: handlers[deps](registry[relMap.id])
+Line 1543: onError(
+                makeError(
+                  'notloaded',
+                  'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])'),
+                ),
+              )
+Line 1544: makeError(
+                  'notloaded',
+                  'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])'),
+                )
+Line 1546: 'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])')
+Line 1550: relMap ? "" : ". Use require([])"
+Line 1561: context.nextTick(function () {
+            //Some defines could have been added since the
+            //require call, collect them.
+            intakeDefines();
+
+            requireMod = getModule(makeModuleMap(null, relMap));
+
+            //Store if map config should be applied to this require
+            //call for dependencies.
+            requireMod.skipMap = options.skipMap;
+
+            requireMod.init(deps, callback, errback, {
+              enabled: true,
+            });
+
+            checkLoaded();
+          })
+Line 1572: requireMod.init(deps, callback, errback, {
+              enabled: true,
+            })
+Line 1590: {
+            var ext,
+              index = moduleNamePlusExt.lastIndexOf('.'),
+              segment = moduleNamePlusExt.split('/')[0],
+              isRelative = segment === '.' || segment === '..';
+
+            //Have a file extension alias, and it is not the
+            //dots from a relative path.
+            if (index !== -1 && (!isRelative || index > 1)) {
+              ext = moduleNamePlusExt.substring(
+                index,
+                moduleNamePlusExt.length,
+              );
+              moduleNamePlusExt = moduleNamePlusExt.substring(0, index);
+            }
+
+            return context.nameToUrl(
+              normalize(moduleNamePlusExt, relMap && relMap.id, true),
+              ext,
+              true,
+            );
+          }
+Line 1591: var ext,
+              index = moduleNamePlusExt.lastIndexOf('.'),
+              segment = moduleNamePlusExt.split('/')[0],
+              isRelative = segment === '.' || segment === '..';
+Line 1593: var segment = moduleNamePlusExt.split('/')[0]
+Line 1625: {
+            //Bind any waiting define() calls to this context,
+            //fix for #408
+            takeGlobalQueue();
+
+            var map = makeModuleMap(id, relMap, true),
+              mod = getOwn(registry, id);
+
+            mod.undefed = true;
+            removeScript(id);
+
+            delete defined[id];
+            delete urlFetched[map.url];
+            delete undefEvents[id];
+
+            //Clean queued defines too. Go backwards
+            //in array so that the splices do not
+            //mess up the iteration.
+            eachReverse(defQueue, function (args, i) {
+              if (args[0] === id) {
+                defQueue.splice(i, 1);
+              }
+            });
+            delete context.defQueueMap[id];
+
+            if (mod) {
+              //Hold on to listeners in case the
+              //module will be attempted to be reloaded
+              //using a different config.
+              if (mod.events.defined) {
+                undefEvents[id] = mod.events;
+...
+Line 1634: removeScript(id)
+Line 1636: delete defined[id]
+Line 1637: delete urlFetched[map.url]
+Line 1638: delete undefEvents[id]
+Line 1648: delete context.defQueueMap[id]
+Line 1654: {
+                undefEvents[id] = mod.events;
+              }
+Line 1655: undefEvents[id] = mod.events
+Line 1696: {
+            args[0] = moduleName;
+            //If already found an anonymous module and bound it
+            //to this name, then this is some other anon module
+            //waiting for its completeLoad to fire.
+            if (found) {
+              break;
+            }
+            found = true;
+          }
+Line 1697: args[0] = moduleName
+Line 1728: _tmp_71.push(moduleName)
+Line 1732: {
+            //A script that does not call define(), so just simulate
+            //the call for it.
+            callGetModule([moduleName, shim.deps || [], shim.exportsFn]);
+          }
+Line 1735: callGetModule([moduleName, shim.deps || [], shim.exportsFn])
+Line 1773: req.jsExtRegExp.test(moduleName)
+Line 1778: {
+          //A module that needs to be converted to a path.
+          paths = config.paths;
+
+          syms = moduleName.split('/');
+          //For each module name segment, see if there is a path
+          //registered for it. Start with most specific name
+          //and work up from it.
+          for (i = syms.length; i > 0; i -= 1) {
+            parentModule = syms.slice(0, i).join('/');
+
+            parentPath = getOwn(paths, parentModule);
+            if (parentPath) {
+              //If an array, it means there are a few choices,
+              //Choose the one that is desired
+              if (isArray(parentPath)) {
+                parentPath = parentPath[0];
+              }
+              syms.splice(0, i, parentPath);
+              break;
+            }
+          }
+
+          //Join the path parts together, then figure out if baseUrl is needed.
+          url = syms.join('/');
+          url +=
+            ext || (/^data\:|^blob\:|\?/.test(url) || skipExt ? '' : '.js');
+     ...
+Line 1787: syms.slice(0, i).join('/')
+Line 1793: {
+                parentPath = parentPath[0];
+              }
+Line 1794: parentPath = parentPath[0]
+Line 1802: syms.join('/')
+Line 1804: /^data\:|^blob\:|\?/.test(url)
+Line 1805: url =
+            (url.charAt(0) === '/' || url.match(/^[\w\+\.\-]+:/)
+              ? ''
+              : config.baseUrl) + url
+Line 1806: (url.charAt(0) === '/' || url.match(/^[\w\+\.\-]+:/)
+              ? ''
+              : config.baseUrl) + url
+Line 1811: /^blob\:/.test(url)
+Line 1819: req.load(context, id, url)
+Line 1829: _tmp_55.execCb = <lambda>64
+Line 1845: readyRegExp.test((evt.currentTarget || evt.srcElement).readyState)
+Line 1853: context.completeLoad(data.id)
+Line 1862: {
+          var parents = [];
+          eachProp(registry, function (value, key) {
+            if (key.indexOf('_@r') !== 0) {
+              each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              });
+            }
+          });
+          return onError(
+            makeError(
+              'scripterror',
+              'Script error for "' +
+                data.id +
+                (parents.length ? '", needed by: ' + parents.join(', ') : '"'),
+              evt,
+              [data.id],
+            ),
+          );
+        }
+Line 1863: var parents = []
+Line 1864: eachProp(registry, function (value, key) {
+            if (key.indexOf('_@r') !== 0) {
+              each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              });
+            }
+          })
+Line 1866: each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              })
+Line 1868: parents.push(key)
+Line 1879: parents.join(', ')
+Line 1881: _tmp_77.push(data.id)
+Line 1906: req = requirejs = function (deps, callback, errback, optional) {
+    //Find the right context, use default
+    var context,
+      config,
+      contextName = defContextName;
+
+    // Determine if have config object in the call.
+    if (!isArray(deps) && typeof deps !== 'string') {
+      // deps is a config object
+      config = deps;
+      if (isArray(callback)) {
+        // Adjust args if there are dependencies
+        deps = callback;
+        callback = errback;
+        errback = optional;
+      } else {
+        deps = [];
+      }
+    }
+
+    if (config && config.context) {
+      contextName = config.context;
+    }
+
+    context = getOwn(contexts, contextName);
+    if (!context) {
+      context = contexts[contextName] = req.s.newContext(contextName);
+    }
+
+    if (config) {
+      context.configure(config);
+    }
+
+    return context.require(deps, callback, errback);
+  }
+Line 1921: {
+        deps = [];
+      }
+Line 1922: deps = []
+Line 1931: {
+      context = contexts[contextName] = req.s.newContext(contextName);
+    }
+Line 1932: context = contexts[contextName] = req.s.newContext(contextName)
+Line 1958: {
+          setTimeout(fn, 4);
+        }
+Line 1959: setTimeout(fn, 4)
+Line 1986: each(['toUrl', 'undef', 'defined', 'specified'], function (prop) {
+    //Reference from contexts instead of early binding to default context,
+    //so that during builds, the latest instance of the default context
+    //with its config gets used.
+    req[prop] = function () {
+      var ctx = contexts[defContextName];
+      return ctx.require[prop].apply(ctx, arguments);
+    };
+  })
+Line 1990: req[prop] = function () {
+      var ctx = contexts[defContextName];
+      return ctx.require[prop].apply(ctx, arguments);
+    }
+Line 1991: var ctx = contexts[defContextName]
+Line 1992: (_tmp_84 = ctx.require[prop])
+Line 1996: {
+    head = s.head = document.getElementsByTagName('head')[0];
+    //If BASE tag is in play, using appendChild is a problem for IE6.
+    //When that browser dies, this can be removed. Details in this jQuery bug:
+    //http://dev.jquery.com/ticket/2709
+    baseElement = document.getElementsByTagName('base')[0];
+    if (baseElement) {
+      head = s.head = baseElement.parentNode;
+    }
+  }
+Line 1997: head = s.head = document.getElementsByTagName('head')[0]
+Line 2001: baseElement = document.getElementsByTagName('base')[0]
+Line 2018: config.xhtml ? document.createElementNS('http://www.w3.org/1999/xhtml', 'html:script') : document.createElement('script')
+Line 2019: document.createElementNS('http://www.w3.org/1999/xhtml', 'html:script')
+Line 2043: node.setAttribute('data-requirecontext', context.contextName)
+Line 2044: node.setAttribute('data-requiremodule', moduleName)
+Line 2065: node.attachEvent.toString()
+Line 2089: node.addEventListener('load', context.onScriptLoad, false)
+Line 2090: node.addEventListener('error', context.onScriptError, false)
+Line 2105: {
+        head.insertBefore(node, baseElement);
+      }
+Line 2106: head.insertBefore(node, baseElement)
+Line 2107: {
+        head.appendChild(node);
+      }
+Line 2108: head.appendChild(node)
+Line 2114: {
+        //In a web worker, use importScripts. This is not a very
+        //efficient use of importScripts, importScripts will block until
+        //its script is downloaded and evaluated. However, if web workers
+        //are in play, the expectation is that a build has been done so
+        //that only one script needs to be loaded anyway. This may need
+        //to be reevaluated if other use cases become common.
+
+        // Post a task to the event loop to work around a bug in WebKit
+        // where the worker gets garbage-collected after calling
+        // importScripts(): https://webkit.org/b/153317
+        setTimeout(function () {}, 0);
+        importScripts(url);
+
+        //Account for anonymous modules
+        context.completeLoad(moduleName);
+      }
+Line 2125: setTimeout(function () {}, 0)
+Line 2129: context.completeLoad(moduleName)
+Line 2136: _tmp_88.push(moduleName)
+Line 2169: script.getAttribute('data-main')
+Line 2170: {
+        //Preserve dataMain in case it is a path (i.e. contains '?')
+        mainScript = dataMain;
+
+        //Set final baseUrl if there is not already an explicit one,
+        //but only do so if the data-main value is not a loader plugin
+        //module ID.
+        if (!cfg.baseUrl && mainScript.indexOf('!') === -1) {
+          //Pull off the directory of data-main for use as the
+          //baseUrl.
+          src = mainScript.split('/');
+          mainScript = src.pop();
+          subPath = src.length ? src.join('/') + '/' : './';
+
+          cfg.baseUrl = subPath;
+        }
+
+        //Strip off any trailing .js since mainScript is now
+        //like a module name.
+        mainScript = mainScript.replace(jsSuffixRegExp, '');
+
+        //If mainScript is still a path, fall back to dataMain
+        if (req.jsExtRegExp.test(mainScript)) {
+          mainScript = dataMain;
+        }
+
+        //Put the data-main script in the files to load.
+        cfg.deps = cfg.deps ? cfg.deps.conc...
+Line 2182: src.join('/')
+Line 2192: req.jsExtRegExp.test(mainScript)
+Line 2197: cfg.deps = cfg.deps ? cfg.deps.concat(mainScript) : [mainScript]
+Line 2230: {
+      deps = [];
+      //Remove comments from the callback string,
+      //look for require calls, and pull them into the dependencies,
+      //but only if there are function args.
+      if (callback.length) {
+        callback
+          .toString()
+          .replace(commentRegExp, commentReplace)
+          .replace(cjsRequireRegExp, function (match, dep) {
+            deps.push(dep);
+          });
+
+        //May be a CommonJS thing even without require calls, but still
+        //could use exports, and module. Avoid doing exports and module
+        //work though if it just needs require.
+        //REQUIRES the function to expect the CommonJS variables in the
+        //order listed below.
+        deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps);
+      }
+    }
+Line 2231: deps = []
+Line 2235: {
+        callback
+          .toString()
+          .replace(commentRegExp, commentReplace)
+          .replace(cjsRequireRegExp, function (match, dep) {
+            deps.push(dep);
+          });
+
+        //May be a CommonJS thing even without require calls, but still
+        //could use exports, and module. Avoid doing exports and module
+        //work though if it just needs require.
+        //REQUIRES the function to expect the CommonJS variables in the
+        //order listed below.
+        deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps);
+      }
+Line 2236: callback
+          .toString()
+Line 2240: deps.push(dep)
+Line 2248: deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps)
+Line 2249: (_tmp_94 = callback.length === 1 ? ['require'] : ['require', 'exports', 'module'])
+Line 2257: getInteractiveScript()
+Line 2258: {
+        if (!name) {
+          name = node.getAttribute('data-requiremodule');
+        }
+        context = contexts[node.getAttribute('data-requirecontext')];
+      }
+Line 2260: name = node.getAttribute('data-requiremodule')
+Line 2262: context = contexts[node.getAttribute('data-requirecontext')]
+Line 2272: {
+      context.defQueue.push([name, deps, callback]);
+      context.defQueueMap[name] = true;
+    }
+Line 2273: context.defQueue.push([name, deps, callback])
+Line 2274: context.defQueueMap[name] = true
+Line 2275: {
+      globalDefQueue.push([name, deps, callback]);
+    }
+Line 2276: globalDefQueue.push([name, deps, callback])
+Line 2290: req.exec
+Line 2292: eval(text)
+
+// File: module-js/template/base/src/index.js
+// ======================================================================
+Line 1: var yan = require("./test.js").yan
+Line 5: [].includes('yeah!')
+
+// File: module-ts/build.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/build-rollup.cjs.tmpl`),
+    path.resolve(cmdPath, name, 'config/rollup.cjs'),
+    option,
+  )
+Line 46: util.copyTmpl(
+    path.resolve(__dirname, `./template/build-rollup.cjs.tmpl`),
+    path.resolve(cmdPath, 'config/rollup.cjs'),
+    option,
+  )
+Line 52: util.copyFile(
+    path.resolve(__dirname, `./template/base/tsconfig.json`),
+    path.resolve(cmdPath, 'tsconfig.json'),
+  )
+
+// File: module-ts/config.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/jslib.json.tmpl`),
+    path.resolve(cmdPath, name, 'jslib.json'),
+    option,
+  )
+
+// File: module-ts/demo.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 7: util.copyTmpl(
+    path.resolve(__dirname, `./template/demo-global.html.tmpl`),
+    path.resolve(cmdPath, name, 'demo/demo-global.html'),
+    option,
+  )
+
+// File: module-ts/index.js
+// ======================================================================
+Line 1: const ora = require('ora')
+Line 3: const config = require('./config')
+Line 4: const root = require('./root')
+Line 5: const lint = require('./lint')
+Line 6: const packagejson = require('./package')
+Line 7: const demo = require('./demo')
+Line 8: const build = require('./build')
+Line 9: const test = require('./test')
+Line 10: const manager = require('./manager')
+Line 13: root.init(cmdPath, option.pathname, option)
+Line 14: config.init(cmdPath, option.pathname, option)
+Line 15: packagejson.init(cmdPath, option.pathname, option)
+Line 16: demo.init(cmdPath, option.pathname, option)
+Line 17: lint.init(cmdPath, option.pathname, option)
+Line 18: build.init(cmdPath, option.pathname, option)
+Line 19: test.init(cmdPath, option.pathname, option)
+Line 20: manager.init(cmdPath, option.pathname, option).then(
+    () => {
+      spinner.succeed('Create lib successfully');
+    },
+    () => {
+      spinner.fail('Create lib failure');
+    },
+  )
+Line 25: spinner.fail('Create lib failure')
+
+// File: module-ts/lint.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 18: util.copyFile(
+    path.resolve(__dirname, `./template/base/.lintstagedrc.cjs`),
+    path.resolve(cmdPath, '.lintstagedrc.cjs'),
+  )
+Line 22: util.copyFile(
+    path.resolve(__dirname, `./template/base/.prettierignore`),
+    path.resolve(cmdPath, '.prettierignore'),
+  )
+Line 26: util.copyFile(
+    path.resolve(__dirname, `./template/base/.prettierrc.json`),
+    path.resolve(cmdPath, '.prettierrc.json'),
+  )
+Line 30: util.copyFile(
+    path.resolve(__dirname, `./template/base/commitlint.config.js`),
+    path.resolve(cmdPath, 'commitlint.config.js'),
+  )
+Line 34: util.copyFile(
+    path.resolve(__dirname, `./template/base/.eslintrc.cjs`),
+    path.resolve(cmdPath, '.eslintrc.cjs'),
+  )
+Line 38: util.copyFile(
+    path.resolve(__dirname, `./template/base/.eslintignore`),
+    path.resolve(cmdPath, '.eslintignore'),
+  )
+
+// File: module-ts/manager.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: _tmp_3 = require('child_process')
+Line 3: const ora = require('ora')
+Line 4: const shell = require('shelljs')
+Line 18: shell.exec('git init', {
+      cwd: path.resolve(cmdPath, name),
+    })
+Line 25: {
+    const spinner = ora();
+
+    spinner.start(`Installing packages from npm, wait for a second...`);
+
+    exec(
+      `${manager} install`,
+      {
+        cwd: path.resolve(cmdPath, name),
+      },
+      function (error, _stdout, _stderr) {
+        if (error) {
+          reject();
+          return;
+        }
+        spinner.succeed(`Install packages successfully!`);
+        resolve();
+      },
+    );
+  }
+Line 30: exec(
+      `${manager} install`,
+      {
+        cwd: path.resolve(cmdPath, name),
+      },
+      function (error, _stdout, _stderr) {
+        if (error) {
+          reject();
+          return;
+        }
+        spinner.succeed(`Install packages successfully!`);
+        resolve();
+      },
+    )
+
+// File: module-ts/package.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: const util = require('../util/copy')
+Line 34: util.readJSON(path.resolve(__dirname, `./template/base/package.json`))
+
+// File: module-ts/root.js
+// ======================================================================
+Line 1: const path = require('path')
+Line 2: _tmp_1 = require('../util/copy')
+Line 10: const log = require('../util/log')
+Line 12: log.init()
+Line 24: copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, name, './.gitignore'),
+  )
+Line 28: copyTmpl(
+    path.resolve(__dirname, `./template/license.tmpl`),
+    path.resolve(cmdPath, name, './LICENSE'),
+    option,
+  )
+Line 33: copyTmpl(
+    path.resolve(__dirname, `./template/README.en.md.tmpl`),
+    path.resolve(cmdPath, name, './README.md'),
+    option,
+  )
+Line 38: copyTmpl(
+    path.resolve(__dirname, `./template/README.zh.md.tmpl`),
+    path.resolve(cmdPath, name, './README.zh.md'),
+    option,
+  )
+Line 45: {
+  console.log('root: update');
+  copyFile(
+    path.resolve(__dirname, `./template/base/.editorconfig`),
+    path.resolve(cmdPath, '.editorconfig'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/extensions.json`),
+    path.resolve(cmdPath, '.vscode/extensions.json'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/settings.json`),
+    path.resolve(cmdPath, '.vscode/settings.json'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/FUNDING.yml`),
+    path.resolve(cmdPath, '.github/FUNDING.yml'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/ci.yml`),
+    path.resolve(cmdPath, '.github/workflows/ci.yml'),
+  );
+
+  copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/release.yml`),
+    path.resolve(cmdPath, '.github/workflows/release.yml'),
+  );
+
+  copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, './.gitignore'),
+  );...
+Line 47: copyFile(
+    path.resolve(__dirname, `./template/base/.editorconfig`),
+    path.resolve(cmdPath, '.editorconfig'),
+  )
+Line 52: copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/extensions.json`),
+    path.resolve(cmdPath, '.vscode/extensions.json'),
+  )
+Line 57: copyFile(
+    path.resolve(__dirname, `./template/base/.vscode/settings.json`),
+    path.resolve(cmdPath, '.vscode/settings.json'),
+  )
+Line 62: copyFile(
+    path.resolve(__dirname, `./template/base/.github/FUNDING.yml`),
+    path.resolve(cmdPath, '.github/FUNDING.yml'),
+  )
+Line 67: copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/ci.yml`),
+    path.resolve(cmdPath, '.github/workflows/ci.yml'),
+  )
+Line 72: copyFile(
+    path.resolve(__dirname, `./template/base/.github/workflows/release.yml`),
+    path.resolve(cmdPath, '.github/workflows/release.yml'),
+  )
+Line 77: copyTmpl(
+    path.resolve(__dirname, `./template/.gitignore.tmpl`),
+    path.resolve(cmdPath, './.gitignore'),
+  )
+Line 84: replaceFileLine(
+    path.resolve(cmdPath, 'README.md'),
+    /\[Build Status\]/,
+    `[![CI](https://github.com/${option.username}/${option.name}/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/${option.username}/${option.name}/actions/workflows/ci.yml)`,
+  )
+Line 87: <operator>.formatString("[![CI](https://github.com/", option.username, "/", option.name, "/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/", option.username, "/", option.name, "/actions/workflows/ci.yml)")
+Line 89: deleteFileLine(path.resolve(cmdPath, 'README.md'), /\[Coveralls\]/)
+
+// File: module-ts/template/base/commitlint.config.js
+// ======================================================================
+Line 1: module.exports = {
+  extends: ['@commitlint/config-conventional'],
+}
+Line 2: _tmp_0.extends = ['@commitlint/config-conventional']
+
+// File: module-ts/template/base/config/rollup.cjs
+// ======================================================================
+Line 1: var typescript = require('rollup-plugin-typescript2')
+Line 2: var babel = require('@rollup/plugin-babel')
+Line 3: _tmp_13 = require('@jsmini/extend')
+Line 5: var pkg = require('../package.json')
+Line 27: [
+    typescript(opt),
+    babel({
+      babelrc: false,
+      extensions: ['.js', '.mjs', '.ts'],
+      presets: [
+        [
+          '@babel/preset-env',
+          {
+            targets: {
+              browsers:
+                'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+              node: '14',
+            },
+            modules: false,
+            loose: false,
+          },
+        ],
+      ],
+      plugins: [
+        [
+          '@babel/plugin-transform-runtime',
+          {
+            corejs: 3,
+            versions: '^7.23.2',
+            helpers: true,
+            regenerator: false,
+          },
+        ],
+      ],
+      babelHelpers: 'runtime',
+      exclude: 'node_modules/**',
+    }),
+  ]
+Line 28: _tmp_3.push(typescript(opt))
+Line 29: _tmp_3.push(babel({
+      babelrc: false,
+      extensions: ['.js', '.mjs', '.ts'],
+      presets: [
+        [
+          '@babel/preset-env',
+          {
+            targets: {
+              browsers:
+                'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+              node: '14',
+            },
+            modules: false,
+            loose: false,
+          },
+        ],
+      ],
+      plugins: [
+        [
+          '@babel/plugin-transform-runtime',
+          {
+            corejs: 3,
+            versions: '^7.23.2',
+            helpers: true,
+            regenerator: false,
+          },
+        ],
+      ],
+      babelHelpers: 'runtime',
+      exclude: 'node_modules/**',
+    }))
+Line 31: _tmp_4.extensions = ['.js', '.mjs', '.ts']
+Line 33: _tmp_6.push([
+          '@babel/preset-env',
+          {
+            targets: {
+              browsers:
+                'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+              node: '14',
+            },
+            modules: false,
+            loose: false,
+          },
+        ])
+Line 34: _tmp_7.push("@babel/preset-env")
+Line 35: _tmp_7.push({
+            targets: {
+              browsers:
+                'last 2 versions, > 1%, ie >= 11, Android >= 4.1, iOS >= 10.3',
+              node: '14',
+            },
+            modules: false,
+            loose: false,
+          })
+Line 47: _tmp_10.push([
+          '@babel/plugin-transform-runtime',
+          {
+            corejs: 3,
+            versions: '^7.23.2',
+            helpers: true,
+            regenerator: false,
+          },
+        ])
+Line 48: _tmp_11.push("@babel/plugin-transform-runtime")
+Line 49: _tmp_11.push({
+            corejs: 3,
+            versions: '^7.23.2',
+            helpers: true,
+            regenerator: false,
+          })
+
+// File: module-ts/template/base/demo/demo-node.js
+// ======================================================================
+Line 1: var base = require('../dist/index.js')
+
+// File: module-ts/template/base/demo/js/require.js
+// ======================================================================
+Line 11: {
+  var req,
+    s,
+    head,
+    baseElement,
+    dataMain,
+    src,
+    interactiveScript,
+    currentlyAddingScript,
+    mainScript,
+    subPath,
+    version = '2.3.5',
+    commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm,
+    cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g,
+    jsSuffixRegExp = /\.js$/,
+    currDirRegExp = /^\.\//,
+    op = Object.prototype,
+    ostring = op.toString,
+    hasOwn = op.hasOwnProperty,
+    isBrowser = !!(
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      window.document
+    ),
+    isWebWorker = !isBrowser && typeof importScripts !== 'undefined',
+    //PS3 indicates loaded and complete, but need to wait for complete
+    //specifically. Sequence is 'loading', 'loaded', execution,
+    // then 'complete'. The UA check is unfortunate, but not sure how
+    //to feature test w/o causing perf issues.
+    readyRegExp =
+      isBrowser && navigator.platform === 'PLAYSTATION 3'
+        ? /^comple...
+Line 12: var req,
+    s,
+    head,
+    baseElement,
+    dataMain,
+    src,
+    interactiveScript,
+    currentlyAddingScript,
+    mainScript,
+    subPath,
+    version = '2.3.5',
+    commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm,
+    cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g,
+    jsSuffixRegExp = /\.js$/,
+    currDirRegExp = /^\.\//,
+    op = Object.prototype,
+    ostring = op.toString,
+    hasOwn = op.hasOwnProperty,
+    isBrowser = !!(
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      window.document
+    ),
+    isWebWorker = !isBrowser && typeof importScripts !== 'undefined',
+    //PS3 indicates loaded and complete, but need to wait for complete
+    //specifically. Sequence is 'loading', 'loaded', execution,
+    // then 'complete'. The UA check is unfortunate, but not sure how
+    //to feature test w/o causing perf issues.
+    readyRegExp =
+      isBrowser && navigator.platform === 'PLAYSTATION 3'
+        ? /^complete$/...
+Line 23: var commentRegExp = /\/\*[\s\S]*?\*\/|([^:"'=]|^)\/\/.*$/gm
+Line 24: var cjsRequireRegExp = /[^.]\s*require\s*\(\s*["']([^'"\s]+)["']\s*\)/g
+Line 35: var isWebWorker = !isBrowser && typeof importScripts !== 'undefined'
+Line 46: var isOpera =
+      typeof opera !== 'undefined' && opera.toString() === '[object Opera]'
+Line 47: typeof opera !== 'undefined' && opera.toString() === '[object Opera]'
+Line 50: var globalDefQueue = []
+Line 58: function isFunction = function isFunction(it) {
+    return ostring.call(it) === '[object Function]';
+  }
+Line 59: ostring.call(it)
+Line 63: ostring.call(it)
+Line 74: func(ary[i], i, ary)
+Line 89: func(ary[i], i, ary)
+Line 97: hasOwn.call(obj, prop)
+Line 111: _iterator_0.next()
+Line 113: func(obj[prop], prop)
+Line 126: eachProp(source, function (value, prop) {
+        if (force || !hasProp(target, prop)) {
+          if (
+            deepStringMixin &&
+            typeof value === 'object' &&
+            value &&
+            !isArray(value) &&
+            !isFunction(value) &&
+            !(value instanceof RegExp)
+          ) {
+            if (!target[prop]) {
+              target[prop] = {};
+            }
+            mixin(target[prop], value, force, deepStringMixin);
+          } else {
+            target[prop] = value;
+          }
+        }
+      })
+Line 135: {
+            if (!target[prop]) {
+              target[prop] = {};
+            }
+            mixin(target[prop], value, force, deepStringMixin);
+          }
+Line 136: {
+              target[prop] = {};
+            }
+Line 137: target[prop] = {}
+Line 139: mixin(target[prop], value, force, deepStringMixin)
+Line 140: {
+            target[prop] = value;
+          }
+Line 141: target[prop] = value
+Line 158: document.getElementsByTagName('script')
+Line 172: each(value.split('.'), function (part) {
+      g = g[part];
+    })
+Line 173: g = g[part]
+Line 187: var e = new Error(msg + '\nhttp://requirejs.org/docs/errors.html#' + id)
+Line 189: e.requireModules = requireModules
+Line 207: cfg = requirejs
+Line 214: cfg = require
+Line 218: {
+    var inCheckLoaded,
+      Module,
+      context,
+      handlers,
+      checkLoadedTimeoutId,
+      config = {
+        //Defaults. Do not set a default for map
+        //config to speed up normalize(), which
+        //will run faster if there is no default.
+        waitSeconds: 7,
+        baseUrl: './',
+        paths: {},
+        bundles: {},
+        pkgs: {},
+        shim: {},
+        config: {},
+      },
+      registry = {},
+      //registry of just enabled modules, to speed
+      //cycle breaking code when lots of modules
+      //are registered, but not activated.
+      enabledRegistry = {},
+      undefEvents = {},
+      defQueue = [],
+      defined = {},
+      urlFetched = {},
+      bundlesMap = {},
+      requireCounter = 1,
+      unnormalizedCounter = 1;
+
+    /**
+     * Trims the . and .. from an array of path segments.
+     * It will keep a leading path segment if a .. will become
+     * the first path segment, to help with module name lookups,
+     * which act like paths,...
+Line 219: var inCheckLoaded,
+      Module,
+      context,
+      handlers,
+      checkLoadedTimeoutId,
+      config = {
+        //Defaults. Do not set a default for map
+        //config to speed up normalize(), which
+        //will run faster if there is no default.
+        waitSeconds: 7,
+        baseUrl: './',
+        paths: {},
+        bundles: {},
+        pkgs: {},
+        shim: {},
+        config: {},
+      },
+      registry = {},
+      //registry of just enabled modules, to speed
+      //cycle breaking code when lots of modules
+      //are registered, but not activated.
+      enabledRegistry = {},
+      undefEvents = {},
+      defQueue = [],
+      defined = {},
+      urlFetched = {},
+      bundlesMap = {},
+      requireCounter = 1,
+      unnormalizedCounter = 1;
+Line 242: var defQueue = []
+Line 260: {
+        part = ary[i];
+        if (part === '.') {
+          ary.splice(i, 1);
+          i -= 1;
+        } else if (part === '..') {
+          // If at the start, or previous value is still ..,
+          // keep them so that when converted to a path it may
+          // still work when converted to a path, even though
+          // as an ID it is less than ideal. In larger point
+          // releases, may be better to just kick out an error.
+          if (i === 0 || (i === 1 && ary[2] === '..') || ary[i - 1] === '..') {
+            continue;
+          } else if (i > 0) {
+            ary.splice(i - 1, 2);
+            i -= 2;
+          }
+        }
+      }
+Line 261: part = ary[i]
+Line 291: {
+      var pkgMain,
+        mapValue,
+        nameParts,
+        i,
+        j,
+        nameSegment,
+        lastIndex,
+        foundMap,
+        foundI,
+        foundStarMap,
+        starI,
+        normalizedBaseParts,
+        baseParts = baseName && baseName.split('/'),
+        map = config.map,
+        starMap = map && map['*'];
+
+      //Adjust any relative paths.
+      if (name) {
+        name = name.split('/');
+        lastIndex = name.length - 1;
+
+        // If wanting node ID compatibility, strip .js from end
+        // of IDs. Have to do this here, and not in nameToUrl
+        // because node allows either .js or non .js to map
+        // to same file.
+        if (config.nodeIdCompat && jsSuffixRegExp.test(name[lastIndex])) {
+          name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '');
+        }
+
+        // Starts with a '.' so need the baseName
+        if (name[0].charAt(0) === '.' && baseParts) {
+          //Convert baseName to array, and lop off the last part,...
+Line 292: var pkgMain,
+        mapValue,
+        nameParts,
+        i,
+        j,
+        nameSegment,
+        lastIndex,
+        foundMap,
+        foundI,
+        foundStarMap,
+        starI,
+        normalizedBaseParts,
+        baseParts = baseName && baseName.split('/'),
+        map = config.map,
+        starMap = map && map['*'];
+Line 306: var starMap = map && map['*']
+Line 317: {
+          name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '');
+        }
+Line 318: name[lastIndex] = name[lastIndex].replace(jsSuffixRegExp, '')
+Line 332: trimDots(name)
+Line 333: name.join('/')
+Line 341: nameParts.slice(0, i).join('/')
+Line 347: baseParts.slice(0, j).join('/')
+Line 379: nameParts.join('/')
+Line 392: each(scripts(), function (scriptNode) {
+          if (
+            scriptNode.getAttribute('data-requiremodule') === name &&
+            scriptNode.getAttribute('data-requirecontext') ===
+              context.contextName
+          ) {
+            scriptNode.parentNode.removeChild(scriptNode);
+            return true;
+          }
+        })
+Line 394: scriptNode.getAttribute('data-requiremodule')
+Line 395: scriptNode.getAttribute('data-requirecontext')
+Line 411: (_tmp_7 = context.require)
+Line 417: _tmp_9.push(id)
+Line 433: _tmp_10.push(prefix)
+Line 451: {
+      var url,
+        pluginModule,
+        suffix,
+        nameParts,
+        prefix = null,
+        parentName = parentModuleMap ? parentModuleMap.name : null,
+        originalName = name,
+        isDefine = true,
+        normalizedName = '';
+
+      //If no name, then it means it is a require call, generate an
+      //internal name.
+      if (!name) {
+        isDefine = false;
+        name = '_@r' + (requireCounter += 1);
+      }
+
+      nameParts = splitPrefix(name);
+      prefix = nameParts[0];
+      name = nameParts[1];
+
+      if (prefix) {
+        prefix = normalize(prefix, parentName, applyMap);
+        pluginModule = getOwn(defined, prefix);
+      }
+
+      //Account for relative paths if there is a base name.
+      if (name) {
+        if (prefix) {
+          if (isNormalized) {
+            normalizedName = name;
+          } else if (pluginModule && pluginModule.normalize) {
+            //Plugin is loaded, use its normalize method.
+            normalizedName = pluginModule....
+Line 466: name = '_@r' + (requireCounter += 1)
+Line 470: prefix = nameParts[0]
+Line 471: name = nameParts[1]
+Line 501: {
+          //A regular module.
+          normalizedName = normalize(name, parentName, applyMap);
+
+          //Normalized name may be a plugin ID due to map config
+          //application in normalize. The map config values must
+          //already be normalized, so do not need to redo that part.
+          nameParts = splitPrefix(normalizedName);
+          prefix = nameParts[0];
+          normalizedName = nameParts[1];
+          isNormalized = true;
+
+          url = context.nameToUrl(normalizedName);
+        }
+Line 509: prefix = nameParts[0]
+Line 510: normalizedName = nameParts[1]
+Line 541: {
+        mod = registry[id] = new context.Module(depMap);
+      }
+Line 542: mod = registry[id] = new context.Module(depMap)
+Line 553: {
+          fn(defined[id]);
+        }
+Line 554: fn(defined[id])
+Line 567: var ids = err.requireModules
+Line 573: each(ids, function (id) {
+          var mod = getOwn(registry, id);
+          if (mod) {
+            //Set error on module, so it skips timeout checks.
+            mod.error = err;
+            if (mod.events.error) {
+              notified = true;
+              mod.emit('error', err);
+            }
+          }
+        })
+Line 580: mod.emit('error', err)
+Line 597: {
+        each(globalDefQueue, function (queueItem) {
+          var id = queueItem[0];
+          if (typeof id === 'string') {
+            context.defQueueMap[id] = true;
+          }
+          defQueue.push(queueItem);
+        });
+        globalDefQueue = [];
+      }
+Line 598: each(globalDefQueue, function (queueItem) {
+          var id = queueItem[0];
+          if (typeof id === 'string') {
+            context.defQueueMap[id] = true;
+          }
+          defQueue.push(queueItem);
+        })
+Line 599: var id = queueItem[0]
+Line 600: {
+            context.defQueueMap[id] = true;
+          }
+Line 601: context.defQueueMap[id] = true
+Line 603: defQueue.push(queueItem)
+Line 605: globalDefQueue = []
+Line 609: handlers = {
+      require: function (mod) {
+        if (mod.require) {
+          return mod.require;
+        } else {
+          return (mod.require = context.makeRequire(mod.map));
+        }
+      },
+      exports: function (mod) {
+        mod.usingExports = true;
+        if (mod.map.isDefine) {
+          if (mod.exports) {
+            return (defined[mod.map.id] = mod.exports);
+          } else {
+            return (mod.exports = defined[mod.map.id] = {});
+          }
+        }
+      },
+      module: function (mod) {
+        if (mod.module) {
+          return mod.module;
+        } else {
+          return (mod.module = {
+            id: mod.map.id,
+            uri: mod.map.url,
+            config: function () {
+              return getOwn(config.config, mod.map.id) || {};
+            },
+            exports: mod.exports || (mod.exports = {}),
+          });
+        }
+      },
+    }
+Line 643: {
+      //Clean up machinery used for waiting modules.
+      delete registry[id];
+      delete enabledRegistry[id];
+    }
+Line 645: delete registry[id]
+Line 646: delete enabledRegistry[id]
+Line 653: mod.emit('error', mod.error)
+Line 654: {
+        traced[id] = true;
+        each(mod.depMaps, function (depMap, i) {
+          var depId = depMap.id,
+            dep = getOwn(registry, depId);
+
+          //Only force things that have not completed
+          //being defined, so still in the registry,
+          //and only if it has not been matched up
+          //in the module already.
+          if (dep && !mod.depMatched[i] && !processed[depId]) {
+            if (getOwn(traced, depId)) {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            } else {
+              breakCycle(dep, traced, processed);
+            }
+          }
+        });
+        processed[id] = true;
+      }
+Line 655: traced[id] = true
+Line 656: each(mod.depMaps, function (depMap, i) {
+          var depId = depMap.id,
+            dep = getOwn(registry, depId);
+
+          //Only force things that have not completed
+          //being defined, so still in the registry,
+          //and only if it has not been matched up
+          //in the module already.
+          if (dep && !mod.depMatched[i] && !processed[depId]) {
+            if (getOwn(traced, depId)) {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            } else {
+              breakCycle(dep, traced, processed);
+            }
+          }
+        })
+Line 665: {
+              mod.defineDep(i, defined[depId]);
+              mod.check(); //pass false?
+            }
+Line 666: mod.defineDep(i, defined[depId])
+Line 673: processed[id] = true
+Line 677: {
+      var err,
+        usingPathFallback,
+        waitInterval = config.waitSeconds * 1000,
+        //It is possible to disable the wait interval by using waitSeconds of 0.
+        expired =
+          waitInterval &&
+          context.startTime + waitInterval < new Date().getTime(),
+        noLoads = [],
+        reqCalls = [],
+        stillLoading = false,
+        needCycleCheck = true;
+
+      //Do not bother if this call was a result of a cycle break.
+      if (inCheckLoaded) {
+        return;
+      }
+
+      inCheckLoaded = true;
+
+      //Figure out the state of all the modules.
+      eachProp(enabledRegistry, function (mod) {
+        var map = mod.map,
+          modId = map.id;
+
+        //Skip things that are not enabled or in error state.
+        if (!mod.enabled) {
+          return;
+        }
+
+        if (!map.isDefine) {
+          reqCalls.push(mod);
+        }
+
+        if (!mod.error) {
+          //If the module should be executed, and it has not
+          //been inited and t...
+Line 678: var err,
+        usingPathFallback,
+        waitInterval = config.waitSeconds * 1000,
+        //It is possible to disable the wait interval by using waitSeconds of 0.
+        expired =
+          waitInterval &&
+          context.startTime + waitInterval < new Date().getTime(),
+        noLoads = [],
+        reqCalls = [],
+        stillLoading = false,
+        needCycleCheck = true;
+Line 685: var noLoads = []
+Line 686: var reqCalls = []
+Line 698: eachProp(enabledRegistry, function (mod) {
+        var map = mod.map,
+          modId = map.id;
+
+        //Skip things that are not enabled or in error state.
+        if (!mod.enabled) {
+          return;
+        }
+
+        if (!map.isDefine) {
+          reqCalls.push(mod);
+        }
+
+        if (!mod.error) {
+          //If the module should be executed, and it has not
+          //been inited and time is up, remember it.
+          if (!mod.inited && expired) {
+            if (hasPathFallback(modId)) {
+              usingPathFallback = true;
+              stillLoading = true;
+            } else {
+              noLoads.push(modId);
+              removeScript(modId);
+            }
+          } else if (!mod.inited && mod.fetched && map.isDefine) {
+            stillLoading = true;
+            if (!map.prefix) {
+              //No reason to keep looking for unfinished
+              //loading. If the only stillLoading is a
+              //plugin resource though, keep going,
+              ...
+Line 708: reqCalls.push(mod)
+Line 719: noLoads.push(modId)
+Line 720: removeScript(modId)
+Line 750: each(reqCalls, function (mod) {
+          breakCycle(mod, {}, {});
+        })
+Line 761: {
+          checkLoadedTimeoutId = setTimeout(function () {
+            checkLoadedTimeoutId = 0;
+            checkLoaded();
+          }, 50);
+        }
+Line 762: checkLoadedTimeoutId = setTimeout(function () {
+            checkLoadedTimeoutId = 0;
+            checkLoaded();
+          }, 50)
+Line 772: {
+      this.events = getOwn(undefEvents, map.id) || {};
+      this.map = map;
+      this.shim = getOwn(config.shim, map.id);
+      this.depExports = [];
+      this.depMaps = [];
+      this.depMatched = [];
+      this.pluginMaps = {};
+      this.depCount = 0;
+
+      /* this.exports this.factory
+               this.depMaps = [],
+               this.enabled, this.fetched
+            */
+    }
+Line 776: this.depExports = []
+Line 777: this.depMaps = []
+Line 778: this.depMatched = []
+Line 807: bind(this, function (err) {
+            this.emit('error', err);
+          })
+Line 808: this.emit('error', err)
+Line 842: {
+          this.depMatched[i] = true;
+          this.depCount -= 1;
+          this.depExports[i] = depExports;
+        }
+Line 843: this.depMatched[i] = true
+Line 845: this.depExports[i] = depExports
+Line 861: {
+          context.makeRequire(this.map, {
+            enableBuildCallback: true,
+          })(
+            this.shim.deps || [],
+            bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            }),
+          );
+        }
+Line 862: context.makeRequire(this.map, {
+            enableBuildCallback: true,
+          })(
+            this.shim.deps || [],
+            bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            }),
+          )
+Line 865: this.shim.deps || []
+Line 866: bind(this, function () {
+              return map.prefix ? this.callPlugin() : this.load();
+            })
+Line 867: this.load()
+Line 872: this.load()
+Line 880: {
+          urlFetched[url] = true;
+          context.load(this.map.id, url);
+        }
+Line 881: urlFetched[url] = true
+Line 882: context.load(this.map.id, url)
+Line 905: this.fetch()
+Line 908: this.emit('error', this.error)
+Line 929: exports = context.execCb(id, factory, depExports, exports)
+Line 934: exports = context.execCb(id, factory, depExports, exports)
+Line 950: {
+                err.requireMap = this.map;
+                err.requireModules = this.map.isDefine ? [this.map.id] : null;
+                err.requireType = this.map.isDefine ? 'define' : 'require';
+                return onError((this.error = err));
+              }
+Line 952: err.requireModules = this.map.isDefine ? [this.map.id] : null
+Line 953: err.requireType = this.map.isDefine ? 'define' : 'require'
+Line 963: {
+              defined[id] = exports;
+
+              if (req.onResourceLoad) {
+                var resLoadMaps = [];
+                each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                });
+                req.onResourceLoad(context, this.map, resLoadMaps);
+              }
+            }
+Line 964: defined[id] = exports
+Line 966: {
+                var resLoadMaps = [];
+                each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                });
+                req.onResourceLoad(context, this.map, resLoadMaps);
+              }
+Line 967: var resLoadMaps = []
+Line 968: each(this.depMaps, function (depMap) {
+                  resLoadMaps.push(depMap.normalizedMap || depMap);
+                })
+Line 969: resLoadMaps.push(depMap.normalizedMap || depMap)
+Line 988: this.emit('defined', this.exports)
+Line 994: {
+        var map = this.map,
+          id = map.id,
+          //Map already normalized the prefix.
+          pluginMap = makeModuleMap(map.prefix);
+
+        //Mark this as a dependency for this plugin, so it
+        //can be traced for cycles.
+        this.depMaps.push(pluginMap);
+
+        on(
+          pluginMap,
+          'defined',
+          bind(this, function (plugin) {
+            var load,
+              normalizedMap,
+              normalizedMod,
+              bundleId = getOwn(bundlesMap, this.map.id),
+              name = this.map.name,
+              parentName = this.map.parentMap ? this.map.parentMap.name : null,
+              localRequire = context.makeRequire(map.parentMap, {
+                enableBuildCallback: true,
+              });
+
+            //If current map is not normalized, wait for that
+            //normalized name to load instead of continuing.
+            if (this.map.unnormalized) {
+              //Normalize the ID if the plugin allows it.
+              ...
+Line 1002: this.depMaps.push(pluginMap)
+Line 1007: bind(this, function (plugin) {
+            var load,
+              normalizedMap,
+              normalizedMod,
+              bundleId = getOwn(bundlesMap, this.map.id),
+              name = this.map.name,
+              parentName = this.map.parentMap ? this.map.parentMap.name : null,
+              localRequire = context.makeRequire(map.parentMap, {
+                enableBuildCallback: true,
+              });
+
+            //If current map is not normalized, wait for that
+            //normalized name to load instead of continuing.
+            if (this.map.unnormalized) {
+              //Normalize the ID if the plugin allows it.
+              if (plugin.normalize) {
+                name =
+                  plugin.normalize(name, function (name) {
+                    return normalize(name, parentName, true);
+                  }) || '';
+              }
+
+              //prefix and name should already be normalized, no need
+              //for applying map config again either.
+           ...
+Line 1039: bind(this, function (value) {
+                  this.map.normalizedMap = normalizedMap;
+                  this.init(
+                    [],
+                    function () {
+                      return value;
+                    },
+                    null,
+                    {
+                      enabled: true,
+                      ignore: true,
+                    },
+                  );
+                })
+Line 1041: this.init(
+                    [],
+                    function () {
+                      return value;
+                    },
+                    null,
+                    {
+                      enabled: true,
+                      ignore: true,
+                    },
+                  )
+Line 1059: this.depMaps.push(normalizedMap)
+Line 1064: bind(this, function (err) {
+                      this.emit('error', err);
+                    })
+Line 1065: this.emit('error', err)
+Line 1079: this.load()
+Line 1083: bind(this, function (value) {
+              this.init(
+                [],
+                function () {
+                  return value;
+                },
+                null,
+                {
+                  enabled: true,
+                },
+              );
+            })
+Line 1084: this.init(
+                [],
+                function () {
+                  return value;
+                },
+                null,
+                {
+                  enabled: true,
+                },
+              )
+Line 1096: load.error = bind(this, function (err) {
+              this.inited = true;
+              this.error = err;
+              err.requireModules = [id];
+
+              //Remove temp unnormalized modules for this module,
+              //since they will never be resolved otherwise now.
+              eachProp(registry, function (mod) {
+                if (mod.map.id.indexOf(id + '_unnormalized') === 0) {
+                  cleanRegistry(mod.map.id);
+                }
+              });
+
+              onError(err);
+            })
+Line 1099: err.requireModules = [id]
+Line 1103: eachProp(registry, function (mod) {
+                if (mod.map.id.indexOf(id + '_unnormalized') === 0) {
+                  cleanRegistry(mod.map.id);
+                }
+              })
+Line 1114: {
+              /*jslint evil: true */
+              var moduleName = map.name,
+                moduleMap = makeModuleMap(moduleName),
+                hasInteractive = useInteractive;
+
+              //As of 2.1.0, support just passing the text, to reinforce
+              //fromText only being called once per resource. Still
+              //support old style of passing moduleName but discard
+              //that moduleName in favor of the internal ref.
+              if (textAlt) {
+                text = textAlt;
+              }
+
+              //Turn off interactive script matching for IE for any define
+              //calls in the text, then turn it back on at the end.
+              if (hasInteractive) {
+                useInteractive = false;
+              }
+
+              //Prime the system by creating a module instance for
+              //it.
+              getModule(moduleMap);
+
+              //Transfer any config to this other module.
+              if (hasProp(config.config, id))...
+Line 1139: {
+                config.config[moduleName] = config.config[id];
+              }
+Line 1140: config.config[moduleName] = config.config[id]
+Line 1143: {
+                req.exec(text);
+              }
+Line 1144: req.exec(text)
+Line 1151: _tmp_52.push(id)
+Line 1162: this.depMaps.push(moduleMap)
+Line 1165: context.completeLoad(moduleName)
+Line 1169: localRequire([moduleName], load)
+Line 1175: plugin.load(map.name, localRequire, load, config)
+Line 1180: this.pluginMaps[pluginMap.id] = pluginMap
+Line 1183: {
+        enabledRegistry[this.map.id] = this;
+        this.enabled = true;
+
+        //Set flag mentioning that the module is enabling,
+        //so that immediate calls to the defined callbacks
+        //for dependencies do not trigger inadvertent load
+        //with the depCount still being zero.
+        this.enabling = true;
+
+        //Enable each dependency
+        each(
+          this.depMaps,
+          bind(this, function (depMap, i) {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = han...
+Line 1184: enabledRegistry[this.map.id] = this
+Line 1194: each(
+          this.depMaps,
+          bind(this, function (depMap, i) {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check(...
+Line 1196: {
+            var id, mod, handler;
+
+            if (typeof depMap === 'string') {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                }),
+              );
+
+              if (this.errback)...
+Line 1199: {
+              //Dependency needs to be converted to a depMap
+              //and wired up to this module.
+              depMap = makeModuleMap(
+                depMap,
+                this.map.isDefine ? this.map : this.map.parentMap,
+                false,
+                !this.skipMap,
+              );
+              this.depMaps[i] = depMap;
+
+              handler = getOwn(handlers, depMap.id);
+
+              if (handler) {
+                this.depExports[i] = handler(this);
+                return;
+              }
+
+              this.depCount += 1;
+
+              on(
+                depMap,
+                'defined',
+                bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                }),
+              );
+
+              if (this.errback) {
+                on(depMap, 'error', bind(this, this.errback));
+              }...
+Line 1208: this.depMaps[i] = depMap
+Line 1212: {
+                this.depExports[i] = handler(this);
+                return;
+              }
+Line 1213: this.depExports[i] = handler(this)
+Line 1222: bind(this, function (depExports) {
+                  if (this.undefed) {
+                    return;
+                  }
+                  this.defineDep(i, depExports);
+                  this.check();
+                })
+Line 1232: bind(this, this.errback)
+Line 1240: bind(this, function (err) {
+                    this.emit('error', err);
+                  })
+Line 1241: this.emit('error', err)
+Line 1248: mod = registry[id]
+Line 1261: eachProp(
+          this.pluginMaps,
+          bind(this, function (pluginMap) {
+            var mod = getOwn(registry, pluginMap.id);
+            if (mod && !mod.enabled) {
+              context.enable(pluginMap, this);
+            }
+          }),
+        )
+Line 1263: bind(this, function (pluginMap) {
+            var mod = getOwn(registry, pluginMap.id);
+            if (mod && !mod.enabled) {
+              context.enable(pluginMap, this);
+            }
+          })
+Line 1276: {
+        var cbs = this.events[name];
+        if (!cbs) {
+          cbs = this.events[name] = [];
+        }
+        cbs.push(cb);
+      }
+Line 1277: var cbs = this.events[name]
+Line 1278: {
+          cbs = this.events[name] = [];
+        }
+Line 1279: cbs = this.events[name] = []
+Line 1281: cbs.push(cb)
+Line 1284: {
+        each(this.events[name], function (cb) {
+          cb(evt);
+        });
+        if (name === 'error') {
+          //Now that the error handler was triggered, remove
+          //the listeners, since this broken Module instance
+          //can stay around for a while in the registry.
+          delete this.events[name];
+        }
+      }
+Line 1285: each(this.events[name], function (cb) {
+          cb(evt);
+        })
+Line 1288: {
+          //Now that the error handler was triggered, remove
+          //the listeners, since this broken Module instance
+          //can stay around for a while in the registry.
+          delete this.events[name];
+        }
+Line 1292: delete this.events[name]
+Line 1299: {
+        getModule(makeModuleMap(args[0], null, true)).init(args[1], args[2]);
+      }
+Line 1300: getModule(makeModuleMap(args[0], null, true)).init(args[1], args[2])
+Line 1337: _tmp_18.id = node && node.getAttribute('data-requiremodule')
+Line 1351: onError(
+            makeError(
+              'mismatch',
+              'Mismatched anonymous define() module: ' + args[args.length - 1],
+            ),
+          )
+Line 1352: makeError(
+              'mismatch',
+              'Mismatched anonymous define() module: ' + args[args.length - 1],
+            )
+Line 1354: 'Mismatched anonymous define() module: ' + args[args.length - 1]
+Line 1366: context = {
+      config: config,
+      contextName: contextName,
+      registry: registry,
+      defined: defined,
+      urlFetched: urlFetched,
+      defQueue: defQueue,
+      defQueueMap: {},
+      Module: Module,
+      makeModuleMap: makeModuleMap,
+      nextTick: req.nextTick,
+      onError: onError,
+
+      /**
+       * Set a configuration for the context.
+       * @param {Object} cfg config object to integrate.
+       */
+      configure: function (cfg) {
+        //Make sure the baseUrl ends in a slash.
+        if (cfg.baseUrl) {
+          if (cfg.baseUrl.charAt(cfg.baseUrl.length - 1) !== '/') {
+            cfg.baseUrl += '/';
+          }
+        }
+
+        // Convert old style urlArgs string to a function.
+        if (typeof cfg.urlArgs === 'string') {
+          var urlArgs = cfg.urlArgs;
+          cfg.urlArgs = function (id, url) {
+            return (url.indexOf('?') === -1 ? '?' : '&') + urlArgs;
+          };
+        }
+
+        //Save off the paths since they require speci...
+Line 1409: eachProp(cfg, function (value, prop) {
+          if (objs[prop]) {
+            if (!config[prop]) {
+              config[prop] = {};
+            }
+            mixin(config[prop], value, true, true);
+          } else {
+            config[prop] = value;
+          }
+        })
+Line 1410: {
+            if (!config[prop]) {
+              config[prop] = {};
+            }
+            mixin(config[prop], value, true, true);
+          }
+Line 1411: {
+              config[prop] = {};
+            }
+Line 1412: config[prop] = {}
+Line 1414: mixin(config[prop], value, true, true)
+Line 1415: {
+            config[prop] = value;
+          }
+Line 1416: config[prop] = value
+Line 1422: eachProp(cfg.bundles, function (value, prop) {
+            each(value, function (v) {
+              if (v !== prop) {
+                bundlesMap[v] = prop;
+              }
+            });
+          })
+Line 1423: each(value, function (v) {
+              if (v !== prop) {
+                bundlesMap[v] = prop;
+              }
+            })
+Line 1424: {
+                bundlesMap[v] = prop;
+              }
+Line 1425: bundlesMap[v] = prop
+Line 1433: eachProp(cfg.shim, function (value, id) {
+            //Normalize the structure
+            if (isArray(value)) {
+              value = {
+                deps: value,
+              };
+            }
+            if ((value.exports || value.init) && !value.exportsFn) {
+              value.exportsFn = context.makeShimExports(value);
+            }
+            shim[id] = value;
+          })
+Line 1443: shim[id] = value
+Line 1450: each(cfg.packages, function (pkgObj) {
+            var location, name;
+
+            pkgObj = typeof pkgObj === 'string' ? { name: pkgObj } : pkgObj;
+
+            name = pkgObj.name;
+            location = pkgObj.location;
+            if (location) {
+              config.paths[name] = pkgObj.location;
+            }
+
+            //Save pointer to main module ID for pkg name.
+            //Remove leading dot in main, so main paths are normalized,
+            //and remove any trailing .js, since different package
+            //envs have different conventions: some use a module name,
+            //some use a file name.
+            config.pkgs[name] =
+              pkgObj.name +
+              '/' +
+              (pkgObj.main || 'main')
+                .replace(currDirRegExp, '')
+                .replace(jsSuffixRegExp, '');
+          })
+Line 1457: {
+              config.paths[name] = pkgObj.location;
+            }
+Line 1458: config.paths[name] = pkgObj.location
+Line 1466: config.pkgs[name] =
+              pkgObj.name +
+              '/' +
+              (pkgObj.main || 'main')
+                .replace(currDirRegExp, '')
+                .replace(jsSuffixRegExp, '')
+Line 1478: eachProp(registry, function (mod, id) {
+          //If module already has init called, since it is too
+          //late to modify them, and ignore unnormalized ones
+          //since they are transient.
+          if (!mod.inited && !mod.map.unnormalized) {
+            mod.map = makeModuleMap(id, null, true);
+          }
+        })
+Line 1490: {
+          context.require(cfg.deps || [], cfg.callback);
+        }
+Line 1491: context.require(cfg.deps || [], cfg.callback)
+Line 1529: handlers[deps](registry[relMap.id])
+Line 1543: onError(
+                makeError(
+                  'notloaded',
+                  'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])'),
+                ),
+              )
+Line 1544: makeError(
+                  'notloaded',
+                  'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])'),
+                )
+Line 1546: 'Module name "' +
+                    id +
+                    '" has not been loaded yet for context: ' +
+                    contextName +
+                    (relMap ? '' : '. Use require([])')
+Line 1550: relMap ? "" : ". Use require([])"
+Line 1561: context.nextTick(function () {
+            //Some defines could have been added since the
+            //require call, collect them.
+            intakeDefines();
+
+            requireMod = getModule(makeModuleMap(null, relMap));
+
+            //Store if map config should be applied to this require
+            //call for dependencies.
+            requireMod.skipMap = options.skipMap;
+
+            requireMod.init(deps, callback, errback, {
+              enabled: true,
+            });
+
+            checkLoaded();
+          })
+Line 1572: requireMod.init(deps, callback, errback, {
+              enabled: true,
+            })
+Line 1590: {
+            var ext,
+              index = moduleNamePlusExt.lastIndexOf('.'),
+              segment = moduleNamePlusExt.split('/')[0],
+              isRelative = segment === '.' || segment === '..';
+
+            //Have a file extension alias, and it is not the
+            //dots from a relative path.
+            if (index !== -1 && (!isRelative || index > 1)) {
+              ext = moduleNamePlusExt.substring(
+                index,
+                moduleNamePlusExt.length,
+              );
+              moduleNamePlusExt = moduleNamePlusExt.substring(0, index);
+            }
+
+            return context.nameToUrl(
+              normalize(moduleNamePlusExt, relMap && relMap.id, true),
+              ext,
+              true,
+            );
+          }
+Line 1591: var ext,
+              index = moduleNamePlusExt.lastIndexOf('.'),
+              segment = moduleNamePlusExt.split('/')[0],
+              isRelative = segment === '.' || segment === '..';
+Line 1593: var segment = moduleNamePlusExt.split('/')[0]
+Line 1625: {
+            //Bind any waiting define() calls to this context,
+            //fix for #408
+            takeGlobalQueue();
+
+            var map = makeModuleMap(id, relMap, true),
+              mod = getOwn(registry, id);
+
+            mod.undefed = true;
+            removeScript(id);
+
+            delete defined[id];
+            delete urlFetched[map.url];
+            delete undefEvents[id];
+
+            //Clean queued defines too. Go backwards
+            //in array so that the splices do not
+            //mess up the iteration.
+            eachReverse(defQueue, function (args, i) {
+              if (args[0] === id) {
+                defQueue.splice(i, 1);
+              }
+            });
+            delete context.defQueueMap[id];
+
+            if (mod) {
+              //Hold on to listeners in case the
+              //module will be attempted to be reloaded
+              //using a different config.
+              if (mod.events.defined) {
+                undefEvents[id] = mod.events;
+...
+Line 1634: removeScript(id)
+Line 1636: delete defined[id]
+Line 1637: delete urlFetched[map.url]
+Line 1638: delete undefEvents[id]
+Line 1648: delete context.defQueueMap[id]
+Line 1654: {
+                undefEvents[id] = mod.events;
+              }
+Line 1655: undefEvents[id] = mod.events
+Line 1696: {
+            args[0] = moduleName;
+            //If already found an anonymous module and bound it
+            //to this name, then this is some other anon module
+            //waiting for its completeLoad to fire.
+            if (found) {
+              break;
+            }
+            found = true;
+          }
+Line 1697: args[0] = moduleName
+Line 1728: _tmp_71.push(moduleName)
+Line 1732: {
+            //A script that does not call define(), so just simulate
+            //the call for it.
+            callGetModule([moduleName, shim.deps || [], shim.exportsFn]);
+          }
+Line 1735: callGetModule([moduleName, shim.deps || [], shim.exportsFn])
+Line 1773: req.jsExtRegExp.test(moduleName)
+Line 1778: {
+          //A module that needs to be converted to a path.
+          paths = config.paths;
+
+          syms = moduleName.split('/');
+          //For each module name segment, see if there is a path
+          //registered for it. Start with most specific name
+          //and work up from it.
+          for (i = syms.length; i > 0; i -= 1) {
+            parentModule = syms.slice(0, i).join('/');
+
+            parentPath = getOwn(paths, parentModule);
+            if (parentPath) {
+              //If an array, it means there are a few choices,
+              //Choose the one that is desired
+              if (isArray(parentPath)) {
+                parentPath = parentPath[0];
+              }
+              syms.splice(0, i, parentPath);
+              break;
+            }
+          }
+
+          //Join the path parts together, then figure out if baseUrl is needed.
+          url = syms.join('/');
+          url +=
+            ext || (/^data\:|^blob\:|\?/.test(url) || skipExt ? '' : '.js');
+     ...
+Line 1787: syms.slice(0, i).join('/')
+Line 1793: {
+                parentPath = parentPath[0];
+              }
+Line 1794: parentPath = parentPath[0]
+Line 1802: syms.join('/')
+Line 1804: /^data\:|^blob\:|\?/.test(url)
+Line 1805: url =
+            (url.charAt(0) === '/' || url.match(/^[\w\+\.\-]+:/)
+              ? ''
+              : config.baseUrl) + url
+Line 1806: (url.charAt(0) === '/' || url.match(/^[\w\+\.\-]+:/)
+              ? ''
+              : config.baseUrl) + url
+Line 1811: /^blob\:/.test(url)
+Line 1819: req.load(context, id, url)
+Line 1829: _tmp_55.execCb = <lambda>64
+Line 1845: readyRegExp.test((evt.currentTarget || evt.srcElement).readyState)
+Line 1853: context.completeLoad(data.id)
+Line 1862: {
+          var parents = [];
+          eachProp(registry, function (value, key) {
+            if (key.indexOf('_@r') !== 0) {
+              each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              });
+            }
+          });
+          return onError(
+            makeError(
+              'scripterror',
+              'Script error for "' +
+                data.id +
+                (parents.length ? '", needed by: ' + parents.join(', ') : '"'),
+              evt,
+              [data.id],
+            ),
+          );
+        }
+Line 1863: var parents = []
+Line 1864: eachProp(registry, function (value, key) {
+            if (key.indexOf('_@r') !== 0) {
+              each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              });
+            }
+          })
+Line 1866: each(value.depMaps, function (depMap) {
+                if (depMap.id === data.id) {
+                  parents.push(key);
+                  return true;
+                }
+              })
+Line 1868: parents.push(key)
+Line 1879: parents.join(', ')
+Line 1881: _tmp_77.push(data.id)
+Line 1906: req = requirejs = function (deps, callback, errback, optional) {
+    //Find the right context, use default
+    var context,
+      config,
+      contextName = defContextName;
+
+    // Determine if have config object in the call.
+    if (!isArray(deps) && typeof deps !== 'string') {
+      // deps is a config object
+      config = deps;
+      if (isArray(callback)) {
+        // Adjust args if there are dependencies
+        deps = callback;
+        callback = errback;
+        errback = optional;
+      } else {
+        deps = [];
+      }
+    }
+
+    if (config && config.context) {
+      contextName = config.context;
+    }
+
+    context = getOwn(contexts, contextName);
+    if (!context) {
+      context = contexts[contextName] = req.s.newContext(contextName);
+    }
+
+    if (config) {
+      context.configure(config);
+    }
+
+    return context.require(deps, callback, errback);
+  }
+Line 1921: {
+        deps = [];
+      }
+Line 1922: deps = []
+Line 1931: {
+      context = contexts[contextName] = req.s.newContext(contextName);
+    }
+Line 1932: context = contexts[contextName] = req.s.newContext(contextName)
+Line 1958: {
+          setTimeout(fn, 4);
+        }
+Line 1959: setTimeout(fn, 4)
+Line 1986: each(['toUrl', 'undef', 'defined', 'specified'], function (prop) {
+    //Reference from contexts instead of early binding to default context,
+    //so that during builds, the latest instance of the default context
+    //with its config gets used.
+    req[prop] = function () {
+      var ctx = contexts[defContextName];
+      return ctx.require[prop].apply(ctx, arguments);
+    };
+  })
+Line 1990: req[prop] = function () {
+      var ctx = contexts[defContextName];
+      return ctx.require[prop].apply(ctx, arguments);
+    }
+Line 1991: var ctx = contexts[defContextName]
+Line 1992: (_tmp_84 = ctx.require[prop])
+Line 1996: {
+    head = s.head = document.getElementsByTagName('head')[0];
+    //If BASE tag is in play, using appendChild is a problem for IE6.
+    //When that browser dies, this can be removed. Details in this jQuery bug:
+    //http://dev.jquery.com/ticket/2709
+    baseElement = document.getElementsByTagName('base')[0];
+    if (baseElement) {
+      head = s.head = baseElement.parentNode;
+    }
+  }
+Line 1997: head = s.head = document.getElementsByTagName('head')[0]
+Line 2001: baseElement = document.getElementsByTagName('base')[0]
+Line 2018: config.xhtml ? document.createElementNS('http://www.w3.org/1999/xhtml', 'html:script') : document.createElement('script')
+Line 2019: document.createElementNS('http://www.w3.org/1999/xhtml', 'html:script')
+Line 2043: node.setAttribute('data-requirecontext', context.contextName)
+Line 2044: node.setAttribute('data-requiremodule', moduleName)
+Line 2065: node.attachEvent.toString()
+Line 2089: node.addEventListener('load', context.onScriptLoad, false)
+Line 2090: node.addEventListener('error', context.onScriptError, false)
+Line 2105: {
+        head.insertBefore(node, baseElement);
+      }
+Line 2106: head.insertBefore(node, baseElement)
+Line 2107: {
+        head.appendChild(node);
+      }
+Line 2108: head.appendChild(node)
+Line 2114: {
+        //In a web worker, use importScripts. This is not a very
+        //efficient use of importScripts, importScripts will block until
+        //its script is downloaded and evaluated. However, if web workers
+        //are in play, the expectation is that a build has been done so
+        //that only one script needs to be loaded anyway. This may need
+        //to be reevaluated if other use cases become common.
+
+        // Post a task to the event loop to work around a bug in WebKit
+        // where the worker gets garbage-collected after calling
+        // importScripts(): https://webkit.org/b/153317
+        setTimeout(function () {}, 0);
+        importScripts(url);
+
+        //Account for anonymous modules
+        context.completeLoad(moduleName);
+      }
+Line 2125: setTimeout(function () {}, 0)
+Line 2129: context.completeLoad(moduleName)
+Line 2136: _tmp_88.push(moduleName)
+Line 2169: script.getAttribute('data-main')
+Line 2170: {
+        //Preserve dataMain in case it is a path (i.e. contains '?')
+        mainScript = dataMain;
+
+        //Set final baseUrl if there is not already an explicit one,
+        //but only do so if the data-main value is not a loader plugin
+        //module ID.
+        if (!cfg.baseUrl && mainScript.indexOf('!') === -1) {
+          //Pull off the directory of data-main for use as the
+          //baseUrl.
+          src = mainScript.split('/');
+          mainScript = src.pop();
+          subPath = src.length ? src.join('/') + '/' : './';
+
+          cfg.baseUrl = subPath;
+        }
+
+        //Strip off any trailing .js since mainScript is now
+        //like a module name.
+        mainScript = mainScript.replace(jsSuffixRegExp, '');
+
+        //If mainScript is still a path, fall back to dataMain
+        if (req.jsExtRegExp.test(mainScript)) {
+          mainScript = dataMain;
+        }
+
+        //Put the data-main script in the files to load.
+        cfg.deps = cfg.deps ? cfg.deps.conc...
+Line 2182: src.join('/')
+Line 2192: req.jsExtRegExp.test(mainScript)
+Line 2197: cfg.deps = cfg.deps ? cfg.deps.concat(mainScript) : [mainScript]
+Line 2230: {
+      deps = [];
+      //Remove comments from the callback string,
+      //look for require calls, and pull them into the dependencies,
+      //but only if there are function args.
+      if (callback.length) {
+        callback
+          .toString()
+          .replace(commentRegExp, commentReplace)
+          .replace(cjsRequireRegExp, function (match, dep) {
+            deps.push(dep);
+          });
+
+        //May be a CommonJS thing even without require calls, but still
+        //could use exports, and module. Avoid doing exports and module
+        //work though if it just needs require.
+        //REQUIRES the function to expect the CommonJS variables in the
+        //order listed below.
+        deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps);
+      }
+    }
+Line 2231: deps = []
+Line 2235: {
+        callback
+          .toString()
+          .replace(commentRegExp, commentReplace)
+          .replace(cjsRequireRegExp, function (match, dep) {
+            deps.push(dep);
+          });
+
+        //May be a CommonJS thing even without require calls, but still
+        //could use exports, and module. Avoid doing exports and module
+        //work though if it just needs require.
+        //REQUIRES the function to expect the CommonJS variables in the
+        //order listed below.
+        deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps);
+      }
+Line 2236: callback
+          .toString()
+Line 2240: deps.push(dep)
+Line 2248: deps = (
+          callback.length === 1 ? ['require'] : ['require', 'exports', 'module']
+        ).concat(deps)
+Line 2249: (_tmp_94 = callback.length === 1 ? ['require'] : ['require', 'exports', 'module'])
+Line 2257: getInteractiveScript()
+Line 2258: {
+        if (!name) {
+          name = node.getAttribute('data-requiremodule');
+        }
+        context = contexts[node.getAttribute('data-requirecontext')];
+      }
+Line 2260: name = node.getAttribute('data-requiremodule')
+Line 2262: context = contexts[node.getAttribute('data-requirecontext')]
+Line 2272: {
+      context.defQueue.push([name, deps, callback]);
+      context.defQueueMap[name] = true;
+    }
+Line 2273: context.defQueue.push([name, deps, callback])
+Line 2274: context.defQueueMap[name] = true
+Line 2275: {
+      globalDefQueue.push([name, deps, callback]);
+    }
+Line 2276: globalDefQueue.push([name, deps, callback])
+Line 2290: req.exec
+Line 2292: eval(text)
+
+// File: module-ts/template/base/src/index.ts
+// ======================================================================
+Line 1: var yan = require("./test").yan
+Line 3: [1].includes(1)
+
+// File: util/copy.js
+// ======================================================================
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 5: const copydir = require('copy-dir')
+Line 6: const template = require('template_js')
+Line 7: _tmp_27 = require('@jsmini/extend')
+Line 33: copydir.sync(from, to, options)
+Line 59: const buffer = fs.readFileSync(from)
+Line 70: const text = fs.readFileSync(from, { encoding: 'utf8' })
+Line 71: template(text, data)
+Line 75: const txt = fs.readFileSync(from, { encoding: 'utf8' })
+Line 76: const json = JSON.parse(txt)
+Line 87: copyFile(from, to)
+Line 94: readTmpl(from, data)
+Line 98: const json = JSON.parse(fs.readFileSync(to, { encoding: 'utf8' }))
+Line 106: _iterator_0.next()
+Line 108: {
+        deleteKeys(obj[key], keysObj[key]);
+      }
+Line 109: deleteKeys(obj[key], keysObj[key])
+Line 111: {
+      delete obj[key];
+    }
+Line 112: delete obj[key]
+Line 119: const obj = JSON.parse(fs.readFileSync(to, { encoding: 'utf8' }))
+Line 125: const json = JSON.parse(fs.readFileSync(from, { encoding: 'utf8' }))
+Line 131: const json = JSON.parse(readTmpl(from, data))
+Line 136: let file = fs.readFileSync(filepath, { encoding: 'utf8' })
+Line 140: file
+    .split('\n')
+    .map(function (line) {
+      if (match.test(line)) {
+        count += 1;
+        return to;
+      }
+      return line;
+    })
+    .join('\n')
+Line 143: match.test(line)
+Line 158: let file = fs.readFileSync(filepath, { encoding: 'utf8' })
+Line 162: file
+    .split('\n')
+    .filter(function (line) {
+      if (match.test(line)) {
+        count += 1;
+        return false;
+      }
+      return true;
+    })
+    .join('\n')
+Line 165: match.test(line)
+Line 179: let file = fs.readFileSync(filepath, { encoding: 'utf8' })
+Line 210: const lines = fs.existsSync(filepath)
+    ? fs.readFileSync(filepath, { encoding: 'utf8' }).split('\n')
+    : []
+Line 211: (_tmp_24 = fs.readFileSync(filepath, { encoding: 'utf8' }))
+Line 215: lines.push(text)
+Line 226: lines.join('\n')
+
+// File: util/file.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const path = require('path')
+
+// File: util/log.js
+// ======================================================================
+Line 1: const chalk = require('chalk')
+Line 16: warn(chalk.hex('#FFA500')(...args))
+Line 19: info(chalk.bold.blue(...args))

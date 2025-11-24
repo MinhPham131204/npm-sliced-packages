@@ -1,0 +1,3010 @@
+// File: babelRegisterConfig.js
+// ======================================================================
+Line 1: require("@babel/register")({
+	//by default, babel register does not pull in .ts extension
+	extensions: [".js", ".ts"],
+})
+Line 3: _tmp_0.extensions = [".js", ".ts"]
+
+// File: index.ts
+// ======================================================================
+Line 1: var _schema = require("./src/schema/schema")
+Line 2: var _batch-client = require("./src/batch-client")
+Line 3: var _local-batch-link = require("./src/apollo/local-batch-link")
+Line 4: var _zimbra-error-link = require("./src/apollo/zimbra-error-link")
+Line 5: var _zimbra-in-memory-cache = require("./src/apollo/zimbra-in-memory-cache")
+Line 6: var _offline-queue-link = require("./src/apollo/offline-queue-link")
+Line 7: var _sync-offline-operations = require("./src/apollo/sync-offline-operations")
+Line 8: var _request = require("./src/request")
+Line 9: var types = require("./types")
+Line 12: var Conversation = require("./src/normalize/entities").Conversation
+Line 33: var _normalize = require("./src/normalize")
+
+// File: src/apollo/local-batch-link.ts
+// ======================================================================
+Line 1: var FetchResult = require("@apollo/client/core").FetchResult
+Line 2: var BatchLink = require("@apollo/client/link/batch").BatchLink
+Line 3: var graphql = require("graphql").graphql
+Line 4: var events = require("mitt")
+Line 6: var LocalBatchLinkOptions = require("./types").LocalBatchLinkOptions
+Line 23: notifier.emit('req', operations)
+Line 25: Promise.all(
+					operations.map((operation: Operation) => {
+						const { operationName, variables = {} } = operation;
+						const params = {
+							schema: this.schema,
+							source: print(operation.query),
+							rootValue: null,
+							contextValue: operation.getContext() || options.context || {},
+							variableValues: variables,
+							operationName: operationName
+						};
+
+						return graphql(params);
+					})
+				)
+					.then((results: FetchResult[]) => {
+						(emittedResponse = true) && notifier.emit('res', results);
+						// we have data and can send it to back up the link chain
+						observer.next(results);
+						observer.complete();
+						return results;
+					})
+Line 41: notifier.emit('res', results)
+Line 43: observer.next(results)
+Line 44: observer.complete()
+Line 48: notifier.emit('res', err)
+
+// File: src/apollo/offline-queue-link/index.ts
+// ======================================================================
+Line 1: var FetchResult = require("@apollo/client/core").FetchResult
+Line 10: var SyncOfflineOperations = require("../sync-offline-operations").SyncOfflineOperations
+Line 11: var OfflineQueueLinkOptions = require("./types").OfflineQueueLinkOptions
+Line 12: var hasSensitiveVariables = require("./util").hasSensitiveVariables
+Line 33: {
+		super();
+
+		if (!storage)
+			throw new Error('Storage can be window.localStorage or AsyncStorage but was not set');
+		this.storage = storage;
+		this.storeKey = storeKey;
+		this.operationQueue = [];
+		this.isOpen = isOpen;
+	}
+Line 40: this.operationQueue = []
+Line 52: _tmp_1.push(...this.operationQueue.slice(0, index))
+Line 53: _tmp_1.push(...this.operationQueue.slice(index + 1))
+Line 60: this.operationQueue.push(entry)
+Line 64: Promise.resolve(this.storage.getItem(this.storeKey)).then(d => (d || '').length)
+Line 75: _tmp_8.push(...this.operationQueue.slice(0, index))
+Line 76: _tmp_8.push(...this.operationQueue.slice(index + 1))
+Line 81: {
+			this.operationQueue[entryIndex] = entry;
+			this.persist();
+		}
+Line 82: this.operationQueue[entryIndex] = entry
+Line 156: observer.next(value)
+Line 165: done()
+Line 170: observer.complete()
+Line 173: done()
+Line 192: syncOfflineOperations.init().then(data => {
+			if (data && data.length) {
+				return syncOfflineOperations.sync();
+			}
+		})
+Line 194: syncOfflineOperations.sync()
+
+// File: src/apollo/offline-queue-link/types.ts
+// ======================================================================
+Line 1: var FetchResult = require("@apollo/client/core").FetchResult
+
+// File: src/apollo/offline-queue-link/util.ts
+// ======================================================================
+Line 1: var Operation = require("@apollo/client/core").Operation
+Line 2: var get = require("lodash/get")
+Line 3: var OfflineOperationEntry = require("./types").OfflineOperationEntry
+
+// File: src/apollo/sync-offline-operations/index.ts
+// ======================================================================
+Line 1: var OfflineOperationEntry = require("../offline-queue-link/types").OfflineOperationEntry
+Line 3: var SyncOfflineOperationsOptions = require("./types").SyncOfflineOperationsOptions
+Line 5: SyncOfflineOperations = src/apollo/sync-offline-operations/index.ts::program:SyncOfflineOperations:<init>
+Line 15: {
+		if (!apolloClient)
+			throw new Error(
+				'Apollo Client instance is required when syncing data, please assign value to it'
+			);
+		if (!storage)
+			throw new Error('Storage can be window.localStorage or AsyncStorage but was not set');
+
+		this.apolloClient = apolloClient;
+		this.storage = storage;
+		this.storeKey = storeKey;
+		this.offlineData = [];
+	}
+Line 26: this.offlineData = []
+Line 34: {
+		this.offlineData = [];
+		return Promise.resolve(this.storage.removeItem(this.storeKey));
+	}
+Line 35: this.offlineData = []
+Line 46: this.getOfflineData().then(stored => (this.offlineData = (stored && JSON.parse(stored)) || []))
+Line 48: {
+		//if there is no offline data  then just exit
+		if (!this.hasOfflineData()) return;
+
+		const uncommitted: Array<OfflineOperationEntry> = [];
+
+		return Promise.all(
+			this.offlineData.map(item =>
+				this.apolloClient['mutation' in item ? 'mutate' : 'query'](item).catch(() => {
+					//set the errored item back to the stash
+					uncommitted.push(item);
+				})
+			)
+		)
+			.catch(e => console.warn('SyncOfflineOperations::sync ERR:', e))
+			.then(this.clearOfflineData) //wait before it was cleared
+			.then(() => {
+				//then add again the uncommited storage
+				this.addOfflineData(uncommitted);
+			});
+	}
+Line 52: const uncommitted: Array<OfflineOperationEntry> = []
+Line 54: Promise.all(
+			this.offlineData.map(item =>
+				this.apolloClient['mutation' in item ? 'mutate' : 'query'](item).catch(() => {
+					//set the errored item back to the stash
+					uncommitted.push(item);
+				})
+			)
+		)
+			.catch(e => console.warn('SyncOfflineOperations::sync ERR:', e))
+			.then(this.clearOfflineData) //wait before it was cleared
+			.then(() => {
+				//then add again the uncommited storage
+				this.addOfflineData(uncommitted);
+			})
+Line 58: uncommitted.push(item)
+Line 62: console.warn('SyncOfflineOperations::sync ERR:', e)
+
+// File: src/apollo/sync-offline-operations/types.ts
+// ======================================================================
+Line 1: var StorageProvider = require("../offline-queue-link/types").StorageProvider
+
+// File: src/apollo/types.ts
+// ======================================================================
+Line 1: var BatchLink = require("@apollo/client/link/batch").BatchLink
+Line 2: var GraphQLSchema = require("graphql").GraphQLSchema
+
+// File: src/apollo/zimbra-error-link.ts
+// ======================================================================
+Line 1: var ErrorLink = require("@apollo/client/link/error").ErrorLink
+Line 2: var get = require("lodash/get")
+Line 5: handlers: any[] = [];
+Line 7: {
+		super(({ graphQLErrors, networkError }) => {
+			graphQLErrors &&
+				graphQLErrors.map(({ message, originalError, ...rest }) => {
+					let errorCode = get(originalError, 'faults.0.Detail.Error.Code', '');
+
+					this.executeHandlers({
+						errorCode,
+						message,
+						originalError,
+						...rest
+					});
+				});
+
+			networkError &&
+				this.executeHandlers({
+					message: `[Network error]: ${networkError}`
+				});
+		});
+	}
+Line 8: {
+			graphQLErrors &&
+				graphQLErrors.map(({ message, originalError, ...rest }) => {
+					let errorCode = get(originalError, 'faults.0.Detail.Error.Code', '');
+
+					this.executeHandlers({
+						errorCode,
+						message,
+						originalError,
+						...rest
+					});
+				});
+
+			networkError &&
+				this.executeHandlers({
+					message: `[Network error]: ${networkError}`
+				});
+		}
+Line 13: this.executeHandlers
+Line 21: networkError &&
+				this.executeHandlers({
+					message: `[Network error]: ${networkError}`
+				})
+Line 22: this.executeHandlers({
+					message: `[Network error]: ${networkError}`
+				})
+Line 23: _tmp_5.message = <operator>.formatString("[Network error]: ", networkError, "")
+Line 35: this.handlers.push(handler)
+Line 38: {
+		this.handlers = [];
+	}
+Line 39: this.handlers = []
+
+// File: src/apollo/zimbra-in-memory-cache.ts
+// ======================================================================
+Line 1: var FieldFunctionOptions = require("@apollo/client").FieldFunctionOptions
+Line 2: var defaultDataIdFromObject = require("@apollo/client/core").defaultDataIdFromObject
+Line 3: var get = require("lodash/get")
+Line 4: var uniqWith = require("lodash/uniqWith")
+Line 5: var EmailAddress = require("./types").EmailAddress
+Line 57: possibleTypesFactory({
+		MailItem: ['Conversation', 'MessageInfo', 'MsgWithGroupInfo']
+	})
+Line 58: _tmp_0.MailItem = ['Conversation', 'MessageInfo', 'MsgWithGroupInfo']
+Line 85: const typePolicies = {
+	Query: {
+		fields: {
+			accountInfo: {
+				merge: true
+			},
+			getPreferences: {
+				merge: true
+			}
+		}
+	},
+	Contact: {
+		fields: {
+			attributes: {
+				merge: true
+			}
+		}
+	},
+	Conversation: {
+		fields: {
+			messages: {
+				// @TODO ideally we should write proper merge function here,
+				// but as our app is already handling at caller level
+				// we are just overwriting cache data here
+				merge: false
+			},
+			emailAddresses: {
+				// @TODO ideally we should write proper merge function here,
+				// but as our app is already handling at caller level
+				// we are just overwriting cache data here
+				merge: false
+			}
+		}
+	},
+	MessageInfo: {
+		fields: {
+			emailAddresses: {
+				merge(
+					existing: EmailAddress[] = [],
+					incoming: EmailAddress[] = [],
+					{ readField }: FieldFunctionOptions
+				) {
+					const resolvedExisting = resolvedRefrenceAddress(existing, readField);
+					const resolvedIncoming = resolvedRefrenceAddress(incoming, readField);
+					co...
+Line 119: _tmp_4.MessageInfo = {
+		fields: {
+			emailAddresses: {
+				merge(
+					existing: EmailAddress[] = [],
+					incoming: EmailAddress[] = [],
+					{ readField }: FieldFunctionOptions
+				) {
+					const resolvedExisting = resolvedRefrenceAddress(existing, readField);
+					const resolvedIncoming = resolvedRefrenceAddress(incoming, readField);
+					const combined = [...(resolvedIncoming || []), ...(resolvedExisting || [])];
+					// Prefer entries where isGroup is not null
+					combined.sort((a, b) => Number(b.isGroup != null) - Number(a.isGroup != null));
+					return uniqWith(combined, (a, b) => a.address === b.address && a.type === b.type);
+				}
+			}
+		}
+	}
+Line 120: _tmp_16.fields = {
+			emailAddresses: {
+				merge(
+					existing: EmailAddress[] = [],
+					incoming: EmailAddress[] = [],
+					{ readField }: FieldFunctionOptions
+				) {
+					const resolvedExisting = resolvedRefrenceAddress(existing, readField);
+					const resolvedIncoming = resolvedRefrenceAddress(incoming, readField);
+					const combined = [...(resolvedIncoming || []), ...(resolvedExisting || [])];
+					// Prefer entries where isGroup is not null
+					combined.sort((a, b) => Number(b.isGroup != null) - Number(a.isGroup != null));
+					return uniqWith(combined, (a, b) => a.address === b.address && a.type === b.type);
+				}
+			}
+		}
+Line 121: _tmp_17.emailAddresses = {
+				merge(
+					existing: EmailAddress[] = [],
+					incoming: EmailAddress[] = [],
+					{ readField }: FieldFunctionOptions
+				) {
+					const resolvedExisting = resolvedRefrenceAddress(existing, readField);
+					const resolvedIncoming = resolvedRefrenceAddress(incoming, readField);
+					const combined = [...(resolvedIncoming || []), ...(resolvedExisting || [])];
+					// Prefer entries where isGroup is not null
+					combined.sort((a, b) => Number(b.isGroup != null) - Number(a.isGroup != null));
+					return uniqWith(combined, (a, b) => a.address === b.address && a.type === b.type);
+				}
+			}
+Line 126: {
+					const resolvedExisting = resolvedRefrenceAddress(existing, readField);
+					const resolvedIncoming = resolvedRefrenceAddress(incoming, readField);
+					const combined = [...(resolvedIncoming || []), ...(resolvedExisting || [])];
+					// Prefer entries where isGroup is not null
+					combined.sort((a, b) => Number(b.isGroup != null) - Number(a.isGroup != null));
+					return uniqWith(combined, (a, b) => a.address === b.address && a.type === b.type);
+				}
+Line 129: const combined = [...(resolvedIncoming || []), ...(resolvedExisting || [])]
+Line 131: combined.sort((a, b) => Number(b.isGroup != null) - Number(a.isGroup != null))
+Line 132: uniqWith(combined, (a, b) => a.address === b.address && a.type === b.type)
+
+// File: src/batch-client/constants.ts
+// ======================================================================
+Line 2: _tmp_0.push("zimbraPrefMailTrustedSenderList")
+
+// File: src/batch-client/index.ts
+// ======================================================================
+Line 1: var DataLoader = require("dataloader")
+Line 2: var castArray = require("lodash/castArray")
+Line 3: var get = require("lodash/get")
+Line 4: var isError = require("lodash/isError")
+Line 5: var mapValues = require("lodash/mapValues")
+Line 6: var denormalize = require("../normalize").denormalize
+Line 7: var CreateAppSpecificPasswordResponse = require("../normalize/entities").CreateAppSpecificPasswordResponse
+Line 53: var DEFAULT_SOAP_PATHNAME = require("../request").DEFAULT_SOAP_PATHNAME
+Line 60: var JsonRequestOptions = require("../request/types").JsonRequestOptions
+Line 61: var FolderActionCheckCalendarInput = require("../schema/generated-schema-types").FolderActionCheckCalendarInput
+Line 99: var coerceStringToBoolean = require("../utils/coerce-boolean").coerceStringToBoolean
+Line 104: var mapValuesDeep = require("../utils/map-values-deep").mapValuesDeep
+Line 105: var normalizeCustomMetaDataAttrs = require("../utils/normalize-attrs-custommetadata").normalizeCustomMetaDataAttrs
+Line 110: var normalizeEmailAddresses = require("../utils/normalize-email-addresses").normalizeEmailAddresses
+Line 111: var getContactProfileImageUrl = require("../utils/normalize-mime-parts").getContactProfileImageUrl
+Line 117: var normalizeOtherAttr = require("../utils/normalize-otherAttribute-contact").normalizeOtherAttr
+Line 118: var USER_FOLDER_IDS = require("./constants").USER_FOLDER_IDS
+Line 119: var SearchCalendarResourcesOptions = require("./types").SearchCalendarResourcesOptions
+Line 158: var CASTING_PREFS = require("./constants").CASTING_PREFS
+Line 159: var Notifier = require("./notifier").Notifier
+Line 172: normalizeCustomMetaDataAttrs(entry)
+Line 177: normalizeHeaderAttrs(message._attrs)
+Line 188: {
+	const unreadDescendent = get(folder, 'unreadDescendent');
+
+	if (
+		folder[
+			folder.id === USER_FOLDER_IDS.DRAFTS || folder.name === 'Outbox'
+				? 'nonFolderItemCount'
+				: 'unread'
+		] > 0 ||
+		unreadDescendent
+	) {
+		return true;
+	}
+
+	const folderArray = get(folder, 'folders') || [];
+	for (let i = 0, len = folderArray.length; i < len; i++) {
+		return hasUnreadDescendent(folderArray[i]);
+	}
+
+	return false;
+}
+Line 202: const folderArray = get(folder, 'folders') || []
+Line 216: {
+		habGroup = updateGroupName(normalize(HabGroup)(habGroup));
+		habGroup.habGroup && (habGroup.habGroups = [...updateGroupNameRecur(habGroup.habGroup)]);
+		return habGroup;
+	}
+Line 218: habGroup.habGroup && (habGroup.habGroups = [...updateGroupNameRecur(habGroup.habGroup)])
+Line 222: {
+	const folderArray = get(folder, 'folders') || [];
+	const view = get(folder, 'view');
+
+	// setting this flag only in message view has we dont want to show unread count in
+	// other views
+	if (!view || view === FolderView.Message) {
+		folder = {
+			...folder,
+			unreadDescendent: hasUnreadDescendent(folder)
+		};
+
+		if (folderArray) {
+			folder = {
+				...folder,
+				folders: folderArray.map(setUnreadDescendentFlag)
+			};
+		}
+	}
+	return folder;
+}
+Line 223: const folderArray = get(folder, 'folders') || []
+Line 260: updateAbsoluteFolderPath(folder.oname, folder.absFolderPath, folder.folders)
+Line 288: {
+	const result = [].concat(value).filter(Boolean);
+	return result.length ? result : '';
+}
+Line 289: const result = [].concat(value).filter(Boolean)
+Line 338: this.jsonRequest({
+			name: 'GetInfo',
+			namespace: Namespace.Account,
+			body: {
+				sections: 'mbox,attrs,zimlets,props'
+			}
+		}).then(res => {
+			const {
+				zimbraMailAlias,
+				zimbraTwoFactorAuthMethodAllowed,
+				zimbraTwoFactorAuthMethodEnabled
+			} = res?.attrs?._attrs || {};
+			return {
+				...res,
+				attrs: {
+					...mapValuesDeep(res?.attrs?._attrs, coerceStringToBoolean),
+					zimbraMailAlias: [].concat(zimbraMailAlias || []),
+					zimbraTwoFactorAuthMethodAllowed: [].concat(zimbraTwoFactorAuthMethodAllowed || []),
+					zimbraTwoFactorAuthMethodEnabled: [].concat(zimbraTwoFactorAuthMethodEnabled || [])
+				},
+				...(res?.license?.attr && {
+					license: {
+						status: res.license.status,
+						attr: mapValuesDeep(res.license.attr, coerceStringToBoolean)
+					}
+				}),
+				zimlets: {
+					zimlet: res?.zimlets?.zimlet?.map(({ zimlet, zimletContext, zimletConfig }: any) => ({
+						zimlet,
+						zimletContext,
+						...(zimletConfig && {
+							zimletConfig: normalize...
+Line 350: {
+				...res,
+				attrs: {
+					...mapValuesDeep(res?.attrs?._attrs, coerceStringToBoolean),
+					zimbraMailAlias: [].concat(zimbraMailAlias || []),
+					zimbraTwoFactorAuthMethodAllowed: [].concat(zimbraTwoFactorAuthMethodAllowed || []),
+					zimbraTwoFactorAuthMethodEnabled: [].concat(zimbraTwoFactorAuthMethodEnabled || [])
+				},
+				...(res?.license?.attr && {
+					license: {
+						status: res.license.status,
+						attr: mapValuesDeep(res.license.attr, coerceStringToBoolean)
+					}
+				}),
+				zimlets: {
+					zimlet: res?.zimlets?.zimlet?.map(({ zimlet, zimletContext, zimletConfig }: any) => ({
+						zimlet,
+						zimletContext,
+						...(zimletConfig && {
+							zimletConfig: normalize(ZimletConfigEntity)(zimletConfig)
+						})
+					}))
+				}
+			}
+Line 352: _tmp_14.attrs = {
+					...mapValuesDeep(res?.attrs?._attrs, coerceStringToBoolean),
+					zimbraMailAlias: [].concat(zimbraMailAlias || []),
+					zimbraTwoFactorAuthMethodAllowed: [].concat(zimbraTwoFactorAuthMethodAllowed || []),
+					zimbraTwoFactorAuthMethodEnabled: [].concat(zimbraTwoFactorAuthMethodEnabled || [])
+				}
+Line 354: _tmp_15.zimbraMailAlias = [].concat(zimbraMailAlias || [])
+Line 355: _tmp_15.zimbraTwoFactorAuthMethodAllowed = [].concat(zimbraTwoFactorAuthMethodAllowed || [])
+Line 356: _tmp_15.zimbraTwoFactorAuthMethodEnabled = [].concat(zimbraTwoFactorAuthMethodEnabled || [])
+Line 390: (_tmp_28 = this.jsonRequest({
+			name: type,
+			body: {
+				action: {
+					id: id || [ids].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+			},
+			singleRequest: !isBatchOperation
+		})).then
+Line 392: _tmp_29.body = {
+				action: {
+					id: id || [ids].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+			}
+Line 393: _tmp_30.action = {
+					id: id || [ids].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+Line 394: _tmp_31.id = id || [ids].join(',')
+Line 403: this.jsonRequest({
+			name: 'CreateDataSource',
+			body: {
+				[<string>accountType]: mapValuesDeep(accountInfo, coerceBooleanToString)
+			},
+			singleRequest: true
+		}).then(res => get(res, `${accountType}.0.id`))
+Line 416: _tmp_38 = meta && JSON.parse(meta)
+Line 419: this.jsonRequest({
+			name: 'AddMsg',
+			body: denormalize(AddMsgInfo)({
+				message: {
+					folderId,
+					content: {
+						_content: content
+					},
+					flags,
+					tags,
+					tagNames,
+					date
+				}
+			}),
+			singleRequest: true
+		}).then(normalize(MessageInfo))
+Line 449: this.jsonRequest({
+			name: 'ApplyFilterRules',
+			body: {
+				filterRules: {
+					filterRule: filterRules
+				},
+				m: {
+					ids
+				}
+			}
+		}).then(res => {
+			const ids = get(res, 'm[0].ids');
+			return ids ? ids.split(',') : [];
+		})
+Line 459: {
+			const ids = get(res, 'm[0].ids');
+			return ids ? ids.split(',') : [];
+		}
+Line 460: const ids = get(res, 'm[0].ids')
+Line 468: this.jsonRequest({
+			name: 'AutoComplete',
+			body: denormalize(AutoCompleteEntity)(options)
+		}).then(normalize(AutoCompleteResponseEntity))
+Line 474: this.jsonRequest({
+			name: 'AutoCompleteGal',
+			namespace: Namespace.Account,
+			body: options
+		}).then(res => normalize(AutoCompleteGALResponse)(res))
+Line 514: this.jsonRequest({
+			name: 'CancelTask',
+			body: {
+				comp: '0',
+				id: inviteId
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 590: this.jsonRequest({
+			name: 'ClientInfo',
+			body: {
+				domain: [
+					{
+						by: by,
+						_content: domain
+					}
+				]
+			},
+			singleRequest: true,
+			namespace: Namespace.Account
+		}).then(res => normalize(ClientInfoResponse)(mapValuesDeep(res, coerceStringToBoolean)))
+Line 594: _tmp_85.push({
+						by: by,
+						_content: domain
+					})
+Line 610: this.jsonRequest({
+			name: 'CounterAppointment',
+			body: denormalize(CounterAppointmentInfo)(body),
+			singleRequest: true
+		}).then(Boolean)
+Line 617: this.jsonRequest({
+			name: 'CreateAppointment',
+			body: {
+				...denormalize(CalendarItemCreateModifyRequest)(appointment)
+			},
+			accountName,
+			singleRequest: true
+		}).then(Boolean)
+Line 627: this.jsonRequest({
+			name: 'CreateAppointmentException',
+			body: {
+				...denormalize(CalendarItemCreateModifyRequest)(appointment)
+			},
+			accountName,
+			singleRequest: true
+		}).then(Boolean)
+Line 637: this.jsonRequest({
+			name: 'CreateAppSpecificPassword',
+			namespace: Namespace.Account,
+			body: {
+				appName: {
+					_content: appName
+				}
+			},
+			singleRequest: true
+		}).then(res => normalize(CreateAppSpecificPasswordResponse)(res))
+Line 649: this.jsonRequest({
+			name: 'CreateContact',
+			body: createContactBody(data, this.localStoreClient !== undefined),
+			singleRequest: true
+		}).then(res => normalize(Contact)(normalizeOtherAttr(res.cn)[0]))
+Line 656: fetchIfExists = _tmp_101.fetchIfExists
+Line 657: this.jsonRequest({
+			name: 'CreateFolder',
+			body: {
+				folder: {
+					...options,
+					f: flags,
+					fie: fetchIfExists,
+					l: parentFolderId
+				}
+			},
+			singleRequest: true
+		}).then(res => normalize(Folder)(res.folder[0]))
+Line 659: _tmp_103.body = {
+				folder: {
+					...options,
+					f: flags,
+					fie: fetchIfExists,
+					l: parentFolderId
+				}
+			}
+Line 660: _tmp_104.folder = {
+					...options,
+					f: flags,
+					fie: fetchIfExists,
+					l: parentFolderId
+				}
+Line 663: _tmp_105.fie = fetchIfExists
+Line 672: this.jsonRequest({
+			name: 'CreateIdentity',
+			namespace: Namespace.Account,
+			body: {
+				identity: {
+					...rest,
+					_attrs: {
+						...mapValues(attrs, coerceBooleanToString),
+						zimbraPrefWhenSentToAddresses: convertStringAndArrayValues(
+							get(attrs, 'zimbraPrefWhenSentToAddresses')
+						),
+						zimbraPrefWhenInFolderIds: convertStringAndArrayValues(
+							get(attrs, 'zimbraPrefWhenInFolderIds')
+						)
+					}
+				}
+			},
+			singleRequest: true
+		}).then(res => {
+			const mappedResult: any = mapValuesDeep(res, coerceStringToBoolean);
+			const {
+				_attrs: { zimbraPrefWhenSentToAddresses, zimbraPrefWhenInFolderIds, ...restAttr },
+				...restIdentityProps
+			} = get(mappedResult, 'identity.0');
+
+			return {
+				...mappedResult,
+				identity: [
+					{
+						...restIdentityProps,
+						_attrs: {
+							...restAttr,
+							...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter...
+Line 697: {
+				...mappedResult,
+				identity: [
+					{
+						...restIdentityProps,
+						_attrs: {
+							...restAttr,
+							...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+							}),
+							...(zimbraPrefWhenInFolderIds && {
+								zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+							})
+						}
+					}
+				]
+			}
+Line 699: _tmp_113.identity = [
+					{
+						...restIdentityProps,
+						_attrs: {
+							...restAttr,
+							...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+							}),
+							...(zimbraPrefWhenInFolderIds && {
+								zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+							})
+						}
+					}
+				]
+Line 700: _tmp_114.push({
+						...restIdentityProps,
+						_attrs: {
+							...restAttr,
+							...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+							}),
+							...(zimbraPrefWhenInFolderIds && {
+								zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+							})
+						}
+					})
+Line 702: _tmp_115._attrs = {
+							...restAttr,
+							...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+							}),
+							...(zimbraPrefWhenInFolderIds && {
+								zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+							})
+						}
+Line 704: ...(zimbraPrefWhenSentToAddresses && {
+								zimbraPrefWhenSentToAddresses: []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+							})
+Line 705: _tmp_117.zimbraPrefWhenSentToAddresses = []
+									.concat(zimbraPrefWhenSentToAddresses)
+									.filter(Boolean)
+Line 709: ...(zimbraPrefWhenInFolderIds && {
+								zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+							})
+Line 710: _tmp_120.zimbraPrefWhenInFolderIds = [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+Line 719: this.jsonRequest({
+			name: 'CreateMountpoint',
+			body: denormalize(CreateMountpointRequest)(_options),
+			singleRequest: true
+		}).then(Boolean)
+Line 727: this.jsonRequest({
+			name: 'CreateSearchFolder',
+			body: {
+				search: {
+					...options,
+					l: parentFolderId
+				}
+			},
+			singleRequest: true
+		}).then(res => normalize(Folder)(res.search[0]))
+Line 747: this.jsonRequest({
+			name: 'CreateTag',
+			body: {
+				tag: {
+					...tag
+				}
+			},
+			singleRequest: true
+		}).then(({ tag = [] }) => normalize(Tag)(tag[0]))
+Line 758: this.jsonRequest({
+			name: 'CreateTask',
+			body: {
+				...denormalize(CalendarItemCreateModifyRequest)(task)
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 767: this.jsonRequest({
+			name: 'DeclineCounterAppointment',
+			body: denormalize(CounterAppointmentInfo)(body),
+			singleRequest: true
+		}).then(Boolean)
+Line 774: this.jsonRequest({
+			name: 'CancelAppointment',
+			body: denormalize(CalendarItemDeleteRequest)(appointment),
+			singleRequest: true
+		}).then(Boolean)
+Line 781: this.jsonRequest({
+			name: 'DeleteDataSource',
+			body: {
+				dsrc: { id }
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 790: this.jsonRequest({
+			name: 'DeleteIdentity',
+			namespace: Namespace.Account,
+			body: {
+				identity
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 800: this.jsonRequest({
+			name: 'DeleteSignature',
+			namespace: Namespace.Account,
+			body: options,
+			singleRequest: true
+		}).then(Boolean)
+Line 808: this.jsonRequest({
+			name: 'DisableTwoFactorAuth',
+			namespace: Namespace.Account,
+			body: {
+				method: {
+					_content: method
+				}
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 820: this.jsonRequest({
+			name: 'DiscoverRights',
+			namespace: Namespace.Account,
+			body: {
+				right
+			}
+		}).then(res => normalize(DiscoverRightsResponse)(res))
+Line 829: this.jsonRequest({
+			name: 'DismissCalendarItemAlarm',
+			body: {
+				appt: appointment,
+				task
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 839: this.jsonRequest({
+			name: 'DistributionListAction',
+			body: {
+				action: denormalize(DLActionEntity)(action),
+				dl
+			},
+			namespace: Namespace.Account
+		}).then(Boolean)
+Line 854: this.jsonRequest({
+			name: type,
+			body: {
+				action: {
+					id: [id].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+			},
+			singleRequest: true
+		}).then(normalize(DocumentActionData))
+Line 856: _tmp_166.body = {
+				action: {
+					id: [id].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+			}
+Line 857: _tmp_167.action = {
+					id: [id].join(','),
+					...denormalize(ActionOptionsEntity)(rest)
+				}
+Line 858: _tmp_168.id = [id].join(',')
+Line 867: this.download({
+			url: `/service/home/~/?auth=co&id=${id}&part=${part}`
+		}).then(({ content }: any) => ({
+			id: `${id}_${part}`,
+			content
+		}))
+Line 875: this.download({ url }).then(({ content }: any) => ({
+			id: id,
+			content
+		}))
+Line 881: this.download({ isSecure, url: `/service/home/~/?auth=co&id=${id}` }).then(
+			({ content }: any) => ({
+				id,
+				content,
+				isSecure
+			})
+		)
+Line 959: {
+			const blob = new Blob([JSON.stringify(body)]);
+			if (navigator) {
+				// In zimbra desktop client navigator is null
+				navigator.sendBeacon(`${this.origin}/service/soap`, blob);
+			}
+		}
+Line 960: const blob = new Blob([JSON.stringify(body)])
+Line 973: this.jsonRequest({
+			name: 'ForwardAppointment',
+			body: denormalize(ForwardAppointmentInfo)(body),
+			singleRequest: true
+		}).then(Boolean)
+Line 980: this.jsonRequest({
+			name: 'ForwardAppointmentInvite',
+			body: denormalize(ForwardAppointmentInviteInfo)(body),
+			singleRequest: true
+		}).then(Boolean)
+Line 987: this.jsonRequest({
+			name: 'GetFreeBusy',
+			body: {
+				s: start,
+				e: end,
+				name: names.join(','),
+				...(excludeUid && { excludeUid })
+			}
+		}).then(res => normalize(FreeBusy)(res.usr))
+Line 992: names.join(',')
+Line 1011: this.jsonRequest({
+			name: 'GetAccountDistributionLists',
+			body: {
+				attrs,
+				ownerOf
+			},
+			namespace: Namespace.Account
+		}).then(res => ({ dls: res?.dl || [] }))
+Line 1021: this.jsonRequest({
+			name: 'GetAppointment',
+			body: options
+		}).then(res => normalize(GetAppointmentResponse)(res))
+Line 1033: getAttachmentUrl(attachment, {
+			origin: this.origin,
+			jwtToken: this.jwtToken
+		})
+Line 1039: this.jsonRequest({
+			name: 'GetAvailableLocales',
+			namespace: Namespace.Account
+		}).then(res => res.locale)
+Line 1045: this.jsonRequest({
+			name: 'GetContacts',
+			body: {
+				cn: {
+					id: id || (ids || []).join(',')
+				},
+				...rest
+			}
+		}).then(res => normalize(Contact)(normalizeOtherAttr(res.cn)))
+Line 1047: _tmp_225.body = {
+				cn: {
+					id: id || (ids || []).join(',')
+				},
+				...rest
+			}
+Line 1048: _tmp_226.cn = {
+					id: id || (ids || []).join(',')
+				}
+Line 1049: _tmp_227.id = id || (ids || []).join(',')
+Line 1056: this.jsonRequest({
+			name: 'GetContactFrequency',
+			body: options
+		}).then(res => {
+			res.data = res.data.map((item: any) => {
+				item.by = item.spec[0].range;
+				return item;
+			});
+			return res;
+		})
+Line 1060: {
+				item.by = item.spec[0].range;
+				return item;
+			}
+Line 1061: item.by = item.spec[0].range
+Line 1074: this.jsonRequest({
+			name: 'GetConv',
+			body: {
+				c: mapValues(options, coerceBooleanToInt)
+			}
+		}).then(res => {
+			const conversation = this.normalizeConversation(res.c[0]);
+			const c = normalize(Conversation)(conversation);
+			c.messages = c.messages.map(this.normalizeMessage);
+			return c;
+		})
+Line 1079: {
+			const conversation = this.normalizeConversation(res.c[0]);
+			const c = normalize(Conversation)(conversation);
+			c.messages = c.messages.map(this.normalizeMessage);
+			return c;
+		}
+Line 1080: const conversation = this.normalizeConversation(res.c[0])
+Line 1087: this.jsonRequest({
+			name: 'GetCustomMetadata',
+			body: {
+				id,
+				meta: {
+					section
+				}
+			}
+		}).then((res: any) => {
+			//ensure _attrs is not undefined in each section to aid graphql reading/writing
+			if (res.meta) {
+				res.meta = res.meta.map((entry: any) => {
+					if (!entry._attrs) {
+						entry._attrs = {};
+					}
+					entry = normalizeCustomMetaDataAttrs(entry);
+					return entry;
+				});
+			}
+			return mapValuesDeep(res, coerceStringToBoolean);
+		})
+Line 1102: normalizeCustomMetaDataAttrs(entry)
+Line 1110: this.jsonRequest({
+			name: 'GetDataSources'
+		}).then(res => mapValuesDeep(res, coerceStringToBoolean))
+Line 1115: this.jsonRequest({
+			name: 'GetDeviceStatus',
+			namespace: Namespace.Sync
+		}).then(res => get(res, 'device') || [])
+Line 1135: this.jsonRequest({
+			name: 'GetDistributionListMembers',
+			body: {
+				dl: {
+					_content: dl
+				},
+				limit,
+				offset
+			},
+			namespace: Namespace.Account
+		}).then(res => {
+			if (res?.dlm) {
+				return res;
+			} else {
+				const result = {
+					dlGroupMember:
+						res?.groupMembers?.length && res.groupMembers[0]?.groupMember
+							? normalize(DlGroupMember)(res.groupMembers[0].groupMember)
+							: []
+				};
+				return result;
+			}
+		})
+Line 1148: {
+				const result = {
+					dlGroupMember:
+						res?.groupMembers?.length && res.groupMembers[0]?.groupMember
+							? normalize(DlGroupMember)(res.groupMembers[0].groupMember)
+							: []
+				};
+				return result;
+			}
+Line 1149: const result = {
+					dlGroupMember:
+						res?.groupMembers?.length && res.groupMembers[0]?.groupMember
+							? normalize(DlGroupMember)(res.groupMembers[0].groupMember)
+							: []
+				}
+Line 1150: _tmp_254.dlGroupMember = res?.groupMembers?.length && res.groupMembers[0]?.groupMember ? normalize(DlGroupMember)(res.groupMembers[0].groupMember) : __ecma.Array.factory()
+Line 1151: res?.groupMembers?.length && res.groupMembers[0]?.groupMember ? normalize(DlGroupMember)(res.groupMembers[0].groupMember) : __ecma.Array.factory()
+Line 1152: normalize(DlGroupMember)(res.groupMembers[0].groupMember)
+Line 1160: this.jsonRequest({
+			name: 'GetDocumentShareURL',
+			body: denormalize(GetDocumentShareURLEntity)(options),
+			singleRequest: true
+		}).then(res => normalize(GetDocumentShareURLResponseEntity)(res))
+Line 1167: this.jsonRequest({
+			name: 'GetFilterRules'
+		}).then(res => normalize(Filter)(get(res, 'filterRules.0.filterRule') || []))
+Line 1172: this.jsonRequest({
+			name: 'GetFolder',
+			body: denormalize(GetFolderRequestEntity)(options)
+		}).then(res => {
+			const foldersResponse = normalize(Folder)(res);
+			const folders = get(foldersResponse, 'folders.0', {});
+
+			if (folders.folders) {
+				folders.folders = folders.folders.map(setUnreadDescendentFlag);
+
+				folders.folders = folders.folders.map((currentFolder: any) => {
+					if (currentFolder.linkedFolders) {
+						currentFolder.linkedFolders = currentFolder.linkedFolders.map((linkFolder: any) => {
+							const { absFolderPath, oname, folders } = linkFolder;
+
+							if (oname && folders) {
+								linkFolder.folders = updateAbsoluteFolderPath(oname, absFolderPath, folders);
+							}
+							return linkFolder;
+						});
+					}
+					return currentFolder;
+				});
+			}
+			if (folders.linkedFolders) {
+				folders.linkedFolders = folders.linkedFolders.map(setUnreadDescendentFlag);
+			}
+
+			if (folders.linkedFolders) {
+				folders.linkedFolders = folders.linkedFolders.map((fol...
+Line 1188: updateAbsoluteFolderPath(oname, absFolderPath, folders)
+Line 1201: folders.linkedFolders = folders.linkedFolders.map((folder: any) => {
+					if (
+						!folder.view ||
+						folder.view === FolderView.Message ||
+						folder.view === FolderView.Contact ||
+						folder.view === FolderView.Document
+					) {
+						const { absFolderPath, oname, folders, ownerZimbraId, sharedItemId, linkedFolders } =
+							folder;
+
+						/** changed the id to zimbraId:sharedItemId, which is required while moving contact to shared folder and
+						 *  server also returns this id in notfications. The original id is stored in userId.
+						 */
+
+						if (folder.view === FolderView.Contact) {
+							(folder.userId = folder.id), (folder.id = `${ownerZimbraId}:${sharedItemId}`);
+						}
+						if (oname && folders) {
+							folder.folders = updateAbsoluteFolderPath(oname, absFolderPath, folders);
+						}
+						if (linkedFolders) {
+							folder.linkedFolders = updateAbsoluteFolderPath(oname, absFolderPath, linkedFolders);
+						}
+					}
+
+					return folder;
+				})
+Line 1219: updateAbsoluteFolderPath(oname, absFolderPath, folders)
+Line 1222: updateAbsoluteFolderPath(oname, absFolderPath, linkedFolders)
+Line 1235: this.jsonRequest({
+			name: 'GetHAB',
+			body: {
+				habRootGroupId
+			},
+			namespace: Namespace.Account
+		}).then(res => {
+			const habGroups = get(res, 'ou.0');
+			return {
+				...habGroups,
+				habGroups: [...updateGroupNameRecur(habGroups.habGroup)]
+			};
+		})
+Line 1243: {
+				...habGroups,
+				habGroups: [...updateGroupNameRecur(habGroups.habGroup)]
+			}
+Line 1245: _tmp_272.habGroups = [...updateGroupNameRecur(habGroups.habGroup)]
+Line 1250: this.jsonRequest({
+			name: 'GetIdentities',
+			namespace: Namespace.Account
+		}).then(({ identity, ...restResult }: any) => {
+			const updatedIdentity: any = identity.map(
+				({
+					_attrs: { zimbraPrefWhenInFolderIds, zimbraPrefWhenSentToAddresses, ...restAttrs },
+					...restIdentity
+				}: any) => ({
+					...restIdentity,
+					_attrs: {
+						...restAttrs,
+						// Doesn't required to be converted using `convertStringAndArrayValues` as
+						// graphQL expects it to be an array
+						zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean),
+						zimbraPrefWhenSentToAddresses: [].concat(zimbraPrefWhenSentToAddresses).filter(Boolean)
+					}
+				})
+			);
+
+			return mapValuesDeep(
+				{
+					...restResult,
+					identity: updatedIdentity
+				},
+				coerceStringToBoolean
+			);
+		})
+Line 1254: const updatedIdentity: any = identity.map(
+				({
+					_attrs: { zimbraPrefWhenInFolderIds, zimbraPrefWhenSentToAddresses, ...restAttrs },
+					...restIdentity
+				}: any) => ({
+					...restIdentity,
+					_attrs: {
+						...restAttrs,
+						// Doesn't required to be converted using `convertStringAndArrayValues` as
+						// graphQL expects it to be an array
+						zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean),
+						zimbraPrefWhenSentToAddresses: [].concat(zimbraPrefWhenSentToAddresses).filter(Boolean)
+					}
+				})
+			)
+Line 1258: {
+					...restIdentity,
+					_attrs: {
+						...restAttrs,
+						// Doesn't required to be converted using `convertStringAndArrayValues` as
+						// graphQL expects it to be an array
+						zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean),
+						zimbraPrefWhenSentToAddresses: [].concat(zimbraPrefWhenSentToAddresses).filter(Boolean)
+					}
+				}
+Line 1260: _tmp_276._attrs = {
+						...restAttrs,
+						// Doesn't required to be converted using `convertStringAndArrayValues` as
+						// graphQL expects it to be an array
+						zimbraPrefWhenInFolderIds: [].concat(zimbraPrefWhenInFolderIds).filter(Boolean),
+						zimbraPrefWhenSentToAddresses: [].concat(zimbraPrefWhenSentToAddresses).filter(Boolean)
+					}
+Line 1264: _tmp_277.zimbraPrefWhenInFolderIds = [].concat(zimbraPrefWhenInFolderIds).filter(Boolean)
+Line 1265: _tmp_277.zimbraPrefWhenSentToAddresses = [].concat(zimbraPrefWhenSentToAddresses).filter(Boolean)
+Line 1285: this.jsonRequest({
+			name: 'GetMailboxMetadata',
+			body: {
+				meta: {
+					section
+				}
+			}
+		}).then((res: any) => {
+			//ensure _attrs is not undefined in each section to aid graphql reading/writing
+			res.meta = res.meta.map((entry: any) => {
+				if (!entry._attrs) entry._attrs = {};
+				return entry;
+			});
+			return mapValuesDeep(res, coerceStringToBoolean);
+		})
+Line 1302: this.jsonRequest({
+			name: 'GetMsg',
+			body: {
+				m: {
+					id,
+					html: html !== false && raw !== true ? 1 : 0,
+					header,
+					read: read === true ? 1 : undefined,
+					// expand available expansions
+					needExp: 1,
+					neuter: 0,
+					// max body length (look for mp.truncated=1)
+					...(max && { max: max }),
+					raw: raw ? 1 : 0,
+					...(ridZ && { ridZ: ridZ }),
+					...(part && { part: part })
+				}
+			}
+		}).then(res => (res && res.m ? this.normalizeMessage(res.m[0]) : null))
+Line 1320: this.normalizeMessage(res.m[0])
+Line 1331: this.jsonRequest({
+			name: 'GetMsgMetadata',
+			body: {
+				m: {
+					ids: ids.join(',')
+				}
+			}
+		}).then(res => res.m.map(this.normalizeMessage))
+Line 1335: ids.join(',')
+Line 1341: this.jsonRequest({
+			name: 'GetPrefs',
+			namespace: Namespace.Account
+		}).then(res => {
+			let prefs: any = mapValuesDeep(res._attrs, coerceStringToBoolean);
+
+			for (const pref in prefs) {
+				if (CASTING_PREFS.indexOf(pref) !== -1) {
+					prefs[pref] = typeof prefs[pref] === 'string' ? castArray(prefs[pref]) : prefs[pref];
+				}
+			}
+			return prefs;
+		})
+Line 1347: _iterator_0.next()
+Line 1348: {
+					prefs[pref] = typeof prefs[pref] === 'string' ? castArray(prefs[pref]) : prefs[pref];
+				}
+Line 1349: prefs[pref] = typeof prefs[pref] === 'string' ? castArray(prefs[pref]) : prefs[pref]
+Line 1362: this.jsonRequest({
+			name: 'GetRights',
+			namespace: Namespace.Account,
+			body: denormalize(GetRightsRequest)(options)
+		}).then(normalize(AccountRights))
+Line 1381: this.jsonRequest({
+			name: 'GetSearchFolder'
+		}).then((res: any) => (res.search ? { folders: normalize(Folder)(res.search) } : {}))
+Line 1386: this.jsonRequest({
+			name: 'GetSignatures',
+			namespace: Namespace.Account
+		}).then(res => mapValuesDeep(res, coerceStringToBoolean))
+Line 1392: this.jsonRequest({
+			name: 'GetSmimeCertificateInfo',
+			namespace: Namespace.Account
+		}).then(certificate => normalize(SmimeCertInfoResponse)(certificate || {}))
+Line 1412: this.jsonRequest({
+			name: 'GetTag',
+			namespace: Namespace.Mail
+		}).then(({ tag = [] }) => tag.map(normalize(Tag)))
+Line 1418: this.jsonRequest({
+			name: 'Search',
+			body: {
+				...options
+			}
+		}).then(res => {
+			if (res.cn) {
+				res.cn = normalizeOtherAttr(res.cn);
+			}
+
+			const normalized = normalize(SearchResponse)(res);
+
+			return {
+				...normalized,
+				tasks: normalized.task ? normalized.task.map(normalize(CalendarItemHitInfo)) : []
+			};
+		})
+Line 1449: this.jsonRequest({
+			name: 'GetWorkingHours',
+			body: {
+				name: names.join(','),
+				...denormalize(FreeBusyInstance)({ start, end })
+			}
+		}).then(res => normalize(FreeBusy)(res.usr))
+Line 1452: names.join(',')
+Line 1458: this.jsonRequest({
+			name: 'GrantRights',
+			namespace: Namespace.Account,
+			body: denormalize(AccountRights)(body)
+		}).then(normalize(AccountRights))
+Line 1465: this.jsonRequest({
+			name: 'ImportData',
+			body: {
+				[<string>accountType]: {
+					id
+				}
+			}
+		}).then(Boolean)
+Line 1478: this[options.singleRequest ? 'dataLoader' : 'batchDataLoader'].load(options)
+Line 1481: this.jsonRequest({
+			name: 'ListDocumentRevisions',
+			namespace: Namespace.Mail,
+			body: {
+				doc: {
+					id,
+					ver: version,
+					count
+				}
+			}
+		}).then(response => {
+			const data = normalize(ListDocumentRevisions)(response);
+			const versionIds = data.documents.map((doc: any) => doc.version);
+			const maxVersion = Math.max(...versionIds);
+			const latestDocumentVersion = data.documents.find((doc: any) => doc.version === maxVersion);
+
+			return {
+				...latestDocumentVersion,
+				docs: data.documents
+			};
+		})
+Line 1491: {
+			const data = normalize(ListDocumentRevisions)(response);
+			const versionIds = data.documents.map((doc: any) => doc.version);
+			const maxVersion = Math.max(...versionIds);
+			const latestDocumentVersion = data.documents.find((doc: any) => doc.version === maxVersion);
+
+			return {
+				...latestDocumentVersion,
+				docs: data.documents
+			};
+		}
+Line 1495: const latestDocumentVersion = data.documents.find((doc: any) => doc.version === maxVersion)
+Line 1513: this.jsonRequest({
+			name: 'Auth',
+			singleRequest: true,
+			body: {
+				tokenType,
+				csrfTokenSecured,
+				persistAuthTokenCookie,
+				account: {
+					by: 'name',
+					_content: username
+				},
+				...(password && { password }),
+				...(recoveryCode && {
+					recoveryCode: {
+						verifyAccount: true,
+						_content: recoveryCode
+					}
+				}),
+				...(twoFactorCode && { twoFactorCode }),
+				...(deviceTrusted && { deviceTrusted })
+			},
+			namespace: Namespace.Account
+		}).then(res => {
+			const zimbraTwoFactorAuthMethodAllowed = (
+				res?.zimbraTwoFactorAuthMethodAllowed?.method || []
+			).map((m: any) => m._content);
+			const zimbraTwoFactorAuthMethodEnabled = (
+				res?.zimbraTwoFactorAuthMethodEnabled?.method || []
+			).map((m: any) => m._content);
+			return {
+				...mapValuesDeep(res, coerceStringToBoolean),
+				...(zimbraTwoFactorAuthMethodAllowed && { zimbraTwoFactorAuthMethodAllowed }),
+				...(zimbraTwoFactorAuthMethodEnabled && { zimbraTwoFactorAuthMethodEnabled })
+...
+Line 1535: {
+			const zimbraTwoFactorAuthMethodAllowed = (
+				res?.zimbraTwoFactorAuthMethodAllowed?.method || []
+			).map((m: any) => m._content);
+			const zimbraTwoFactorAuthMethodEnabled = (
+				res?.zimbraTwoFactorAuthMethodEnabled?.method || []
+			).map((m: any) => m._content);
+			return {
+				...mapValuesDeep(res, coerceStringToBoolean),
+				...(zimbraTwoFactorAuthMethodAllowed && { zimbraTwoFactorAuthMethodAllowed }),
+				...(zimbraTwoFactorAuthMethodEnabled && { zimbraTwoFactorAuthMethodEnabled })
+			};
+		}
+Line 1536: const zimbraTwoFactorAuthMethodAllowed = (
+				res?.zimbraTwoFactorAuthMethodAllowed?.method || []
+			).map((m: any) => m._content)
+Line 1537: (_tmp_359 = res?.zimbraTwoFactorAuthMethodAllowed?.method || [])
+Line 1539: const zimbraTwoFactorAuthMethodEnabled = (
+				res?.zimbraTwoFactorAuthMethodEnabled?.method || []
+			).map((m: any) => m._content)
+Line 1540: (_tmp_360 = res?.zimbraTwoFactorAuthMethodEnabled?.method || [])
+Line 1550: this.jsonRequest({
+			name: 'EndSession',
+			body: {
+				logoff: true
+			},
+			namespace: Namespace.Account
+		}).then(Boolean)
+Line 1561: this.jsonRequest({
+			name: 'ModifyAppointment',
+			body: {
+				...denormalize(CalendarItemCreateModifyRequest)(appointment)
+			},
+			accountName,
+			singleRequest: true
+		}).then(res => normalize(CalendarItemCreateModifyRequest)(res))
+Line 1571: this.jsonRequest({
+			name: 'ModifyContact',
+			body: createContactBody(data, this.localStoreClient !== undefined),
+			singleRequest: true
+		}).then(res => normalize(Contact)(normalizeOtherAttr(res.cn)[0]))
+Line 1578: this.jsonRequest({
+			name: 'ModifyDataSource',
+			body: {
+				[<string>accountType]: {
+					id,
+					...mapValuesDeep(attrs, coerceBooleanToString)
+				}
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1590: this.jsonRequest({
+			name: 'ModifyFilterRules',
+			body: {
+				filterRules: [
+					{
+						filterRule: denormalize(Filter)(filters)
+					}
+				]
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1594: _tmp_379.push({
+						filterRule: denormalize(Filter)(filters)
+					})
+Line 1626: _iterator_1.next()
+Line 1627: {
+				attrs[pref] = attrs[pref] instanceof Array && attrs[pref].length === 0 ? '' : attrs[pref];
+			}
+Line 1628: attrs[pref] = attrs[pref] instanceof Array && attrs[pref].length === 0 ? '' : attrs[pref]
+Line 1632: this.jsonRequest({
+			name: 'ModifyPrefs',
+			namespace: Namespace.Account,
+			body: {
+				_attrs: attrs
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1656: this.jsonRequest({
+			name: 'ModifyProperties',
+			namespace: Namespace.Account,
+			body: {
+				prop: mapValuesDeep(props, coerceBooleanToString)
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1666: this.jsonRequest({
+			name: 'ModifySearchFolder',
+			body: options,
+			singleRequest: true
+		}).then(Boolean)
+Line 1673: this.jsonRequest({
+			name: 'ModifySignature',
+			namespace: Namespace.Account,
+			body: denormalize(CreateSignatureRequest)(options),
+			singleRequest: true
+		}).then(Boolean)
+Line 1681: this.jsonRequest({
+			name: 'ModifyTask',
+			body: {
+				...denormalize(CalendarItemCreateModifyRequest)(task)
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1690: this.jsonRequest({
+			name: 'ModifyWhiteBlackList',
+			namespace: Namespace.Account,
+			body: {
+				...whiteBlackList
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1710: this.jsonRequest({
+			name: 'NoOp',
+			body: {
+				wait,
+				limitToOneBlocked
+			},
+			singleRequest: true,
+			fetchOptions
+		}).then(resp => resp)
+Line 1717: _tmp_407.fetchOptions = fetchOptions
+Line 1721: this.jsonRequest({
+			name: 'PurgeRevision',
+			namespace: Namespace.Mail,
+			body: {
+				revision: {
+					id,
+					ver,
+					includeOlderRevisions
+				}
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1756: this.jsonRequest({
+			name: 'GetRelatedContacts',
+			body: {
+				targetContact: {
+					cn: email
+				}
+			}
+		}).then(resp => resp.relatedContacts.relatedContact)
+Line 1793: this.jsonRequest({
+			name: 'ResetPassword',
+			namespace: Namespace.Account,
+			body: {
+				password,
+				dryRun,
+				getPasswordRules,
+				cancelResetPassword
+			},
+			singleRequest: true
+		}).then(res => mapValuesDeep(res, coerceStringToBoolean))
+Line 1808: this.jsonRequest({
+			name: 'RevokeAppSpecificPassword',
+			namespace: Namespace.Account,
+			body: {
+				appName
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1818: this.jsonRequest({
+			name: 'RevokeOtherTrustedDevices',
+			namespace: Namespace.Account,
+			singleRequest: true
+		}).then(Boolean)
+Line 1825: this.jsonRequest({
+			name: 'RevokeRights',
+			namespace: Namespace.Account,
+			body: denormalize(AccountRights)(body),
+			singleRequest: true
+		}).then(normalize(AccountRights))
+Line 1833: this.jsonRequest({
+			name: 'RevokeTrustedDevice',
+			namespace: Namespace.Account,
+			singleRequest: true
+		}).then(Boolean)
+Line 1840: this.jsonRequest({
+			name: 'SaveDocument',
+			body: denormalize(SaveDocuments)(document),
+			singleRequest: true
+		}).then(({ doc }) => ({
+			document: doc.map((d: any) => normalize(SaveDocument)(d))
+		}))
+Line 1849: this.jsonRequest({
+			name: 'SaveDraft',
+			body: denormalize(SendMessageInfo)({ message }),
+			singleRequest: true,
+			accountName
+		}).then(({ m: messages }) => ({
+			message: messages && messages.map(this.normalizeMessage)
+		}))
+Line 1859: this.jsonRequest({
+			name: 'SaveSmimeCertificate',
+			body: {
+				upload,
+				password
+			},
+			namespace: Namespace.Account
+		}).then(certificate => normalize(SmimeCertInfoResponse)(certificate || {}))
+Line 1869: this.jsonRequest({
+			name: 'Search',
+			body: {
+				...options
+			}
+		}).then(res => {
+			if (res.cn) {
+				res.cn = normalizeOtherAttr(res.cn);
+			}
+			const normalized = normalize(SearchResponse)(res);
+			if (normalized.conversations) {
+				normalized.conversations = normalized.conversations.map(this.normalizeConversation);
+			}
+			if (normalized.messages) {
+				normalized.messages = normalized.messages.map(this.normalizeMessage);
+			}
+			return normalized;
+		})
+Line 1889: this.jsonRequest({
+			name: 'SearchCalendarResources',
+			body: options,
+			namespace: Namespace.Account
+		}).then(normalize(SearchCalendarResourcesResponse))
+Line 1896: this.jsonRequest({
+			name: 'SearchGal',
+			body: options,
+			namespace: Namespace.Account
+		}).then(res => {
+			if (res.cn) {
+				res.cn = normalizeOtherAttr(res.cn);
+			}
+			return normalize(SearchResponse)(res);
+		})
+Line 1908: this.jsonRequest({
+			name: 'SendDeliveryReport',
+			body: {
+				mid: messageId
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1917: this.jsonRequest({
+			name: 'SendInviteReply',
+			body: {
+				...denormalize(InviteReply)(requestOptions)
+			},
+			singleRequest: true
+		}).then(res => normalize(CalendarItemHitInfo)(res))
+Line 1931: this.jsonRequest({
+			name: !(sign || encrypt) ? 'SendMsg' : 'SendSecureMsg',
+			body: {
+				...denormalize(SendMessageInfo)({ message }),
+				...(sign && { sign: true }),
+				...(encrypt && { encrypt: true })
+			},
+			singleRequest: true,
+			accountName: accountName
+		}).then(normalize(SendMessageInfo))
+Line 1943: this.jsonRequest({
+			name: 'SendShareNotification',
+			body: {
+				...denormalize(ShareNotification)(body)
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 1972: this.jsonRequest({
+			name: 'SetCustomMetadata',
+			body: setCustomMetaDataBody(variables.customMetaData)
+		}).then(Boolean)
+Line 1982: this.jsonRequest({
+			name: 'SetRecoveryAccount',
+			body: options,
+			singleRequest: true
+		}).then(Boolean)
+Line 1993: this.jsonRequest({
+			name: 'GetShareInfo',
+			body: {
+				...options,
+				_jsns: 'urn:zimbraAccount'
+			}
+		}).then(res => res.share)
+Line 2002: this.jsonRequest({
+			name: 'SnoozeCalendarItemAlarm',
+			body: {
+				appt: appointment,
+				task
+			},
+			singleRequest: true
+		}).then(Boolean)
+Line 2012: this.jsonRequest({
+			name: 'SubscribeDistributionList',
+			body: {
+				dl: {
+					by,
+					_content: dl
+				},
+				op
+			},
+			namespace: Namespace.Account
+		}).then(res => res.status || '')
+Line 2025: this.jsonRequest({
+			name: 'GetFolder',
+			body: {
+				view: FolderView.Task,
+				tr: true
+			}
+		}).then(res => normalize(Folder)(res.folder[0].folder))
+Line 2034: this.jsonRequest({
+			name: 'TestDataSource',
+			body: {
+				[<string>accountType]: mapValuesDeep(accountInfo, coerceBooleanToString)
+			},
+			singleRequest: true
+		}).then(res => mapValuesDeep(get(res, `${accountType}.0`), coerceStringToBoolean))
+Line 2047: (this.customFetch || fetch)(`${this.origin}/service/upload?fmt=raw`, {
+			method: 'POST',
+			body: message,
+			headers: {
+				'Content-Disposition': `${contentDisposition}; filename="${filename}"`,
+				'Content-Type': contentType,
+				...(this.authToken && {
+					Cookie: `ZM_AUTH_TOKEN=${this.authToken}`
+				}),
+				...(this.csrfToken && {
+					'X-Zimbra-Csrf-Token': this.csrfToken
+				})
+			},
+			credentials: 'include'
+		}).then((response: any) => {
+			if (response.ok) {
+				return response.text().then((result: any) => {
+					if (!result) {
+						return null;
+					}
+
+					// To parser server response like => 200,'null','d93a252a-603e-4675-9e39-95cebe5a9332:b39a4b7c-9232-4228-9269-aa375bc1df67'
+					const [, status = '', err = undefined, aid = ''] =
+						result.match(/^([^,]+),([^,]+),'(.*)'/) || [];
+
+					if (err && err !== `'null'`) {
+						return null;
+					}
+
+					if (+status === 200) {
+						return aid;
+					}
+				});
+			}
+		})
+Line 2063: response.text().then((result: any) => {
+					if (!result) {
+						return null;
+					}
+
+					// To parser server response like => 200,'null','d93a252a-603e-4675-9e39-95cebe5a9332:b39a4b7c-9232-4228-9269-aa375bc1df67'
+					const [, status = '', err = undefined, aid = ''] =
+						result.match(/^([^,]+),([^,]+),'(.*)'/) || [];
+
+					if (err && err !== `'null'`) {
+						return null;
+					}
+
+					if (+status === 200) {
+						return aid;
+					}
+				})
+Line 2069: const [, status = '', err = undefined, aid = ''] =
+						result.match(/^([^,]+),([^,]+),'(.*)'/) || []
+Line 2070: result.match(/^([^,]+),([^,]+),'(.*)'/) || []
+Line 2085: batchJsonRequest({
+			requests,
+			...this.getAdditionalRequestOptions()
+		}).then(response => {
+			const sessionId = get(response, 'header.context.session.id');
+			const notifications = get(response, 'header.context.notify.0');
+			const refresh = get(response, 'header.context.refresh');
+
+			this.checkAndUpdateSessionId(sessionId);
+
+			if (this.notifier) {
+				if (notifications) {
+					this.notifier.handleNotifications(notifications);
+				}
+
+				if (refresh) {
+					this.notifier.handleRefresh(refresh);
+				}
+			}
+
+			return response.requests.map((r, i) => {
+				if (DEBUG) {
+					console.log(`[Batch Client Request] ${requests[i].name}`, requests[i].body, r);
+				}
+				return isError(r) ? r : r.body;
+			});
+		})
+Line 2106: {
+					console.log(`[Batch Client Request] ${requests[i].name}`, requests[i].body, r);
+				}
+Line 2107: console.log(`[Batch Client Request] ${requests[i].name}`, requests[i].body, r)
+Line 2122: jsonRequest({
+			...requests[0],
+			// check if login request then don't add csrfToken
+			...this.getAdditionalRequestOptions(requests[0].name !== 'Auth')
+		}).then(response => {
+			const sessionId = get(response, 'header.context.session.id');
+			const notifications = get(response, 'header.context.notify.0');
+			const refresh = get(response, 'header.context.refresh');
+
+			this.checkAndUpdateSessionId(sessionId);
+
+			if (this.notifier) {
+				if (notifications) {
+					this.notifier.handleNotifications(notifications);
+				}
+
+				if (refresh) {
+					this.notifier.handleRefresh(refresh);
+				}
+			}
+
+			return isError(response) ? [response] : [response.body];
+		})
+Line 2123: ...requests[0]
+Line 2125: ...this.getAdditionalRequestOptions(requests[0].name !== 'Auth')
+Line 2143: _tmp_517.push(response.body)
+Line 2147: fetch(`${this.origin}${url}`, {
+			headers: {
+				...(isSecure && { 'X-Zimbra-Encoding': 'x-base64' }),
+				...(this.csrfToken && {
+					'X-Zimbra-Csrf-Token': this.csrfToken
+				})
+			},
+			credentials: 'include'
+		}).then(response => {
+			if (response.ok) {
+				return response.text().then(content => {
+					if (!content) {
+						return undefined;
+					}
+
+					return {
+						content
+					};
+				});
+			}
+		})
+Line 2157: response.text().then(content => {
+					if (!content) {
+						return undefined;
+					}
+
+					return {
+						content
+					};
+				})
+Line 2194: normalizeCustomMetaDataAttrs(entry)
+Line 2203: normalizeMessage(message, {
+			origin: this.origin,
+			jwtToken: this.jwtToken,
+			isDesktop: this.localStoreClient
+		})
+
+// File: src/batch-client/notifier/index.ts
+// ======================================================================
+Line 1: var emitter = require("mitt")
+Line 47: this.emitter.emit(this.events.notify, notifications)
+Line 55: {
+		console.info('[Cache] refresh received', refresh, new Date());
+		this.sequenceNo = 0;
+		this.processedSequences.clear();
+		// emit the refresh on the emitter which can be handled by the calling client
+		this.emitter && this.emitter.emit(this.events.refresh, refresh);
+	}
+Line 56: console.info('[Cache] refresh received', refresh, new Date())
+Line 60: this.emitter.emit(this.events.refresh, refresh)
+
+// File: src/batch-client/types.ts
+// ======================================================================
+Line 1: var ExternalAccountModifyAttrsInput = require("../schema/generated-schema-types").ExternalAccountModifyAttrsInput
+
+// File: src/normalize/entities.ts
+// ======================================================================
+Line 1: var Entity = require(".").Entity
+Line 29: new Entity({
+	rel: ['relative', CalendarItemAlarmTriggerRelative]
+})
+Line 30: _tmp_5.rel = ['relative', CalendarItemAlarmTriggerRelative]
+Line 53: new Entity({
+	freq: 'frequency',
+	interval: ['interval', IntervalRule],
+	count: ['count', NumOfOccurences],
+	until: ['until', UntilDate],
+	bymonthday: ['bymonthday', ByMonthDayRule],
+	bymonth: ['bymonth', ByMonthRule]
+})
+Line 55: _tmp_18.interval = ['interval', IntervalRule]
+Line 56: _tmp_18.count = ['count', NumOfOccurences]
+Line 57: _tmp_18.until = ['until', UntilDate]
+Line 58: _tmp_18.bymonthday = ['bymonthday', ByMonthDayRule]
+Line 59: _tmp_18.bymonth = ['bymonth', ByMonthRule]
+Line 62: new Entity({
+	rule: ['rule', SimpleRepeatingRule]
+})
+Line 63: _tmp_25.rule = ['rule', SimpleRepeatingRule]
+Line 66: new Entity({
+	add: ['add', AddRecurrenceInfo]
+})
+Line 67: _tmp_28.add = ['add', AddRecurrenceInfo]
+Line 74: new Entity({
+	trigger: CalendarItemAlarmTrigger,
+	at: ['attendees', CalendarItemAlarmAttendees]
+})
+Line 76: _tmp_33.at = ['attendees', CalendarItemAlarmAttendees]
+Line 126: const commonInviteFields = {
+	compNum: 'componentNum',
+	calItemId: 'calendarItemId',
+	fb: 'freeBusy',
+	fba: 'freeBusyActual',
+	fr: 'excerpt',
+	isOrg: 'isOrganizer',
+	invId: 'inviteId',
+	loc: 'location',
+	or: ['organizer', CalendarItemOrganizer],
+	ridZ: 'utcRecurrenceId',
+	tzo: 'timezoneOffset'
+}
+Line 135: _tmp_45.or = ['organizer', CalendarItemOrganizer]
+Line 140: new Entity({
+	...commonMessageFields,
+	...commonInviteFields,
+	alarm: ['alarms', CalendarItemAlarm],
+	at: ['attendees', CalendarItemAttendees],
+	completed: 'completedDateTime',
+	desc: 'description',
+	descHtml: 'htmlDescription',
+	e: ['end', CalendarItemDateTime],
+	ex: 'isException',
+	recur: ['recurrence', RecurrenceInfo],
+	s: ['start', CalendarItemDateTime],
+	exceptId: ['exceptId', CalendarItemDateTime],
+	seq: 'sequence'
+})
+Line 143: _tmp_48.alarm = ['alarms', CalendarItemAlarm]
+Line 144: _tmp_48.at = ['attendees', CalendarItemAttendees]
+Line 148: _tmp_48.e = ['end', CalendarItemDateTime]
+Line 150: _tmp_48.recur = ['recurrence', RecurrenceInfo]
+Line 151: _tmp_48.s = ['start', CalendarItemDateTime]
+Line 152: _tmp_48.exceptId = ['exceptId', CalendarItemDateTime]
+Line 156: new Entity({
+	reply: ['reply', CalendarItemReply]
+})
+Line 157: _tmp_56.reply = ['reply', CalendarItemReply]
+Line 165: new Entity({
+	seq: 'sequenceNumber',
+	compNum: 'componentNum',
+	recurId: 'recurrenceId',
+	tz: ['tz', CalTZInfo],
+	comp: ['components', InviteComponent],
+	replies: ['replies', InviteReplies],
+	mp: ['mimeParts', MimePart]
+})
+Line 169: _tmp_61.tz = ['tz', CalTZInfo]
+Line 170: _tmp_61.comp = ['components', InviteComponent]
+Line 171: _tmp_61.replies = ['replies', InviteReplies]
+Line 172: _tmp_61.mp = ['mimeParts', MimePart]
+Line 175: new Entity({
+	comp: ['components', InviteComponent],
+	replies: ['replies', InviteReplies],
+	mp: ['mimeParts', MimePart]
+})
+Line 176: _tmp_67.comp = ['components', InviteComponent]
+Line 177: _tmp_67.replies = ['replies', InviteReplies]
+Line 178: _tmp_67.mp = ['mimeParts', MimePart]
+Line 193: new Entity({
+	aid: 'attachmentId',
+	doc: 'documents',
+	m: 'messages',
+	mp: ['existingAttachments', ExistingAttachmentsInfo]
+})
+Line 197: _tmp_76.mp = ['existingAttachments', ExistingAttachmentsInfo]
+Line 200: MimePart.addMapping({
+	mp: ['mimeParts', MimePart],
+	attach: ['attachments', AttachmentsInfo]
+})
+Line 201: _tmp_78.mp = ['mimeParts', MimePart]
+Line 202: _tmp_78.attach = ['attachments', AttachmentsInfo]
+Line 209: new Entity({
+	rfc822Name: ['rfc822Name', SmimeCertsSubjectRfc822Name]
+})
+Line 210: _tmp_84.rfc822Name = ['rfc822Name', SmimeCertsSubjectRfc822Name]
+Line 230: new Entity({
+	issuedBy: ['issuedBy', SmimeCertsIssuedBy],
+	issuedTo: ['issuedTo', SmimeCertsIssuedTo],
+	pubCertId: 'publicCertificateId',
+	pvtKeyId: 'privateKeyId',
+	subjectAltName: ['subjectAltName', SmimeCertsSubjectAltName]
+})
+Line 231: _tmp_92.issuedBy = ['issuedBy', SmimeCertsIssuedBy]
+Line 232: _tmp_92.issuedTo = ['issuedTo', SmimeCertsIssuedTo]
+Line 235: _tmp_92.subjectAltName = ['subjectAltName', SmimeCertsSubjectAltName]
+Line 238: new Entity({
+	certificate: ['certificates', SmimeCert]
+})
+Line 239: _tmp_97.certificate = ['certificates', SmimeCert]
+Line 242: const commonMailItemFields = {
+	...commonMessageFields,
+	e: ['emailAddresses', MailItemEmailAddress],
+	inv: ['invitations', InviteInfo],
+	mp: ['mimeParts', MimePart],
+	shr: 'share',
+	dlSubs: 'subscribe',
+	su: 'subject',
+	origid: 'origId',
+	attach: ['attachments', AttachmentsInfo],
+	rt: 'replyType',
+	certificate: ['certificate', SmimeCert]
+}
+Line 244: _tmp_99.e = ['emailAddresses', MailItemEmailAddress]
+Line 245: _tmp_99.inv = ['invitations', InviteInfo]
+Line 246: _tmp_99.mp = ['mimeParts', MimePart]
+Line 251: _tmp_99.attach = ['attachments', AttachmentsInfo]
+Line 253: _tmp_99.certificate = ['certificate', SmimeCert]
+Line 266: new Entity({
+	m: ['message', SendMessageFields]
+})
+Line 267: _tmp_108.m = ['message', SendMessageFields]
+Line 274: new Entity({
+	inv: ['invitations', Invitation]
+})
+Line 275: _tmp_113.inv = ['invitations', Invitation]
+Line 278: new Entity({
+	...commonMailItemFields,
+	n: 'numMessages',
+	m: ['messages', MessageInfo],
+	u: 'unread'
+})
+Line 281: _tmp_116.m = ['messages', MessageInfo]
+Line 285: new Entity({
+	...commonMailItemFields,
+	n: 'numMessages',
+	m: ['messagesMetaData', MessageInfo],
+	u: 'unread'
+})
+Line 288: _tmp_119.m = ['messagesMetaData', MessageInfo]
+Line 292: new Entity({
+	rev: 'revision',
+	comp: 'componentNum',
+	m: ['message', MessageInfo],
+	apptId: 'appointmentId',
+	calItemId: 'calendarItemId',
+	invId: 'inviteId'
+})
+Line 295: _tmp_122.m = ['message', MessageInfo]
+Line 301: new Entity({
+	rev: 'revision',
+	comp: 'componentNum',
+	m: ['message', MessageInfo],
+	invId: 'inviteId'
+})
+Line 304: _tmp_125.m = ['message', MessageInfo]
+Line 312: new Entity({
+	inst: ['instanceDate', InstanceDate],
+	id: 'inviteId',
+	comp: 'componentNum',
+	s: 'start',
+	m: ['message', MessageInfo]
+})
+Line 313: _tmp_130.inst = ['instanceDate', InstanceDate]
+Line 317: _tmp_130.m = ['message', MessageInfo]
+Line 369: new Entity({
+	...commonMessageFields,
+	...commonInviteFields,
+	recur: 'isRecurring',
+	ptst: 'participationStatus',
+	dur: 'duration',
+	otherAtt: 'otherAttendees',
+	inst: ['instances', Instance],
+	inv: ['invitations', Invitation],
+	alarmData: ['alarmData', Alarm],
+	sf: 'sortField'
+})
+Line 376: _tmp_149.inst = ['instances', Instance]
+Line 377: _tmp_149.inv = ['invitations', Invitation]
+Line 378: _tmp_149.alarmData = ['alarmData', Alarm]
+Line 399: Folder.addMapping({
+	folder: ['folders', Folder],
+	link: ['linkedFolders', Folder],
+	search: ['search', Folder]
+})
+Line 400: _tmp_157.folder = ['folders', Folder]
+Line 401: _tmp_157.link = ['linkedFolders', Folder]
+Line 402: _tmp_157.search = ['search', Folder]
+Line 414: new Entity({
+	e: ['emailAddresses', MailItemEmailAddress],
+	mp: ['mimeParts', MimePart],
+	su: 'subject'
+})
+Line 415: _tmp_166.e = ['emailAddresses', MailItemEmailAddress]
+Line 416: _tmp_166.mp = ['mimeParts', MimePart]
+Line 420: new Entity({
+	m: ['message', ForwardMessageInput],
+	exceptId: ['exceptId', InstanceDate]
+})
+Line 421: _tmp_170.m = ['message', ForwardMessageInput]
+Line 422: _tmp_170.exceptId = ['exceptId', InstanceDate]
+Line 425: new Entity({
+	m: ['message', ForwardMessageInput]
+})
+Line 426: _tmp_174.m = ['message', ForwardMessageInput]
+Line 434: new Entity({
+	t: ['tentative', FreeBusyInstance],
+	f: ['free', FreeBusyInstance],
+	b: ['busy', FreeBusyInstance],
+	u: ['unavailable', FreeBusyInstance],
+	n: ['nodata', FreeBusyInstance]
+})
+Line 435: _tmp_179.t = ['tentative', FreeBusyInstance]
+Line 436: _tmp_179.f = ['free', FreeBusyInstance]
+Line 437: _tmp_179.b = ['busy', FreeBusyInstance]
+Line 438: _tmp_179.u = ['unavailable', FreeBusyInstance]
+Line 439: _tmp_179.n = ['nodata', FreeBusyInstance]
+Line 464: new Entity({
+	e: ['address', ShareNotificationAddress]
+})
+Line 465: _tmp_194.e = ['address', ShareNotificationAddress]
+Line 482: const contactFields = {
+	d: 'date',
+	l: 'folderId',
+	rev: 'revision',
+	sf: 'sortField',
+	t: 'tags',
+	tn: 'tagNames',
+	_attrs: ['attributes', ContactAttributes],
+	certificate: ['certificate', SmimeCert]
+}
+Line 489: _tmp_202._attrs = ['attributes', ContactAttributes]
+Line 490: _tmp_202.certificate = ['certificate', SmimeCert]
+Line 493: new Entity({
+	cn: ['contacts', new Entity({ ...contactFields })]
+})
+Line 494: _tmp_206.cn = ['contacts', new Entity({ ...contactFields })]
+Line 501: new Entity({
+	...contactFields,
+	m: ['members', contactListMembers]
+})
+Line 503: _tmp_213.m = ['members', contactListMembers]
+Line 506: new Entity({
+	cn: ['contacts', Contact]
+})
+Line 507: _tmp_216.cn = ['contacts', Contact]
+Line 510: new Entity({
+	alarm: 'alarm',
+	inst: ['instances', Instance]
+})
+Line 512: _tmp_219.inst = ['instances', Instance]
+Line 532: new Entity({
+	doc: ['documents', Document]
+})
+Line 533: _tmp_224.doc = ['documents', Document]
+Line 541: new Entity({
+	l: 'folderId',
+	name: 'name',
+	ver: 'version', //same item may have different versions (i.e same names) will need to implement ListDocumentRevisionsRequest
+	ct: 'contentType',
+	descEnabled: 'descriptionEnabled',
+	m: ['messageData', MessagePartInputForDocuments],
+	doc: ['document', Document]
+})
+Line 547: _tmp_229.m = ['messageData', MessagePartInputForDocuments]
+Line 548: _tmp_229.doc = ['document', Document]
+Line 551: new Entity({
+	m: ['messages', MessageInfo],
+	c: ['conversations', SearchConversation],
+	cn: ['contacts', Contact],
+	appt: ['appointments', CalendarItemHitInfo],
+	doc: ['documents', Document],
+	hit: Hit
+})
+Line 552: _tmp_233.m = ['messages', MessageInfo]
+Line 553: _tmp_233.c = ['conversations', SearchConversation]
+Line 554: _tmp_233.cn = ['contacts', Contact]
+Line 555: _tmp_233.appt = ['appointments', CalendarItemHitInfo]
+Line 556: _tmp_233.doc = ['documents', Document]
+Line 566: new Entity({
+	_attrs: ['_attrs', CalResourceAttributes]
+})
+Line 567: _tmp_242._attrs = ['_attrs', CalResourceAttributes]
+Line 570: new Entity({
+	calresource: ['calresource', CalResource]
+})
+Line 571: _tmp_245.calresource = ['calresource', CalResource]
+Line 574: new Entity({
+	appt: ['appointment', AppointmentInfo]
+})
+Line 575: _tmp_248.appt = ['appointment', AppointmentInfo]
+Line 587: new Entity({
+	actionKeep: 'keep',
+	actionDiscard: 'discard',
+	actionFileInto: 'fileInto',
+	actionFlag: 'flag',
+	actionTag: 'tag',
+	actionRedirect: ['redirect', RedirectAction],
+	actionReply: 'reply',
+	actionNotify: ['notify', NotifyAction],
+	actionStop: 'stop'
+})
+Line 593: _tmp_255.actionRedirect = ['redirect', RedirectAction]
+Line 595: _tmp_255.actionNotify = ['notify', NotifyAction]
+Line 603: const ImportanceCondition = new Entity({
+	imp: 'importance'
+})
+Line 604: _tmp_261.imp = "importance"
+Line 611: const FilterCondition = new Entity({
+	condition: 'allOrAny',
+
+	addressBookTest: 'addressBook',
+	addressTest: 'address',
+	attachmentTest: 'attachment',
+	bodyTest: 'body',
+	bulkTest: 'bulk',
+	contactRankingTest: 'contactRanking',
+	conversationTest: 'conversation',
+	dateTest: ['date', DateCondition],
+	facebookTest: 'facebook',
+	flaggedTest: 'flag',
+	headerExistsTest: 'headerExists',
+	headerTest: 'header',
+	importanceTest: ['importance', ImportanceCondition],
+	inviteTest: 'invite',
+	linkedinTest: 'linkedin',
+	listTest: 'list',
+	meTest: 'me',
+	mimeHeaderTest: 'mimeHeader',
+	sizeTest: ['size', SizeCondition],
+	twitterTest: 'twitter',
+	communityRequestsTest: 'communityRequests',
+	communityContentTest: 'communityContent',
+	communityConnectionsTest: 'communityConnections'
+})
+Line 621: _tmp_265.dateTest = ['date', DateCondition]
+Line 626: _tmp_265.importanceTest = ['importance', ImportanceCondition]
+Line 632: _tmp_265.sizeTest = ['size', SizeCondition]
+Line 639: new Entity({
+	filterActions: ['actions', FilterAction],
+	filterTests: ['conditions', FilterCondition]
+})
+Line 640: _tmp_270.filterActions = ['actions', FilterAction]
+Line 641: _tmp_270.filterTests = ['conditions', FilterCondition]
+Line 644: new Entity({
+	compNum: 'componentNum',
+	m: ['message', MessageInfo],
+	rt: 'replyType',
+	exceptId: ['exceptId', InstanceDate]
+})
+Line 646: _tmp_274.m = ['message', MessageInfo]
+Line 648: _tmp_274.exceptId = ['exceptId', InstanceDate]
+Line 672: new Entity({
+	item: ['item', GetDocumentShareURLItemEntity]
+})
+Line 673: _tmp_288.item = ['item', GetDocumentShareURLItemEntity]
+Line 685: new Entity({
+	l: 'folderId',
+	tn: 'tagNames',
+	a: ['attributes', ContactInputAttributes],
+	m: 'memberOps'
+})
+Line 688: _tmp_295.a = ['attributes', ContactInputAttributes]
+Line 696: new Entity({
+	content: ['content', contentInfo],
+	d: 'date',
+	f: 'flags',
+	l: 'folderId',
+	t: 'tags',
+	tn: 'tagNames'
+})
+Line 697: _tmp_300.content = ['content', contentInfo]
+Line 705: new Entity({
+	m: ['message', AddMsgAttributes]
+})
+Line 706: _tmp_303.m = ['message', AddMsgAttributes]
+Line 713: new Entity({
+	d: 'displayName',
+	email: ['email', OnlyEmailAddress]
+})
+Line 715: _tmp_308.email = ['email', OnlyEmailAddress]
+Line 718: new Entity({
+	target: ['target', Target]
+})
+Line 719: _tmp_311.target = ['target', Target]
+Line 722: new Entity({
+	targets: ['targets', Targets]
+})
+Line 723: _tmp_314.targets = ['targets', Targets]
+Line 731: new Entity({
+	ace: ['access', AccountACEInfo]
+})
+Line 732: _tmp_319.ace = ['access', AccountACEInfo]
+Line 735: new Entity({
+	doc: ['document', SaveDocument]
+})
+Line 736: _tmp_322.doc = ['document', SaveDocument]
+Line 759: new Entity({
+	property: ['property', ZimletConfigPropertyEntity]
+})
+Line 760: _tmp_335.property = ['property', ZimletConfigPropertyEntity]
+Line 763: new Entity({
+	property: ['property', ZimletConfigPropertyEntity]
+})
+Line 764: _tmp_338.property = ['property', ZimletConfigPropertyEntity]
+Line 767: new Entity({
+	global: ['global', ZimletConfigGlobalEntity],
+	host: ['host', ZimletConfigHostEntity],
+	property: ['property', ZimletConfigPropertyEntity]
+})
+Line 768: _tmp_341.global = ['global', ZimletConfigGlobalEntity]
+Line 769: _tmp_341.host = ['host', ZimletConfigHostEntity]
+Line 770: _tmp_341.property = ['property', ZimletConfigPropertyEntity]
+Line 778: new Entity({
+	action: ['action', ActionData]
+})
+Line 779: _tmp_348.action = ['action', ActionData]
+Line 787: new Entity({
+	op: 'operation',
+	a: ['attributes', DLActionAttrEntity],
+	dlm: 'distributionListMembers'
+})
+Line 789: _tmp_353.a = ['attributes', DLActionAttrEntity]
+
+// File: src/normalize/index.ts
+// ======================================================================
+Line 1: var reduce = require("lodash/reduce")
+Line 3: var EntityMappingValue = require("./types").EntityMappingValue
+Line 26: normalizeKey(k, schema, inverse)
+Line 28: {
+				result[key] = (v as Array<any>).map(i =>
+					nestedSchema ? _normalize(i, nestedSchema, inverse) : i
+				);
+			}
+Line 29: result[key] = (v as Array<any>).map(i =>
+					nestedSchema ? _normalize(i, nestedSchema, inverse) : i
+				)
+Line 32: {
+				result[key] = nestedSchema ? _normalize(v, nestedSchema, inverse) : v;
+			}
+Line 33: result[key] = nestedSchema ? _normalize(v, nestedSchema, inverse) : v
+Line 34: {
+				result[key] = v;
+			}
+Line 35: result[key] = v
+Line 65: this.key.bind(this)
+Line 66: this.inverseKey.bind(this)
+Line 81: {
+					result[v[0]] = [k, v[1]];
+				}
+Line 82: result[v[0]] = [k, v[1]]
+Line 83: {
+					result[k] = this.initInverseMapping(v) as EntityMappingValue;
+				}
+Line 84: result[k] = this.initInverseMapping(v) as EntityMappingValue
+Line 85: {
+					result[v] = k;
+				}
+Line 86: result[v] = k
+Line 87: {
+					result[k] = v;
+				}
+Line 88: result[k] = v
+
+// File: src/normalize/types.ts
+// ======================================================================
+Line 1: var Entity = require(".").Entity
+
+// File: src/request/index.ts
+// ======================================================================
+Line 1: var get = require("lodash/get")
+Line 2: var reduce = require("lodash/reduce")
+Line 3: var SingleBatchRequestResponse = require("./types").SingleBatchRequestResponse
+Line 35: _tmp_2.push(504)
+Line 36: networkError(response)
+Line 41: parseErrorJSON(response).then(parsedResponse => {
+			const fault = get(parsedResponse.parsed, 'Body.Fault');
+			throw faultError(parsedResponse, [fault]);
+		})
+Line 43: throw faultError(parsedResponse, [fault]);
+Line 52: response.json().then(json => {
+			(response as ParsedResponse).parsed = json;
+			return response;
+		})
+Line 80: _tmp_7.push(faults)
+Line 82: faults
+		.map((f: any) => get(f, 'Reason.Text'))
+		.filter(Boolean)
+		.join(', ')
+Line 106: {
+				body[key].push(value);
+			}
+Line 107: body[key].push(value)
+Line 108: {
+				body[key] = [value];
+			}
+Line 109: body[key] = [value]
+Line 121: {
+	const {
+		body: { _jsns: _, ...batchBody },
+		...res
+	} = response;
+
+	// For each request type, track which responses have been
+	// pulled out of the batch request body by incrementing
+	// indexes.
+	let indexes: { [key: string]: number } = {};
+
+	return {
+		...res,
+		requests: reduce(
+			requests,
+			(responses: Array<SingleBatchRequestResponse | SingleBatchRequestError>, request) => {
+				const batchResponses = batchBody[`${request.name}Response`];
+				const index = indexes[request.name];
+				const response: any = batchResponses && batchResponses[index || 0];
+				if (response) {
+					responses.push({
+						body: response
+					});
+				} else {
+					responses.push(faultError(res.originalResponse, batchBody.Fault));
+				}
+
+				if (index) {
+					indexes[request.name] += 1;
+				} else {
+					indexes[request.name] = 1;
+				}
+
+				return responses;
+			},
+			[]
+		)
+	};
+}
+Line 130: let indexes: { [key: string]: number } = {}
+Line 136: {
+				const batchResponses = batchBody[`${request.name}Response`];
+				const index = indexes[request.name];
+				const response: any = batchResponses && batchResponses[index || 0];
+				if (response) {
+					responses.push({
+						body: response
+					});
+				} else {
+					responses.push(faultError(res.originalResponse, batchBody.Fault));
+				}
+
+				if (index) {
+					indexes[request.name] += 1;
+				} else {
+					indexes[request.name] = 1;
+				}
+
+				return responses;
+			}
+Line 137: const batchResponses = batchBody[`${request.name}Response`]
+Line 138: const index = indexes[request.name]
+Line 139: const response: any = batchResponses && batchResponses[index || 0]
+Line 141: responses.push({
+						body: response
+					})
+Line 145: responses.push(faultError(res.originalResponse, batchBody.Fault))
+Line 148: {
+					indexes[request.name] += 1;
+				}
+Line 149: indexes[request.name] += 1
+Line 150: {
+					indexes[request.name] = 1;
+				}
+Line 151: indexes[request.name] = 1
+Line 165: jsonRequest({
+		...requestOptions,
+		name: 'Batch',
+		namespace: Namespace.All,
+		body
+	}).then(res => batchResponse(requests, res))
+Line 233: {
+		options.headers['X-Zimbra-Csrf-Token'] = requestOptions.csrfToken;
+
+		header.context.csrfToken = requestOptions.csrfToken;
+	}
+Line 234: options.headers['X-Zimbra-Csrf-Token'] = requestOptions.csrfToken
+Line 240: {
+		options.headers['Cookie'] = `ZM_AUTH_TOKEN=${requestOptions.authToken}`;
+	}
+Line 241: options.headers['Cookie'] = `ZM_AUTH_TOKEN=${requestOptions.authToken}`
+Line 251: fetchOptions = {
+			signal: requestOptions.fetchOptions.signal
+		}
+Line 252: _tmp_33.signal = requestOptions.fetchOptions.signal
+Line 258: (customFetch || fetch)(url, {
+		method: 'POST',
+		credentials: options.credentials,
+		body: JSON.stringify({
+			Body: body,
+			Header: header
+		}),
+		headers: options.headers,
+		...(fetchOptions && fetchOptions)
+	})
+		.then(parseJSON)
+		.then((response: any) => {
+			const globalFault = get(response.parsed, 'Body.Fault');
+
+			if (globalFault) {
+				throw faultError(response, globalFault);
+			}
+
+			return {
+				body: response.parsed.Body[soapResponseName],
+				header: response.parsed.Header,
+				namespace: response.parsed._jsns,
+				originalResponse: response
+			};
+		})
+Line 276: {
+				body: response.parsed.Body[soapResponseName],
+				header: response.parsed.Header,
+				namespace: response.parsed._jsns,
+				originalResponse: response
+			}
+Line 277: _tmp_38.body = response.parsed.Body[soapResponseName]
+
+// File: src/schema/schema.ts
+// ======================================================================
+Line 1: var makeExecutableSchema = require("@graphql-tools/schema").makeExecutableSchema
+Line 2: var mapValues = require("lodash/mapValues")
+Line 4: var FolderActionCheckCalendarInput = require("./generated-schema-types").FolderActionCheckCalendarInput
+Line 45: var ZimbraSchemaOptions = require("./types").ZimbraSchemaOptions
+Line 47: var ZimbraBatchClient = require("../batch-client").ZimbraBatchClient
+Line 48: var coerceBooleanToString = require("../utils/coerce-boolean").coerceBooleanToString
+Line 50: var GraphQLSchema = require("graphql").GraphQLSchema
+Line 51: var SearchCalendarResourcesOptions = require("../batch-client/types").SearchCalendarResourcesOptions
+Line 88: var schema = require("./schema.graphql")
+Line 89: var SessionHandler = require("./session-handler").SessionHandler
+Line 104: makeExecutableSchema({
+		typeDefs: schema,
+		resolvers: {
+			Query: {
+				accountInfo: client.accountInfo,
+				autoComplete: (_, variables) => client.autoComplete(variables as AutoCompleteOptions),
+				autoCompleteGAL: (_, variables) =>
+					client.autoCompleteGAL(variables as AutoCompleteGALOptions),
+				discoverRights: (_, variables) => client.discoverRights(variables as DiscoverRightOptions),
+				downloadAttachment: (_, variables) => client.downloadAttachment(variables),
+				downloadDocument: (_, variables) => client.downloadDocument(variables),
+				listDocumentRevisions: (_, variables) => client.listDocumentRevisions(variables),
+				downloadMessage: (_, variables, context = {}) => {
+					const { local } = context;
+
+					if (local) {
+						return localStoreClient.downloadMessage(variables);
+					}
+
+					return client.downloadMessage(variables);
+				},
+				freeBusy: (_, variables) => client.freeBusy(variables as FreeBusyOptions),
+				getContact: (_, variables) => client.getContact...
+Line 109: client.autoComplete(variables as AutoCompleteOptions)
+Line 114: client.downloadDocument(variables)
+Line 125: client.freeBusy(variables as FreeBusyOptions)
+Line 158: client.getTasks(variables as SearchOptions)
+Line 193: client.noop(variables as NoOpOptions, context.fetchOptions)
+Line 239: client.applyFilterRules(variables as ApplyFilterRulesOptions)
+Line 244: client.disableTwoFactorAuth(method)
+Line 258: localStoreClient.createFolder({
+							isLocalFolder,
+							...variables
+						} as CreateFolderOptions)
+Line 263: client.createFolder(variables as CreateFolderOptions)
+Line 282: client.createMountpoint(variables as CreateMountpointInput)
+Line 290: client.createFolder({
+						name,
+						color,
+						url,
+						view: 'appointment',
+						flags: '#',
+						parentFolderId
+					} as CreateFolderOptions)
+Line 299: client.createMountpoint({
+						link: {
+							...link,
+							parentFolderId: 1,
+							view: 'appointment',
+							flags: '#'
+						}
+					} as CreateMountpointInput)
+Line 308: client.saveDocument(document as SaveDocumentInput)
+Line 313: client.folderAction(action)
+Line 318: client.forwardAppointmentInvite(appointmentInvite as ForwardAppointmentInviteInput)
+Line 337: client
+						.modifyPrefs({
+							zimbraPrefOutOfOfficeStatusAlertOnLogin: value
+						})
+						.then(Boolean)
+Line 344: client
+						.modifyPrefs({
+							zimbraPrefOutOfOfficeReplyEnabled: value
+						})
+						.then(Boolean)
+Line 351: client
+						.modifyPrefs({
+							zimbraPrefOutOfOfficeFromDate: value
+						})
+						.then(() => value)
+Line 358: client.modifyPrefs({ zimbraPrefOutOfOfficeUntilDate: value }).then(() => value)
+Line 361: client
+						.modifyPrefs({
+							zimbraPrefOutOfOfficeReply: value
+						})
+						.then(() => value)
+Line 368: client.modifyIdentity(variables as ModifyIdentityInput).then(Boolean)
+Line 370: client.deleteIdentity(variables as DeleteIdentityInput).then(Boolean)
+Line 406: client.revokeRights(variables.input as RevokeRightsInput)
+Line 411: client
+						.jsonRequest({
+							name: 'SetMailboxMetadata',
+							body: {
+								meta: {
+									section: variables.section,
+									_attrs: mapValues(variables.attrs, coerceBooleanToString)
+								}
+							}
+						})
+						.then(Boolean)
+Line 425: client.modifyWhiteBlackList(whiteBlackList as WhiteBlackListInput)
+Line 429: client.quarantineDeviceSync(deviceId)
+Line 435: client.removeDeviceSync(deviceId)
+
+// File: src/schema/session-handler.ts
+// ======================================================================
+Line 1: var gql = require("@apollo/client/core").gql
+Line 2: var get = require("lodash/get")
+Line 3: var ZimbraInMemoryCache = require("../apollo/zimbra-in-memory-cache").ZimbraInMemoryCache
+Line 4: var ZimbraSessionOptions = require("./types").ZimbraSessionOptions
+Line 6: _tmp_0.push("
+	fragment session on Session {
+		id
+	}
+")
+Line 21: this.cache.readFragment({
+			id: this.cacheKeyForSession,
+			fragment: SESSION_GQL_FRAGMENT
+		})
+
+// File: src/schema/types.ts
+// ======================================================================
+Line 1: var ZimbraInMemoryCache = require("../apollo/zimbra-in-memory-cache").ZimbraInMemoryCache
+Line 2: var ZimbraClientOptions = require("../batch-client/types").ZimbraClientOptions
+
+// File: src/utils/map-values-deep.ts
+// ======================================================================
+Line 1: var mapValues = require("lodash/mapValues")
+Line 5: callback(obj)
+
+// File: src/utils/normalize-attrs-custommetadata.ts
+// ======================================================================
+Line 1: var forEach = require("lodash/forEach")
+Line 3: {
+	const { attrs, id, section } = data;
+	const customMetaAttrs = <Object[]>[];
+
+	forEach(attrs, ({ key, value }) =>
+		customMetaAttrs.push({
+			[key]: value
+		})
+	);
+	return {
+		id,
+		meta: {
+			section,
+			_attrs: customMetaAttrs
+		}
+	};
+}
+Line 5: const customMetaAttrs = <Object[]>[]
+Line 8: customMetaAttrs.push({
+			[key]: value
+		})
+Line 21: {
+	let attrs: any = [];
+
+	Object.keys(data._attrs).forEach(
+		key => typeof data._attrs[key] === 'string' && attrs.push({ key, value: data._attrs[key] })
+	);
+	return {
+		...data,
+		_attrs: attrs
+	};
+}
+Line 22: let attrs: any = []
+Line 24: Object.keys(data._attrs)
+Line 25: attrs.push({ key, value: data._attrs[key] })
+Line 33: {
+	let attrs: any = [];
+
+	Object.keys(data).forEach(
+		key => typeof data[key] === 'string' && attrs.push({ key, value: data[key] })
+	);
+	return attrs;
+}
+Line 34: let attrs: any = []
+Line 36: Object.keys(data)
+Line 37: attrs.push({ key, value: data[key] })
+
+// File: src/utils/normalize-email-addresses.ts
+// ======================================================================
+Line 11: {
+		let parts = address.match(/(['"])(.*?)\1\s*<(.+)>/);
+		if (parts) {
+			return { address: parts[3], name: parts[2] };
+		}
+		return { address };
+	}
+Line 12: let parts = address.match(/(['"])(.*?)\1\s*<(.+)>/)
+Line 26: {
+		let sender = message.emailAddresses[i],
+			type: keyof typeof Mapping = sender.type,
+			key = Mapping[type];
+		(message[key] || (message[key] = [])).push(parseAddress(sender));
+	}
+Line 27: let sender = message.emailAddresses[i],
+			type: keyof typeof Mapping = sender.type,
+			key = Mapping[type];
+Line 29: let key = Mapping[type]
+Line 30: (message[key] || (message[key] = [])).push(parseAddress(sender))
+
+// File: src/utils/normalize-mime-parts.ts
+// ======================================================================
+Line 3: _tmp_2.push("application/pkcs7-signature")
+Line 4: _tmp_2.push("application/x-pkcs7-signature")
+Line 5: _tmp_2.push("message/delivery-status")
+Line 6: _tmp_2.push("message/disposition-notification")
+Line 7: _tmp_2.push("xml/x-zimbra-share")
+Line 10: _tmp_3.push("text/rfc822-headers")
+Line 36: {
+			accumulator = iterator(parts[i], i, accumulator);
+			if (parts[i].contentType !== 'message/rfc822')
+				reduceMimeParts(parts[i], iterator, accumulator);
+		}
+Line 37: accumulator = iterator(parts[i], i, accumulator)
+Line 59: getAttachmentUrl(attachment, {
+		origin: origin,
+		jwtToken: jwtToken
+	})
+Line 84: getAttachmentUrl(attachment, { origin, jwtToken })
+Line 95: normalizeCid(attachment.contentId)
+Line 109: normalizeDisposition(part.contentDisposition)
+Line 134: {
+						// remove angle brackets from <contentId>
+						const contentId = subpart.contentId.slice(1, -1);
+						const bodyDom = new DOMParser().parseFromString(htmlPart.content, 'text/html');
+						const images = bodyDom?.querySelectorAll(`img[src="cid:${contentId}"]`) || [];
+
+						// change disposition to inline
+						if (images.length > 0) {
+							subpart.contentDisposition = 'inline';
+						}
+					}
+Line 138: const images = bodyDom?.querySelectorAll(`img[src="cid:${contentId}"]`) || []
+Line 170: MORE_TEXT_TYPES.includes(type)
+Line 174: {
+						//bodyType can be either 'text/html' or 'text/plain' so to handle such inline attachments the below condition is added
+						if (!(part.filename && isTextType && isInline)) {
+							isBody = true;
+						}
+						acc[bodyType] = (acc[bodyType] || '').concat(content);
+						iosMsgWithImage = iosMsgWithImage.concat(content);
+					}
+Line 179: acc[bodyType] = (acc[bodyType] || '').concat(content)
+Line 186: {
+				let mode = isInline ? 'inlineAttachments' : 'attachments';
+
+				!ignoreContentTypeToShowAsAttachment.includes(part.contentType) &&
+					(acc[mode] || (acc[mode] = [])).push(processAttachment(part, mode));
+
+				if (isDesktop) {
+					message.attributes = message.attributes || {};
+					message.attributes.isEncrypted = part.contentType === 'application/pkcs7-mime';
+					message.attributes.isSigned =
+						part.contentType === 'application/pkcs7-signature' ||
+						part.contentType === 'application/x-pkcs7-signature';
+				}
+			}
+Line 189: !ignoreContentTypeToShowAsAttachment.includes(part.contentType) &&
+					(acc[mode] || (acc[mode] = [])).push(processAttachment(part, mode))
+Line 190: (acc[mode] || (acc[mode] = [])).push(processAttachment(part, mode))
+Line 222: message.attachments.some(
+			(att: { contentDisposition: any; contentId: any }) => att.contentId && !att.contentDisposition
+		)
+
+// File: src/utils/normalize-otherAttribute-contact.ts
+// ======================================================================
+Line 1: var concat = require("lodash/concat")
+Line 2: var differenceBy = require("lodash/differenceBy")
+Line 3: var forEach = require("lodash/forEach")
+Line 4: var denormalize = require("../normalize").denormalize
+Line 5: var ContactInputRequest = require("../normalize/entities").ContactInputRequest
+Line 8: _tmp_0.push("firstName")
+Line 9: _tmp_0.push("phoneticFirstName")
+Line 10: _tmp_0.push("phoneticCompany")
+Line 11: _tmp_0.push("middleName")
+Line 12: _tmp_0.push("lastName")
+Line 13: _tmp_0.push("phoneticLastName")
+Line 14: _tmp_0.push("fullName")
+Line 15: _tmp_0.push("maidenName")
+Line 16: _tmp_0.push("namePrefix")
+Line 17: _tmp_0.push("nameSuffix")
+Line 18: _tmp_0.push("email")
+Line 19: _tmp_0.push("email2")
+Line 20: _tmp_0.push("workEmail")
+Line 21: _tmp_0.push("workEmail2")
+Line 22: _tmp_0.push("homeEmail")
+Line 23: _tmp_0.push("homeEmail2")
+Line 24: _tmp_0.push("companyPhone")
+Line 25: _tmp_0.push("companyPhone2")
+Line 26: _tmp_0.push("otherPhone")
+Line 27: _tmp_0.push("otherPhone2")
+Line 28: _tmp_0.push("mobilePhone")
+Line 29: _tmp_0.push("mobilePhone2")
+Line 30: _tmp_0.push("homePhone")
+Line 31: _tmp_0.push("homePhone2")
+Line 32: _tmp_0.push("workPhone")
+Line 33: _tmp_0.push("workPhone2")
+Line 34: _tmp_0.push("pager")
+Line 35: _tmp_0.push("pager2")
+Line 36: _tmp_0.push("homeFax")
+Line 37: _tmp_0.push("homeFax2")
+Line 38: _tmp_0.push("workFax")
+Line 39: _tmp_0.push("workFax2")
+Line 40: _tmp_0.push("imAddress")
+Line 41: _tmp_0.push("imAddress1")
+Line 42: _tmp_0.push("imAddress2")
+Line 43: _tmp_0.push("imAddress3")
+Line 44: _tmp_0.push("imAddress4")
+Line 45: _tmp_0.push("imAddress5")
+Line 46: _tmp_0.push("nickname")
+Line 47: _tmp_0.push("homeStreet")
+Line 48: _tmp_0.push("homeCity")
+Line 49: _tmp_0.push("homeState")
+Line 50: _tmp_0.push("homePostalCode")
+Line 51: _tmp_0.push("homeCountry")
+Line 52: _tmp_0.push("homeURL")
+Line 53: _tmp_0.push("workStreet")
+Line 54: _tmp_0.push("workCity")
+Line 55: _tmp_0.push("workState")
+Line 56: _tmp_0.push("workPostalCode")
+Line 57: _tmp_0.push("workCountry")
+Line 58: _tmp_0.push("workURL")
+Line 59: _tmp_0.push("jobTitle")
+Line 60: _tmp_0.push("company")
+Line 61: _tmp_0.push("department")
+Line 62: _tmp_0.push("birthday")
+Line 63: _tmp_0.push("anniversary")
+Line 64: _tmp_0.push("website")
+Line 65: _tmp_0.push("notes")
+Line 66: _tmp_0.push("image")
+Line 67: _tmp_0.push("thumbnailPhoto")
+Line 68: _tmp_0.push("userCertificate")
+Line 69: _tmp_0.push("assistantPhone")
+Line 70: _tmp_0.push("callbackPhone")
+Line 71: _tmp_0.push("carPhone")
+Line 72: _tmp_0.push("otherCity")
+Line 73: _tmp_0.push("otherCountry")
+Line 74: _tmp_0.push("otherFax")
+Line 75: _tmp_0.push("otherPostalCode")
+Line 76: _tmp_0.push("otherState")
+Line 77: _tmp_0.push("otherStreet")
+Line 78: _tmp_0.push("otherURL")
+Line 79: _tmp_0.push("fileAs")
+Line 80: _tmp_0.push("type")
+Line 84: _tmp_1.push("modifyTimeStamp")
+Line 85: _tmp_1.push("createTimeStamp")
+Line 86: _tmp_1.push("zimbraId")
+Line 87: _tmp_1.push("objectClass")
+Line 88: _tmp_1.push("zimbraMailForwardingAddress")
+Line 89: _tmp_1.push("zimbraAccountCalendarUserType")
+Line 90: _tmp_1.push("zimbraCalResLocationDisplayName")
+Line 91: _tmp_1.push("zimbraCalResType")
+Line 92: _tmp_1.push("cardOwner")
+Line 93: _tmp_1.push("homeCardMessage")
+Line 94: _tmp_1.push("homePhotoURL")
+Line 95: _tmp_1.push("workCardMessage")
+Line 96: _tmp_1.push("workPhotoURL")
+Line 97: _tmp_1.push("firstLast")
+Line 98: _tmp_1.push("vcardXProps")
+Line 99: _tmp_1.push("imagepart")
+Line 101: {
+	const { attributes, ...rest } = data;
+	const contactAttrs = <Object[]>[];
+
+	forEach(attributes, (val, key) =>
+		key !== 'other'
+			? contactAttrs.push({
+					name: key,
+					[key === 'image' || (!isDesktop && key === 'userCertificate') ? 'aid' : 'content']: val
+			  })
+			: forEach(val, otherValue =>
+					contactAttrs.push({
+						name: otherValue.key,
+						_content: otherValue.value
+					})
+			  )
+	);
+	return {
+		cn: denormalize(ContactInputRequest)({
+			...rest,
+			attributes: contactAttrs
+		})
+	};
+}
+Line 103: const contactAttrs = <Object[]>[]
+Line 107: contactAttrs.push({
+					name: key,
+					[key === 'image' || (!isDesktop && key === 'userCertificate') ? 'aid' : 'content']: val
+			  })
+Line 112: contactAttrs.push({
+						name: otherValue.key,
+						_content: otherValue.value
+					})
+Line 127: {
+		let other: any = [];
+
+		let castValueOfNickname: any = contact._attrs['nickname'];
+
+		if (castValueOfNickname) {
+			// Ideally we shouldn't get the nickname as type of Array as we are not supporting the multiple nicknames
+			// this only happens when user import PST using legacy by using tool name Zimbra PST Migration Wizard
+			// So, here if nickname is array then use its first element as nickname
+			contact._attrs['nickname'] = Array.isArray(castValueOfNickname)
+				? castValueOfNickname[0]
+				: castValueOfNickname;
+		}
+
+		let castValueOfUserCert: any = contact._attrs['userCertificate'];
+
+		if (castValueOfUserCert) {
+			// To Do:- Handle multiple UserCertificates for a contact
+			contact._attrs['userCertificate'] = Array.isArray(castValueOfUserCert)
+				? castValueOfUserCert[0]
+				: castValueOfUserCert;
+		}
+
+		Object.keys(contact._attrs)
+			.filter(key => !supportedContactAttributes.includes(key) && !ignoreAttributes.includes(key))
+			.forEach(
+				key =>
+					typeof contact...
+Line 128: let other: any = []
+Line 130: let castValueOfNickname: any = contact._attrs['nickname']
+Line 132: {
+			// Ideally we shouldn't get the nickname as type of Array as we are not supporting the multiple nicknames
+			// this only happens when user import PST using legacy by using tool name Zimbra PST Migration Wizard
+			// So, here if nickname is array then use its first element as nickname
+			contact._attrs['nickname'] = Array.isArray(castValueOfNickname)
+				? castValueOfNickname[0]
+				: castValueOfNickname;
+		}
+Line 136: contact._attrs['nickname'] = Array.isArray(castValueOfNickname)
+				? castValueOfNickname[0]
+				: castValueOfNickname
+Line 137: castValueOfNickname[0]
+Line 141: let castValueOfUserCert: any = contact._attrs['userCertificate']
+Line 143: {
+			// To Do:- Handle multiple UserCertificates for a contact
+			contact._attrs['userCertificate'] = Array.isArray(castValueOfUserCert)
+				? castValueOfUserCert[0]
+				: castValueOfUserCert;
+		}
+Line 145: contact._attrs['userCertificate'] = Array.isArray(castValueOfUserCert)
+				? castValueOfUserCert[0]
+				: castValueOfUserCert
+Line 146: castValueOfUserCert[0]
+Line 150: Object.keys(contact._attrs)
+Line 151: supportedContactAttributes.includes(key)
+Line 154: typeof contact._attrs[key] === 'string' &&
+					other.push({ key, value: contact._attrs[key] }) &&
+					delete contact._attrs[key]
+Line 155: other.push({ key, value: contact._attrs[key] })
+Line 156: delete contact._attrs[key]
+Line 159: other
+			.filter((o: any) => o.key.match('custom\\d+'))
+			.sort(
+				(a: any, b: any) => Number(a.key.match(/(\d+)/g)[0]) - Number(b.key.match(/(\d+)/g)[0])
+			)
+Line 165: differenceBy(other, otherAttributewithCustomKey, 'key').sort(
+			(a: any, b: any) => a.key.localeCompare(b.key)
+		)
+
+// File: types.ts
+// ======================================================================
+Line 1: var _generated-schema-types = require("./src/schema/generated-schema-types")
+Line 2: var _types = require("./src/batch-client/types")

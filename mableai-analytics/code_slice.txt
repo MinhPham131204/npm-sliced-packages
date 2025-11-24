@@ -1,0 +1,51 @@
+// File: index.js
+// ======================================================================
+Line 3: const axios = require('axios')
+Line 4: const assert = require('assert')
+Line 5: const axiosRetry = require('axios-retry')
+Line 6: const uuid = require('uuid')
+Line 7: const Validator = require('jsonschema').Validator
+Line 8: const version = require('./package.json').version
+Line 10: const eventSchema = require('./schemas/event.schema.json')
+Line 11: const identifySchema = require('./schemas/identify.schema.json')
+Line 14: process.nextTick.bind(process)
+Line 27: {
+        assert(apiKey, 'Please provide a valid API key.');
+
+        this.defaultHost = (env == 'production')
+            ? 'https://ingestion.mable.ai/batch'
+            : 'https://ingestion.dev.mable.ai/batch';
+
+        this.apiKey = apiKey;
+        this.host = host || this.defaultHost;
+        this.queue = [];
+        this.flushAfter = 10000; // defaults to 10 seconds
+        this.flushed = false;
+        this.maxQueueSize = 1024 * 1024; // defaults to 1MB
+        this.axiosInstance = axios.create();
+
+        axiosRetry(this.axiosInstance, {
+            retries: 3,
+            retryCondition: this.checkIfErrorIsRetryable,
+            retryDelay: axiosRetry.exponentialDelay
+        });
+    }
+Line 30: env == 'production' ? "https://ingestion.mable.ai/batch" : "https://ingestion.dev.mable.ai/batch"
+Line 36: this.queue = []
+Line 105: this.validateIdentify(event, cb)
+Line 111: Object.keys(event?.shopping_data  || {})
+Line 112: Object.keys(event.customerData || {})
+Line 117: this.queue.push({event, cb})
+Line 130: {
+            this.intervalTimer = setTimeout(this.flush.bind(this, cb), this.flushAfter);
+        }
+Line 131: this.intervalTimer = setTimeout(this.flush.bind(this, cb), this.flushAfter)
+Line 144: v.validate(event, eventSchema, {throwFirst: true})
+Line 160: v.validate(identifyEvent, identifySchema, {throwFirst: true})
+Line 174: clearTimeout(this.intervalTimer)
+Line 179: setImmediate(cb)
+Line 204: this.axiosInstance.post(this.host, batchData, req)
+            .then(() => {
+                finish();
+                return Promise.resolve(batchData);
+            })

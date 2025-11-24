@@ -1,0 +1,431 @@
+// File: lib/index.js
+// ======================================================================
+Line 11: /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)
+Line 15: _arr.push(_s.value)
+Line 19: var utils = require('./internal/utils')
+Line 21: var Ref = require('./internal/reference')
+Line 68: {
+  var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  opts = opts || {};
+  var visited = new Set();
+  opts.references = [];
+  var refs = new Ref(opts.references, opts);
+
+  function stringify(source, opts) {
+    var type = utils.toType(source);
+
+    if (visited.has(source)) {
+      if (opts.ignoreCircular) {
+        switch (type) {
+          case 'Array':
+            return '[/*[Circular]*/]';
+
+          case 'Object':
+            return '{/*[Circular]*/}';
+
+          default:
+            return 'undefined /*[Circular]*/';
+        }
+      } else {
+        throw new Error('can not convert circular structures.');
+      }
+    }
+
+    switch (type) {
+      case 'Null':
+        return 'null';
+
+      case 'String':
+        return utils.quote(source, opts) || '""';
+
+      case 'Function':
+        {
+          var _tmp = source.toString();
+
+          var tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts); // append function to es6 function withi...
+Line 69: var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {}
+Line 72: opts.references = []
+Line 95: switch (type) {
+      case 'Null':
+        return 'null';
+
+      case 'String':
+        return utils.quote(source, opts) || '""';
+
+      case 'Function':
+        {
+          var _tmp = source.toString();
+
+          var tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts); // append function to es6 function within obj
+
+          return !/^\s*(function|\([^)]*?\)\s*=>)/m.test(tmp) ? 'function ' + tmp : tmp;
+        }
+
+      case 'RegExp':
+        return "new RegExp(".concat(utils.quote(source.source, opts), ", \"").concat(source.flags, "\")");
+
+      case 'Date':
+        if (utils.isInvalidDate(source)) return 'new Date("Invalid Date")';
+        return "new Date(".concat(utils.quote(source.toJSON(), opts), ")");
+
+      case 'Error':
+        return "new Error(".concat(utils.quote(source.message, opts), ")");
+
+      case 'Buffer':
+        return "Buffer.from(\"".concat(source.toString('base64'), "\", \"base64\")");
+
+      case 'Array':
+        {
+          visited.add(source)...
+Line 104: source.toString()
+Line 106: var tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts)
+Line 108: /^\s*(function|\([^)]*?\)\s*=>)/m.test(tmp)
+Line 122: source.toString('base64')
+Line 125: {
+          visited.add(source);
+
+          var _tmp2 = source.map(function (item) {
+            return stringify(item, opts);
+          });
+
+          visited["delete"](source);
+          return "[".concat(_tmp2.join(', '), "]");
+        }
+Line 132: visited["delete"](source)
+Line 133: _tmp2.join(', ')
+Line 145: {
+          var _tmp3 = [];
+
+          for (var i = 0; i < source.length; i++) {
+            _tmp3.push(source[i]);
+          }
+
+          return "new ".concat(type, "([").concat(_tmp3.join(', '), "])");
+        }
+Line 146: var _tmp3 = []
+Line 148: {
+            _tmp3.push(source[i]);
+          }
+Line 149: _tmp3.push(source[i])
+Line 152: _tmp3.join(', ')
+Line 156: {
+          visited.add(source);
+
+          var _tmp4 = Array.from(source).map(function (item) {
+            return stringify(item, opts);
+          });
+
+          visited["delete"](source);
+          return "new ".concat(type, "([").concat(_tmp4.join(', '), "])");
+        }
+Line 159: Array.from(source)
+Line 163: visited["delete"](source)
+Line 164: _tmp4.join(', ')
+Line 168: {
+          visited.add(source);
+
+          var _tmp5 = Array.from(source).map(function (_ref) {
+            var _ref2 = _slicedToArray(_ref, 2),
+                key = _ref2[0],
+                value = _ref2[1];
+
+            return "[".concat(stringify(key, opts), ", ").concat(stringify(value, opts), "]");
+          });
+
+          visited["delete"](source);
+          return "new ".concat(type, "([").concat(_tmp5.join(', '), "])");
+        }
+Line 171: {
+            var _ref2 = _slicedToArray(_ref, 2),
+                key = _ref2[0],
+                value = _ref2[1];
+
+            return "[".concat(stringify(key, opts), ", ").concat(stringify(value, opts), "]");
+          }
+Line 172: var _ref2 = _slicedToArray(_ref, 2),
+                key = _ref2[0],
+                value = _ref2[1];
+Line 173: var key = _ref2[0]
+Line 174: var value = _ref2[1]
+Line 179: visited["delete"](source)
+Line 180: _tmp5.join(', ')
+Line 184: {
+          visited.add(source);
+          var _tmp6 = [];
+
+          for (var key in source) {
+            if (Object.prototype.hasOwnProperty.call(source, key)) {
+              if (opts.reference && utils.isObject(source[key])) {
+                refs.push(key);
+
+                if (!refs.hasReference(source[key])) {
+                  _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts));
+                }
+
+                refs.pop();
+              } else {
+                _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts));
+              }
+            }
+          }
+
+          visited["delete"](source);
+          return "{".concat(_tmp6.join(', '), "}");
+        }
+Line 186: var _tmp6 = []
+Line 188: _iterator_0.next()
+Line 189: Object.prototype.hasOwnProperty.call(source, key)
+Line 190: utils.isObject(source[key])
+Line 191: refs.push(key)
+Line 193: {
+                  _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts));
+                }
+Line 194: _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+Line 198: {
+                _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts));
+              }
+Line 199: _tmp6.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+Line 204: visited["delete"](source)
+Line 205: _tmp6.join(', ')
+
+// File: lib/internal/reference.js
+// ======================================================================
+Line 7: var utils = require('./utils')
+Line 17: {
+  this.keys = [];
+  this.refs = [];
+  this.key = [];
+  this.references = references || [];
+  this._opts = opts || {};
+}
+Line 18: this.keys = []
+Line 19: this.refs = []
+Line 20: this.key = []
+Line 21: this.references = references || []
+Line 33: KEY.test(key)
+Line 42: this.key.push(key)
+Line 61: {
+      key = [key];
+    }
+Line 62: _tmp_4.push(key)
+Line 66: KEY.test(k)
+Line 68: {
+        out += '[' + Ref.wrapkey(k, _this._opts) + ']';
+      }
+Line 69: out += '[' + Ref.wrapkey(k, _this._opts) + ']'
+Line 84: {
+      this.references.push([this.join(), this.keys[idx]]);
+      return true;
+    }
+Line 85: this.references.push([this.join(), this.keys[idx]])
+Line 88: this.refs.push(source)
+Line 89: this.keys.push(this.join())
+
+// File: lib/internal/utils.js
+// ======================================================================
+Line 38: function saferFunctionString = function saferFunctionString(str, opts) {
+  return opts.unsafe ? str : str.replace(/(<\/?)([a-z][^>]*?>)/ig, function (m, m1, m2) {
+    return safeString(m1) + m2;
+  });
+}
+Line 57: Object.prototype.toString.call(o)
+Line 61: isBuffer(o)
+Line 65: module.exports = {
+  safeString: safeString,
+  unsafeString: unsafeString,
+  quote: quote,
+  saferFunctionString: saferFunctionString,
+  isBuffer: isBuffer,
+  isObject: isObject,
+  isInvalidDate: isInvalidDate,
+  toType: toType
+}
+Line 69: _tmp_3.saferFunctionString = saferFunctionString
+
+// File: src/index.js
+// ======================================================================
+Line 9: const utils = require('./internal/utils')
+Line 10: const Ref = require('./internal/reference')
+Line 56: {
+  opts = opts || {}
+
+  const visited = new Set()
+  opts.references = []
+  const refs = new Ref(opts.references, opts)
+
+  function stringify (source, opts) {
+    const type = utils.toType(source)
+
+    if (visited.has(source)) {
+      if (opts.ignoreCircular) {
+        switch (type) {
+          case 'Array':
+            return '[/*[Circular]*/]'
+          case 'Object':
+            return '{/*[Circular]*/}'
+          default:
+            return 'undefined /*[Circular]*/'
+        }
+      } else {
+        throw new Error('can not convert circular structures.')
+      }
+    }
+
+    switch (type) {
+      case 'Null':
+        return 'null'
+      case 'String':
+        return utils.quote(source, opts) || '""'
+      case 'Function': {
+        const _tmp = source.toString()
+        const tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts)
+        // append function to es6 function within obj
+        return !/^\s*(function|\([^)]*?\)\s*=>)/m.test(tmp) ? 'function ' + tmp : tmp
+   ...
+Line 60: opts.references = []
+Line 81: switch (type) {
+      case 'Null':
+        return 'null'
+      case 'String':
+        return utils.quote(source, opts) || '""'
+      case 'Function': {
+        const _tmp = source.toString()
+        const tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts)
+        // append function to es6 function within obj
+        return !/^\s*(function|\([^)]*?\)\s*=>)/m.test(tmp) ? 'function ' + tmp : tmp
+      }
+      case 'RegExp':
+        return `new RegExp(${utils.quote(source.source, opts)}, "${source.flags}")`
+      case 'Date':
+        if (utils.isInvalidDate(source)) return 'new Date("Invalid Date")'
+        return `new Date(${utils.quote(source.toJSON(), opts)})`
+      case 'Error':
+        return `new Error(${utils.quote(source.message, opts)})`
+      case 'Buffer':
+        return `Buffer.from("${source.toString('base64')}", "base64")`
+      case 'Array': {
+        visited.add(source)
+        const tmp = source.map(item => stringify(item, opts))
+        visited.delete(sou...
+Line 87: source.toString()
+Line 88: const tmp = opts.unsafe ? _tmp : utils.saferFunctionString(_tmp, opts)
+Line 90: /^\s*(function|\([^)]*?\)\s*=>)/m.test(tmp)
+Line 100: source.toString('base64')
+Line 105: tmp.join(', ')
+Line 115: {
+        const tmp = []
+        for (let i = 0; i < source.length; i++) {
+          tmp.push(source[i])
+        }
+        return `new ${type}([${tmp.join(', ')}])`
+      }
+Line 116: const tmp = []
+Line 117: {
+          tmp.push(source[i])
+        }
+Line 118: tmp.push(source[i])
+Line 120: tmp.join(', ')
+Line 124: Array.from(source)
+Line 126: tmp.join(', ')
+Line 128: {
+        visited.add(source)
+        const tmp = Array.from(source).map(([key, value]) => `[${stringify(key, opts)}, ${stringify(value, opts)}]`)
+        visited.delete(source)
+        return `new ${type}([${tmp.join(', ')}])`
+      }
+Line 130: const tmp = Array.from(source).map(([key, value]) => `[${stringify(key, opts)}, ${stringify(value, opts)}]`)
+Line 132: tmp.join(', ')
+Line 134: {
+        visited.add(source)
+        const tmp = []
+        for (const key in source) {
+          if (Object.prototype.hasOwnProperty.call(source, key)) {
+            if (opts.reference && utils.isObject(source[key])) {
+              refs.push(key)
+              if (!refs.hasReference(source[key])) {
+                tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+              }
+              refs.pop()
+            } else {
+              tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+            }
+          }
+        }
+        visited.delete(source)
+        return `{${tmp.join(', ')}}`
+      }
+Line 136: const tmp = []
+Line 137: _iterator_0.next()
+Line 138: Object.prototype.hasOwnProperty.call(source, key)
+Line 139: utils.isObject(source[key])
+Line 140: refs.push(key)
+Line 141: {
+                tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+              }
+Line 142: tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+Line 145: {
+              tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+            }
+Line 146: tmp.push(Ref.wrapkey(key, opts) + ': ' + stringify(source[key], opts))
+Line 151: tmp.join(', ')
+
+// File: src/internal/reference.js
+// ======================================================================
+Line 8: const utils = require('./utils')
+Line 18: {
+  this.keys = []
+  this.refs = []
+  this.key = []
+  this.references = references || []
+  this._opts = opts || {}
+}
+Line 19: this.keys = []
+Line 20: this.refs = []
+Line 21: this.key = []
+Line 22: this.references = references || []
+Line 33: KEY.test(key)
+Line 42: this.key.push(key)
+Line 56: {
+      key = [key]
+    }
+Line 57: _tmp_4.push(key)
+Line 61: KEY.test(k)
+Line 63: {
+        out += '[' + Ref.wrapkey(k, this._opts) + ']'
+      }
+Line 64: out += '[' + Ref.wrapkey(k, this._opts) + ']'
+Line 77: {
+      this.references.push([this.join(), this.keys[idx]])
+      return true
+    }
+Line 78: this.references.push([this.join(), this.keys[idx]])
+Line 81: this.refs.push(source)
+Line 82: this.keys.push(this.join())
+
+// File: src/internal/utils.js
+// ======================================================================
+Line 25: {
+  str = str.replace(CHARS_REGEXP, (unsafeChar) => UNICODE_CHARS[unsafeChar])
+  return str
+}
+Line 26: str = str.replace(CHARS_REGEXP, (unsafeChar) => UNICODE_CHARS[unsafeChar])
+Line 35: function saferFunctionString = function saferFunctionString (str, opts) {
+  return opts.unsafe
+    ? str
+    : str.replace(/(<\/?)([a-z][^>]*?>)/ig, (m, m1, m2) => safeString(m1) + m2)
+}
+Line 36: opts.unsafe ? str : str.replace(/(<\/?)([a-z][^>]*?>)/ig, (m, m1, m2) => safeString(m1) + m2)
+Line 38: str.replace(/(<\/?)([a-z][^>]*?>)/ig, (m, m1, m2) => safeString(m1) + m2)
+Line 54: Object.prototype.toString.call(o)
+Line 56: isBuffer(o)
+Line 60: module.exports = {
+  safeString,
+  unsafeString,
+  quote,
+  saferFunctionString,
+  isBuffer,
+  isObject,
+  isInvalidDate,
+  toType
+}
+Line 64: _tmp_2.saferFunctionString = saferFunctionString

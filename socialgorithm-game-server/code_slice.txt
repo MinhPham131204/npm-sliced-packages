@@ -1,0 +1,75 @@
+// File: src/GameServer.ts
+// ======================================================================
+Line 2: const debug = require("debug")("sg:gameServer")
+Line 4: var EventName = require("@socialgorithm/model").EventName
+Line 5: var http = require("http")
+Line 6: var Socket = require("socket.io").Socket
+Line 7: var uuid = require("uuid").v4
+Line 8: var MatchOutputChannel = require("./Match").MatchOutputChannel
+Line 9: var ServerOptions = require("./ServerOptions").ServerOptions
+Line 18: http.createServer()
+Line 37: tournamentServerMatchSocket.emit(EventName.GameInfo, this.gameInfo)
+Line 41: {
+        debug("New player connection %O", playerSocket.handshake.query);
+        // This is a uabc/player connection
+        const maybeToken = playerSocket.handshake.query.token;
+        const token = Array.isArray(maybeToken) ? maybeToken[0] : maybeToken;
+        this.playerToSocket.set(token, playerSocket);
+        playerSocket.on(EventName.Game__Player, this.sendPlayerMessageToGame(token));
+
+        // If all players in a match are connected, start the match
+        const matchIDThePlayerIsIn = this.playerToMatchID.get(token);
+        if (matchIDThePlayerIsIn && this.matches.has(matchIDThePlayerIsIn)) {
+            const matchThePlayerIsIn = this.matches.get(matchIDThePlayerIsIn);
+            matchThePlayerIsIn.onPlayerConnected(token);
+            if (this.allPlayersReady(matchThePlayerIsIn.players)) {
+               debug(`All players ready in ${matchIDThePlayerIsIn} - starting match`);
+               this.matches.get(matchIDThePlayerIsIn).start();
+            }
+        } el...
+Line 45: const token = Array.isArray(maybeToken) ? maybeToken[0] : maybeToken
+Line 63: this.onPlayerDisconnected(token)
+Line 79: matchThePlayerIsIn.onPlayerDisconnected(token)
+Line 84: {
+        debug("Received create match message %O", message);
+        const playerTokens = this.generateMatchTokens(message.players);
+        message.players = message.players.map(player => playerTokens[player]);
+
+        const matchID = uuid();
+        const matchOutputChannel: MatchOutputChannel = {
+            sendGameEnded: this.sendGameEnded(tournamentServerMatchSocket),
+            sendMatchEnded: this.removeMatchAndSendMatchEnded(matchID, tournamentServerMatchSocket),
+            sendMessageToPlayer: this.sendGameMessageToPlayer,
+        };
+
+        this.matches.set(matchID, this.newMatchFn(message, matchOutputChannel));
+        message.players.forEach(player => {
+            this.playerToMatchID.set(player, matchID);
+        });
+
+        tournamentServerMatchSocket.emit(EventName.MatchCreated, { playerTokens });
+    }
+Line 87: message.players = message.players.map(player => playerTokens[player])
+Line 89: uuid()
+Line 92: this.removeMatchAndSendMatchEnded(matchID, tournamentServerMatchSocket)
+Line 101: tournamentServerMatchSocket.emit(EventName.MatchCreated, { playerTokens })
+Line 112: tournamentServerMatchSocket.emit(EventName.MatchEnded, matchEndedMessage)
+Line 116: tournamentServerSocket.emit(EventName.GameEnded, gameEndedMessage)
+Line 125: this.playerToSocket.get(player).emit(EventName.Game__Player, { payload })
+Line 143: {
+        const gameTokens: { [key: string]: string } = {};
+        players.forEach(player => { gameTokens[player] = uuid(); });
+        return gameTokens;
+    }
+Line 144: const gameTokens: { [key: string]: string } = {}
+Line 145: players.forEach(player => { gameTokens[player] = uuid(); })
+
+// File: src/Match.ts
+// ======================================================================
+Line 1: var Messages = require("@socialgorithm/model").Messages
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var Messages = require("@socialgorithm/model").Messages
+Line 2: var GameServer = require("./GameServer").GameServer
+Line 3: var MatchOutputChannel = require("./Match").MatchOutputChannel

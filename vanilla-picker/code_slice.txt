@@ -1,0 +1,272 @@
+// File: src/index.js
+// ======================================================================
+Line 1: var Picker = require("./js/picker.js")
+
+// File: src/js/picker.js
+// ======================================================================
+Line 3: var Color = require("@sphinxxxx/color-conversion")
+Line 4: var utils = require("./utils.js")
+Line 140: for (const key in source) {
+                if(skipKeys && (skipKeys.indexOf(key) >= 0)) { continue; }
+
+                target[key] = source[key];
+            }
+Line 143: target[key] = source[key]
+Line 176: transfer(options, settings/*, skipKeys*/)
+Line 192: {
+
+            //Keep openHandler() pluggable, but call it in the right context:
+            const openProxy = (e) => this.openHandler(e);
+
+            this._events.add(parent, 'click', openProxy);
+
+            //Keyboard navigation: Open on [Space] or [Enter] (but stop the event to avoid typing a " " in the editor textbox).
+            //No, don't stop the event, as that would disable normal input behavior (typing a " " or clicking the Ok button with [Enter]).
+            //Fix: setTimeout() in openHandler()..
+            //
+            //https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key/Key_Values#Whitespace_keys
+            onKey(this._events, parent, [' ', 'Spacebar', 'Enter'], openProxy/*, true*/);
+            
+            //This must wait until we have created our DOM..
+            //  addEvent(window, 'mousedown', (e) => this.closeHandler(e));
+            //  addEvent(this._domOkay, 'click', (e) => this.closeHandler(e));
+
+            this._popupInited = true;...
+Line 204: onKey(this._events, parent, [' ', 'Spacebar', 'Enter'], openProxy/*, true*/)
+Line 213: this.show()
+Line 222: {
+            //If the parent is an <a href="#"> element, avoid scrolling to the top:
+            e && e.preventDefault();
+            
+            //A trick to avoid re-opening the dialog if you click the parent element while the dialog is open:
+            this.settings.parent.style.pointerEvents = 'none';
+
+            //Recommended popup behavior with keyboard navigation from http://whatsock.com/tsg/Coding%20Arena/Popups/Popup%20(Internal%20Content)/demo.htm
+            //Wait a little before focusing the textbox, in case the dialog was just opened with [Space] (would overwrite the color value with a " "):
+            const toFocus = (e && (e.type === EVENT_KEY)) ? this._domEdit : this.domElement;
+            setTimeout(() => toFocus.focus(), 100);
+
+            if(this.onOpen) { this.onOpen(this.colour); }
+        }
+Line 232: setTimeout(() => toFocus.focus(), 100)
+Line 270: this.hide()
+Line 293: this.closeHandler()
+Line 312: color.trim()
+Line 326: {
+            const hsla = c.hsla;
+            hsla[3] = 1;
+            c.hsla = hsla;
+        }
+Line 328: hsla[3] = 1
+Line 338: this.setColor(colour, silent)
+Line 403: {
+        this._events.destroy();
+        if(this.domElement) {
+            this.settings.parent.removeChild(this.domElement);
+        }
+    }
+Line 404: this._events.destroy()
+Line 416: {
+        const that = this,
+              dom = this.domElement,
+              events = this._events;
+        
+        function addEvent(target, type, handler) {
+            events.add(target, type, handler);
+        }
+        
+        
+        //Prevent clicks while dragging from bubbling up to the parent:
+        addEvent(dom, 'click', e => e.preventDefault());
+
+
+        /* Draggable color selection */
+
+        //Select hue
+        utils.dragTrack(events, this._domH,  (x, y) => that._setHSLA(x));
+
+        //Select saturation/lightness
+        utils.dragTrack(events, this._domSL, (x, y) => that._setHSLA(null, x, 1 - y));
+
+        //Select alpha
+        if(this.settings.alpha) {
+            utils.dragTrack(events, this._domA,  (x, y) => that._setHSLA(null, null, null, 1 - y));
+        }
+        
+        
+        /* Direct color value editing */
+
+        //Always init the editor, for accessibility and screen readers (we'll hide it with CSS if `!settings.editor`)
+        const editIn...
+Line 427: addEvent(dom, 'click', e => e.preventDefault())
+Line 449: addEvent(editInput, 'input', function(e) {
+                that._setColor(this.value, { fromEditor: true, failSilently: true });
+            })
+Line 453: addEvent(editInput, 'focus', function(e) {
+                const input = this;
+                //If no current selection:
+                if(input.selectionStart === input.selectionEnd) {
+                    input.select();
+                }
+            })
+Line 466: {
+            //Keep closeHandler() pluggable, but call it in the right context:
+            const popupCloseProxy = (e) => this.closeHandler(e);
+
+            addEvent(window, EVENT_CLICK_OUTSIDE, popupCloseProxy);
+            addEvent(window, EVENT_TAB_MOVE,      popupCloseProxy);
+            onKey(events, dom, ['Esc', 'Escape'], popupCloseProxy);
+
+            //Above, we added events on `window` to close the popup if the user clicks outside or tabs away from the picker.
+            //Now, we must make sure that clicks and tabs within the picker don't cause the popup to close.
+            //Things we have tried:
+            //  * Check `e.target` in `closeHandler()` and see if it's a child element of the picker.
+            //      - That won't work if used in a shadow DOM, where the original `target` isn't available once the event reaches `window` (issue #15).
+            //  * Stop the events from propagating past the popup element (using `e.stopPropagation()`).
+            //   ...
+Line 468: this.closeHandler(e)
+Line 470: addEvent(window, EVENT_CLICK_OUTSIDE, popupCloseProxy)
+Line 471: addEvent(window, EVENT_TAB_MOVE,      popupCloseProxy)
+Line 472: onKey(events, dom, ['Esc', 'Escape'], popupCloseProxy)
+Line 487: addEvent(dom, EVENT_CLICK_OUTSIDE, timeKeeper)
+Line 490: addEvent(dom, EVENT_TAB_MOVE,      timeKeeper)
+Line 493: addEvent(this._domCancel, 'click', popupCloseProxy)
+Line 498: this.closeHandler(e)
+Line 501: addEvent(this._domOkay, 'click',   onDoneProxy)
+Line 502: onKey(events, dom,      ['Enter'], onDoneProxy)
+Line 517: {
+
+            //Allow for absolute positioning of the picker popup:
+            if(getComputedStyle(parent).position === 'static') {
+                parent.style.position = 'relative';
+            }
+
+            const cssClass = (popup === true) ? 'popup_right' : 'popup_' + popup;
+
+            ['popup_top', 'popup_bottom', 'popup_left', 'popup_right'].forEach(c => {
+                //Because IE doesn't support .classList.toggle()'s second argument...
+                if(c === cssClass) {
+                    elm.classList.add(c);
+                }
+                else {
+                    elm.classList.remove(c);
+                }
+            });
+
+            //Allow for custom placement via CSS:
+            elm.classList.add(cssClass);
+        }
+Line 520: getComputedStyle(parent)
+Line 526: ['popup_top', 'popup_bottom', 'popup_left', 'popup_right'].forEach(c => {
+                //Because IE doesn't support .classList.toggle()'s second argument...
+                if(c === cssClass) {
+                    elm.classList.add(c);
+                }
+                else {
+                    elm.classList.remove(c);
+                }
+            })
+Line 547: {
+        flags = flags || {};
+
+        const col = this.colour,
+              hsla = col.hsla;
+
+        [h, s, l, a].forEach((x, i) => {
+            if(x || (x === 0)) { hsla[i] = x; }
+        });
+        col.hsla = hsla;
+
+        this._updateUI(flags);
+
+        if(this.onChange && !flags.silent) { this.onChange(col); }
+    }
+Line 553: [h, s, l, a].forEach((x, i) => {
+            if(x || (x === 0)) { hsla[i] = x; }
+        })
+Line 560: this.onChange(col)
+Line 563: {
+        if(!this.domElement) { return; }
+        flags = flags || {};
+
+        const col = this.colour,
+              hsl = col.hsla,
+              cssHue  = `hsl(${hsl[0] * HUES}, 100%, 50%)`,
+              cssHSL  = col.hslString,
+              cssHSLA = col.hslaString;
+
+        const uiH  = this._domH,
+              uiSL = this._domSL,
+              uiA  = this._domA,
+              thumbH  = $('.picker_selector', uiH),
+              thumbSL = $('.picker_selector', uiSL),
+              thumbA  = $('.picker_selector', uiA);
+        
+        function posX(parent, child, relX) {
+            child.style.left = (relX * 100) + '%'; //(parent.clientWidth * relX) + 'px';
+        }
+        function posY(parent, child, relY) {
+            child.style.top  = (relY * 100) + '%'; //(parent.clientHeight * relY) + 'px';
+        }
+
+
+        /* Hue */
+        
+        posX(uiH, thumbH, hsl[0]);
+        
+        //Use the fully saturated hue on the SL panel and Hue thumb:
+        this._domSL.styl...
+Line 567: const col = this.colour,
+              hsl = col.hsla,
+              cssHue  = `hsl(${hsl[0] * HUES}, 100%, 50%)`,
+              cssHSL  = col.hslString,
+              cssHSLA = col.hslaString;
+Line 569: const cssHue  = `hsl(${hsl[0] * HUES}, 100%, 50%)`
+Line 590: posX(uiH, thumbH, hsl[0])
+Line 598: posX(uiSL, thumbSL, hsl[1])
+Line 599: posY(uiSL, thumbSL, 1 - hsl[2])
+Line 607: posY(uiA,  thumbA,  1 - hsl[3])
+Line 609: const opaque = cssHSL,
+              transp = opaque.replace('hsl', 'hsla').replace(')', ', 0)'),
+              bg = `linear-gradient(${[opaque, transp]})`;
+Line 611: const bg = `linear-gradient(${[opaque, transp]})`
+Line 627: col.printRGB(alpha)
+Line 628: col.printHSL(alpha)
+Line 629: col.printHex(alpha)
+Line 643: actionIf(this.settings.popup)
+Line 699: {
+    const style = document.createElement('style');
+    style.textContent = `## PLACEHOLDER-CSS ##`;
+    document.documentElement.firstElementChild //<head>, or <body> if there is no <head>
+        .appendChild(style);
+
+    /**
+     * The `<style>` element for picker CSS which is added to the document.
+     */
+    Picker.StyleElement = style;
+}
+Line 702: document.documentElement.firstElementChild //<head>, or <body> if there is no <head>
+        .appendChild(style)
+
+// File: src/js/utils.js
+// ======================================================================
+Line 2: {
+        this._events = [];
+    }
+Line 3: this._events = []
+Line 7: target.addEventListener(type, handler, false)
+Line 8: this._events.push({
+            target,
+            type,
+            handler,
+        })
+Line 32: {
+        this._events.forEach(e => EventBucket._doRemove(e.target, e.type, e.handler));
+        this._events = [];
+    }
+Line 34: this._events = []
+Line 67: callback(relX / w, relY / h)
+Line 82: {
+            onMove(e, e.touches[0], starting);
+        }
+Line 83: onMove(e, e.touches[0], starting)

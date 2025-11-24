@@ -1,0 +1,1005 @@
+// File: browser.js
+// ======================================================================
+Line 16: for(var key in config){
+    defaults[ key ] = config[ key ];
+  }
+Line 17: defaults[ key ] = config[ key ]
+Line 31: _iterator_1.next()
+Line 32: _iterator_2.next()
+Line 43: for(var to in maps){
+    var from = maps[to];
+    obj[ to ] = String(src[ from ]);
+  }
+Line 44: var from = maps[to]
+Line 45: obj[ to ] = String(src[ from ])
+Line 54: {
+  msg = [ '[WeChat]', msg ].join(': ');
+  if(this.config.debug) alert(msg);
+  else console.debug(msg);
+  return this;
+}
+Line 55: msg = [ '[WeChat]', msg ].join(': ')
+Line 70: callback.call(self, self)
+Line 74: done()
+Line 77: document.addEventListener("WeixinJSBridgeReady", done, false)
+Line 118: WeChat.copy(this.config, {
+               appId : 'appId'      ,
+         verifyAppId : 'appId'      ,
+      verifySignType : 'signType'   ,
+     verifyTimestamp : 'timestamp'  ,
+      verifyNonceStr : 'noncestr'   ,
+     verifySignature : 'signature'
+  })
+Line 136: {
+    callback(result.err_msg.match(/network_type:(\w+)/)[1]);
+  }
+Line 137: callback(result.err_msg.match(/network_type:(\w+)/)[1])
+
+// File: client.js
+// ======================================================================
+Line 1: const xml2js = require('xml2js')
+Line 2: const EventEmitter = require('events')
+Line 3: _tmp_0 = require('querystring')
+Line 4: _tmp_1 = require('./lib/core')
+Line 6: const API_LOGIN = 'https://login.weixin.qq.com'
+Line 7: const API_PUSH = 'https://webpush.weixin.qq.com'
+Line 39: {
+  const window = {};
+  if (scope) window[scope] = {};
+  eval(code);
+  return scope ? window[scope] : window;
+}
+Line 42: eval(code)
+Line 46: {
+  o[k.toLowerCase()] = d[k];
+  return o;
+}
+Line 47: o[k.toLowerCase()] = d[k]
+Line 52: Object.keys(d)
+Line 60: get(`${API_LOGIN}/jslogin?appid=${appid}`)
+    .then(readStream)
+    .then(res => res.toString())
+    .then(code => parseJS(code, 'QRLogin').uuid)
+Line 62: res.toString()
+Line 66: get(`${API_LOGIN}/cgi-bin/mmwebwx-bin/login?uuid=${uuid}`)
+    .then(readStream)
+    .then(res => res.toString())
+    .then(code => parseJS(code))
+Line 68: res.toString()
+Line 72: get(url).then(async res => {
+    const { headers } = res;
+    const cookies = headers['set-cookie'];
+    const xml = await readStream(res);
+    const { error } = await xml2js.parseStringPromise(xml);
+    const err = new Error(error.message[0]);
+    err.code = error.ret[0];
+    if (!cookies) throw err;
+    return (Array.isArray(cookies) ? cookies : [cookies])
+      .filter(cookie => /wxuin|wxsid|webwx_data_ticket/.test(cookie))
+      .map(cookie => cookie.split(';')[0].split('='))
+      .reduce((data, [key, value]) => {
+        data[key] = value;
+        return data;
+      }, {});
+  })
+Line 74: const cookies = headers['set-cookie']
+Line 77: const err = new Error(error.message[0])
+Line 78: err.code = error.ret[0]
+Line 80: _tmp_23.push(cookies)
+Line 81: /wxuin|wxsid|webwx_data_ticket/.test(cookie)
+Line 83: {
+        data[key] = value;
+        return data;
+      }
+Line 84: data[key] = value
+Line 96: postJSON(`${API_LOGIN}/cgi-bin/mmwebwx-bin/webwxinit`, body, headers)
+Line 99: {
+  const query = Object.assign(lowercase(BaseRequest(session)), {
+    synckey: synckey.List.map(({ Key, Val }) => [Key, Val].join('_')).join('|')
+  });
+  query.r = ~new Date;
+  query._ = +new Date;
+  const headers = {
+    Cookie: cookie(session)
+  };
+  const qs = stringify(query);
+  return get(`${API_PUSH}/cgi-bin/mmwebwx-bin/synccheck?${qs}`, headers)
+    .then(readStream)
+    .then(res => res.toString())
+    .then(text => {
+      if (!text) console.log('check output: >%s<', text);
+      const d = text.split('=');
+      if (d.length == 2) {
+        var v = d[1];
+        v = v.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2": ');
+        return JSON.parse(v);
+      }
+    });
+}
+Line 100: const query = Object.assign(lowercase(BaseRequest(session)), {
+    synckey: synckey.List.map(({ Key, Val }) => [Key, Val].join('_')).join('|')
+  })
+Line 101: _tmp_29.synckey = synckey.List.map(({ Key, Val }) => [Key, Val].join('_')).join('|')
+Line 109: get(`${API_PUSH}/cgi-bin/mmwebwx-bin/synccheck?${qs}`, headers)
+    .then(readStream)
+    .then(res => res.toString())
+    .then(text => {
+      if (!text) console.log('check output: >%s<', text);
+      const d = text.split('=');
+      if (d.length == 2) {
+        var v = d[1];
+        v = v.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2": ');
+        return JSON.parse(v);
+      }
+    })
+Line 111: res.toString()
+Line 115: {
+        var v = d[1];
+        v = v.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2": ');
+        return JSON.parse(v);
+      }
+Line 116: var v = d[1]
+Line 117: v = v.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2": ')
+Line 124: postJSON(`${API_LOGIN}/cgi-bin/mmwebwx-bin/webwxsync`, {
+    BaseRequest: BaseRequest(session), SyncKey
+  }, {
+    Cookie: cookie(session)
+  })
+Line 153: postJSON(`${API_LOGIN}/cgi-bin/mmwebwx-bin/webwxsendmsg`, {
+    Msg,
+    Scene: 0,
+    BaseRequest: BaseRequest(session)
+  }, {
+    Cookie: cookie(session)
+  })
+Line 169: send(this, { ToUserName, Content })
+Line 193: uuid(appId)
+Line 194: wechat.emit('qrcode', `${API_LOGIN}/qrcode/${_uuid}`)
+Line 199: wechat.emit('auth', _status)
+Line 202: wechat.emit('scan', _status)
+Line 210: wechat.once('auth', ({ redirect_uri }) => {
+    console.log(redirect_uri);
+    login(redirect_uri)
+      .then(session => wechat.session = session)
+      .then(init)
+      .then(userData => {
+        wechat.session.Skey = userData.SKey;
+        wechat.emit('login', userData);
+        return Object.assign(wechat, userData);
+      })
+      .then(function next({ session, SyncKey }) {
+        return check(session, SyncKey).then(res => {
+          if (!res) console.error('check not response', res);
+          const { retcode = 0, selector } = res || {};
+          console.log(retcode, selector);
+          switch (parseInt(retcode, 10)) {
+            case 0:
+              setTimeout(() => next(wechat), 200);
+              wechat.emit('status', selector);
+              break;
+            case 1100:
+              wechat.emit('logout');
+              break;
+            case 1101:
+              wechat.emit('kickout');
+              break;
+            default:
+              console.error('sync c...
+Line 212: login(redirect_uri)
+      .then(session => wechat.session = session)
+      .then(init)
+      .then(userData => {
+        wechat.session.Skey = userData.SKey;
+        wechat.emit('login', userData);
+        return Object.assign(wechat, userData);
+      })
+      .then(function next({ session, SyncKey }) {
+        return check(session, SyncKey).then(res => {
+          if (!res) console.error('check not response', res);
+          const { retcode = 0, selector } = res || {};
+          console.log(retcode, selector);
+          switch (parseInt(retcode, 10)) {
+            case 0:
+              setTimeout(() => next(wechat), 200);
+              wechat.emit('status', selector);
+              break;
+            case 1100:
+              wechat.emit('logout');
+              break;
+            case 1101:
+              wechat.emit('kickout');
+              break;
+            default:
+              console.error('sync check failed', retcode);
+              break;
+          }
+        });
+      })
+Line 217: wechat.emit('login', userData)
+Line 221: check(session, SyncKey).then(res => {
+          if (!res) console.error('check not response', res);
+          const { retcode = 0, selector } = res || {};
+          console.log(retcode, selector);
+          switch (parseInt(retcode, 10)) {
+            case 0:
+              setTimeout(() => next(wechat), 200);
+              wechat.emit('status', selector);
+              break;
+            case 1100:
+              wechat.emit('logout');
+              break;
+            case 1101:
+              wechat.emit('kickout');
+              break;
+            default:
+              console.error('sync check failed', retcode);
+              break;
+          }
+        })
+Line 225: switch (parseInt(retcode, 10)) {
+            case 0:
+              setTimeout(() => next(wechat), 200);
+              wechat.emit('status', selector);
+              break;
+            case 1100:
+              wechat.emit('logout');
+              break;
+            case 1101:
+              wechat.emit('kickout');
+              break;
+            default:
+              console.error('sync check failed', retcode);
+              break;
+          }
+Line 227: setTimeout(() => next(wechat), 200)
+Line 228: wechat.emit('status', selector)
+Line 231: wechat.emit('logout')
+Line 234: wechat.emit('kickout')
+Line 244: wechat.once('login', () => {
+    contacts(wechat.session).then(({ MemberList }) => {
+      Object.assign(wechat, { MemberList });
+      wechat.emit('contacts', wechat.MemberList);
+    });
+  })
+Line 245: contacts(wechat.session).then(({ MemberList }) => {
+      Object.assign(wechat, { MemberList });
+      wechat.emit('contacts', wechat.MemberList);
+    })
+Line 247: wechat.emit('contacts', wechat.MemberList)
+Line 253: parseInt(selector, 10)
+Line 261: wechat.emit('message:new')
+Line 274: sync(session, SyncKey)
+      .then(response => {
+        Object.assign(wechat, response);
+        return response;
+      })
+      .then(({ AddMsgList }) => AddMsgList.forEach(msg => wechat.emit('message', msg)))
+Line 279: wechat.emit('message', msg)
+Line 283: parseInt(message.MsgType, 10)
+Line 285: wechat.emit('message:text', message)
+Line 288: wechat.emit('message:notify', message)
+Line 297: parseInt(notify.StatusNotifyCode, 10)
+Line 302: wechat.emit('session:enter', notify)
+Line 305: wechat.emit('session:quit', notify)
+Line 308: wechat.emit('message:readed', notify)
+Line 311: wechat.emit('moments', notify)
+
+// File: example/auth/index.js
+// ======================================================================
+Line 2: const http    = require('http')
+Line 3: const kelp    = require('kelp')
+Line 4: const body    = require('kelp-body')
+Line 5: const send    = require('kelp-send')
+Line 6: const route   = require('kelp-route')
+Line 7: const logger  = require('kelp-logger')
+Line 8: const config  = require('kelp-config')
+Line 10: const WeChat  = require('../../')
+Line 14: kelp()
+Line 23: wx.auth_token(code).then(function(token){
+    // step3 get user by token
+    return wx.auth_user(token.access_token, token.openid);
+  }).then(function(user){
+    console.log(user);
+    res.send(`<!doctype html>
+    <html>
+    <head>
+      <title>${user.nickname} @ WeChat</title>
+      <meta name="viewport" content="width=device-width">
+      <style>
+        body{ text-align: center; }
+        .avatar{ width: 200px; }
+      </style>
+    </head>
+    <body>
+      <img class="avatar" src="${user.headimgurl}" />
+      <h2>${user.nickname}</h2>
+      <p>${user.province} / ${user.country}</p>
+    </body>
+    </html>
+    `);
+  })
+Line 26: {
+    console.log(user);
+    res.send(`<!doctype html>
+    <html>
+    <head>
+      <title>${user.nickname} @ WeChat</title>
+      <meta name="viewport" content="width=device-width">
+      <style>
+        body{ text-align: center; }
+        .avatar{ width: 200px; }
+      </style>
+    </head>
+    <body>
+      <img class="avatar" src="${user.headimgurl}" />
+      <h2>${user.nickname}</h2>
+      <p>${user.province} / ${user.country}</p>
+    </body>
+    </html>
+    `);
+  }
+Line 28: res.send(`<!doctype html>
+    <html>
+    <head>
+      <title>${user.nickname} @ WeChat</title>
+      <meta name="viewport" content="width=device-width">
+      <style>
+        body{ text-align: center; }
+        .avatar{ width: 200px; }
+      </style>
+    </head>
+    <body>
+      <img class="avatar" src="${user.headimgurl}" />
+      <h2>${user.nickname}</h2>
+      <p>${user.province} / ${user.country}</p>
+    </body>
+    </html>
+    `)
+Line 48: {
+  // step1
+  var url = wx.auth_url(config.auth_safe_domain + '/callback', WeChat.AUTH_SCOPE.USER);
+  console.log(url);
+  res.send(`<!doctype html>
+  <html>
+    <head>
+    <title>WeChat</title>
+    <style>
+      body{ text-align: center; }
+    </style>
+    </head>
+    <body>
+      <h1>Scan QRCode on this below</h1>
+      <img class="qr" src="https://api.lsong.org/qr?text=${encodeURIComponent(url)}" />
+    </body>
+  </html>`);
+}
+Line 52: res.send(`<!doctype html>
+  <html>
+    <head>
+    <title>WeChat</title>
+    <style>
+      body{ text-align: center; }
+    </style>
+    </head>
+    <body>
+      <h1>Scan QRCode on this below</h1>
+      <img class="qr" src="https://api.lsong.org/qr?text=${encodeURIComponent(url)}" />
+    </body>
+  </html>`)
+Line 67: http.createServer(app)
+
+// File: example/browser/index.js
+// ======================================================================
+Line 2: const http    = require('http')
+Line 3: const kelp    = require('kelp')
+Line 4: const body    = require('kelp-body')
+Line 5: const send    = require('kelp-send')
+Line 6: const route   = require('kelp-route')
+Line 7: const serve   = require('kelp-static')
+Line 8: const logger  = require('kelp-logger')
+Line 9: const config  = require('kelp-config')
+Line 10: const WeChat  = require('../../')
+Line 14: kelp()
+Line 22: wx.ticket().then(function(ticket){
+    // console.log(ticket);
+    res.end(JSON.stringify(wx.genSignature(ticket.ticket)(req.query.url)));
+  })
+Line 24: res.end(JSON.stringify(wx.genSignature(ticket.ticket)(req.query.url)))
+Line 28: {
+  res.end('Not Found')
+}
+Line 29: res.end('Not Found')
+Line 32: http.createServer(app)
+
+// File: example/client.js
+// ======================================================================
+Line 1: var WeChat = require("../index.js")
+Line 8: client.once('qrcode', url => {
+  console.log('[WeChat]>', url);
+})
+Line 9: console.log('[WeChat]>', url)
+Line 12: {
+  console.log('[WeChat]> scan');
+}
+Line 13: console.log('[WeChat]> scan')
+Line 16: {
+  console.log('[WeChat]> login success', user);
+}
+Line 17: console.log('[WeChat]> login success', user)
+Line 20: {
+  console.log('[WeChat]> kickout');
+}
+Line 21: console.log('[WeChat]> kickout')
+Line 36: {
+  const [ from ] = (client.MemberList || []).filter(x => x.UserName === msg.FromUserName);
+  console.log('[%s]>', from ? from.NickName : msg.FromUserName, msg.Content);
+  client.send(msg.Content,  'filehelper');
+}
+Line 37: const [ from ] = (client.MemberList || []).filter(x => x.UserName === msg.FromUserName)
+Line 38: console.log('[%s]>', from ? from.NickName : msg.FromUserName, msg.Content)
+Line 39: client.send(msg.Content,  'filehelper')
+
+// File: example/index.js
+// ======================================================================
+Line 1: const WeChat = require('../index.js')
+Line 3: {
+
+  const wechat = new WeChat({
+    appid: 'wxfb9dc00461bcef17',
+    secret: '21f48e4c7c68683b681ca81ba60d3190'
+  });
+
+  const { data: { openid: users } } = await wechat.user_list();
+  console.log('users:', users);
+  const user = await wechat.user_get(users[0]);
+  console.log('user:', user);
+
+}
+Line 12: const user = await wechat.user_get(users[0])
+
+// File: example/server.js
+// ======================================================================
+Line 2: var http = require("http")
+Line 3: var WeChat = require("../index.js")
+Line 27: http.createServer(app)
+
+// File: example/wxapp.js
+// ======================================================================
+Line 2: var WeChat = require("../index.js")
+Line 7: _tmp_2.redirect_uri = "https://mp.weixin.qq.com/xxx"
+
+// File: index.js
+// ======================================================================
+Line 1: _tmp_0 = require('util')
+Line 2: const EventEmitter = require('events')
+Line 4: const User = require('./lib/user')
+Line 5: const Menu = require('./lib/menu')
+Line 6: const Open = require('./lib/open')
+Line 7: const Token = require('./lib/token')
+Line 8: const Media = require('./lib/media')
+Line 9: const OAuth = require('./lib/oauth')
+Line 10: const Custom = require('./lib/custom')
+Line 11: const QRCode = require('./lib/qrcode')
+Line 12: const Material = require('./lib/material')
+Line 13: const Template = require('./lib/template')
+Line 15: _tmp_1 = require('./lib/core')
+Line 17: const Client = require('./client')
+Line 18: const Server = require('./server')
+Line 20: debuglog('wechat-lite')
+Line 41: this.requestToken()
+Line 42: User.list(token, next_openid)
+Line 45: this.requestToken()
+Line 46: User.info(token, openid, lang)
+Line 49: this.requestToken()
+Line 53: this.requestToken()
+Line 57: this.requestToken()
+Line 61: this.requestToken()
+Line 65: this.requestToken()
+Line 69: this.requestToken()
+Line 73: this.requestToken()
+Line 74: Menu.trymatch(token, user_id)
+Line 77: this.requestToken()
+Line 81: this.requestToken()
+Line 85: this.requestToken()
+Line 86: Custom.list(token)
+Line 89: this.requestToken()
+Line 93: this.requestToken()
+Line 94: Custom.send(token, message)
+Line 97: this.requestToken()
+Line 101: this.requestToken()
+Line 116: this.requestToken()
+Line 120: this.requestToken()
+Line 124: this.requestToken()
+Line 125: Template.send(token, template_id, data, url, touser)
+Line 128: this.requestToken()
+Line 137: this.requestToken()
+Line 138: postJSON(`${API_CORE}/shorturl?access_token=${token}`, {
+      long_url, action
+    })
+Line 146: this.requestToken()
+Line 153: this.requestToken()
+Line 157: this.requestToken()
+Line 165: callback({ state: lastState, qrcode })
+Line 166: (async function loop() {
+      const { wx_errcode: state, wx_code: code } = await Open.polling(uuid);
+      if (state !== 666) setTimeout(loop, 200);
+      if (state !== lastState) {
+        lastState = state;
+        callback({ state, code });
+      }
+    })()
+Line 171: callback({ state, code })
+
+// File: lib/core.js
+// ======================================================================
+Line 1: const https = require('https')
+Line 2: const Stream = require('stream')
+Line 3: _tmp_0 = require('util')
+Line 5: debuglog('wechat-lite')
+Line 7: const API = 'https://api.weixin.qq.com'
+Line 10: const OPEN_WEIXIN = 'https://open.weixin.qq.com'
+Line 12: {
+  const buffer = [];
+  return new Promise((resolve, reject) => {
+    stream
+      .on('error', reject)
+      .on('data', chunk => buffer.push(chunk))
+      .on('end', () => resolve(Buffer.concat(buffer)))
+  });
+}
+Line 13: const buffer = []
+Line 17: buffer.push(chunk)
+Line 25: const req = https.request(url, {
+      method,
+      headers,
+    }, resolve)
+Line 29: req.once('error', reject)
+Line 31: payload.pipe(req)
+Line 32: {
+      req.end(JSON.stringify(payload));
+    }
+Line 33: req.end(JSON.stringify(payload))
+Line 34: {
+      req.end(payload);
+    }
+Line 35: req.end(payload)
+Line 47: get(url, headers)
+    .then(readStream)
+    .then(JSON.parse)
+Line 52: post(url, payload, headers)
+    .then(readStream)
+    .then(JSON.parse)
+
+// File: lib/custom.js
+// ======================================================================
+Line 1: const FormData = require('form-data')
+Line 2: _tmp_0 = require('./core')
+Line 7: postJSON(`${API}/customservice/kfaccount/add?access_token=${token}`, user)
+Line 11: postJSON(`${API}/customservice/kfaccount/del?access_token=${token}`, { kf_account })
+Line 23: readStream(res).then(resolve, reject)
+Line 28: postJSON(`${API}/cgi-bin/message/custom/send?access_token=${token}`, message)
+Line 39: send(token, { touser, msgtype, [msgtype]: msg })
+Line 43: postJSON(`${API}/cgi-bin/message/custom/typing?access_token=${token}`, {
+    touser, command
+  })
+
+// File: lib/material.js
+// ======================================================================
+Line 1: _tmp_0 = require('./core')
+Line 7: postJSON(`${API}/cgi-bin/material/add_news?access_token=${token}`, { articles })
+Line 14: postJSON(`${API}/cgi-bin/material/get_material?access_token=${token}`, { media_id })
+Line 21: postJSON(`${API}/cgi-bin/material/del_material?access_token=${token}`, { media_id })
+Line 31: postJSON(`${API}/cgi-bin/material/update_news?access_token=${token}`, {
+    media_id,
+    index,
+    articles,
+  })
+
+// File: lib/media.js
+// ======================================================================
+Line 1: const FormData = require('form-data')
+Line 2: _tmp_0 = require('./core')
+Line 13: readStream(res).then(JSON.parse).then(resolve, reject)
+Line 22: readStream(res).then(JSON.parse).then(resolve, reject)
+Line 27: postJSON(`/cgi-bin/media/get?access_token=${token}&media_id=${media_id}`)
+
+// File: lib/menu.js
+// ======================================================================
+Line 1: _tmp_0 = require('./core')
+Line 7: postJSON(`${API}/cgi-bin/menu/create?access_token=${token}`, menu)
+Line 29: postJSON(`${API}/cgi-bin/menu/addconditional?access_token=${token}`, menu)
+Line 33: postJSON(`${API}/cgi-bin/menu/delconditional?access_token=${token}`)
+Line 37: postJSON(`${API}/cgi-bin/menu/trymatch?access_token=${token}`, { user_id })
+
+// File: lib/oauth.js
+// ======================================================================
+Line 1: _tmp_0 = require("./core")
+Line 6: _tmp_1.push({ appid })
+Line 7: _tmp_1.push({ redirect_uri: callbackURL })
+Line 8: _tmp_1.push({ response_type: 'code' })
+Line 9: _tmp_1.push({ scope: scope })
+Line 10: _tmp_1.push({ state: state })
+Line 12: args.map((i, index) => {
+    var [key] = Object.keys(args[index]),
+      val = args[index][key];
+    if (val) return [key, encodeURIComponent(val)].join('=');
+  }).filter(Boolean).join('&')
+Line 13: var [key] = Object.keys(args[index]),
+      val = args[index][key];
+Line 14: var val = args[index][key]
+Line 15: [key, encodeURIComponent(val)].join('=')
+
+// File: lib/open.js
+// ======================================================================
+Line 1: _tmp_0 = require('fast-gbk')
+Line 2: _tmp_1 = require('./core')
+Line 4: {
+  const window = {};
+  if (scope) window[scope] = {};
+  eval(code);
+  return scope ? window[scope] : window;
+}
+Line 7: eval(code)
+Line 11: Promise
+  .resolve()
+  .then(() => get(`https://open.weixin.qq.com/connect/qrconnect?appid=${appid}&redirect_uri=${redirect_uri}&scope=${scope}&state=${state}#wechat_redirect`))
+  .then(readStream)
+  .then(decode)
+  .then(html => {
+    const rQrcode = /src="\/connect\/qrcode\/(.+)"/;
+    const rLongPull = /"https:\/\/long.open.weixin.qq.com\/connect\/l\/qrconnect\?uuid=(.+?)"/;
+    const m = html.match(rQrcode);
+    if (!m) {
+      const err_msg = html.match(/<h4 class="weui_msg_title">(.*)<\/h4>/)[1];
+      const err = new Error(err_msg);
+      throw err;
+    }
+    const uuid = m[1];
+    return uuid;
+  })
+Line 13: <operator>.formatString("https://open.weixin.qq.com/connect/qrconnect?appid=", appid, "&redirect_uri=", redirect_uri, "&scope=", scope, "&state=", state, "#wechat_redirect")
+Line 16: {
+    const rQrcode = /src="\/connect\/qrcode\/(.+)"/;
+    const rLongPull = /"https:\/\/long.open.weixin.qq.com\/connect\/l\/qrconnect\?uuid=(.+?)"/;
+    const m = html.match(rQrcode);
+    if (!m) {
+      const err_msg = html.match(/<h4 class="weui_msg_title">(.*)<\/h4>/)[1];
+      const err = new Error(err_msg);
+      throw err;
+    }
+    const uuid = m[1];
+    return uuid;
+  }
+Line 20: {
+      const err_msg = html.match(/<h4 class="weui_msg_title">(.*)<\/h4>/)[1];
+      const err = new Error(err_msg);
+      throw err;
+    }
+Line 21: const err_msg = html.match(/<h4 class="weui_msg_title">(.*)<\/h4>/)[1]
+Line 25: const uuid = m[1]
+Line 30: get(`https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=${uuid}&_=${Date.now()}`)
+    .then(readStream)
+    .then(decode)
+    .then(parseJS)
+    .then(({ wx_errcode, wx_code }) => {
+      return { wx_errcode, wx_code };
+    })
+
+// File: lib/qrcode.js
+// ======================================================================
+Line 1: _tmp_0 = require("./core")
+Line 10: postJSON(`${API}/cgi-bin/qrcode/create?access_token=${token}`, {
+    action_info,
+    action_name,
+    expire_seconds
+  })
+Line 15: qrcode.image = 'https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=' + encodeURIComponent(qrcode.ticket)
+
+// File: lib/template.js
+// ======================================================================
+Line 1: _tmp_0 = require("./core")
+Line 11: Object.keys(data)
+Line 12: {
+      data[key] = { value: data[key] };
+    }
+Line 13: data[key] = { value: data[key] }
+Line 16: postJSON(`${API}/message/template/send?access_token=${token}`, {
+    touser,
+    template_id,
+    url,
+    data,
+  })
+Line 36: postJSON(`${API}/message/template/subscribe?access_token=${token}`, {
+    touser,
+    template_id,
+    url,
+    miniprogram,
+    scene,
+    title,
+    data
+  })
+
+// File: lib/ticket.js
+// ======================================================================
+Line 1: _tmp_0 = require("./core")
+
+// File: lib/token.js
+// ======================================================================
+Line 1: _tmp_0 = require('util')
+Line 2: _tmp_1 = require('./core')
+Line 4: debuglog('wechat-lite')
+
+// File: lib/user.js
+// ======================================================================
+Line 1: _tmp_0 = require('./core.js')
+Line 26: postJSON(`${API}/cgi-bin/user/info/updateremark?access_token=${token}`, { openid, remark })
+
+// File: server.js
+// ======================================================================
+Line 2: const url = require('url')
+Line 3: const crypto = require('crypto')
+Line 4: const xml2js = require('xml2js')
+Line 5: const js2xml = require('jstoxml')
+Line 6: _tmp_21 = require('perf_hooks')
+Line 18: {
+        item[key] = result.xml[key][0];
+        return item;
+      }
+Line 19: item[key] = result.xml[key][0]
+Line 34: crypto
+    .createHash('sha1')
+    .update(([]).slice.call(arguments).sort().join(''))
+    .digest('hex')
+Line 36: ([]).slice.call(arguments).sort().join('')
+Line 61: {
+    if (!reply) return;
+    const { FromUserName, ToUserName } = message;
+    if (typeof reply == 'string') {
+      reply = {
+        MsgType: 'text',
+        Content: reply
+      };
+    }
+    reply = Object.assign(reply, {
+      FromUserName: ToUserName,
+      ToUserName: FromUserName,
+      CreateTime: +new Date,
+      MsgId: ~new Date,
+    });
+    // reply
+    const res = this;
+    const data = js2xml.toXML({ xml: reply });
+    res.setHeader('Content-Type', 'application/xml');
+    res.setHeader('Content-Length', new Buffer(data).length);
+    res.end(data);
+  }
+Line 81: res.end(data)
+Line 90: _tmp_15 = url.parse(req.url, true)
+Line 92: genSignature(token, timestamp, nonce)
+Line 95: Promise.resolve(req)
+      .then(parseBody)
+      .then(parseMessage)
+      .then(message => {
+        const send = sendMsg.bind(res, message);
+        send(handler.call({ send }, null, message));
+      }, handler)
+Line 98: {
+        const send = sendMsg.bind(res, message);
+        send(handler.call({ send }, null, message));
+      }
+Line 99: sendMsg.bind(res, message)
+Line 100: send(handler.call({ send }, null, message))
+
+// File: wxapp/devtools.js
+// ======================================================================
+Line 1: const https = require('https')
+Line 2: _tmp_0 = require('../core')
+Line 5: Promise
+    .resolve()
+    .then(() => get(`https://mp.weixin.qq.com/debug/cgi-bin/webdebugger/qrcode?code=${code}&state=darwin`))
+    .then(async res => {
+      const user = await readStream(res);
+      return Object.assign(user, {
+        signature: res.headers['debugger-signature'],
+        newticket: res.headers['debugger-newticket'],
+      });
+    })
+Line 7: <operator>.formatString("https://mp.weixin.qq.com/debug/cgi-bin/webdebugger/qrcode?code=", code, "&state=darwin")
+Line 10: Object.assign(user, {
+        signature: res.headers['debugger-signature'],
+        newticket: res.headers['debugger-newticket'],
+      })
+Line 11: _tmp_3.signature = res.headers["debugger-signature"]
+Line 12: _tmp_3.newticket = res.headers["debugger-newticket"]
+Line 29: {
+    if (typeof data === 'string')
+      data = fs.readFileSync(data);
+    if (options.gzip)
+      data = zlib.gzipSync(data);
+    const req = https.request({
+      method: 'post',
+      path: `${type}?${query}`,
+      hostname: 'servicewechat.com',
+      headers: {
+        'content-length': data.length
+      }
+    }, res => {
+      let buffer = '';
+      res
+        .on('error', reject)
+        .on('data', chunk => buffer += chunk)
+        .on('end', () => resolve(JSON.parse(buffer)))
+    });
+    req.on('error', reject);
+    req.write(data);
+    req.end();
+  }
+Line 31: data = fs.readFileSync(data)
+Line 33: zlib.gzipSync(data)
+Line 34: const req = https.request({
+      method: 'post',
+      path: `${type}?${query}`,
+      hostname: 'servicewechat.com',
+      headers: {
+        'content-length': data.length
+      }
+    }, res => {
+      let buffer = '';
+      res
+        .on('error', reject)
+        .on('data', chunk => buffer += chunk)
+        .on('end', () => resolve(JSON.parse(buffer)))
+    })
+Line 49: req.write(data)
+Line 50: req.end()
+
+// File: wxapp/index.js
+// ======================================================================
+Line 2: const fs = require('fs')
+Line 3: const util = require('util')
+Line 4: const path = require('path')
+Line 5: const zlib = require('zlib')
+Line 6: const qs = require('querystring')
+Line 7: const https = require('https')
+Line 8: const pack = require('./pack')
+Line 9: const unpack = require('./unpack')
+Line 10: const wxacode = require('./wxacode')
+Line 15: pack(dir, options)
+Line 21: const data = fs.readFileSync(filename)
+Line 26: path.join(to, file.filename)
+
+// File: wxapp/pack.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const path = require('path')
+Line 3: const glob = require('glob')
+Line 5: {
+  options = Object.assign({
+    nodir: true
+  }, options);
+  const files = glob
+    .sync(`${dir}/**`, options)
+    .map(filename => {
+      const data = fs.readFileSync(filename);
+      return {
+        data,
+        filename
+      };
+    });
+  let datas = [], offset = 18 + (12 * files.length);
+  const names = files.map(({ filename, data }) => {
+    filename = path.relative(dir, filename);
+    const name = new Buffer.from(`/${filename.replace(/\\/g, '/')}`);
+    offset += name.length;
+    datas.push(data);
+    return name;
+  });
+  let metas = Buffer.concat(names.map((name, i) => {
+    const data = datas[i];
+    const meta = Buffer.concat([
+      $(name.length, 4),
+      name,
+      $(offset, 4),
+      $(data.length, 4)
+    ]);
+    offset += data.length;
+    return meta;
+  }));
+  datas = Buffer.concat(datas);
+  metas = Buffer.concat([
+    $(files.length, 4)
+  ].concat(metas));
+  const header = Buffer.concat([
+    $(0xBE),
+    $(0x01, 4),
+    $(metas.length, 4),
+    $(datas.length,...
+Line 9: const files = glob
+    .sync(`${dir}/**`, options)
+    .map(filename => {
+      const data = fs.readFileSync(filename);
+      return {
+        data,
+        filename
+      };
+    })
+Line 12: const data = fs.readFileSync(filename)
+Line 18: let datas = [], offset = 18 + (12 * files.length);
+Line 20: path.relative(dir, filename)
+Line 23: datas.push(data)
+Line 26: {
+    const data = datas[i];
+    const meta = Buffer.concat([
+      $(name.length, 4),
+      name,
+      $(offset, 4),
+      $(data.length, 4)
+    ]);
+    offset += data.length;
+    return meta;
+  }
+Line 27: const data = datas[i]
+Line 29: _tmp_4.push($(name.length, 4))
+Line 30: _tmp_4.push(name)
+Line 31: _tmp_4.push($(offset, 4))
+Line 32: _tmp_4.push($(data.length, 4))
+Line 39: _tmp_6.push($(files.length, 4))
+Line 42: _tmp_7.push($(0xBE))
+Line 43: _tmp_7.push($(0x01, 4))
+Line 44: _tmp_7.push($(metas.length, 4))
+Line 45: _tmp_7.push($(datas.length, 4))
+Line 46: _tmp_7.push($(0xED))
+Line 48: _tmp_8.push(header)
+
+// File: wxapp/unpack.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 3: {
+  let offset = 0, nl = 0;
+  assert.equal(data instanceof Buffer, true, 'data must be a buffer');
+  const be = data.readUInt8(offset);    offset+=1;
+  const fl = data.readUInt32BE(offset); offset+=4;
+  const ml = data.readUInt32BE(offset); offset+=4;
+  const cl = data.readUInt32BE(offset); offset+=4;
+  const ed = data.readUInt8(offset);    offset+=1;
+  assert.equal(be, 0xbe, 'must begin with 0xbe');
+  assert.equal(fl, 0x01, 'must begin with 0x01');
+  assert.equal(ed, 0xed, 'must begin with 0xed');
+  const file_metas = data.slice(offset, offset += ml);
+  const file_datas = data.slice(offset, offset += cl);
+  assert.equal(offset, data.length, 'invaild package length');
+  const file_count = file_metas.readUInt32BE(0);
+  for(let i=0, l, o=4; i < file_count; i++, o += (4*3) + l, nl += l){
+    l = file_metas.readUInt32BE(o);
+  }
+  // base
+  const BASE_OFFSET = 18 + 12 * file_count + nl;
+  // reset offset
+  const files = [];
+  for(let i=0, offset = 4;i<file_count;i++){
+    const file_name...
+Line 7: data.readUInt32BE(offset)
+Line 8: data.readUInt32BE(offset)
+Line 9: data.readUInt32BE(offset)
+Line 17: file_metas.readUInt32BE(0)
+Line 19: file_metas.readUInt32BE(o)
+Line 24: const files = []
+Line 26: file_metas.readUInt32BE(offset)
+Line 28: file_metas.readUInt32BE(offset)
+Line 29: file_metas.readUInt32BE(offset)
+Line 31: files.push({
+      filename: file_name_buffer.toString(),
+      data: file_datas.slice(p, p + content_length)
+    })
+Line 32: file_name_buffer.toString()
+
+// File: wxapp/wxacode.js
+// ======================================================================
+Line 1: _tmp_0 = require('./core')
+Line 2: _tmp_1 = require('./token')
+Line 10: requestToken()
+Line 11: post(`/cgi-bin/wxaapp/createwxaqrcode?access_token=${token}`, { path, width })
+Line 18: requestToken()
+Line 19: post(`/wxa/getwxacode?access_token=${token}`)
+Line 26: requestToken()
+Line 27: post(`/wxa/getwxacodeunlimit?access_token=${token}`)

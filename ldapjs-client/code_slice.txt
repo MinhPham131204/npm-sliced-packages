@@ -1,0 +1,878 @@
+// File: src/attribute.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const asn1 = require('asn1')
+Line 3: const Protocol = require('./utils/protocol')
+Line 5: type.endsWith(';binary')
+Line 8: {
+    options = options || {};
+
+    assert.object(options, 'options');
+    assert.optionalString(options.type, 'options.type');
+
+    this.type = options.type || '';
+    this._vals = [];
+
+    if (options.vals !== undefined && options.vals !== null)
+      this.vals = options.vals;
+  }
+Line 15: this._vals = []
+Line 30: v.toString(eType)
+Line 33: {
+    this._vals = [];
+    if (Array.isArray(vals)) {
+      vals.forEach(v => this.addValue(v));
+    } else {
+      this.addValue(vals);
+    }
+  }
+Line 34: this._vals = []
+Line 36: this.addValue(v)
+Line 38: this.addValue(vals)
+Line 43: Buffer.isBuffer(val)
+Line 44: this._vals.push(val)
+Line 46: this._vals.push(Buffer.from(String(val), _bufferEncoding(this.type)))
+Line 53: ber.readSequence()
+Line 56: ber.peek()
+Line 57: ber.readSequence(Protocol.LBER_SET)
+Line 60: this._vals.push(ber.readString(asn1.Ber.OctetString, true))
+Line 79: {
+      ber.writeStringArray([]);
+    }
+Line 80: ber.writeStringArray([])
+Line 109: Attribute.prototype.toBer.call(attr, ber)
+Line 120: Buffer.isBuffer(item)
+Line 124: Object.keys(attributes)
+Line 127: {
+        attributes[k].forEach(v => attr.addValue(v.toString()));
+      }
+Line 128: attributes[k].forEach(v => attr.addValue(v.toString()))
+Line 129: {
+        attr.addValue(attributes[k].toString());
+      }
+Line 130: attr.addValue(attributes[k].toString())
+
+// File: src/change.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const Attribute = require('./attribute')
+Line 24: this._operation.toString(16)
+Line 41: val.toString(16)
+Line 49: {
+    if (Attribute.isAttribute(val)) {
+      this._modification = val;
+      return;
+    }
+    if (Object.keys(val).length == 2 && typeof val.type === 'string' && Array.isArray(val.vals)) {
+      this._modification = new Attribute({
+        type: val.type,
+        vals: val.vals
+      });
+      return;
+    }
+
+    const keys = Object.keys(val);
+    if (keys.length > 1) {
+      throw new Error('Only one attribute per Change allowed');
+    } else if (keys.length === 0) {
+      return;
+    }
+
+    const k = keys[0];
+    const _attr = new Attribute({ type: k });
+    if (Array.isArray(val[k])) {
+      val[k].forEach(v => _attr.addValue(v.toString()));
+    } else {
+      _attr.addValue(val[k].toString());
+    }
+    this._modification = _attr;
+  }
+Line 54: Object.keys(val)
+Line 62: Object.keys(val)
+Line 69: const k = keys[0]
+Line 71: {
+      val[k].forEach(v => _attr.addValue(v.toString()));
+    }
+Line 72: val[k].forEach(v => _attr.addValue(v.toString()))
+Line 73: {
+      _attr.addValue(val[k].toString());
+    }
+Line 74: _attr.addValue(val[k].toString())
+Line 87: Change.isChange(a)
+Line 108: Object.keys(change.modification)
+Line 109: _tmp_14.push(new Change({
+        operation: change.operation || change.type,
+        modification: change.modification
+      }))
+Line 114: new Change({
+        operation: change.operation || change.type,
+        modification: {
+          [k]: change.modification[k]
+        }
+      })
+Line 116: _tmp_19.modification = {
+          [k]: change.modification[k]
+        }
+Line 117: _tmp_20.k = change.modification[k]
+Line 126: ber.readSequence()
+Line 138: ber.writeEnumeration(this._operation)
+
+// File: src/dn.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 12: /[A-Za-z0-9]/.test(c)
+Line 13: /\s/.test(c)
+Line 15: {
+  let out = '';
+  let cur = 0;
+  const len = val.length;
+  let quoted = false;
+  const escaped = /[\\"]/;
+  const special = /[,=+<>#;]/;
+
+  if (len > 0) {
+    quoted = forceQuote || (val[0] == ' ' || val[len-1] == ' ');
+  }
+
+  while (cur < len) {
+    if (escaped.test(val[cur]) || (!quoted && special.test(val[cur]))) {
+      out += '\\';
+    }
+    out += val[cur++];
+  }
+  if (quoted)
+    out = `"${  out  }"`;
+  return out;
+}
+Line 20: const escaped = /[\\"]/
+Line 21: const special = /[,=+<>#;]/
+Line 23: {
+    quoted = forceQuote || (val[0] == ' ' || val[len-1] == ' ');
+  }
+Line 24: quoted = forceQuote || (val[0] == ' ' || val[len-1] == ' ')
+Line 27: {
+    if (escaped.test(val[cur]) || (!quoted && special.test(val[cur]))) {
+      out += '\\';
+    }
+    out += val[cur++];
+  }
+Line 28: special.test(val[cur])
+Line 31: out += val[cur++]
+Line 44: {
+      Object.keys(obj).forEach(k => this.set(k, obj[k]));
+    }
+Line 45: Object.keys(obj).forEach(k => this.set(k, obj[k]))
+Line 49: {
+    assert.string(name, 'name (string) required');
+    assert.string(value, 'value (string) required');
+
+    const lname = name.toLowerCase();
+    this.attrs[lname] = { name, value };
+  }
+Line 54: this.attrs[lname] = { name, value }
+Line 57: {
+    const keys = Object.keys(this.attrs);
+    keys.sort((a, b) => a.localeCompare(b) || this.attrs[a].value.localeCompare(this.attrs[b].value));
+
+    return keys
+      .map(key => `${key}=${escapeValue(this.attrs[key].value)}`)
+      .join('+');
+  }
+Line 58: Object.keys(this.attrs)
+Line 59: keys.sort((a, b) => a.localeCompare(b) || this.attrs[a].value.localeCompare(this.attrs[b].value))
+Line 61: keys
+      .map(key => `${key}=${escapeValue(this.attrs[key].value)}`)
+      .join('+')
+Line 68: {
+  assert.string(name, 'name');
+
+  let cur = 0;
+  const len = name.length;
+
+  const parseRdn = () => {
+    const rdn = new RDN();
+    let order = 0;
+    rdn.spLead = trim();
+    while (cur < len) {
+      const opts = {
+        order: order
+      };
+      const attr = parseAttrType();
+      trim();
+      if (cur >= len || name[cur++] !== '=')
+        throw invalidDN(name);
+
+      trim();
+      // Parameters about RDN value are set in 'opts' by parseAttrValue
+      const value = parseAttrValue(opts);
+      rdn.set(attr, value, opts);
+      rdn.spTrail = trim();
+      if (cur >= len || name[cur] !== '+')
+        break;
+      ++cur;
+      ++order;
+    }
+    return rdn;
+  };
+
+  const trim = () => {
+    let count = 0;
+    while ((cur < len) && isWhitespace(name[cur])) {
+      ++cur;
+      ++count;
+    }
+    return count;
+  };
+
+  const parseAttrType = () => {
+    const beg = cur;
+    while (cur < len) {
+      const c = name[cur];
+      if (isAlphaNumeric(c) ||
+          c == '.' ||
+      ...
+Line 77: trim()
+Line 83: trim()
+Line 87: trim()
+Line 91: trim()
+Line 102: isWhitespace(name[cur])
+Line 111: {
+      const c = name[cur];
+      if (isAlphaNumeric(c) ||
+          c == '.' ||
+          c == '-' ||
+          c == ' ') {
+        ++cur;
+      } else {
+        break;
+      }
+    }
+Line 112: const c = name[cur]
+Line 135: parseBinaryAttrValue()
+Line 138: parseQuotedAttrValue()
+Line 140: parseStringAttrValue()
+Line 156: {
+      if (name[cur] === '\\')
+        cur++;
+      str += name[cur++];
+    }
+Line 159: str += name[cur++]
+Line 172: {
+      if (name[cur] === '\\') {
+        // Consume the backslash and mark its place just in case it's escaping
+        // whitespace which needs to be preserved.
+        esc = cur++;
+      }
+      if (cur === len) // backslash followed by nothing
+        throw invalidDN(name);
+      str += name[cur++];
+    }
+Line 180: str += name[cur++]
+Line 186: isWhitespace(name[cur - 1])
+Line 192: const atTerminator = () => cur < len && (name[cur] === ',' || name[cur] === ';' || name[cur] === '+')
+Line 194: const rdns = []
+Line 200: rdns.push(parseRdn())
+Line 204: rdns.push(parseRdn())
+Line 214: {
+    assert.optionalArrayOfObject(rdns, 'rdns');
+
+    this.rdns = rdns ? rdns.slice() : [];
+  }
+Line 217: this.rdns = rdns ? rdns.slice() : []
+Line 225: this.rdns.map(String).join(', ')
+
+// File: src/errors.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: _tmp_0 = require('./responses')
+Line 3: const CODES = require('./utils/error-codes')
+Line 32: this.lde_dn.toString()
+Line 56: Object.keys(CODES)
+Line 58: {
+    const pieces = key.split('_').slice(1).map(capitalize);
+    if (pieces[pieces.length - 1] !== 'Error') {
+      pieces.push('Error');
+    }
+
+    ERRORS[CODES[key]] = class extends LDAPError {
+      get message() {
+        return pieces.join(' ');
+      }
+
+      get name() {
+        return pieces.join('');
+      }
+
+      get code() {
+        return CODES[key];
+      }
+    };
+  }
+Line 61: pieces.push('Error')
+Line 64: ERRORS[CODES[key]] = class extends LDAPError {
+      get message() {
+        return pieces.join(' ');
+      }
+
+      get name() {
+        return pieces.join('');
+      }
+
+      get code() {
+        return CODES[key];
+      }
+    }
+Line 66: pieces.join(' ')
+Line 70: pieces.join('')
+Line 79: module.exports = {
+  ConnectionError,
+  TimeoutError,
+  ProtocolError: ERRORS[CODES.LDAP_PROTOCOL_ERROR],
+
+  LDAP_SUCCESS: CODES.LDAP_SUCCESS,
+
+  getError(res) {
+    assert.ok(res instanceof Response, 'res (Response) required');
+
+    return new (ERRORS[res.status])(null, res.matchedDN || null, module.exports.getError);
+  }
+}
+Line 82: _tmp_8.ProtocolError = ERRORS[CODES.LDAP_PROTOCOL_ERROR]
+
+// File: src/filters/and_filter.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/approx_filter.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/equality_filter.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_2 = require('../utils/protocol')
+Line 10: parents.getAttrValue(target, this.attribute, strictAttrCase)
+Line 36: Buffer.from(this.value,'binary')
+
+// File: src/filters/ext_filter.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+Line 10: ber.peek()
+Line 25: tag.toString(16)
+Line 48: ber.writeBoolean(this.dnAttributes, 0x84)
+
+// File: src/filters/ge_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/index.js
+// ======================================================================
+Line 1: const ldapFilter = require('ldap-filter')
+Line 2: const AndFilter = require('./and_filter')
+Line 3: const ApproximateFilter = require('./approx_filter')
+Line 4: const EqualityFilter = require('./equality_filter')
+Line 5: const ExtensibleFilter = require('./ext_filter')
+Line 6: const GreaterThanEqualsFilter = require('./ge_filter')
+Line 7: const LessThanEqualsFilter = require('./le_filter')
+Line 8: const NotFilter = require('./not_filter')
+Line 9: const OrFilter = require('./or_filter')
+Line 10: const PresenceFilter = require('./presence_filter')
+Line 11: const SubstringFilter = require('./substr_filter')
+
+// File: src/filters/le_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/not_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/or_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+
+// File: src/filters/presence_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+Line 10: ber.buffer.slice(0, ber.length).toString('utf8')
+Line 20: Buffer.from(this.attribute)
+
+// File: src/filters/substr_filter.js
+// ======================================================================
+Line 1: const assert = require('assert')
+Line 2: const parents = require('ldap-filter')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+Line 11: ber.readSequence()
+Line 15: ber.peek()
+Line 21: this.any.push(this.attribute === 'objectclass' ? ber.readString(tag).toLowerCase() : ber.readString(tag))
+Line 27: tag.toString(16)
+
+// File: src/index.js
+// ======================================================================
+Line 1: const net = require('net')
+Line 2: const tls = require('tls')
+Line 3: const assert = require('assert-plus')
+Line 4: const Attribute = require('./attribute')
+Line 5: const Change = require('./change')
+Line 6: _tmp_0 = require('./dn')
+Line 7: _tmp_1 = require('./errors')
+Line 8: _tmp_2 = require('./requests')
+Line 9: _tmp_3 = require('./responses')
+Line 10: const parseUrl = require('./utils/parse-url')
+Line 11: const OID = require('./utils/OID')
+Line 18: parseUrl(options.url)
+Line 29: this._queue.get(msg.id).result.push(msg.object)
+Line 37: getError(msg)
+Line 41: controls.push(control)
+Line 76: {
+    assert.string(entry, 'entry');
+    assert.object(change, 'change');
+
+    const changes = [];
+    (Array.isArray(change) ? change : [change]).forEach(c => changes.push(...Change.fromObject(c)));
+
+    return this._send(new Modify({ entry, changes, controls }));
+  }
+Line 80: const changes = []
+Line 81: (Array.isArray(change) ? change : [change]).forEach(c => changes.push(...Change.fromObject(c)))
+Line 93: newRdn.rdns.shift().toString()
+Line 109: {
+      let pageSize = options.pageSize;
+      if (pageSize > options.sizeLimit) pageSize = options.sizeLimit;
+
+      const controls0 = controls.filter((control) => {
+        return control.OID !== OID.PagedResults;
+      });
+
+      const pagedResults = {
+        OID: OID.PagedResults,
+        criticality: true,
+        value: {
+          size: pageSize,
+          cookie: ''
+        }
+      };
+
+      let cookie = '';
+      let results = [];
+      let hasNext = true;
+      while (hasNext) {
+        pagedResults.value.cookie = cookie;
+        controls.length = 0;
+        controls = controls.concat(controls0);
+        controls.push(pagedResults);
+
+        results = results.concat(await this._send(new Search(Object.assign({ baseObject, controls }, options))));
+
+        const responsePagedResults = controls.find((control) => {
+          return control.OID === OID.PagedResults;
+        });
+
+        if (responsePagedResults !== undefined && responsePagedResults.value.cookie !== '') {
+     ...
+Line 127: let results = []
+Line 129: {
+        pagedResults.value.cookie = cookie;
+        controls.length = 0;
+        controls = controls.concat(controls0);
+        controls.push(pagedResults);
+
+        results = results.concat(await this._send(new Search(Object.assign({ baseObject, controls }, options))));
+
+        const responsePagedResults = controls.find((control) => {
+          return control.OID === OID.PagedResults;
+        });
+
+        if (responsePagedResults !== undefined && responsePagedResults.value.cookie !== '') {
+          cookie = responsePagedResults.value.cookie;
+        } else {
+          hasNext = false;
+        }
+      }
+Line 133: controls.push(pagedResults)
+Line 137: const responsePagedResults = controls.find((control) => {
+          return control.OID === OID.PagedResults;
+        })
+Line 160: {
+      this._socket.removeAllListeners('error');
+      this._socket.removeAllListeners('close');
+      this._socket.destroy();
+      this._socket = null;
+    }
+Line 163: this._socket.destroy()
+Line 182: {
+          this._socket.destroy();
+          this._socket = null;
+        }
+Line 183: this._socket.destroy()
+Line 188: _iterator_0.next()
+Line 198: this._socket.once('secureConnect', resolve)
+Line 200: this._socket = net.connect(this.port, this.host)
+Line 201: this._socket.once('connect', resolve)
+Line 205: {
+        destroy();
+        reject(e || new Error('client error during setup'));
+      }
+Line 206: destroy()
+Line 219: {
+        this._queue.set(message.id, { resolve, reject, request: message, result: [], controls: message.controls });
+        this._socket.write(message.toBer());
+
+        if (message instanceof Unbind) {
+          this._socket.removeAllListeners('close');
+          this._socket.on('close', () => resolve(new Response({})));
+        }
+
+        if (this.timeout) {
+          setTimeout(() => {
+            if (this._queue) {
+              this._queue.delete(message.id);
+            }
+            reject(new TimeoutError('request timeout (client interrupt)'));
+          }, this.timeout);
+        }
+      }
+Line 220: this._queue.set(message.id, { resolve, reject, request: message, result: [], controls: message.controls })
+Line 221: this._socket.write(message.toBer())
+Line 228: {
+          setTimeout(() => {
+            if (this._queue) {
+              this._queue.delete(message.id);
+            }
+            reject(new TimeoutError('request timeout (client interrupt)'));
+          }, this.timeout);
+        }
+Line 229: setTimeout(() => {
+            if (this._queue) {
+              this._queue.delete(message.id);
+            }
+            reject(new TimeoutError('request timeout (client interrupt)'));
+          }, this.timeout)
+
+// File: src/requests/add_request.js
+// ======================================================================
+Line 1: const Request = require('./request')
+Line 2: _tmp_0 = require('../utils/protocol')
+Line 3: const lassert = require('../utils/assert')
+Line 6: {
+    lassert.optionalStringDN(options.entry);
+    lassert.optionalArrayOfAttribute(options.attributes);
+
+    super(Object.assign({ protocolOp: LDAP_REQ_ADD, type: 'AddRequest', attributes: [] }, options));
+  }
+Line 7: lassert.optionalStringDN(options.entry)
+Line 8: lassert.optionalArrayOfAttribute(options.attributes)
+Line 10: super(Object.assign({ protocolOp: LDAP_REQ_ADD, type: 'AddRequest', attributes: [] }, options))
+
+// File: src/requests/bind_request.js
+// ======================================================================
+Line 1: _tmp_0 = require('asn1')
+Line 2: const Request = require('./request')
+Line 3: _tmp_2 = require('../utils/protocol')
+Line 11: ber.writeInt(LDAP_VERSION_3)
+
+// File: src/requests/del_request.js
+// ======================================================================
+Line 1: const Request = require('./request')
+Line 2: _tmp_0 = require('../utils/protocol')
+Line 3: const lassert = require('../utils/assert')
+Line 7: lassert.optionalStringDN(options.entry)
+Line 13: Buffer.from(this.entry)
+
+// File: src/requests/index.js
+// ======================================================================
+Line 1: module.exports = {
+  Add: require('./add_request'),
+  Bind: require('./bind_request'),
+  Del: require('./del_request'),
+  Modify: require('./modify_request'),
+  ModifyDN: require('./moddn_request'),
+  Search: require('./search_request'),
+  Unbind: require('./unbind_request')
+}
+Line 2: _tmp_0.Add = require('./add_request')
+Line 3: _tmp_0.Bind = require('./bind_request')
+Line 4: _tmp_0.Del = require('./del_request')
+Line 5: _tmp_0.Modify = require('./modify_request')
+Line 6: _tmp_0.ModifyDN = require('./moddn_request')
+Line 7: _tmp_0.Search = require('./search_request')
+Line 8: _tmp_0.Unbind = require('./unbind_request')
+
+// File: src/requests/moddn_request.js
+// ======================================================================
+Line 1: const Request = require('./request')
+Line 2: _tmp_0 = require('../utils/protocol')
+Line 3: const lassert = require('../utils/assert')
+Line 7: lassert.optionalStringDN(options.entry)
+Line 16: this.newRdn.toString()
+Line 17: ber.writeBoolean(this.deleteOldRdn)
+Line 18: {
+      const s = this.newSuperior.toString();
+      const len = Buffer.byteLength(s);
+
+      ber.writeByte(0x80); // MODIFY_DN_REQUEST_NEW_SUPERIOR_TAG
+      ber.writeByte(len);
+      ber._ensure(len);
+      ber._buf.write(s, ber._offset);
+      ber._offset += len;
+    }
+Line 19: this.newSuperior.toString()
+Line 25: ber._buf.write(s, ber._offset)
+
+// File: src/requests/modify_request.js
+// ======================================================================
+Line 1: const Request = require('./request')
+Line 2: _tmp_0 = require('../utils/protocol')
+Line 3: const lassert = require('../utils/assert')
+Line 7: lassert.optionalStringDN(options.entry)
+Line 8: lassert.optionalArrayOfAttribute(options.attributes)
+
+// File: src/requests/request.js
+// ======================================================================
+Line 1: const asn1 = require('asn1')
+Line 3: _tmp_0 = require('../utils/protocol')
+Line 4: const OID = require('../utils/OID')
+Line 15: writer.writeBoolean(control.criticality)
+Line 21: ber.writeInt(control.value.size)
+Line 46: writer.writeInt(this.id)
+Line 54: controlToBer(control, writer)
+
+// File: src/requests/search_request.js
+// ======================================================================
+Line 1: _tmp_0 = require('asn1')
+Line 2: const Request = require('./request')
+Line 3: _tmp_1 = require('../filters')
+Line 4: _tmp_2 = require('../utils/protocol')
+Line 13: {
+    super(Object.assign({ protocolOp: LDAP_REQ_SEARCH, scope: 'base', sizeLimit: 0, timeLimit: 10, typesOnly: false, attributes: [], type: 'SearchRequest' }, options));
+  }
+Line 14: super(Object.assign({ protocolOp: LDAP_REQ_SEARCH, scope: 'base', sizeLimit: 0, timeLimit: 10, typesOnly: false, attributes: [], type: 'SearchRequest' }, options))
+Line 17: {
+    if (!(val in SCOPES)) {
+      throw new Error(`${val} is an invalid search scope`);
+    }
+
+    this._scope = SCOPES[val];
+  }
+Line 22: this._scope = SCOPES[val]
+Line 26: this.baseObject.toString()
+Line 27: ber.writeEnumeration(this._scope)
+Line 28: ber.writeEnumeration(NEVER_DEREF_ALIASES)
+Line 29: ber.writeInt(this.sizeLimit)
+Line 30: ber.writeInt(this.timeLimit)
+Line 31: ber.writeBoolean(this.typesOnly)
+
+// File: src/requests/unbind_request.js
+// ======================================================================
+Line 1: const Request = require('./request')
+Line 2: _tmp_0 = require('../utils/protocol')
+
+// File: src/responses/index.js
+// ======================================================================
+Line 1: module.exports = {
+  Response: require('./response'),
+  Parser: require('./parser'),
+  SearchEntry: require('./search_entry'),
+  SearchReference: require('./search_reference')
+}
+Line 2: _tmp_0.Response = require('./response')
+Line 3: _tmp_0.Parser = require('./parser')
+Line 4: _tmp_0.SearchEntry = require('./search_entry')
+Line 5: _tmp_0.SearchReference = require('./search_reference')
+
+// File: src/responses/parser.js
+// ======================================================================
+Line 1: const EventEmitter = require('events').EventEmitter
+Line 2: const assert = require('assert-plus')
+Line 3: _tmp_0 = require('asn1')
+Line 4: _tmp_1 = require('../utils/protocol')
+Line 5: const SearchEntry = require('./search_entry')
+Line 6: const SearchReference = require('./search_reference')
+Line 7: const Response = require('./response')
+Line 11: ber.readSequence()
+Line 27: {
+    assert.buffer(data, 'data');
+
+    this.buffer = this.buffer ? Buffer.concat([this.buffer, data]) : data;
+
+    const ber = new BerReader(this.buffer);
+
+    try {
+      ber.readSequence();
+    } catch (e) {
+      this.emit('error', e);
+      return;
+    }
+
+    // If ber.length == 0, then we do not have a complete chunk
+    // and can't proceed with parsing.
+    // Allowing this function to continue results in an infinite loop
+    // and due to the recursive nature of this function quickly 
+    // hits the stack call size limit.
+    // This only happens with very large responses.
+    if (ber.remain < ber.length || ber.length === 0) {
+      return;
+    }
+
+    let nextMessage = null;
+    if (ber.remain > ber.length) {
+      nextMessage = this.buffer.slice(ber.offset + ber.length);
+      ber._size = ber.offset + ber.length;
+      assert.equal(ber.remain, ber.length);
+    }
+
+    this.buffer = null;
+
+    try {
+      const message = getMessage(ber);
+      message.parse(ber);
+      this...
+Line 30: this.buffer = this.buffer ? Buffer.concat([this.buffer, data]) : data
+Line 35: ber.readSequence()
+Line 37: this.emit('error', e)
+Line 63: this.emit('message', message)
+Line 65: this.emit('error', e)
+
+// File: src/responses/response.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const asn1 = require('asn1')
+Line 5: _tmp_0 = require('../utils/protocol')
+Line 6: const OID = require('../utils/OID')
+Line 9: ber.readSequence()
+Line 21: ber.peek()
+Line 28: controlBer.readSequence()
+Line 45: {
+    assert.optionalNumber(options.status);
+    assert.optionalString(options.matchedDN);
+    assert.optionalString(options.errorMessage);
+    assert.optionalArrayOfString(options.referrals);
+    assert.optionalArrayOfObject(options.controls);
+
+    Object.assign(this, { status: 0, matchedDN: '', errorMessage: '', referrals: [], type: 'Response', controls: [] }, options);
+  }
+Line 52: Object.assign(this, { status: 0, matchedDN: '', errorMessage: '', referrals: [], type: 'Response', controls: [] }, options)
+Line 64: ber.peek()
+Line 67: this.referrals.push(ber.readString())
+Line 71: ber.peek()
+Line 72: ber.readSequence()
+Line 76: this.controls.push(c)
+
+// File: src/responses/search_entry.js
+// ======================================================================
+Line 1: const assert = require('assert-plus')
+Line 2: const Response = require('./response')
+Line 3: const Attribute = require('../attribute')
+Line 4: _tmp_0 = require('../utils/protocol')
+Line 7: {
+    super(Object.assign({ protocolOp: LDAP_REP_SEARCH_ENTRY, type: 'SearchEntry', attributes: [] }, options));
+  }
+Line 8: super(Object.assign({ protocolOp: LDAP_REP_SEARCH_ENTRY, type: 'SearchEntry', attributes: [] }, options))
+Line 12: {
+      obj[a.type] = a.vals && a.vals.length ? a.vals.length > 1 ? a.vals.slice() : a.vals[0] : [];
+      return obj;
+    }
+Line 13: obj[a.type] = a.vals && a.vals.length ? a.vals.length > 1 ? a.vals.slice() : a.vals[0] : []
+Line 21: ber.readSequence()
+Line 27: this.attributes.push(a)
+
+// File: src/responses/search_reference.js
+// ======================================================================
+Line 1: const Response = require('./response')
+Line 2: _tmp_0 = require('../utils/protocol')
+Line 3: _tmp_1 = require('../dn')
+Line 4: const parseUrl = require('../utils/parse-url')
+Line 7: {
+    super(Object.assign({ protocolOp: LDAP_REP_SEARCH_REF, uris: [], type: 'SearchReference' }, options));
+  }
+Line 8: super(Object.assign({ protocolOp: LDAP_REP_SEARCH_REF, uris: [], type: 'SearchReference' }, options))
+Line 13: new DN().toString()
+Line 23: parseUrl(_url)
+Line 24: this.uris.push(_url)
+
+// File: src/utils/assert.js
+// ======================================================================
+Line 1: _tmp_0 = require('assert')
+Line 2: _tmp_1 = require('../dn')
+Line 3: _tmp_3 = require('../attribute')
+Line 7: _tmp_5.message = <operator>.formatString("", name || expected, " (", expected, ") required")
+Line 17: input.some(v => !isAttribute(v))
+Line 23: isDN(input)
+Line 29: isDN(input)
+
+// File: src/utils/parse-url.js
+// ======================================================================
+Line 1: const querystring = require('querystring')
+Line 2: _tmp_0 = require('url')
+Line 3: const assert = require('assert-plus')
+Line 5: _tmp_1.push("ldaps:")
+Line 6: _tmp_2.push("base")
+Line 11: PROTOCOLS.includes(u.protocol)
+Line 15: parseInt(u.port, 10)
+Line 16: u.pathname = u.pathname ? querystring.unescape(u.pathname.substr(1)) : u.pathname
+Line 18: {
+    const tmp = u.search.substr(1).split('?');
+    if (tmp[0]) {
+      u.attributes = tmp[0].split(',').map(a => querystring.unescape(a.trim()));
+    }
+    if (tmp[1]) {
+      assert.ok(SCOPES.includes(tmp[1]), `Unsupported scope: ${tmp[1]}`);
+      u.scope = tmp[1];
+    }
+    if (tmp[2]) {
+      u.filter = querystring.unescape(tmp[2]);
+    }
+    if (tmp[3]) {
+      u.extensions = querystring.unescape(tmp[3]);
+    }
+
+    u.attributes = u.attributes || [];
+    u.scope = u.scope || 'base';
+    u.filter = u.filter || '(objectclass=*)';
+  }
+Line 20: {
+      u.attributes = tmp[0].split(',').map(a => querystring.unescape(a.trim()));
+    }
+Line 21: u.attributes = tmp[0].split(',').map(a => querystring.unescape(a.trim()))
+Line 23: {
+      assert.ok(SCOPES.includes(tmp[1]), `Unsupported scope: ${tmp[1]}`);
+      u.scope = tmp[1];
+    }
+Line 24: assert.ok(SCOPES.includes(tmp[1]), `Unsupported scope: ${tmp[1]}`)
+Line 25: u.scope = tmp[1]
+Line 27: {
+      u.filter = querystring.unescape(tmp[2]);
+    }
+Line 28: u.filter = querystring.unescape(tmp[2])
+Line 30: {
+      u.extensions = querystring.unescape(tmp[3]);
+    }
+Line 31: u.extensions = querystring.unescape(tmp[3])
+Line 34: u.attributes = u.attributes || []

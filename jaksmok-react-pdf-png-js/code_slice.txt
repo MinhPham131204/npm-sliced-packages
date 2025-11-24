@@ -1,0 +1,4879 @@
+// File: lib/png-js.browser.js
+// ======================================================================
+Line 9: {
+  inited = true;
+  var code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  for (var i = 0, len = code.length; i < len; ++i) {
+    lookup[i] = code[i];
+    revLookup[code.charCodeAt(i)] = i;
+  }
+
+  revLookup['-'.charCodeAt(0)] = 62;
+  revLookup['_'.charCodeAt(0)] = 63;
+}
+Line 12: {
+    lookup[i] = code[i];
+    revLookup[code.charCodeAt(i)] = i;
+  }
+Line 13: lookup[i] = code[i]
+Line 14: revLookup[code.charCodeAt(i)] = i
+Line 17: revLookup['-'.charCodeAt(0)] = 62
+Line 18: revLookup['_'.charCodeAt(0)] = 63
+Line 21: {
+  if (!inited) {
+    init();
+  }
+  var i, j, l, tmp, placeHolders, arr;
+  var len = b64.length;
+
+  if (len % 4 > 0) {
+    throw new Error('Invalid string. Length must be a multiple of 4')
+  }
+
+  // the number of equal signs (place holders)
+  // if there are two placeholders, than the two characters before it
+  // represent one byte
+  // if there is only one, then the three characters before it represent 2 bytes
+  // this is just a cheap hack to not do indexOf twice
+  placeHolders = b64[len - 2] === '=' ? 2 : b64[len - 1] === '=' ? 1 : 0;
+
+  // base64 is 4/3 + up to two characters of the original data
+  arr = new Arr(len * 3 / 4 - placeHolders);
+
+  // if there are placeholders, only get up to the last complete 4 chars
+  l = placeHolders > 0 ? len - 4 : len;
+
+  var L = 0;
+
+  for (i = 0, j = 0; i < l; i += 4, j += 3) {
+    tmp = (revLookup[b64.charCodeAt(i)] << 18) | (revLookup[b64.charCodeAt(i + 1)] << 12) | (revLookup[b64.charCodeAt(i + 2)] << 6) | revLookup[b64.charCodeAt(i + 3)];...
+Line 23: init()
+Line 37: placeHolders = b64[len - 2] === '=' ? 2 : b64[len - 1] === '=' ? 1 : 0
+Line 47: {
+    tmp = (revLookup[b64.charCodeAt(i)] << 18) | (revLookup[b64.charCodeAt(i + 1)] << 12) | (revLookup[b64.charCodeAt(i + 2)] << 6) | revLookup[b64.charCodeAt(i + 3)];
+    arr[L++] = (tmp >> 16) & 0xFF;
+    arr[L++] = (tmp >> 8) & 0xFF;
+    arr[L++] = tmp & 0xFF;
+  }
+Line 48: tmp = (revLookup[b64.charCodeAt(i)] << 18) | (revLookup[b64.charCodeAt(i + 1)] << 12) | (revLookup[b64.charCodeAt(i + 2)] << 6) | revLookup[b64.charCodeAt(i + 3)]
+Line 49: arr[L++] = (tmp >> 16) & 0xFF
+Line 50: arr[L++] = (tmp >> 8) & 0xFF
+Line 51: arr[L++] = tmp & 0xFF
+Line 54: {
+    tmp = (revLookup[b64.charCodeAt(i)] << 2) | (revLookup[b64.charCodeAt(i + 1)] >> 4);
+    arr[L++] = tmp & 0xFF;
+  }
+Line 55: tmp = (revLookup[b64.charCodeAt(i)] << 2) | (revLookup[b64.charCodeAt(i + 1)] >> 4)
+Line 56: arr[L++] = tmp & 0xFF
+Line 57: {
+    tmp = (revLookup[b64.charCodeAt(i)] << 10) | (revLookup[b64.charCodeAt(i + 1)] << 4) | (revLookup[b64.charCodeAt(i + 2)] >> 2);
+    arr[L++] = (tmp >> 8) & 0xFF;
+    arr[L++] = tmp & 0xFF;
+  }
+Line 58: tmp = (revLookup[b64.charCodeAt(i)] << 10) | (revLookup[b64.charCodeAt(i + 1)] << 4) | (revLookup[b64.charCodeAt(i + 2)] >> 2)
+Line 59: arr[L++] = (tmp >> 8) & 0xFF
+Line 60: arr[L++] = tmp & 0xFF
+Line 70: {
+  var tmp;
+  var output = [];
+  for (var i = start; i < end; i += 3) {
+    tmp = (uint8[i] << 16) + (uint8[i + 1] << 8) + (uint8[i + 2]);
+    output.push(tripletToBase64(tmp));
+  }
+  return output.join('')
+}
+Line 72: var output = []
+Line 73: {
+    tmp = (uint8[i] << 16) + (uint8[i + 1] << 8) + (uint8[i + 2]);
+    output.push(tripletToBase64(tmp));
+  }
+Line 74: tmp = (uint8[i] << 16) + (uint8[i + 1] << 8) + (uint8[i + 2])
+Line 75: output.push(tripletToBase64(tmp))
+Line 77: output.join('')
+Line 80: {
+  if (!inited) {
+    init();
+  }
+  var tmp;
+  var len = uint8.length;
+  var extraBytes = len % 3; // if we have 1 byte left, pad 2 bytes
+  var output = '';
+  var parts = [];
+  var maxChunkLength = 16383; // must be multiple of 3
+
+  // go through the array every three bytes, we'll deal with trailing stuff later
+  for (var i = 0, len2 = len - extraBytes; i < len2; i += maxChunkLength) {
+    parts.push(encodeChunk(uint8, i, (i + maxChunkLength) > len2 ? len2 : (i + maxChunkLength)));
+  }
+
+  // pad the end with zeros, but make sure to not forget the extra bytes
+  if (extraBytes === 1) {
+    tmp = uint8[len - 1];
+    output += lookup[tmp >> 2];
+    output += lookup[(tmp << 4) & 0x3F];
+    output += '==';
+  } else if (extraBytes === 2) {
+    tmp = (uint8[len - 2] << 8) + (uint8[len - 1]);
+    output += lookup[tmp >> 10];
+    output += lookup[(tmp >> 4) & 0x3F];
+    output += lookup[(tmp << 2) & 0x3F];
+    output += '=';
+  }
+
+  parts.push(output);
+
+  return parts.join('')
+}
+Line 82: init()
+Line 88: var parts = []
+Line 93: parts.push(encodeChunk(uint8, i, (i + maxChunkLength) > len2 ? len2 : (i + maxChunkLength)))
+Line 97: {
+    tmp = uint8[len - 1];
+    output += lookup[tmp >> 2];
+    output += lookup[(tmp << 4) & 0x3F];
+    output += '==';
+  }
+Line 98: tmp = uint8[len - 1]
+Line 99: output += lookup[tmp >> 2]
+Line 100: output += lookup[(tmp << 4) & 0x3F]
+Line 102: {
+    tmp = (uint8[len - 2] << 8) + (uint8[len - 1]);
+    output += lookup[tmp >> 10];
+    output += lookup[(tmp >> 4) & 0x3F];
+    output += lookup[(tmp << 2) & 0x3F];
+    output += '=';
+  }
+Line 103: tmp = (uint8[len - 2] << 8) + (uint8[len - 1])
+Line 104: output += lookup[tmp >> 10]
+Line 105: output += lookup[(tmp >> 4) & 0x3F]
+Line 106: output += lookup[(tmp << 2) & 0x3F]
+Line 110: parts.push(output)
+Line 112: parts.join('')
+Line 115: {
+  var e, m;
+  var eLen = nBytes * 8 - mLen - 1;
+  var eMax = (1 << eLen) - 1;
+  var eBias = eMax >> 1;
+  var nBits = -7;
+  var i = isLE ? (nBytes - 1) : 0;
+  var d = isLE ? -1 : 1;
+  var s = buffer[offset + i];
+
+  i += d;
+
+  e = s & ((1 << (-nBits)) - 1);
+  s >>= (-nBits);
+  nBits += eLen;
+  for (; nBits > 0; e = e * 256 + buffer[offset + i], i += d, nBits -= 8) {}
+
+  m = e & ((1 << (-nBits)) - 1);
+  e >>= (-nBits);
+  nBits += mLen;
+  for (; nBits > 0; m = m * 256 + buffer[offset + i], i += d, nBits -= 8) {}
+
+  if (e === 0) {
+    e = 1 - eBias;
+  } else if (e === eMax) {
+    return m ? NaN : ((s ? -1 : 1) * Infinity)
+  } else {
+    m = m + Math.pow(2, mLen);
+    e = e - eBias;
+  }
+  return (s ? -1 : 1) * m * Math.pow(2, e - mLen)
+}
+Line 123: var s = buffer[offset + i]
+Line 148: {
+  var e, m, c;
+  var eLen = nBytes * 8 - mLen - 1;
+  var eMax = (1 << eLen) - 1;
+  var eBias = eMax >> 1;
+  var rt = (mLen === 23 ? Math.pow(2, -24) - Math.pow(2, -77) : 0);
+  var i = isLE ? 0 : (nBytes - 1);
+  var d = isLE ? 1 : -1;
+  var s = value < 0 || (value === 0 && 1 / value < 0) ? 1 : 0;
+
+  value = Math.abs(value);
+
+  if (isNaN(value) || value === Infinity) {
+    m = isNaN(value) ? 1 : 0;
+    e = eMax;
+  } else {
+    e = Math.floor(Math.log(value) / Math.LN2);
+    if (value * (c = Math.pow(2, -e)) < 1) {
+      e--;
+      c *= 2;
+    }
+    if (e + eBias >= 1) {
+      value += rt / c;
+    } else {
+      value += rt * Math.pow(2, 1 - eBias);
+    }
+    if (value * c >= 2) {
+      e++;
+      c /= 2;
+    }
+
+    if (e + eBias >= eMax) {
+      m = 0;
+      e = eMax;
+    } else if (e + eBias >= 1) {
+      m = (value * c - 1) * Math.pow(2, mLen);
+      e = e + eBias;
+    } else {
+      m = value * Math.pow(2, eBias - 1) * Math.pow(2, mLen);
+      e = 0;
+    }
+  }
+
+  for (; mLen >= 8...
+Line 197: buffer[offset + i - d] |= s * 128
+Line 203: toString.call(arr)
+Line 299: from(this, arg, encodingOrOffset, length)
+Line 335: from(null, value, encodingOrOffset, length)
+Line 341: typeof Symbol !== 'undefined' && Symbol.species &&
+      Buffer[Symbol.species] === Buffer
+Line 342: Buffer[Symbol.species] === Buffer
+Line 356: createBuffer(that, size)
+Line 363: createBuffer(that, size).fill(fill, encoding)
+Line 364: createBuffer(that, size).fill(fill)
+Line 366: createBuffer(that, size)
+Line 379: createBuffer(that, size < 0 ? 0 : checked(size) | 0)
+Line 381: {
+      that[i] = 0;
+    }
+Line 382: that[i] = 0
+Line 401: {
+  if (typeof encoding !== 'string' || encoding === '') {
+    encoding = 'utf8';
+  }
+
+  if (!Buffer.isEncoding(encoding)) {
+    throw new TypeError('"encoding" must be a valid string encoding')
+  }
+
+  var length = byteLength(string, encoding) | 0;
+  that = createBuffer(that, length);
+
+  var actual = that.write(string, encoding);
+
+  if (actual !== length) {
+    // Writing a hex string, for example, that contains invalid characters will
+    // cause everything after the first invalid character to be ignored. (e.g.
+    // 'abxxcd' will be treated as 'ab')
+    that = that.slice(0, actual);
+  }
+
+  return that
+}
+Line 411: createBuffer(that, length)
+Line 413: var actual = that.write(string, encoding)
+Line 427: createBuffer(that, length)
+Line 428: {
+    that[i] = array[i] & 255;
+  }
+Line 429: that[i] = array[i] & 255
+Line 465: internalIsBuffer(obj)
+Line 467: createBuffer(that, len)
+Line 473: obj.copy(that, 0, 0, len)
+Line 481: createBuffer(that, 0)
+Line 499: kMaxLength().toString(16)
+Line 516: internalIsBuffer(b)
+Line 526: {
+      x = a[i];
+      y = b[i];
+      break
+    }
+Line 527: x = a[i]
+Line 528: y = b[i]
+Line 569: {
+      length += list[i].length;
+    }
+Line 570: length += list[i].length
+Line 576: {
+    var buf = list[i];
+    if (!internalIsBuffer(buf)) {
+      throw new TypeError('"list" argument must be an Array of Buffers')
+    }
+    buf.copy(buffer, pos);
+    pos += buf.length;
+  }
+Line 577: var buf = list[i]
+Line 578: internalIsBuffer(buf)
+Line 581: buf.copy(buffer, pos)
+Line 588: internalIsBuffer(string)
+Line 672: hexSlice(this, start, end)
+Line 692: utf16leSlice(this, start, end)
+Line 706: {
+  var i = b[n];
+  b[n] = b[m];
+  b[m] = i;
+}
+Line 707: var i = b[n]
+Line 708: b[n] = b[m]
+Line 709: b[m] = i
+Line 718: swap(this, i, i + 1)
+Line 729: swap(this, i, i + 3)
+Line 730: swap(this, i + 1, i + 2)
+Line 741: swap(this, i, i + 7)
+Line 742: swap(this, i + 1, i + 6)
+Line 743: swap(this, i + 2, i + 5)
+Line 744: swap(this, i + 3, i + 4)
+Line 757: internalIsBuffer(b)
+Line 766: this.toString('hex', 0, max).match(/.{2}/g).join(' ')
+Line 773: internalIsBuffer(target)
+Line 819: {
+      x = thisCopy[i];
+      y = targetCopy[i];
+      break
+    }
+Line 820: x = thisCopy[i]
+Line 821: y = targetCopy[i]
+Line 871: Buffer.from(val, encoding)
+Line 875: internalIsBuffer(val)
+Line 880: arrayIndexOf(buffer, val, byteOffset, encoding, dir)
+Line 886: Uint8Array.prototype.indexOf.call(buffer, val, byteOffset)
+Line 888: Uint8Array.prototype.lastIndexOf.call(buffer, val, byteOffset)
+Line 891: arrayIndexOf(buffer, [ val ], byteOffset, encoding, dir)
+Line 920: buf.readUInt16BE(i * indexSize)
+Line 928: read(val, foundIndex === -1 ? 0 : i - foundIndex)
+Line 941: read(arr, i + j)
+Line 958: bidirectionalIndexOf(this, val, byteOffset, encoding, true)
+Line 962: bidirectionalIndexOf(this, val, byteOffset, encoding, false)
+Line 984: {
+    var parsed = parseInt(string.substr(i * 2, 2), 16);
+    if (isNaN(parsed)) return i
+    buf[offset + i] = parsed;
+  }
+Line 985: parseInt(string.substr(i * 2, 2), 16)
+Line 987: buf[offset + i] = parsed
+Line 997: asciiToBytes(string)
+Line 1024: isFinite(offset)
+Line 1026: isFinite(length)
+Line 1053: hexWrite(this, string, offset, length)
+Line 1087: Array.prototype.slice.call(this._arr || this, 0)
+Line 1099: {
+  end = Math.min(buf.length, end);
+  var res = [];
+
+  var i = start;
+  while (i < end) {
+    var firstByte = buf[i];
+    var codePoint = null;
+    var bytesPerSequence = (firstByte > 0xEF) ? 4
+      : (firstByte > 0xDF) ? 3
+      : (firstByte > 0xBF) ? 2
+      : 1;
+
+    if (i + bytesPerSequence <= end) {
+      var secondByte, thirdByte, fourthByte, tempCodePoint;
+
+      switch (bytesPerSequence) {
+        case 1:
+          if (firstByte < 0x80) {
+            codePoint = firstByte;
+          }
+          break
+        case 2:
+          secondByte = buf[i + 1];
+          if ((secondByte & 0xC0) === 0x80) {
+            tempCodePoint = (firstByte & 0x1F) << 0x6 | (secondByte & 0x3F);
+            if (tempCodePoint > 0x7F) {
+              codePoint = tempCodePoint;
+            }
+          }
+          break
+        case 3:
+          secondByte = buf[i + 1];
+          thirdByte = buf[i + 2];
+          if ((secondByte & 0xC0) === 0x80 && (thirdByte & 0xC0) === 0x80) {
+            tempCodePo...
+Line 1101: var res = []
+Line 1104: {
+    var firstByte = buf[i];
+    var codePoint = null;
+    var bytesPerSequence = (firstByte > 0xEF) ? 4
+      : (firstByte > 0xDF) ? 3
+      : (firstByte > 0xBF) ? 2
+      : 1;
+
+    if (i + bytesPerSequence <= end) {
+      var secondByte, thirdByte, fourthByte, tempCodePoint;
+
+      switch (bytesPerSequence) {
+        case 1:
+          if (firstByte < 0x80) {
+            codePoint = firstByte;
+          }
+          break
+        case 2:
+          secondByte = buf[i + 1];
+          if ((secondByte & 0xC0) === 0x80) {
+            tempCodePoint = (firstByte & 0x1F) << 0x6 | (secondByte & 0x3F);
+            if (tempCodePoint > 0x7F) {
+              codePoint = tempCodePoint;
+            }
+          }
+          break
+        case 3:
+          secondByte = buf[i + 1];
+          thirdByte = buf[i + 2];
+          if ((secondByte & 0xC0) === 0x80 && (thirdByte & 0xC0) === 0x80) {
+            tempCodePoint = (firstByte & 0xF) << 0xC | (secondByte & 0x3F) << 0x6 | (thirdByte & 0x3F);
+       ...
+Line 1105: var firstByte = buf[i]
+Line 1115: switch (bytesPerSequence) {
+        case 1:
+          if (firstByte < 0x80) {
+            codePoint = firstByte;
+          }
+          break
+        case 2:
+          secondByte = buf[i + 1];
+          if ((secondByte & 0xC0) === 0x80) {
+            tempCodePoint = (firstByte & 0x1F) << 0x6 | (secondByte & 0x3F);
+            if (tempCodePoint > 0x7F) {
+              codePoint = tempCodePoint;
+            }
+          }
+          break
+        case 3:
+          secondByte = buf[i + 1];
+          thirdByte = buf[i + 2];
+          if ((secondByte & 0xC0) === 0x80 && (thirdByte & 0xC0) === 0x80) {
+            tempCodePoint = (firstByte & 0xF) << 0xC | (secondByte & 0x3F) << 0x6 | (thirdByte & 0x3F);
+            if (tempCodePoint > 0x7FF && (tempCodePoint < 0xD800 || tempCodePoint > 0xDFFF)) {
+              codePoint = tempCodePoint;
+            }
+          }
+          break
+        case 4:
+          secondByte = buf[i + 1];
+          thirdByte = buf[i + 2];
+          fourthByte = buf[i +...
+Line 1122: secondByte = buf[i + 1]
+Line 1131: secondByte = buf[i + 1]
+Line 1132: thirdByte = buf[i + 2]
+Line 1141: secondByte = buf[i + 1]
+Line 1142: thirdByte = buf[i + 2]
+Line 1143: fourthByte = buf[i + 3]
+Line 1161: res.push(codePoint >>> 10 & 0x3FF | 0xD800)
+Line 1165: res.push(codePoint)
+Line 1180: (_tmp_32 = String.fromCharCode)
+Line 1187: (_tmp_33 = String.fromCharCode)
+Line 1199: {
+    ret += String.fromCharCode(buf[i] & 0x7F);
+  }
+Line 1200: ret += String.fromCharCode(buf[i] & 0x7F)
+Line 1209: {
+    ret += String.fromCharCode(buf[i]);
+  }
+Line 1210: ret += String.fromCharCode(buf[i])
+Line 1222: {
+    out += toHex(buf[i]);
+  }
+Line 1223: out += toHex(buf[i])
+Line 1231: {
+    res += String.fromCharCode(bytes[i] + bytes[i + 1] * 256);
+  }
+Line 1232: res += String.fromCharCode(bytes[i] + bytes[i + 1] * 256)
+Line 1260: this.subarray(start, end)
+Line 1265: {
+      newBuf[i] = this[i + start];
+    }
+Line 1266: newBuf[i] = this[i + start]
+Line 1281: {
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) checkOffset(offset, byteLength, this.length);
+
+  var val = this[offset];
+  var mul = 1;
+  var i = 0;
+  while (++i < byteLength && (mul *= 0x100)) {
+    val += this[offset + i] * mul;
+  }
+
+  return val
+}
+Line 1286: var val = this[offset]
+Line 1289: {
+    val += this[offset + i] * mul;
+  }
+Line 1290: val += this[offset + i] * mul
+Line 1296: {
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) {
+    checkOffset(offset, byteLength, this.length);
+  }
+
+  var val = this[offset + --byteLength];
+  var mul = 1;
+  while (byteLength > 0 && (mul *= 0x100)) {
+    val += this[offset + --byteLength] * mul;
+  }
+
+  return val
+}
+Line 1303: var val = this[offset + --byteLength]
+Line 1305: {
+    val += this[offset + --byteLength] * mul;
+  }
+Line 1306: val += this[offset + --byteLength] * mul
+Line 1330: ((this[offset]) |
+      (this[offset + 1] << 8) |
+      (this[offset + 2] << 16)) +
+      (this[offset + 3] * 0x1000000)
+Line 1331: this[offset + 1] << 8
+Line 1332: this[offset + 2] << 16
+Line 1333: this[offset + 3] * 0x1000000
+Line 1339: (this[offset] * 0x1000000) +
+    ((this[offset + 1] << 16) |
+    (this[offset + 2] << 8) |
+    this[offset + 3])
+Line 1340: (this[offset + 1] << 16) |
+    (this[offset + 2] << 8) |
+    this[offset + 3]
+Line 1341: this[offset + 2] << 8
+Line 1342: this[offset + 3]
+Line 1345: {
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) checkOffset(offset, byteLength, this.length);
+
+  var val = this[offset];
+  var mul = 1;
+  var i = 0;
+  while (++i < byteLength && (mul *= 0x100)) {
+    val += this[offset + i] * mul;
+  }
+  mul *= 0x80;
+
+  if (val >= mul) val -= Math.pow(2, 8 * byteLength);
+
+  return val
+}
+Line 1350: var val = this[offset]
+Line 1353: {
+    val += this[offset + i] * mul;
+  }
+Line 1354: val += this[offset + i] * mul
+Line 1363: {
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) checkOffset(offset, byteLength, this.length);
+
+  var i = byteLength;
+  var mul = 1;
+  var val = this[offset + --i];
+  while (i > 0 && (mul *= 0x100)) {
+    val += this[offset + --i] * mul;
+  }
+  mul *= 0x80;
+
+  if (val >= mul) val -= Math.pow(2, 8 * byteLength);
+
+  return val
+}
+Line 1370: var val = this[offset + --i]
+Line 1371: {
+    val += this[offset + --i] * mul;
+  }
+Line 1372: val += this[offset + --i] * mul
+Line 1387: {
+  if (!noAssert) checkOffset(offset, 2, this.length);
+  var val = this[offset] | (this[offset + 1] << 8);
+  return (val & 0x8000) ? val | 0xFFFF0000 : val
+}
+Line 1389: var val = this[offset] | (this[offset + 1] << 8)
+Line 1393: {
+  if (!noAssert) checkOffset(offset, 2, this.length);
+  var val = this[offset + 1] | (this[offset] << 8);
+  return (val & 0x8000) ? val | 0xFFFF0000 : val
+}
+Line 1395: var val = this[offset + 1] | (this[offset] << 8)
+Line 1402: (this[offset]) |
+    (this[offset + 1] << 8) |
+    (this[offset + 2] << 16) |
+    (this[offset + 3] << 24)
+Line 1403: this[offset + 1] << 8
+Line 1404: this[offset + 2] << 16
+Line 1405: this[offset + 3] << 24
+Line 1411: (this[offset] << 24) |
+    (this[offset + 1] << 16) |
+    (this[offset + 2] << 8) |
+    (this[offset + 3])
+Line 1412: this[offset + 1] << 16
+Line 1413: this[offset + 2] << 8
+Line 1414: this[offset + 3]
+Line 1419: read(this, offset, true, 23, 4)
+Line 1424: read(this, offset, false, 23, 4)
+Line 1429: read(this, offset, true, 52, 8)
+Line 1434: read(this, offset, false, 52, 8)
+Line 1438: internalIsBuffer(buf)
+Line 1443: {
+  value = +value;
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) {
+    var maxBytes = Math.pow(2, 8 * byteLength) - 1;
+    checkInt(this, value, offset, byteLength, maxBytes, 0);
+  }
+
+  var mul = 1;
+  var i = 0;
+  this[offset] = value & 0xFF;
+  while (++i < byteLength && (mul *= 0x100)) {
+    this[offset + i] = (value / mul) & 0xFF;
+  }
+
+  return offset + byteLength
+}
+Line 1449: checkInt(this, value, offset, byteLength, maxBytes, 0)
+Line 1454: this[offset] = value & 0xFF
+Line 1455: {
+    this[offset + i] = (value / mul) & 0xFF;
+  }
+Line 1456: this[offset + i] = (value / mul) & 0xFF
+Line 1462: {
+  value = +value;
+  offset = offset | 0;
+  byteLength = byteLength | 0;
+  if (!noAssert) {
+    var maxBytes = Math.pow(2, 8 * byteLength) - 1;
+    checkInt(this, value, offset, byteLength, maxBytes, 0);
+  }
+
+  var i = byteLength - 1;
+  var mul = 1;
+  this[offset + i] = value & 0xFF;
+  while (--i >= 0 && (mul *= 0x100)) {
+    this[offset + i] = (value / mul) & 0xFF;
+  }
+
+  return offset + byteLength
+}
+Line 1468: checkInt(this, value, offset, byteLength, maxBytes, 0)
+Line 1473: this[offset + i] = value & 0xFF
+Line 1474: {
+    this[offset + i] = (value / mul) & 0xFF;
+  }
+Line 1475: this[offset + i] = (value / mul) & 0xFF
+Line 1481: {
+  value = +value;
+  offset = offset | 0;
+  if (!noAssert) checkInt(this, value, offset, 1, 0xff, 0);
+  if (!Buffer.TYPED_ARRAY_SUPPORT) value = Math.floor(value);
+  this[offset] = (value & 0xff);
+  return offset + 1
+}
+Line 1484: checkInt(this, value, offset, 1, 0xff, 0)
+Line 1486: this[offset] = (value & 0xff)
+Line 1492: {
+    buf[offset + i] = (value & (0xff << (8 * (littleEndian ? i : 1 - i)))) >>>
+      (littleEndian ? i : 1 - i) * 8;
+  }
+Line 1493: buf[offset + i] = (value & (0xff << (8 * (littleEndian ? i : 1 - i)))) >>>
+      (littleEndian ? i : 1 - i) * 8
+Line 1501: checkInt(this, value, offset, 2, 0xffff, 0)
+Line 1502: {
+    this[offset] = (value & 0xff);
+    this[offset + 1] = (value >>> 8);
+  }
+Line 1503: this[offset] = (value & 0xff)
+Line 1504: this[offset + 1] = (value >>> 8)
+Line 1514: checkInt(this, value, offset, 2, 0xffff, 0)
+Line 1515: {
+    this[offset] = (value >>> 8);
+    this[offset + 1] = (value & 0xff);
+  }
+Line 1516: this[offset] = (value >>> 8)
+Line 1517: this[offset + 1] = (value & 0xff)
+Line 1526: {
+    buf[offset + i] = (value >>> (littleEndian ? i : 3 - i) * 8) & 0xff;
+  }
+Line 1527: buf[offset + i] = (value >>> (littleEndian ? i : 3 - i) * 8) & 0xff
+Line 1534: checkInt(this, value, offset, 4, 0xffffffff, 0)
+Line 1535: {
+    this[offset + 3] = (value >>> 24);
+    this[offset + 2] = (value >>> 16);
+    this[offset + 1] = (value >>> 8);
+    this[offset] = (value & 0xff);
+  }
+Line 1536: this[offset + 3] = (value >>> 24)
+Line 1537: this[offset + 2] = (value >>> 16)
+Line 1538: this[offset + 1] = (value >>> 8)
+Line 1539: this[offset] = (value & 0xff)
+Line 1549: checkInt(this, value, offset, 4, 0xffffffff, 0)
+Line 1550: {
+    this[offset] = (value >>> 24);
+    this[offset + 1] = (value >>> 16);
+    this[offset + 2] = (value >>> 8);
+    this[offset + 3] = (value & 0xff);
+  }
+Line 1551: this[offset] = (value >>> 24)
+Line 1552: this[offset + 1] = (value >>> 16)
+Line 1553: this[offset + 2] = (value >>> 8)
+Line 1554: this[offset + 3] = (value & 0xff)
+Line 1561: {
+  value = +value;
+  offset = offset | 0;
+  if (!noAssert) {
+    var limit = Math.pow(2, 8 * byteLength - 1);
+
+    checkInt(this, value, offset, byteLength, limit - 1, -limit);
+  }
+
+  var i = 0;
+  var mul = 1;
+  var sub = 0;
+  this[offset] = value & 0xFF;
+  while (++i < byteLength && (mul *= 0x100)) {
+    if (value < 0 && sub === 0 && this[offset + i - 1] !== 0) {
+      sub = 1;
+    }
+    this[offset + i] = ((value / mul) >> 0) - sub & 0xFF;
+  }
+
+  return offset + byteLength
+}
+Line 1567: checkInt(this, value, offset, byteLength, limit - 1, -limit)
+Line 1573: this[offset] = value & 0xFF
+Line 1574: {
+    if (value < 0 && sub === 0 && this[offset + i - 1] !== 0) {
+      sub = 1;
+    }
+    this[offset + i] = ((value / mul) >> 0) - sub & 0xFF;
+  }
+Line 1578: this[offset + i] = ((value / mul) >> 0) - sub & 0xFF
+Line 1584: {
+  value = +value;
+  offset = offset | 0;
+  if (!noAssert) {
+    var limit = Math.pow(2, 8 * byteLength - 1);
+
+    checkInt(this, value, offset, byteLength, limit - 1, -limit);
+  }
+
+  var i = byteLength - 1;
+  var mul = 1;
+  var sub = 0;
+  this[offset + i] = value & 0xFF;
+  while (--i >= 0 && (mul *= 0x100)) {
+    if (value < 0 && sub === 0 && this[offset + i + 1] !== 0) {
+      sub = 1;
+    }
+    this[offset + i] = ((value / mul) >> 0) - sub & 0xFF;
+  }
+
+  return offset + byteLength
+}
+Line 1590: checkInt(this, value, offset, byteLength, limit - 1, -limit)
+Line 1596: this[offset + i] = value & 0xFF
+Line 1597: {
+    if (value < 0 && sub === 0 && this[offset + i + 1] !== 0) {
+      sub = 1;
+    }
+    this[offset + i] = ((value / mul) >> 0) - sub & 0xFF;
+  }
+Line 1601: this[offset + i] = ((value / mul) >> 0) - sub & 0xFF
+Line 1607: {
+  value = +value;
+  offset = offset | 0;
+  if (!noAssert) checkInt(this, value, offset, 1, 0x7f, -0x80);
+  if (!Buffer.TYPED_ARRAY_SUPPORT) value = Math.floor(value);
+  if (value < 0) value = 0xff + value + 1;
+  this[offset] = (value & 0xff);
+  return offset + 1
+}
+Line 1610: checkInt(this, value, offset, 1, 0x7f, -0x80)
+Line 1613: this[offset] = (value & 0xff)
+Line 1620: checkInt(this, value, offset, 2, 0x7fff, -0x8000)
+Line 1621: {
+    this[offset] = (value & 0xff);
+    this[offset + 1] = (value >>> 8);
+  }
+Line 1622: this[offset] = (value & 0xff)
+Line 1623: this[offset + 1] = (value >>> 8)
+Line 1633: checkInt(this, value, offset, 2, 0x7fff, -0x8000)
+Line 1634: {
+    this[offset] = (value >>> 8);
+    this[offset + 1] = (value & 0xff);
+  }
+Line 1635: this[offset] = (value >>> 8)
+Line 1636: this[offset + 1] = (value & 0xff)
+Line 1646: checkInt(this, value, offset, 4, 0x7fffffff, -0x80000000)
+Line 1647: {
+    this[offset] = (value & 0xff);
+    this[offset + 1] = (value >>> 8);
+    this[offset + 2] = (value >>> 16);
+    this[offset + 3] = (value >>> 24);
+  }
+Line 1648: this[offset] = (value & 0xff)
+Line 1649: this[offset + 1] = (value >>> 8)
+Line 1650: this[offset + 2] = (value >>> 16)
+Line 1651: this[offset + 3] = (value >>> 24)
+Line 1661: checkInt(this, value, offset, 4, 0x7fffffff, -0x80000000)
+Line 1663: {
+    this[offset] = (value >>> 24);
+    this[offset + 1] = (value >>> 16);
+    this[offset + 2] = (value >>> 8);
+    this[offset + 3] = (value & 0xff);
+  }
+Line 1664: this[offset] = (value >>> 24)
+Line 1665: this[offset + 1] = (value >>> 16)
+Line 1666: this[offset + 2] = (value >>> 8)
+Line 1667: this[offset + 3] = (value & 0xff)
+Line 1679: {
+  if (!noAssert) {
+    checkIEEE754(buf, value, offset, 4);
+  }
+  write(buf, value, offset, littleEndian, 23, 4);
+  return offset + 4
+}
+Line 1681: checkIEEE754(buf, value, offset, 4)
+Line 1683: write(buf, value, offset, littleEndian, 23, 4)
+Line 1695: {
+  if (!noAssert) {
+    checkIEEE754(buf, value, offset, 8);
+  }
+  write(buf, value, offset, littleEndian, 52, 8);
+  return offset + 8
+}
+Line 1697: checkIEEE754(buf, value, offset, 8)
+Line 1699: write(buf, value, offset, littleEndian, 52, 8)
+Line 1741: {
+      target[i + targetStart] = this[i + start];
+    }
+Line 1742: target[i + targetStart] = this[i + start]
+Line 1746: {
+      target[i + targetStart] = this[i + start];
+    }
+Line 1747: target[i + targetStart] = this[i + start]
+Line 1750: Uint8Array.prototype.set.call(
+      target,
+      this.subarray(start, start + len),
+      targetStart
+    )
+Line 1752: this.subarray(start, start + len)
+Line 1807: {
+      this[i] = val;
+    }
+Line 1808: this[i] = val
+Line 1811: internalIsBuffer(val)
+Line 1813: new Buffer(val, encoding).toString()
+Line 1815: {
+      this[i + start] = bytes[i % len];
+    }
+Line 1816: this[i + start] = bytes[i % len]
+Line 1841: str.trim()
+Line 1846: n.toString(16)
+Line 1847: n.toString(16)
+Line 1850: {
+  units = units || Infinity;
+  var codePoint;
+  var length = string.length;
+  var leadSurrogate = null;
+  var bytes = [];
+
+  for (var i = 0; i < length; ++i) {
+    codePoint = string.charCodeAt(i);
+
+    // is surrogate component
+    if (codePoint > 0xD7FF && codePoint < 0xE000) {
+      // last char was a lead
+      if (!leadSurrogate) {
+        // no lead yet
+        if (codePoint > 0xDBFF) {
+          // unexpected trail
+          if ((units -= 3) > -1) bytes.push(0xEF, 0xBF, 0xBD);
+          continue
+        } else if (i + 1 === length) {
+          // unpaired lead
+          if ((units -= 3) > -1) bytes.push(0xEF, 0xBF, 0xBD);
+          continue
+        }
+
+        // valid lead
+        leadSurrogate = codePoint;
+
+        continue
+      }
+
+      // 2 leads in a row
+      if (codePoint < 0xDC00) {
+        if ((units -= 3) > -1) bytes.push(0xEF, 0xBF, 0xBD);
+        leadSurrogate = codePoint;
+        continue
+      }
+
+      // valid surrogate pair
+      codePoint = (leadSurrogate -...
+Line 1855: var bytes = []
+Line 1867: bytes.push(0xEF, 0xBF, 0xBD)
+Line 1871: bytes.push(0xEF, 0xBF, 0xBD)
+Line 1883: bytes.push(0xEF, 0xBF, 0xBD)
+Line 1892: bytes.push(0xEF, 0xBF, 0xBD)
+Line 1900: bytes.push(codePoint)
+Line 1903: bytes.push(
+        codePoint >> 0x6 | 0xC0,
+        codePoint & 0x3F | 0x80
+      )
+Line 1909: bytes.push(
+        codePoint >> 0xC | 0xE0,
+        codePoint >> 0x6 & 0x3F | 0x80,
+        codePoint & 0x3F | 0x80
+      )
+Line 1916: bytes.push(
+        codePoint >> 0x12 | 0xF0,
+        codePoint >> 0xC & 0x3F | 0x80,
+        codePoint >> 0x6 & 0x3F | 0x80,
+        codePoint & 0x3F | 0x80
+      )
+Line 1930: {
+  var byteArray = [];
+  for (var i = 0; i < str.length; ++i) {
+    // Node's code seems to be doing this and not & 0x7F..
+    byteArray.push(str.charCodeAt(i) & 0xFF);
+  }
+  return byteArray
+}
+Line 1931: var byteArray = []
+Line 1934: byteArray.push(str.charCodeAt(i) & 0xFF)
+Line 1939: {
+  var c, hi, lo;
+  var byteArray = [];
+  for (var i = 0; i < str.length; ++i) {
+    if ((units -= 2) < 0) break
+
+    c = str.charCodeAt(i);
+    hi = c >> 8;
+    lo = c % 256;
+    byteArray.push(lo);
+    byteArray.push(hi);
+  }
+
+  return byteArray
+}
+Line 1941: var byteArray = []
+Line 1948: byteArray.push(lo)
+Line 1949: byteArray.push(hi)
+Line 1961: {
+    if ((i + offset >= dst.length) || (i >= src.length)) break
+    dst[i + offset] = src[i];
+  }
+Line 1963: dst[i + offset] = src[i]
+Line 1977: isSlowBuffer(obj)
+Line 1981: obj.constructor.isBuffer(obj)
+Line 1986: isFastBuffer(obj.slice(0, 0))
+Line 2028: cachedSetTimeout(fun, 0)
+Line 2032: cachedSetTimeout.call(null, fun, 0)
+Line 2035: cachedSetTimeout.call(this, fun, 0)
+Line 2044: clearTimeout(marker)
+Line 2049: clearTimeout(marker)
+Line 2057: cachedClearTimeout.call(null, marker)
+Line 2061: cachedClearTimeout.call(this, marker)
+Line 2096: {
+        currentQueue = queue;
+        queue = [];
+        while (++queueIndex < len) {
+            if (currentQueue) {
+                currentQueue[queueIndex].run();
+            }
+        }
+        queueIndex = -1;
+        len = queue.length;
+    }
+Line 2098: queue = []
+Line 2099: ++queueIndex
+Line 2100: {
+                currentQueue[queueIndex].run();
+            }
+Line 2101: currentQueue[queueIndex].run()
+Line 2114: {
+            args[i - 1] = arguments[i];
+        }
+Line 2115: args[i - 1] = arguments[i]
+Line 2118: queue.push(new Item(fun, args))
+Line 2173: performanceNow.call(performance)
+Line 2176: {
+    seconds = seconds - previousTimestamp[0];
+    nanoseconds = nanoseconds - previousTimestamp[1];
+    if (nanoseconds<0) {
+      seconds--;
+      nanoseconds += 1e9;
+    }
+  }
+Line 2177: seconds = seconds - previousTimestamp[0]
+Line 2178: nanoseconds = nanoseconds - previousTimestamp[1]
+Line 2184: _tmp_51.push(nanoseconds)
+Line 2221: Object.prototype.hasOwnProperty.call(x, 'default')
+Line 2237: Object.keys(n)
+Line 2238: Object.getOwnPropertyDescriptor(n, k)
+Line 2262: EventEmitter.init.call(this)
+Line 2320: handler.call(self)
+Line 2325: listeners[i].call(self)
+Line 2330: handler.call(self, arg1)
+Line 2335: listeners[i].call(self, arg1)
+Line 2340: handler.call(self, arg1, arg2)
+Line 2345: listeners[i].call(self, arg1, arg2)
+Line 2350: handler.call(self, arg1, arg2, arg3)
+Line 2355: listeners[i].call(self, arg1, arg2, arg3)
+Line 2370: {
+  var er, handler, len, args, i, events, domain;
+  var doError = (type === 'error');
+
+  events = this._events;
+  if (events)
+    doError = (doError && events.error == null);
+  else if (!doError)
+    return false;
+
+  domain = this.domain;
+
+  // If there is no 'error' event listener then throw.
+  if (doError) {
+    er = arguments[1];
+    if (domain) {
+      if (!er)
+        er = new Error('Uncaught, unspecified "error" event');
+      er.domainEmitter = this;
+      er.domain = domain;
+      er.domainThrown = false;
+      domain.emit('error', er);
+    } else if (er instanceof Error) {
+      throw er; // Unhandled 'error' event
+    } else {
+      // At least give some kind of context to the user
+      var err = new Error('Uncaught, unspecified "error" event. (' + er + ')');
+      err.context = er;
+      throw err;
+    }
+    return false;
+  }
+
+  handler = events[type];
+
+  if (!handler)
+    return false;
+
+  var isFn = typeof handler === 'function';
+  len = arguments.length;
+  switch (len...
+Line 2383: {
+    er = arguments[1];
+    if (domain) {
+      if (!er)
+        er = new Error('Uncaught, unspecified "error" event');
+      er.domainEmitter = this;
+      er.domain = domain;
+      er.domainThrown = false;
+      domain.emit('error', er);
+    } else if (er instanceof Error) {
+      throw er; // Unhandled 'error' event
+    } else {
+      // At least give some kind of context to the user
+      var err = new Error('Uncaught, unspecified "error" event. (' + er + ')');
+      err.context = er;
+      throw err;
+    }
+    return false;
+  }
+Line 2384: er = arguments[1]
+Line 2391: domain.emit('error', er)
+Line 2403: handler = events[type]
+Line 2410: switch (len) {
+    // fast cases
+    case 1:
+      emitNone(handler, isFn, this);
+      break;
+    case 2:
+      emitOne(handler, isFn, this, arguments[1]);
+      break;
+    case 3:
+      emitTwo(handler, isFn, this, arguments[1], arguments[2]);
+      break;
+    case 4:
+      emitThree(handler, isFn, this, arguments[1], arguments[2], arguments[3]);
+      break;
+    // slower
+    default:
+      args = new Array(len - 1);
+      for (i = 1; i < len; i++)
+        args[i - 1] = arguments[i];
+      emitMany(handler, isFn, this, args);
+  }
+Line 2413: emitNone(handler, isFn, this)
+Line 2416: emitOne(handler, isFn, this, arguments[1])
+Line 2419: emitTwo(handler, isFn, this, arguments[1], arguments[2])
+Line 2422: emitThree(handler, isFn, this, arguments[1], arguments[2], arguments[3])
+Line 2429: emitMany(handler, isFn, this, args)
+Line 2447: {
+    // To avoid recursion in the case that type === "newListener"! Before
+    // adding it to the listeners, first emit "newListener".
+    if (events.newListener) {
+      target.emit('newListener', type,
+                  listener.listener ? listener.listener : listener);
+
+      // Re-assign `events` because a newListener handler could have caused the
+      // this._events to be assigned to a new object
+      events = target._events;
+    }
+    existing = events[type];
+  }
+Line 2451: target.emit('newListener', type,
+                  listener.listener ? listener.listener : listener)
+Line 2458: existing = events[type]
+Line 2461: {
+    // Optimize the case of one listener. Don't need the extra array object.
+    existing = events[type] = listener;
+    ++target._eventsCount;
+  }
+Line 2463: existing = events[type] = listener
+Line 2466: {
+      // Adding the second element, need to change to array.
+      existing = events[type] = prepend ? [listener, existing] :
+                                          [existing, listener];
+    }
+Line 2468: existing = events[type] = prepend ? [listener, existing] :
+                                          [existing, listener]
+Line 2469: _tmp_67.push(listener)
+Line 2475: existing.push(listener)
+Line 2499: console.warn(e)
+Line 2542: {
+      var list, events, position, i, originalListener;
+
+      if (typeof listener !== 'function')
+        throw new TypeError('"listener" argument must be a function');
+
+      events = this._events;
+      if (!events)
+        return this;
+
+      list = events[type];
+      if (!list)
+        return this;
+
+      if (list === listener || (list.listener && list.listener === listener)) {
+        if (--this._eventsCount === 0)
+          this._events = new EventHandlers();
+        else {
+          delete events[type];
+          if (events.removeListener)
+            this.emit('removeListener', type, list.listener || listener);
+        }
+      } else if (typeof list !== 'function') {
+        position = -1;
+
+        for (i = list.length; i-- > 0;) {
+          if (list[i] === listener ||
+              (list[i].listener && list[i].listener === listener)) {
+            originalListener = list[i].listener;
+            position = i;
+            break;
+          }
+        }
+
+        if (position...
+Line 2552: list = events[type]
+Line 2559: {
+          delete events[type];
+          if (events.removeListener)
+            this.emit('removeListener', type, list.listener || listener);
+        }
+Line 2560: delete events[type]
+Line 2562: this.emit('removeListener', type, list.listener || listener)
+Line 2568: list[i] === listener ||
+              (list[i].listener && list[i].listener === listener)
+Line 2569: {
+            originalListener = list[i].listener;
+            position = i;
+            break;
+          }
+Line 2570: originalListener = list[i].listener
+Line 2579: {
+          list[0] = undefined;
+          if (--this._eventsCount === 0) {
+            this._events = new EventHandlers();
+            return this;
+          } else {
+            delete events[type];
+          }
+        }
+Line 2580: list[0] = undefined
+Line 2584: {
+            delete events[type];
+          }
+Line 2585: delete events[type]
+Line 2592: this.emit('removeListener', type, originalListener || listener)
+Line 2605: {
+      var listeners, events;
+
+      events = this._events;
+      if (!events)
+        return this;
+
+      // not listening for removeListener, no need to emit
+      if (!events.removeListener) {
+        if (arguments.length === 0) {
+          this._events = new EventHandlers();
+          this._eventsCount = 0;
+        } else if (events[type]) {
+          if (--this._eventsCount === 0)
+            this._events = new EventHandlers();
+          else
+            delete events[type];
+        }
+        return this;
+      }
+
+      // emit removeListener for all listeners on all events
+      if (arguments.length === 0) {
+        var keys = Object.keys(events);
+        for (var i = 0, key; i < keys.length; ++i) {
+          key = keys[i];
+          if (key === 'removeListener') continue;
+          this.removeAllListeners(key);
+        }
+        this.removeAllListeners('removeListener');
+        this._events = new EventHandlers();
+        this._eventsCount = 0;
+        return this;
+      }
+
+...
+Line 2628: Object.keys(events)
+Line 2629: {
+          key = keys[i];
+          if (key === 'removeListener') continue;
+          this.removeAllListeners(key);
+        }
+Line 2630: key = keys[i]
+Line 2640: listeners = events[type]
+Line 2646: {
+          this.removeListener(type, listeners[listeners.length - 1]);
+        }
+Line 2647: this.removeListener(type, listeners[listeners.length - 1])
+Line 2661: {
+    evlistener = events[type];
+    if (!evlistener)
+      ret = [];
+    else if (typeof evlistener === 'function')
+      ret = [evlistener.listener || evlistener];
+    else
+      ret = unwrapListeners(evlistener);
+  }
+Line 2662: evlistener = events[type]
+Line 2666: _tmp_271.push(evlistener.listener || evlistener)
+Line 2678: listenerCount$1.call(emitter, type)
+Line 2686: {
+    var evlistener = events[type];
+
+    if (typeof evlistener === 'function') {
+      return 1;
+    } else if (evlistener) {
+      return evlistener.length;
+    }
+  }
+Line 2687: var evlistener = events[type]
+Line 2719: {
+    ret[i] = arr[i].listener || arr[i];
+  }
+Line 2720: ret[i] = arr[i].listener || arr[i]
+Line 2751: Object.keys(obj)
+Line 2753: {
+      descriptors[keys[i]] = Object.getOwnPropertyDescriptor(obj, keys[i]);
+    }
+Line 2754: descriptors[keys[i]] = Object.getOwnPropertyDescriptor(obj, keys[i])
+Line 2761: {
+    var objects = [];
+    for (var i = 0; i < arguments.length; i++) {
+      objects.push(inspect$1(arguments[i]));
+    }
+    return objects.join(' ');
+  }
+Line 2762: var objects = []
+Line 2763: {
+      objects.push(inspect$1(arguments[i]));
+    }
+Line 2764: objects.push(inspect$1(arguments[i]))
+Line 2766: objects.join(' ')
+Line 2789: isObject(x)
+Line 2838: {
+      var pid = 0;
+      debugs[set] = function() {
+        var msg = format.apply(null, arguments);
+        console.error('%s %d: %s', set, pid, msg);
+      };
+    }
+Line 2840: debugs[set] = function() {
+        var msg = format.apply(null, arguments);
+        console.error('%s %d: %s', set, pid, msg);
+      }
+Line 2844: {
+      debugs[set] = function() {};
+    }
+Line 2845: debugs[set] = function() {}
+Line 2885: inspect$1.colors = {
+  'bold' : [1, 22],
+  'italic' : [3, 23],
+  'underline' : [4, 24],
+  'inverse' : [7, 27],
+  'white' : [37, 39],
+  'grey' : [90, 39],
+  'black' : [30, 39],
+  'blue' : [34, 39],
+  'cyan' : [36, 39],
+  'green' : [32, 39],
+  'magenta' : [35, 39],
+  'red' : [31, 39],
+  'yellow' : [33, 39]
+}
+Line 2886: _tmp_277.bold = [1, 22]
+Line 2887: _tmp_277.italic = [3, 23]
+Line 2888: _tmp_277.underline = [4, 24]
+Line 2889: _tmp_277.inverse = [7, 27]
+Line 2890: _tmp_277.white = [37, 39]
+Line 2891: _tmp_277.grey = [90, 39]
+Line 2892: _tmp_277.black = [30, 39]
+Line 2893: _tmp_277.blue = [34, 39]
+Line 2894: _tmp_277.cyan = [36, 39]
+Line 2895: _tmp_277.green = [32, 39]
+Line 2896: _tmp_277.magenta = [35, 39]
+Line 2897: _tmp_277.red = [31, 39]
+Line 2898: _tmp_277.yellow = [33, 39]
+Line 2915: {
+  var style = inspect$1.styles[styleType];
+
+  if (style) {
+    return '\u001b[' + inspect$1.colors[style][0] + 'm' + str +
+           '\u001b[' + inspect$1.colors[style][1] + 'm';
+  } else {
+    return str;
+  }
+}
+Line 2916: var style = inspect$1.styles[styleType]
+Line 2919: '\u001b[' + inspect$1.colors[style][0] + 'm' + str +
+           '\u001b[' + inspect$1.colors[style][1] + 'm'
+Line 2920: inspect$1.colors[style][1]
+Line 2935: {
+    hash[val] = true;
+  }
+Line 2936: hash[val] = true
+Line 2943: {
+  // Provide a hook for user-specified inspect functions.
+  // Check that value is an object with an inspect function on it
+  if (ctx.customInspect &&
+      value &&
+      isFunction(value.inspect) &&
+      // Filter out the util module, it's inspect function is special
+      value.inspect !== inspect$1 &&
+      // Also filter out any prototype objects using the circular check.
+      !(value.constructor && value.constructor.prototype === value)) {
+    var ret = value.inspect(recurseTimes, ctx);
+    if (!isString(ret)) {
+      ret = formatValue(ctx, ret, recurseTimes);
+    }
+    return ret;
+  }
+
+  // Primitive types cannot have properties
+  var primitive = formatPrimitive(ctx, value);
+  if (primitive) {
+    return primitive;
+  }
+
+  // Look up the keys of the object.
+  var keys = Object.keys(value);
+  var visibleKeys = arrayToHash(keys);
+
+  if (ctx.showHidden) {
+    keys = Object.getOwnPropertyNames(value);
+  }
+
+  // IE doesn't make error fields non-enumerable
+  // http://msdn.micro...
+Line 2954: isString(ret)
+Line 2967: Object.keys(value)
+Line 2987: isRegExp(value)
+Line 2988: RegExp.prototype.toString.call(value)
+Line 2991: Date.prototype.toString.call(value)
+Line 2998: var base = '', array = false, braces = ['{', '}'];
+Line 3001: {
+    array = true;
+    braces = ['[', ']'];
+  }
+Line 3003: braces = ['[', ']']
+Line 3007: {
+    var n = value.name ? ': ' + value.name : '';
+    base = ' [Function' + n + ']';
+  }
+Line 3009: base = ' [Function' + n + ']'
+Line 3013: isRegExp(value)
+Line 3014: RegExp.prototype.toString.call(value)
+Line 3019: Date.prototype.toUTCString.call(value)
+Line 3032: isRegExp(value)
+Line 3033: RegExp.prototype.toString.call(value)
+Line 3039: ctx.seen.push(value)
+Line 3052: reduceToSingleString(output, base, braces)
+Line 3059: isString(value)
+Line 3065: isNumber(value)
+Line 3076: Error.prototype.toString.call(value)
+Line 3080: {
+  var output = [];
+  for (var i = 0, l = value.length; i < l; ++i) {
+    if (hasOwnProperty(value, String(i))) {
+      output.push(formatProperty(ctx, value, recurseTimes, visibleKeys,
+          String(i), true));
+    } else {
+      output.push('');
+    }
+  }
+  keys.forEach(function(key) {
+    if (!key.match(/^\d+$/)) {
+      output.push(formatProperty(ctx, value, recurseTimes, visibleKeys,
+          key, true));
+    }
+  });
+  return output;
+}
+Line 3081: var output = []
+Line 3084: output.push(formatProperty(ctx, value, recurseTimes, visibleKeys,
+          String(i), true))
+Line 3087: output.push('')
+Line 3092: output.push(formatProperty(ctx, value, recurseTimes, visibleKeys,
+          key, true))
+Line 3100: {
+  var name, str, desc;
+  desc = Object.getOwnPropertyDescriptor(value, key) || { value: value[key] };
+  if (desc.get) {
+    if (desc.set) {
+      str = ctx.stylize('[Getter/Setter]', 'special');
+    } else {
+      str = ctx.stylize('[Getter]', 'special');
+    }
+  } else {
+    if (desc.set) {
+      str = ctx.stylize('[Setter]', 'special');
+    }
+  }
+  if (!hasOwnProperty(visibleKeys, key)) {
+    name = '[' + key + ']';
+  }
+  if (!str) {
+    if (ctx.seen.indexOf(desc.value) < 0) {
+      if (isNull(recurseTimes)) {
+        str = formatValue(ctx, desc.value, null);
+      } else {
+        str = formatValue(ctx, desc.value, recurseTimes - 1);
+      }
+      if (str.indexOf('\n') > -1) {
+        if (array) {
+          str = str.split('\n').map(function(line) {
+            return '  ' + line;
+          }).join('\n').substr(2);
+        } else {
+          str = '\n' + str.split('\n').map(function(line) {
+            return '   ' + line;
+          }).join('\n');
+        }
+      }
+    } else {...
+Line 3102: desc = Object.getOwnPropertyDescriptor(value, key) || { value: value[key] }
+Line 3104: {
+      str = ctx.stylize('[Getter/Setter]', 'special');
+    }
+Line 3105: str = ctx.stylize('[Getter/Setter]', 'special')
+Line 3106: {
+      str = ctx.stylize('[Getter]', 'special');
+    }
+Line 3107: str = ctx.stylize('[Getter]', 'special')
+Line 3110: {
+      str = ctx.stylize('[Setter]', 'special');
+    }
+Line 3111: str = ctx.stylize('[Setter]', 'special')
+Line 3114: {
+    name = '[' + key + ']';
+  }
+Line 3115: name = '[' + key + ']'
+Line 3126: str.split('\n').map(function(line) {
+            return '  ' + line;
+          }).join('\n')
+Line 3130: str.split('\n').map(function(line) {
+            return '   ' + line;
+          }).join('\n')
+Line 3135: {
+      str = ctx.stylize('[Circular]', 'special');
+    }
+Line 3136: str = ctx.stylize('[Circular]', 'special')
+Line 3166: braces[0] +
+           (base === '' ? '' : base + '\n ') +
+           ' ' +
+           output.join(',\n  ') +
+           ' ' +
+           braces[1]
+Line 3169: output.join(',\n  ')
+Line 3171: braces[1]
+Line 3174: output.join(', ')
+Line 3213: isObject(re)
+Line 3221: isObject(d)
+Line 3225: isObject(e) &&
+      (objectToString(e) === '[object Error]' || e instanceof Error)
+Line 3226: objectToString(e) === '[object Error]' || e instanceof Error
+Line 3229: function isFunction = function isFunction(arg) {
+  return typeof arg === 'function';
+}
+Line 3243: Buffer.isBuffer(maybeBuf)
+Line 3247: Object.prototype.toString.call(o)
+Line 3252: n.toString(10)
+Line 3256: _tmp_292.push("Apr")
+Line 3257: _tmp_292.push("Dec")
+Line 3262: [pad(d.getHours()),
+              pad(d.getMinutes()),
+              pad(d.getSeconds())].join(':')
+Line 3263: _tmp_103.push(pad(d.getMinutes()))
+Line 3264: _tmp_103.push(pad(d.getSeconds()))
+Line 3265: [d.getDate(), months[d.getMonth()], time].join(' ')
+Line 3276: isObject(add)
+Line 3278: Object.keys(add)
+Line 3280: {
+    origin[keys[i]] = add[keys[i]];
+  }
+Line 3281: origin[keys[i]] = add[keys[i]]
+Line 3286: Object.prototype.hasOwnProperty.call(obj, prop)
+Line 3295: {
+    var fn = original[kCustomPromisifiedSymbol];
+    if (typeof fn !== 'function') {
+      throw new TypeError('The "util.promisify.custom" argument must be of type Function');
+    }
+    Object.defineProperty(fn, kCustomPromisifiedSymbol, {
+      value: fn, enumerable: false, writable: false, configurable: true
+    });
+    return fn;
+  }
+Line 3296: var fn = original[kCustomPromisifiedSymbol]
+Line 3306: {
+    var promiseResolve, promiseReject;
+    var promise = new Promise(function (resolve, reject) {
+      promiseResolve = resolve;
+      promiseReject = reject;
+    });
+
+    var args = [];
+    for (var i = 0; i < arguments.length; i++) {
+      args.push(arguments[i]);
+    }
+    args.push(function (err, value) {
+      if (err) {
+        promiseReject(err);
+      } else {
+        promiseResolve(value);
+      }
+    });
+
+    try {
+      original.apply(this, args);
+    } catch (err) {
+      promiseReject(err);
+    }
+
+    return promise;
+  }
+Line 3313: var args = []
+Line 3314: {
+      args.push(arguments[i]);
+    }
+Line 3315: args.push(arguments[i])
+Line 3317: args.push(function (err, value) {
+      if (err) {
+        promiseReject(err);
+      } else {
+        promiseResolve(value);
+      }
+    })
+Line 3339: Object.defineProperties(
+    fn,
+    getOwnPropertyDescriptors(original)
+  )
+Line 3368: {
+    var args = [];
+    for (var i = 0; i < arguments.length; i++) {
+      args.push(arguments[i]);
+    }
+
+    var maybeCb = args.pop();
+    if (typeof maybeCb !== 'function') {
+      throw new TypeError('The last argument must be of type Function');
+    }
+    var self = this;
+    var cb = function() {
+      return maybeCb.apply(self, arguments);
+    };
+    // In true node style we process the callback on `nextTick` with all the
+    // implications (stack, `uncaughtException`, `async_hooks`)
+    original.apply(this, args)
+      .then(function(ret) { browser$1.nextTick(cb.bind(null, null, ret)); },
+        function(rej) { browser$1.nextTick(callbackifyOnRejected.bind(null, rej, cb)); });
+  }
+Line 3369: var args = []
+Line 3370: {
+      args.push(arguments[i]);
+    }
+Line 3371: args.push(arguments[i])
+Line 3384: original.apply(this, args)
+      .then(function(ret) { browser$1.nextTick(cb.bind(null, null, ret)); },
+        function(rej) { browser$1.nextTick(callbackifyOnRejected.bind(null, rej, cb)); })
+Line 3385: browser$1.nextTick(cb.bind(null, null, ret))
+Line 3386: browser$1.nextTick(callbackifyOnRejected.bind(null, rej, cb))
+Line 3390: Object.defineProperties(callbackified, getOwnPropertyDescriptors(original))
+Line 3394: var _polyfillNode_util = {
+  inherits: inherits,
+  _extend: _extend,
+  log: log,
+  isBuffer: isBuffer,
+  isPrimitive: isPrimitive,
+  isFunction: isFunction,
+  isError: isError,
+  isDate: isDate,
+  isObject: isObject,
+  isRegExp: isRegExp,
+  isUndefined: isUndefined,
+  isSymbol: isSymbol,
+  isString: isString,
+  isNumber: isNumber,
+  isNullOrUndefined: isNullOrUndefined,
+  isNull: isNull,
+  isBoolean: isBoolean,
+  isArray: isArray,
+  inspect: inspect$1,
+  deprecate: deprecate,
+  format: format,
+  debuglog: debuglog,
+  promisify: promisify,
+  callbackify: callbackify,
+}
+Line 3400: _tmp_293.isFunction = isFunction
+Line 3421: var _polyfillNode_util$1 = /*#__PURE__*/Object.freeze({
+  __proto__: null,
+  _extend: _extend,
+  callbackify: callbackify,
+  debuglog: debuglog,
+  default: _polyfillNode_util,
+  deprecate: deprecate,
+  format: format,
+  inherits: inherits,
+  inspect: inspect$1,
+  isArray: isArray,
+  isBoolean: isBoolean,
+  isBuffer: isBuffer,
+  isDate: isDate,
+  isError: isError,
+  isFunction: isFunction,
+  isNull: isNull,
+  isNullOrUndefined: isNullOrUndefined,
+  isNumber: isNumber,
+  isObject: isObject,
+  isPrimitive: isPrimitive,
+  isRegExp: isRegExp,
+  isString: isString,
+  isSymbol: isSymbol,
+  isUndefined: isUndefined,
+  log: log,
+  promisify: promisify
+})
+Line 3436: _tmp_294.isFunction = isFunction
+Line 3499: p.data.copy(ret, i)
+Line 3537: isBufferEncoding(encoding)
+Line 3550: {
+  this.encoding = (encoding || 'utf8').toLowerCase().replace(/[-_]/, '');
+  assertEncoding(encoding);
+  switch (this.encoding) {
+    case 'utf8':
+      // CESU-8 represents each of Surrogate Pair by 3-bytes
+      this.surrogateSize = 3;
+      break;
+    case 'ucs2':
+    case 'utf16le':
+      // UTF-16 represents each of Surrogate Pair by 2-bytes
+      this.surrogateSize = 2;
+      this.detectIncompleteChar = utf16DetectIncompleteChar;
+      break;
+    case 'base64':
+      // Base-64 stores 3 bytes in 4 chars, and pads the remainder.
+      this.surrogateSize = 3;
+      this.detectIncompleteChar = base64DetectIncompleteChar;
+      break;
+    default:
+      this.write = passThroughWrite;
+      return;
+  }
+
+  // Enough space to store all bytes of a single character. UTF-8 needs 4
+  // bytes, but CESU-8 may require up to 6 (3 bytes per surrogate).
+  this.charBuffer = new Buffer(6);
+  // Number of bytes received for the current incomplete multi-byte character.
+  this.charReceived = 0;
+ ...
+Line 3551: this.encoding = (encoding || 'utf8').toLowerCase().replace(/[-_]/, '')
+Line 3602: buffer.copy(this.charBuffer, this.charReceived, 0, available)
+Line 3614: this.charBuffer.slice(0, this.charLength).toString(this.encoding)
+Line 3633: this.detectIncompleteChar(buffer)
+Line 3638: buffer.copy(this.charBuffer, 0, buffer.length - this.charReceived, end)
+Line 3642: buffer.toString(this.encoding, 0, end)
+Line 3651: this.charBuffer.copy(this.charBuffer, size, 0, size)
+Line 3652: buffer.copy(this.charBuffer, 0, 0, size)
+Line 3670: {
+    var c = buffer[buffer.length - i];
+
+    // See http://en.wikipedia.org/wiki/UTF-8#Description
+
+    // 110XXXXX
+    if (i == 1 && c >> 5 == 0x06) {
+      this.charLength = 2;
+      break;
+    }
+
+    // 1110XXXX
+    if (i <= 2 && c >> 4 == 0x0E) {
+      this.charLength = 3;
+      break;
+    }
+
+    // 11110XXX
+    if (i <= 3 && c >> 3 == 0x1E) {
+      this.charLength = 4;
+      break;
+    }
+  }
+Line 3671: var c = buffer[buffer.length - i]
+Line 3705: buf.slice(0, cr).toString(enc)
+Line 3712: buffer.toString(this.encoding)
+Line 3727: debuglog('stream')
+Line 3728: inherits(Readable, EventEmitter)
+Line 3745: _tmp_121.push(emitter._events[event])
+Line 3828: EventEmitter.call(this)
+Line 3841: Buffer.from(chunk, encoding)
+Line 3846: readableAddChunk(this, state, chunk, encoding, false)
+Line 3852: readableAddChunk(this, state, chunk, '', true)
+Line 3860: chunkInvalid(state, chunk)
+Line 3862: stream.emit('error', er)
+Line 3869: stream.emit('error', e)
+Line 3872: stream.emit('error', _e)
+Line 3875: {
+        chunk = state.decoder.write(chunk);
+        skipAdd = !state.objectMode && chunk.length === 0;
+      }
+Line 3876: chunk = state.decoder.write(chunk)
+Line 3887: stream.emit('data', chunk)
+Line 3888: stream.read(0)
+Line 3892: state.buffer.push(chunk)
+Line 3894: emitReadable(stream)
+Line 3904: needMoreData(state)
+Line 3967: parseInt(n, 10)
+Line 3978: emitReadable(this)
+Line 4042: fromList(n, state)
+Line 4060: this.emit('data', ret)
+Line 4067: Buffer.isBuffer(chunk)
+Line 4075: {
+    var chunk = state.decoder.end();
+    if (chunk && chunk.length) {
+      state.buffer.push(chunk);
+      state.length += state.objectMode ? 1 : chunk.length;
+    }
+  }
+Line 4076: var chunk = state.decoder.end()
+Line 4078: state.buffer.push(chunk)
+Line 4085: emitReadable(stream)
+Line 4097: nextTick(emitReadable_, stream)
+Line 4103: stream.emit('readable')
+Line 4104: flow(stream)
+Line 4116: nextTick(maybeReadMore_, stream, state)
+Line 4124: stream.read(0)
+Line 4137: this.emit('error', new Error('not implemented'))
+Line 4144: switch (state.pipesCount) {
+    case 0:
+      state.pipes = dest;
+      break;
+    case 1:
+      state.pipes = [state.pipes, dest];
+      break;
+    default:
+      state.pipes.push(dest);
+      break;
+  }
+Line 4149: state.pipes = [state.pipes, dest]
+Line 4152: state.pipes.push(dest)
+Line 4161: src.once('end', endFn)
+Line 4171: {
+    debug('onend');
+    dest.end();
+  }
+Line 4173: dest.end()
+Line 4212: {
+    debug('ondata');
+    increasedAwaitDrain = false;
+    var ret = dest.write(chunk);
+    if (false === ret && !increasedAwaitDrain) {
+      // If the user unpiped during `dest.write()`, it is possible
+      // to get stuck in a permanently paused state if that write
+      // also returned false.
+      // => Check whether `dest` is still a piping destination.
+      if ((state.pipesCount === 1 && state.pipes === dest || state.pipesCount > 1 && indexOf(state.pipes, dest) !== -1) && !cleanedUp) {
+        debug('false write response, pause', src._readableState.awaitDrain);
+        src._readableState.awaitDrain++;
+        increasedAwaitDrain = true;
+      }
+      src.pause();
+    }
+  }
+Line 4215: var ret = dest.write(chunk)
+Line 4236: dest.emit('error', er)
+Line 4247: dest.once('close', onclose)
+Line 4253: dest.once('finish', onfinish)
+Line 4261: dest.emit('pipe', src)
+Line 4279: flow(src)
+Line 4301: dest.emit('unpipe', this)
+Line 4315: {
+      dests[_i].emit('unpipe', this);
+    }
+Line 4316: dests[_i].emit('unpipe', this)
+Line 4328: dest.emit('unpipe', this)
+Line 4336: EventEmitter.prototype.on.call(this, ev, fn)
+Line 4347: nextTick(nReadingNextTick, this)
+Line 4349: emitReadable(this)
+Line 4360: self.read(0)
+Line 4378: nextTick(resume_, stream, state)
+Line 4385: stream.read(0)
+Line 4390: stream.emit('resume')
+Line 4391: flow(stream)
+Line 4392: stream.read(0)
+Line 4400: this.emit('pause')
+Line 4408: stream.read()
+Line 4414: {
+  var state = this._readableState;
+  var paused = false;
+
+  var self = this;
+  stream.on('end', function () {
+    debug('wrapped end');
+    if (state.decoder && !state.ended) {
+      var chunk = state.decoder.end();
+      if (chunk && chunk.length) self.push(chunk);
+    }
+
+    self.push(null);
+  });
+
+  stream.on('data', function (chunk) {
+    debug('wrapped data');
+    if (state.decoder) chunk = state.decoder.write(chunk);
+
+    // don't skip over falsy values in objectMode
+    if (state.objectMode && (chunk === null || chunk === undefined)) return;else if (!state.objectMode && (!chunk || !chunk.length)) return;
+
+    var ret = self.push(chunk);
+    if (!ret) {
+      paused = true;
+      stream.pause();
+    }
+  });
+
+  // proxy all the other methods.
+  // important when wrapping filters and duplexes.
+  for (var i in stream) {
+    if (this[i] === undefined && typeof stream[i] === 'function') {
+      this[i] = function (method) {
+        return function () {
+          return stream[met...
+Line 4421: {
+      var chunk = state.decoder.end();
+      if (chunk && chunk.length) self.push(chunk);
+    }
+Line 4422: var chunk = state.decoder.end()
+Line 4423: self.push(chunk)
+Line 4426: self.push(null)
+Line 4436: self.push(chunk)
+Line 4445: _iterator_0.next()
+Line 4446: {
+      this[i] = function (method) {
+        return function () {
+          return stream[method].apply(stream, arguments);
+        };
+      }(i);
+    }
+Line 4447: this[i] = function (method) {
+        return function () {
+          return stream[method].apply(stream, arguments);
+        };
+      }(i)
+Line 4456: var events = ['error', 'close', 'destroy', 'pause', 'resume']
+Line 4458: self.emit.bind(self, ev)
+Line 4488: state.buffer.join('')
+Line 4512: copyFromBufferString(n, list)
+Line 4554: p.data.copy(ret)
+Line 4559: buf.copy(ret, ret.length - n, 0, nb)
+Line 4586: nextTick(endReadableNT, state, stream)
+Line 4595: stream.emit('end')
+Line 4600: {
+    f(xs[i], i);
+  }
+Line 4601: f(xs[i], i)
+Line 4617: inherits(Writable, EventEmitter)
+Line 4726: {
+  var current = this.bufferedRequest;
+  var out = [];
+  while (current) {
+    out.push(current);
+    current = current.next;
+  }
+  return out;
+}
+Line 4728: var out = []
+Line 4730: out.push(current)
+Line 4752: EventEmitter.call(this)
+Line 4757: this.emit('error', new Error('Cannot pipe, not readable'))
+Line 4763: stream.emit('error', er)
+Line 4764: nextTick(cb, er)
+Line 4780: Buffer.isBuffer(chunk)
+Line 4784: stream.emit('error', er)
+Line 4785: nextTick(cb, er)
+Line 4800: Buffer.isBuffer(chunk)
+Line 4831: _tmp_316.push("utf-16le")
+Line 4838: Buffer.from(chunk, encoding)
+Line 4849: Buffer.isBuffer(chunk)
+Line 4885: nextTick(cb, er)
+Line 4888: stream.emit('error', er)
+Line 4905: onwriteError(stream, state, sync, er, cb)
+Line 4915: nextTick(afterWrite, stream, state, finished, cb)
+Line 4924: onwriteDrain(stream, state)
+Line 4936: stream.emit('drain')
+Line 4953: {
+      buffer[count] = entry;
+      entry = entry.next;
+      count += 1;
+    }
+Line 4954: buffer[count] = entry
+Line 5035: stream.emit('prefinish')
+Line 5045: stream.emit('finish')
+Line 5057: stream.once('finish', cb)
+Line 5088: inherits(Duplex, Readable)
+Line 5090: Object.keys(Writable.prototype)
+Line 5091: {
+  var method = keys[v];
+  if (!Duplex.prototype[method]) Duplex.prototype[method] = Writable.prototype[method];
+}
+Line 5092: var method = keys[v]
+Line 5098: Readable.call(this, options)
+Line 5099: Writable.call(this, options)
+Line 5108: this.once('end', onend)
+Line 5119: nextTick(onEndNT, this)
+Line 5122: {
+  self.end();
+}
+Line 5123: self.end()
+Line 5168: inherits(Transform, Duplex)
+Line 5188: stream.emit('error', new Error('no writecb in Transform class'))
+Line 5193: stream.push(data)
+Line 5206: Duplex.call(this, options)
+Line 5227: this.once('prefinish', function () {
+    if (typeof this._flush === 'function') this._flush(function (er) {
+      done(stream, er);
+    });else done(stream);
+  })
+Line 5229: done(stream, er)
+Line 5230: done(stream)
+Line 5236: Duplex.prototype.push.call(this, chunk, encoding)
+Line 5281: stream.emit('error', er)
+Line 5292: stream.push(null)
+Line 5295: inherits(PassThrough, Transform)
+Line 5299: Transform.call(this, options)
+Line 5306: inherits(Stream, EventEmitter)
+Line 5320: EventEmitter.call(this)
+Line 5352: {
+    if (didOnEnd) return;
+    didOnEnd = true;
+
+    dest.end();
+  }
+Line 5356: dest.end()
+Line 5400: dest.emit('pipe', source)
+Line 5430: {
+      x = a[i];
+      y = b[i];
+      break;
+    }
+Line 5431: x = a[i]
+Line 5432: y = b[i]
+Line 5447: {
+  var keys = [];
+  for (var key in obj) {
+    if (hasOwn.call(obj, key)) keys.push(key);
+  }
+  return keys;
+}
+Line 5448: var keys = []
+Line 5449: _iterator_1.next()
+Line 5450: hasOwn.call(obj, key)
+Line 5465: Object.prototype.toString.call(obj)
+Line 5493: fail(value, true, message, '==', ok)
+Line 5510: func.toString()
+Line 5527: var stackStartFunction = options.stackStartFunction || fail
+Line 5537: var fn_name = getName(stackStartFunction)
+Line 5552: inherits(AssertionError, Error)
+Line 5570: truncate(inspect(self.actual), 128)
+Line 5572: truncate(inspect(self.expected), 128)
+Line 5592: _tmp_164.stackStartFunction = stackStartFunction
+Line 5607: fail(value, true, message, '==', ok)
+Line 5616: fail(actual, expected, message, '==', equal)
+Line 5624: fail(actual, expected, message, '!=', notEqual)
+Line 5633: fail(actual, expected, message, 'deepEqual', deepEqual)
+Line 5639: fail(actual, expected, message, 'deepStrictEqual', deepStrictEqual)
+Line 5658: isRegExp(expected)
+Line 5692: {
+    memos = memos || {actual: [], expected: []};
+
+    var actualIndex = memos.actual.indexOf(actual);
+    if (actualIndex !== -1) {
+      if (actualIndex === memos.expected.indexOf(expected)) {
+        return true;
+      }
+    }
+
+    memos.actual.push(actual);
+    memos.expected.push(expected);
+
+    return objEquiv(actual, expected, strict, memos);
+  }
+Line 5693: memos = memos || {actual: [], expected: []}
+Line 5702: memos.actual.push(actual)
+Line 5703: memos.expected.push(expected)
+Line 5705: objEquiv(actual, expected, strict, memos)
+Line 5710: Object.prototype.toString.call(object)
+Line 5726: pSlice.call(a)
+Line 5727: pSlice.call(b)
+Line 5738: ka.sort()
+Line 5739: kb.sort()
+Line 5747: {
+    key = ka[i];
+    if (!_deepEqual(a[key], b[key], strict, actualVisitedObjects))
+      return false;
+  }
+Line 5748: key = ka[i]
+Line 5760: fail(actual, expected, message, 'notDeepEqual', notDeepEqual)
+Line 5767: fail(actual, expected, message, 'notDeepStrictEqual', notDeepStrictEqual)
+Line 5777: fail(actual, expected, message, '===', strictEqual)
+Line 5786: fail(actual, expected, message, '!==', notStrictEqual)
+Line 5795: Object.prototype.toString.call(expected)
+Line 5796: expected.test(actual)
+Line 5811: expected.call({}, actual)
+Line 5842: fail(actual, expected, 'Missing expected exception' + message)
+Line 5853: fail(actual, expected, 'Got unwanted exception' + message)
+Line 5955: Object.prototype.hasOwnProperty.call(obj, key)
+Line 5958: Array.prototype.slice.call(arguments, 1)
+Line 5967: _iterator_2.next()
+Line 5968: {
+          obj[p] = source[p];
+        }
+Line 5969: obj[p] = source[p]
+Line 5982: buf.subarray(0, size)
+Line 5990: src.subarray(src_offs, src_offs + len)
+Line 5994: {
+        dest[dest_offs + i] = src[src_offs + i];
+      }
+Line 5995: dest[dest_offs + i] = src[src_offs + i]
+Line 6004: {
+        len += chunks[i].length;
+      }
+Line 6005: len += chunks[i].length
+Line 6011: {
+        chunk = chunks[i];
+        result.set(chunk, pos);
+        pos += chunk.length;
+      }
+Line 6012: chunk = chunks[i]
+Line 6021: {
+        dest[dest_offs + i] = src[src_offs + i];
+      }
+Line 6022: dest[dest_offs + i] = src[src_offs + i]
+Line 6046: exports.setTyped(TYPED_OK)
+Line 6093: {
+    buf[len] = 0;
+  }
+Line 6094: buf[len] = 0
+Line 6159: _tmp_335.push(0)
+Line 6161: _tmp_336.push(10)
+Line 6163: _tmp_337.push(0)
+Line 6164: _tmp_338.push(18)
+Line 6239: {
+  //    put_byte(s, (uch)((w) & 0xff));
+  //    put_byte(s, (uch)((ush)(w) >> 8));
+  s.pending_buf[s.pending++] = w & 0xff;
+  s.pending_buf[s.pending++] = w >>> 8 & 0xff;
+}
+Line 6242: s.pending_buf[s.pending++] = w & 0xff
+Line 6243: s.pending_buf[s.pending++] = w >>> 8 & 0xff
+Line 6261: {
+  send_bits(s, tree[c * 2] /*.Code*/, tree[c * 2 + 1] /*.Len*/);
+}
+Line 6262: send_bits(s, tree[c * 2] /*.Code*/, tree[c * 2 + 1] /*.Len*/)
+Line 6288: {
+    s.pending_buf[s.pending++] = s.bi_buf & 0xff;
+    s.bi_buf >>= 8;
+    s.bi_valid -= 8;
+  }
+Line 6289: s.pending_buf[s.pending++] = s.bi_buf & 0xff
+Line 6308: {
+  var tree = desc.dyn_tree;
+  var max_code = desc.max_code;
+  var stree = desc.stat_desc.static_tree;
+  var has_stree = desc.stat_desc.has_stree;
+  var extra = desc.stat_desc.extra_bits;
+  var base = desc.stat_desc.extra_base;
+  var max_length = desc.stat_desc.max_length;
+  var h; /* heap index */
+  var n, m; /* iterate over the tree elements */
+  var bits; /* bit length */
+  var xbits; /* extra bits */
+  var f; /* frequency */
+  var overflow = 0; /* number of elements with bit length too large */
+
+  for (bits = 0; bits <= MAX_BITS$1; bits++) {
+    s.bl_count[bits] = 0;
+  }
+
+  /* In a first pass, compute the optimal bit lengths (which may
+   * overflow in the case of the bit length tree).
+   */
+  tree[s.heap[s.heap_max] * 2 + 1] /*.Len*/ = 0; /* root of the heap */
+
+  for (h = s.heap_max + 1; h < HEAP_SIZE$1; h++) {
+    n = s.heap[h];
+    bits = tree[tree[n * 2 + 1] /*.Dad*/ * 2 + 1] /*.Len*/ + 1;
+    if (bits > max_length) {
+      bits = max_length;
+      overflow++;
+    }
+    tr...
+Line 6323: {
+    s.bl_count[bits] = 0;
+  }
+Line 6324: s.bl_count[bits] = 0
+Line 6330: tree[s.heap[s.heap_max] * 2 + 1] /*.Len*/ = 0
+Line 6332: {
+    n = s.heap[h];
+    bits = tree[tree[n * 2 + 1] /*.Dad*/ * 2 + 1] /*.Len*/ + 1;
+    if (bits > max_length) {
+      bits = max_length;
+      overflow++;
+    }
+    tree[n * 2 + 1] /*.Len*/ = bits;
+    /* We overwrite tree[n].Dad which is no longer needed */
+
+    if (n > max_code) {
+      continue;
+    } /* not a leaf node */
+
+    s.bl_count[bits]++;
+    xbits = 0;
+    if (n >= base) {
+      xbits = extra[n - base];
+    }
+    f = tree[n * 2] /*.Freq*/;
+    s.opt_len += f * (bits + xbits);
+    if (has_stree) {
+      s.static_len += f * (stree[n * 2 + 1] /*.Len*/ + xbits);
+    }
+  }
+Line 6333: n = s.heap[h]
+Line 6334: bits = tree[tree[n * 2 + 1] /*.Dad*/ * 2 + 1] /*.Len*/ + 1
+Line 6339: tree[n * 2 + 1] /*.Len*/ = bits
+Line 6346: s.bl_count[bits]++
+Line 6348: {
+      xbits = extra[n - base];
+    }
+Line 6349: xbits = extra[n - base]
+Line 6351: f = tree[n * 2]
+Line 6353: {
+      s.static_len += f * (stree[n * 2 + 1] /*.Len*/ + xbits);
+    }
+Line 6354: s.static_len += f * (stree[n * 2 + 1] /*.Len*/ + xbits)
+Line 6365: {
+    bits = max_length - 1;
+    while (s.bl_count[bits] === 0) {
+      bits--;
+    }
+    s.bl_count[bits]--; /* move one leaf down the tree */
+    s.bl_count[bits + 1] += 2; /* move one overflow item as its brother */
+    s.bl_count[max_length]--;
+    /* The brother of the overflow item also moves one step up,
+     * but this does not affect bl_count[max_length]
+     */
+    overflow -= 2;
+  }
+Line 6370: s.bl_count[bits]--
+Line 6371: s.bl_count[bits + 1] += 2
+Line 6372: s.bl_count[max_length]--
+Line 6384: {
+    n = s.bl_count[bits];
+    while (n !== 0) {
+      m = s.heap[--h];
+      if (m > max_code) {
+        continue;
+      }
+      if (tree[m * 2 + 1] /*.Len*/ !== bits) {
+        // Trace((stderr,"code %d bits %d->%d\n", m, tree[m].Len, bits));
+        s.opt_len += (bits - tree[m * 2 + 1] /*.Len*/) * tree[m * 2] /*.Freq*/;
+        tree[m * 2 + 1] /*.Len*/ = bits;
+      }
+      n--;
+    }
+  }
+Line 6385: n = s.bl_count[bits]
+Line 6386: {
+      m = s.heap[--h];
+      if (m > max_code) {
+        continue;
+      }
+      if (tree[m * 2 + 1] /*.Len*/ !== bits) {
+        // Trace((stderr,"code %d bits %d->%d\n", m, tree[m].Len, bits));
+        s.opt_len += (bits - tree[m * 2 + 1] /*.Len*/) * tree[m * 2] /*.Freq*/;
+        tree[m * 2 + 1] /*.Len*/ = bits;
+      }
+      n--;
+    }
+Line 6387: m = s.heap[--h]
+Line 6391: {
+        // Trace((stderr,"code %d bits %d->%d\n", m, tree[m].Len, bits));
+        s.opt_len += (bits - tree[m * 2 + 1] /*.Len*/) * tree[m * 2] /*.Freq*/;
+        tree[m * 2 + 1] /*.Len*/ = bits;
+      }
+Line 6393: s.opt_len += (bits - tree[m * 2 + 1] /*.Len*/) * tree[m * 2]
+Line 6394: tree[m * 2 + 1] /*.Len*/ = bits
+Line 6422: {
+    next_code[bits] = code = code + bl_count[bits - 1] << 1;
+  }
+Line 6423: next_code[bits] = code = code + bl_count[bits - 1] << 1
+Line 6432: {
+    var len = tree[n * 2 + 1] /*.Len*/;
+    if (len === 0) {
+      continue;
+    }
+    /* Now reverse the bits */
+    tree[n * 2] /*.Code*/ = bi_reverse(next_code[len]++, len);
+
+    //Tracecv(tree != static_ltree, (stderr,"\nn %3d %c l %2d c %4x (%x) ",
+    //     n, (isgraph(n) ? n : ' '), len, tree[n].Code, next_code[len]-1));
+  }
+Line 6433: var len = tree[n * 2 + 1]
+Line 6438: tree[n * 2] /*.Code*/ = bi_reverse(next_code[len]++, len)
+Line 6448: {
+  var n; /* iterates over tree elements */
+  var bits; /* bit counter */
+  var length; /* length value */
+  var code; /* code value */
+  var dist; /* distance index */
+  var bl_count = new Array(MAX_BITS$1 + 1);
+  /* number of codes at each bit length for an optimal tree */
+
+  // do check in _tr_init()
+  //if (static_init_done) return;
+
+  /* For some embedded targets, global variables are not initialized: */
+  /*#ifdef NO_INIT_GLOBAL_POINTERS
+    static_l_desc.static_tree = static_ltree;
+    static_l_desc.extra_bits = extra_lbits;
+    static_d_desc.static_tree = static_dtree;
+    static_d_desc.extra_bits = extra_dbits;
+    static_bl_desc.extra_bits = extra_blbits;
+  #endif*/
+
+  /* Initialize the mapping length (0..255) -> length code (0..28) */
+  length = 0;
+  for (code = 0; code < LENGTH_CODES$1 - 1; code++) {
+    base_length[code] = length;
+    for (n = 0; n < 1 << extra_lbits[code]; n++) {
+      _length_code[length++] = code;
+    }
+  }
+  //Assert (length == 256, "tr_static_init...
+Line 6471: {
+    base_length[code] = length;
+    for (n = 0; n < 1 << extra_lbits[code]; n++) {
+      _length_code[length++] = code;
+    }
+  }
+Line 6472: base_length[code] = length
+Line 6473: {
+      _length_code[length++] = code;
+    }
+Line 6474: _length_code[length++] = code
+Line 6482: _length_code[length - 1] = code
+Line 6486: {
+    base_dist[code] = dist;
+    for (n = 0; n < 1 << extra_dbits[code]; n++) {
+      _dist_code[dist++] = code;
+    }
+  }
+Line 6487: base_dist[code] = dist
+Line 6488: {
+      _dist_code[dist++] = code;
+    }
+Line 6489: _dist_code[dist++] = code
+Line 6494: {
+    base_dist[code] = dist << 7;
+    for (n = 0; n < 1 << extra_dbits[code] - 7; n++) {
+      _dist_code[256 + dist++] = code;
+    }
+  }
+Line 6495: base_dist[code] = dist << 7
+Line 6496: {
+      _dist_code[256 + dist++] = code;
+    }
+Line 6497: _dist_code[256 + dist++] = code
+Line 6503: {
+    bl_count[bits] = 0;
+  }
+Line 6504: bl_count[bits] = 0
+Line 6507: {
+    static_ltree[n * 2 + 1] /*.Len*/ = 8;
+    n++;
+    bl_count[8]++;
+  }
+Line 6508: static_ltree[n * 2 + 1] /*.Len*/ = 8
+Line 6510: bl_count[8]++
+Line 6512: {
+    static_ltree[n * 2 + 1] /*.Len*/ = 9;
+    n++;
+    bl_count[9]++;
+  }
+Line 6513: static_ltree[n * 2 + 1] /*.Len*/ = 9
+Line 6515: bl_count[9]++
+Line 6517: {
+    static_ltree[n * 2 + 1] /*.Len*/ = 7;
+    n++;
+    bl_count[7]++;
+  }
+Line 6518: static_ltree[n * 2 + 1] /*.Len*/ = 7
+Line 6520: bl_count[7]++
+Line 6522: {
+    static_ltree[n * 2 + 1] /*.Len*/ = 8;
+    n++;
+    bl_count[8]++;
+  }
+Line 6523: static_ltree[n * 2 + 1] /*.Len*/ = 8
+Line 6525: bl_count[8]++
+Line 6534: {
+    static_dtree[n * 2 + 1] /*.Len*/ = 5;
+    static_dtree[n * 2] /*.Code*/ = bi_reverse(n, 5);
+  }
+Line 6535: static_dtree[n * 2 + 1] /*.Len*/ = 5
+Line 6536: static_dtree[n * 2] /*.Code*/ = bi_reverse(n, 5)
+Line 6550: {
+  var n; /* iterates over tree elements */
+
+  /* Initialize the trees. */
+  for (n = 0; n < L_CODES$1; n++) {
+    s.dyn_ltree[n * 2] /*.Freq*/ = 0;
+  }
+  for (n = 0; n < D_CODES$1; n++) {
+    s.dyn_dtree[n * 2] /*.Freq*/ = 0;
+  }
+  for (n = 0; n < BL_CODES$1; n++) {
+    s.bl_tree[n * 2] /*.Freq*/ = 0;
+  }
+  s.dyn_ltree[END_BLOCK * 2] /*.Freq*/ = 1;
+  s.opt_len = s.static_len = 0;
+  s.last_lit = s.matches = 0;
+}
+Line 6554: {
+    s.dyn_ltree[n * 2] /*.Freq*/ = 0;
+  }
+Line 6555: s.dyn_ltree[n * 2] /*.Freq*/ = 0
+Line 6557: {
+    s.dyn_dtree[n * 2] /*.Freq*/ = 0;
+  }
+Line 6558: s.dyn_dtree[n * 2] /*.Freq*/ = 0
+Line 6560: {
+    s.bl_tree[n * 2] /*.Freq*/ = 0;
+  }
+Line 6561: s.bl_tree[n * 2] /*.Freq*/ = 0
+Line 6563: s.dyn_ltree[END_BLOCK * 2] /*.Freq*/ = 1
+Line 6574: {
+    //put_byte(s, (Byte)s->bi_buf);
+    s.pending_buf[s.pending++] = s.bi_buf;
+  }
+Line 6576: s.pending_buf[s.pending++] = s.bi_buf
+Line 6601: utils$3.arraySet(s.pending_buf, s.window, buf, len, s.pending)
+Line 6625: {
+  var v = s.heap[k];
+  var j = k << 1; /* left son of k */
+  while (j <= s.heap_len) {
+    /* Set j to the smallest of the two sons: */
+    if (j < s.heap_len && smaller(tree, s.heap[j + 1], s.heap[j], s.depth)) {
+      j++;
+    }
+    /* Exit if v is smaller than both sons */
+    if (smaller(tree, v, s.heap[j], s.depth)) {
+      break;
+    }
+
+    /* Exchange v with the smallest son */
+    s.heap[k] = s.heap[j];
+    k = j;
+
+    /* And continue down the tree, setting j to the left son of k */
+    j <<= 1;
+  }
+  s.heap[k] = v;
+}
+Line 6626: var v = s.heap[k]
+Line 6628: {
+    /* Set j to the smallest of the two sons: */
+    if (j < s.heap_len && smaller(tree, s.heap[j + 1], s.heap[j], s.depth)) {
+      j++;
+    }
+    /* Exit if v is smaller than both sons */
+    if (smaller(tree, v, s.heap[j], s.depth)) {
+      break;
+    }
+
+    /* Exchange v with the smallest son */
+    s.heap[k] = s.heap[j];
+    k = j;
+
+    /* And continue down the tree, setting j to the left son of k */
+    j <<= 1;
+  }
+Line 6639: s.heap[k] = s.heap[j]
+Line 6645: s.heap[k] = v
+Line 6666: {
+      dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1];
+      lc = s.pending_buf[s.l_buf + lx];
+      lx++;
+      if (dist === 0) {
+        send_code(s, lc, ltree); /* send a literal byte */
+        //Tracecv(isgraph(lc), (stderr," '%c' ", lc));
+      } else {
+        /* Here, lc is the match length - MIN_MATCH */
+        code = _length_code[lc];
+        send_code(s, code + LITERALS$1 + 1, ltree); /* send the length code */
+        extra = extra_lbits[code];
+        if (extra !== 0) {
+          lc -= base_length[code];
+          send_bits(s, lc, extra); /* send the extra length bits */
+        }
+        dist--; /* dist is now the match distance - 1 */
+        code = d_code(dist);
+        //Assert (code < D_CODES, "bad d_code");
+
+        send_code(s, code, dtree); /* send the distance code */
+        extra = extra_dbits[code];
+        if (extra !== 0) {
+          dist -= base_dist[code];
+          send_bits(s, dist, extra); /* send the extra distanc...
+Line 6667: dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1]
+Line 6668: lc = s.pending_buf[s.l_buf + lx]
+Line 6669: lx++
+Line 6673: {
+        /* Here, lc is the match length - MIN_MATCH */
+        code = _length_code[lc];
+        send_code(s, code + LITERALS$1 + 1, ltree); /* send the length code */
+        extra = extra_lbits[code];
+        if (extra !== 0) {
+          lc -= base_length[code];
+          send_bits(s, lc, extra); /* send the extra length bits */
+        }
+        dist--; /* dist is now the match distance - 1 */
+        code = d_code(dist);
+        //Assert (code < D_CODES, "bad d_code");
+
+        send_code(s, code, dtree); /* send the distance code */
+        extra = extra_dbits[code];
+        if (extra !== 0) {
+          dist -= base_dist[code];
+          send_bits(s, dist, extra); /* send the extra distance bits */
+        }
+      }
+Line 6675: code = _length_code[lc]
+Line 6677: extra = extra_lbits[code]
+Line 6678: {
+          lc -= base_length[code];
+          send_bits(s, lc, extra); /* send the extra length bits */
+        }
+Line 6679: lc -= base_length[code]
+Line 6687: extra = extra_dbits[code]
+Line 6688: {
+          dist -= base_dist[code];
+          send_bits(s, dist, extra); /* send the extra distance bits */
+        }
+Line 6689: dist -= base_dist[code]
+Line 6713: {
+  var tree = desc.dyn_tree;
+  var stree = desc.stat_desc.static_tree;
+  var has_stree = desc.stat_desc.has_stree;
+  var elems = desc.stat_desc.elems;
+  var n, m; /* iterate over heap elements */
+  var max_code = -1; /* largest code with non zero frequency */
+  var node; /* new node being created */
+
+  /* Construct the initial heap, with least frequent element in
+   * heap[SMALLEST]. The sons of heap[n] are heap[2*n] and heap[2*n+1].
+   * heap[0] is not used.
+   */
+  s.heap_len = 0;
+  s.heap_max = HEAP_SIZE$1;
+  for (n = 0; n < elems; n++) {
+    if (tree[n * 2] /*.Freq*/ !== 0) {
+      s.heap[++s.heap_len] = max_code = n;
+      s.depth[n] = 0;
+    } else {
+      tree[n * 2 + 1] /*.Len*/ = 0;
+    }
+  }
+
+  /* The pkzip format requires that at least one distance code exists,
+   * and that at least one bit should be sent even if there is only one
+   * possible code. So to avoid special checks later on we force at least
+   * two codes of non zero frequency.
+   */
+  while (s.heap_len < 2...
+Line 6729: {
+      s.heap[++s.heap_len] = max_code = n;
+      s.depth[n] = 0;
+    }
+Line 6730: s.heap[++s.heap_len] = max_code = n
+Line 6731: s.depth[n] = 0
+Line 6732: {
+      tree[n * 2 + 1] /*.Len*/ = 0;
+    }
+Line 6733: tree[n * 2 + 1] /*.Len*/ = 0
+Line 6742: {
+    node = s.heap[++s.heap_len] = max_code < 2 ? ++max_code : 0;
+    tree[node * 2] /*.Freq*/ = 1;
+    s.depth[node] = 0;
+    s.opt_len--;
+    if (has_stree) {
+      s.static_len -= stree[node * 2 + 1] /*.Len*/;
+    }
+    /* node is 0 or 1 so it does not have extra bits */
+  }
+Line 6743: node = s.heap[++s.heap_len] = max_code < 2 ? ++max_code : 0
+Line 6744: tree[node * 2] /*.Freq*/ = 1
+Line 6745: s.depth[node] = 0
+Line 6747: {
+      s.static_len -= stree[node * 2 + 1] /*.Len*/;
+    }
+Line 6748: s.static_len -= stree[node * 2 + 1]
+Line 6765: {
+    //pqremove(s, tree, n);  /* n = node of least frequency */
+    /*** pqremove ***/
+    n = s.heap[1 /*SMALLEST*/];
+    s.heap[1 /*SMALLEST*/] = s.heap[s.heap_len--];
+    pqdownheap(s, tree, 1 /*SMALLEST*/);
+    /***/
+
+    m = s.heap[1 /*SMALLEST*/]; /* m = node of next least frequency */
+
+    s.heap[--s.heap_max] = n; /* keep the nodes sorted by frequency */
+    s.heap[--s.heap_max] = m;
+
+    /* Create a new node father of n and m */
+    tree[node * 2] /*.Freq*/ = tree[n * 2] /*.Freq*/ + tree[m * 2] /*.Freq*/;
+    s.depth[node] = (s.depth[n] >= s.depth[m] ? s.depth[n] : s.depth[m]) + 1;
+    tree[n * 2 + 1] /*.Dad*/ = tree[m * 2 + 1] /*.Dad*/ = node;
+
+    /* and insert the new node in the heap */
+    s.heap[1 /*SMALLEST*/] = node++;
+    pqdownheap(s, tree, 1 /*SMALLEST*/);
+  }
+Line 6768: n = s.heap[1 /*SMALLEST*/]
+Line 6769: s.heap[1 /*SMALLEST*/] = s.heap[s.heap_len--]
+Line 6773: m = s.heap[1 /*SMALLEST*/]
+Line 6775: s.heap[--s.heap_max] = n
+Line 6776: s.heap[--s.heap_max] = m
+Line 6779: tree[node * 2] /*.Freq*/ = tree[n * 2] /*.Freq*/ + tree[m * 2]
+Line 6780: s.depth[node] = (s.depth[n] >= s.depth[m] ? s.depth[n] : s.depth[m]) + 1
+Line 6781: tree[n * 2 + 1] /*.Dad*/ = tree[m * 2 + 1] /*.Dad*/ = node
+Line 6784: s.heap[1 /*SMALLEST*/] = node++
+Line 6787: s.heap[--s.heap_max] = s.heap[1 /*SMALLEST*/]
+Line 6806: {
+  var n; /* iterates over all tree elements */
+  var prevlen = -1; /* last emitted length */
+  var curlen; /* length of current code */
+
+  var nextlen = tree[0 * 2 + 1] /*.Len*/; /* length of next code */
+
+  var count = 0; /* repeat count of the current code */
+  var max_count = 7; /* max repeat count */
+  var min_count = 4; /* min repeat count */
+
+  if (nextlen === 0) {
+    max_count = 138;
+    min_count = 3;
+  }
+  tree[(max_code + 1) * 2 + 1] /*.Len*/ = 0xffff; /* guard */
+
+  for (n = 0; n <= max_code; n++) {
+    curlen = nextlen;
+    nextlen = tree[(n + 1) * 2 + 1] /*.Len*/;
+    if (++count < max_count && curlen === nextlen) {
+      continue;
+    } else if (count < min_count) {
+      s.bl_tree[curlen * 2] /*.Freq*/ += count;
+    } else if (curlen !== 0) {
+      if (curlen !== prevlen) {
+        s.bl_tree[curlen * 2] /*.Freq*/++;
+      }
+      s.bl_tree[REP_3_6 * 2] /*.Freq*/++;
+    } else if (count <= 10) {
+      s.bl_tree[REPZ_3_10 * 2] /*.Freq*/++;
+    } else {
+      s.bl_tre...
+Line 6811: var nextlen = tree[0 * 2 + 1]
+Line 6821: tree[(max_code + 1) * 2 + 1] /*.Len*/ = 0xffff
+Line 6823: {
+    curlen = nextlen;
+    nextlen = tree[(n + 1) * 2 + 1] /*.Len*/;
+    if (++count < max_count && curlen === nextlen) {
+      continue;
+    } else if (count < min_count) {
+      s.bl_tree[curlen * 2] /*.Freq*/ += count;
+    } else if (curlen !== 0) {
+      if (curlen !== prevlen) {
+        s.bl_tree[curlen * 2] /*.Freq*/++;
+      }
+      s.bl_tree[REP_3_6 * 2] /*.Freq*/++;
+    } else if (count <= 10) {
+      s.bl_tree[REPZ_3_10 * 2] /*.Freq*/++;
+    } else {
+      s.bl_tree[REPZ_11_138 * 2] /*.Freq*/++;
+    }
+    count = 0;
+    prevlen = curlen;
+    if (nextlen === 0) {
+      max_count = 138;
+      min_count = 3;
+    } else if (curlen === nextlen) {
+      max_count = 6;
+      min_count = 3;
+    } else {
+      max_count = 7;
+      min_count = 4;
+    }
+  }
+Line 6825: nextlen = tree[(n + 1) * 2 + 1]
+Line 6828: {
+      s.bl_tree[curlen * 2] /*.Freq*/ += count;
+    }
+Line 6829: s.bl_tree[curlen * 2] /*.Freq*/ += count
+Line 6830: {
+      if (curlen !== prevlen) {
+        s.bl_tree[curlen * 2] /*.Freq*/++;
+      }
+      s.bl_tree[REP_3_6 * 2] /*.Freq*/++;
+    }
+Line 6831: {
+        s.bl_tree[curlen * 2] /*.Freq*/++;
+      }
+Line 6832: s.bl_tree[curlen * 2] /*.Freq*/++
+Line 6834: s.bl_tree[REP_3_6 * 2] /*.Freq*/++
+Line 6835: {
+      s.bl_tree[REPZ_3_10 * 2] /*.Freq*/++;
+    }
+Line 6836: s.bl_tree[REPZ_3_10 * 2] /*.Freq*/++
+Line 6837: {
+      s.bl_tree[REPZ_11_138 * 2] /*.Freq*/++;
+    }
+Line 6838: s.bl_tree[REPZ_11_138 * 2] /*.Freq*/++
+Line 6863: {
+  var n; /* iterates over all tree elements */
+  var prevlen = -1; /* last emitted length */
+  var curlen; /* length of current code */
+
+  var nextlen = tree[0 * 2 + 1] /*.Len*/; /* length of next code */
+
+  var count = 0; /* repeat count of the current code */
+  var max_count = 7; /* max repeat count */
+  var min_count = 4; /* min repeat count */
+
+  /* tree[max_code+1].Len = -1; */ /* guard already set */
+  if (nextlen === 0) {
+    max_count = 138;
+    min_count = 3;
+  }
+  for (n = 0; n <= max_code; n++) {
+    curlen = nextlen;
+    nextlen = tree[(n + 1) * 2 + 1] /*.Len*/;
+    if (++count < max_count && curlen === nextlen) {
+      continue;
+    } else if (count < min_count) {
+      do {
+        send_code(s, curlen, s.bl_tree);
+      } while (--count !== 0);
+    } else if (curlen !== 0) {
+      if (curlen !== prevlen) {
+        send_code(s, curlen, s.bl_tree);
+        count--;
+      }
+      //Assert(count >= 3 && count <= 6, " 3_6?");
+      send_code(s, REP_3_6, s.bl_tree);
+      ...
+Line 6868: var nextlen = tree[0 * 2 + 1]
+Line 6879: {
+    curlen = nextlen;
+    nextlen = tree[(n + 1) * 2 + 1] /*.Len*/;
+    if (++count < max_count && curlen === nextlen) {
+      continue;
+    } else if (count < min_count) {
+      do {
+        send_code(s, curlen, s.bl_tree);
+      } while (--count !== 0);
+    } else if (curlen !== 0) {
+      if (curlen !== prevlen) {
+        send_code(s, curlen, s.bl_tree);
+        count--;
+      }
+      //Assert(count >= 3 && count <= 6, " 3_6?");
+      send_code(s, REP_3_6, s.bl_tree);
+      send_bits(s, count - 3, 2);
+    } else if (count <= 10) {
+      send_code(s, REPZ_3_10, s.bl_tree);
+      send_bits(s, count - 3, 3);
+    } else {
+      send_code(s, REPZ_11_138, s.bl_tree);
+      send_bits(s, count - 11, 7);
+    }
+    count = 0;
+    prevlen = curlen;
+    if (nextlen === 0) {
+      max_count = 138;
+      min_count = 3;
+    } else if (curlen === nextlen) {
+      max_count = 6;
+      min_count = 3;
+    } else {
+      max_count = 7;
+      min_count = 4;
+    }
+  }
+Line 6881: nextlen = tree[(n + 1) * 2 + 1]
+Line 6970: {
+    //Tracev((stderr, "\nbl code %2d ", bl_order[rank]));
+    send_bits(s, s.bl_tree[bl_order[rank] * 2 + 1] /*.Len*/, 3);
+  }
+Line 6972: send_bits(s, s.bl_tree[bl_order[rank] * 2 + 1] /*.Len*/, 3)
+Line 7159: {
+  //var out_length, in_length, dcode;
+
+  s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 0xff;
+  s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 0xff;
+  s.pending_buf[s.l_buf + s.last_lit] = lc & 0xff;
+  s.last_lit++;
+  if (dist === 0) {
+    /* lc is the unmatched char */
+    s.dyn_ltree[lc * 2] /*.Freq*/++;
+  } else {
+    s.matches++;
+    /* Here, lc is the match length - MIN_MATCH */
+    dist--; /* dist = match distance - 1 */
+    //Assert((ush)dist < (ush)MAX_DIST(s) &&
+    //       (ush)lc <= (ush)(MAX_MATCH-MIN_MATCH) &&
+    //       (ush)d_code(dist) < (ush)D_CODES,  "_tr_tally: bad match");
+
+    s.dyn_ltree[(_length_code[lc] + LITERALS$1 + 1) * 2] /*.Freq*/++;
+    s.dyn_dtree[d_code(dist) * 2] /*.Freq*/++;
+  }
+
+  // (!) This block is disabled in zlib defaults,
+  // don't enable it for binary compatibility
+
+  //#ifdef TRUNCATE_BLOCK
+  //  /* Try to guess if it is profitable to stop the current block here */
+  //  if ((s.last_lit & 0x1fff) === 0 && s.level > 2) {
+...
+Line 7162: s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 0xff
+Line 7163: s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 0xff
+Line 7164: s.pending_buf[s.l_buf + s.last_lit] = lc & 0xff
+Line 7166: {
+    /* lc is the unmatched char */
+    s.dyn_ltree[lc * 2] /*.Freq*/++;
+  }
+Line 7168: s.dyn_ltree[lc * 2] /*.Freq*/++
+Line 7169: {
+    s.matches++;
+    /* Here, lc is the match length - MIN_MATCH */
+    dist--; /* dist = match distance - 1 */
+    //Assert((ush)dist < (ush)MAX_DIST(s) &&
+    //       (ush)lc <= (ush)(MAX_MATCH-MIN_MATCH) &&
+    //       (ush)d_code(dist) < (ush)D_CODES,  "_tr_tally: bad match");
+
+    s.dyn_ltree[(_length_code[lc] + LITERALS$1 + 1) * 2] /*.Freq*/++;
+    s.dyn_dtree[d_code(dist) * 2] /*.Freq*/++;
+  }
+Line 7177: s.dyn_ltree[(_length_code[lc] + LITERALS$1 + 1) * 2] /*.Freq*/++
+Line 7178: s.dyn_dtree[d_code(dist) * 2] /*.Freq*/++
+Line 7249: {
+      s1 = s1 + buf[pos++] | 0;
+      s2 = s2 + s1 | 0;
+    }
+Line 7250: s1 = s1 + buf[pos++] | 0
+Line 7284: {
+  var c,
+    table = [];
+  for (var n = 0; n < 256; n++) {
+    c = n;
+    for (var k = 0; k < 8; k++) {
+      c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1;
+    }
+    table[n] = c;
+  }
+  return table;
+}
+Line 7285: var c,
+    table = [];
+Line 7286: var table = []
+Line 7287: {
+    c = n;
+    for (var k = 0; k < 8; k++) {
+      c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1;
+    }
+    table[n] = c;
+  }
+Line 7292: table[n] = c
+Line 7303: {
+    crc = crc >>> 8 ^ t[(crc ^ buf[i]) & 0xFF];
+  }
+Line 7304: crc = crc >>> 8 ^ t[(crc ^ buf[i]) & 0xFF]
+Line 7459: {
+  strm.msg = msg[errorCode];
+  return errorCode;
+}
+Line 7460: strm.msg = msg[errorCode]
+Line 7468: {
+    buf[len] = 0;
+  }
+Line 7469: buf[len] = 0
+Line 7490: utils$2.arraySet(strm.output, s.pending_buf, s.pending_out, len, strm.next_out)
+Line 7505: {
+  s.pending_buf[s.pending++] = b;
+}
+Line 7506: s.pending_buf[s.pending++] = b
+Line 7514: {
+  //  put_byte(s, (Byte)(b >> 8));
+  //  put_byte(s, (Byte)(b & 0xff));
+  s.pending_buf[s.pending++] = b >>> 8 & 0xff;
+  s.pending_buf[s.pending++] = b & 0xff;
+}
+Line 7517: s.pending_buf[s.pending++] = b >>> 8 & 0xff
+Line 7518: s.pending_buf[s.pending++] = b & 0xff
+Line 7539: utils$2.arraySet(buf, strm.input, strm.next_in, len, start)
+Line 7559: {
+  var chain_length = s.max_chain_length; /* max hash chain length */
+  var scan = s.strstart; /* current string */
+  var match; /* matched string */
+  var len; /* length of current match */
+  var best_len = s.prev_length; /* best match length so far */
+  var nice_match = s.nice_match; /* stop if match long enough */
+  var limit = s.strstart > s.w_size - MIN_LOOKAHEAD ? s.strstart - (s.w_size - MIN_LOOKAHEAD) : 0 /*NIL*/;
+  var _win = s.window; // shortcut
+
+  var wmask = s.w_mask;
+  var prev = s.prev;
+
+  /* Stop when cur_match becomes <= limit. To simplify the code,
+   * we prevent matches with the string of window index 0.
+   */
+
+  var strend = s.strstart + MAX_MATCH;
+  var scan_end1 = _win[scan + best_len - 1];
+  var scan_end = _win[scan + best_len];
+
+  /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
+   * It is easy to get rid of this optimization if necessary.
+   */
+  // Assert(s->hash_bits >= 8 && MAX_MATCH == 258, "Code too clever");
+
+  /* Do not wa...
+Line 7577: var scan_end1 = _win[scan + best_len - 1]
+Line 7578: var scan_end = _win[scan + best_len]
+Line 7636: {
+      s.match_start = cur_match;
+      best_len = len;
+      if (len >= nice_match) {
+        break;
+      }
+      scan_end1 = _win[scan + best_len - 1];
+      scan_end = _win[scan + best_len];
+    }
+Line 7642: scan_end1 = _win[scan + best_len - 1]
+Line 7643: scan_end = _win[scan + best_len]
+Line 7689: utils$2.arraySet(s.window, s.window, _w_size, _w_size, 0)
+Line 7704: {
+        m = s.head[--p];
+        s.head[p] = m >= _w_size ? m - _w_size : 0;
+      }
+Line 7705: m = s.head[--p]
+Line 7706: s.head[p] = m >= _w_size ? m - _w_size : 0
+Line 7710: {
+        m = s.prev[--p];
+        s.prev[p] = m >= _w_size ? m - _w_size : 0;
+        /* If n is not on any hash chain, prev[n] is garbage but
+         * its value will never be used.
+         */
+      }
+Line 7711: m = s.prev[--p]
+Line 7712: s.prev[p] = m >= _w_size ? m - _w_size : 0
+Line 7739: {
+      str = s.strstart - s.insert;
+      s.ins_h = s.window[str];
+
+      /* UPDATE_HASH(s, s->ins_h, s->window[str + 1]); */
+      s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + 1]) & s.hash_mask;
+      //#if MIN_MATCH != 3
+      //        Call update_hash() MIN_MATCH-3 more times
+      //#endif
+      while (s.insert) {
+        /* UPDATE_HASH(s, s->ins_h, s->window[str + MIN_MATCH-1]); */
+        s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + MIN_MATCH - 1]) & s.hash_mask;
+        s.prev[str & s.w_mask] = s.head[s.ins_h];
+        s.head[s.ins_h] = str;
+        str++;
+        s.insert--;
+        if (s.lookahead + s.insert < MIN_MATCH) {
+          break;
+        }
+      }
+    }
+Line 7741: s.ins_h = s.window[str]
+Line 7744: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + 1]) & s.hash_mask
+Line 7748: {
+        /* UPDATE_HASH(s, s->ins_h, s->window[str + MIN_MATCH-1]); */
+        s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + MIN_MATCH - 1]) & s.hash_mask;
+        s.prev[str & s.w_mask] = s.head[s.ins_h];
+        s.head[s.ins_h] = str;
+        str++;
+        s.insert--;
+        if (s.lookahead + s.insert < MIN_MATCH) {
+          break;
+        }
+      }
+Line 7750: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + MIN_MATCH - 1]) & s.hash_mask
+Line 7751: s.prev[str & s.w_mask] = s.head[s.ins_h]
+Line 7752: s.head[s.ins_h] = str
+Line 7924: {
+      /*** INSERT_STRING(s, s.strstart, hash_head); ***/
+      s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask;
+      hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h];
+      s.head[s.ins_h] = s.strstart;
+      /***/
+    }
+Line 7926: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask
+Line 7927: hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h]
+Line 7928: s.head[s.ins_h] = s.strstart
+Line 7956: {
+          s.strstart++;
+          /*** INSERT_STRING(s, s.strstart, hash_head); ***/
+          s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask;
+          hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h];
+          s.head[s.ins_h] = s.strstart;
+          /***/
+          /* strstart never exceeds WSIZE-MAX_MATCH, so there are
+           * always MIN_MATCH bytes ahead.
+           */
+        }
+Line 7959: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask
+Line 7960: hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h]
+Line 7961: s.head[s.ins_h] = s.strstart
+Line 7968: {
+        s.strstart += s.match_length;
+        s.match_length = 0;
+        s.ins_h = s.window[s.strstart];
+        /* UPDATE_HASH(s, s.ins_h, s.window[s.strstart+1]); */
+        s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + 1]) & s.hash_mask;
+
+        //#if MIN_MATCH != 3
+        //                Call UPDATE_HASH() MIN_MATCH-3 more times
+        //#endif
+        /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
+         * matter since it will be recomputed at next deflate call.
+         */
+      }
+Line 7971: s.ins_h = s.window[s.strstart]
+Line 7973: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + 1]) & s.hash_mask
+Line 7982: {
+      /* No match, output a literal byte */
+      //Tracevv((stderr,"%c", s.window[s.strstart]));
+      /*** _tr_tally_lit(s, s.window[s.strstart], bflush); ***/
+      bflush = trees._tr_tally(s, 0, s.window[s.strstart]);
+      s.lookahead--;
+      s.strstart++;
+    }
+Line 7986: bflush = trees._tr_tally(s, 0, s.window[s.strstart])
+Line 8052: {
+      /*** INSERT_STRING(s, s.strstart, hash_head); ***/
+      s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask;
+      hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h];
+      s.head[s.ins_h] = s.strstart;
+      /***/
+    }
+Line 8054: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask
+Line 8055: hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h]
+Line 8056: s.head[s.ins_h] = s.strstart
+Line 8100: {
+          /*** INSERT_STRING(s, s.strstart, hash_head); ***/
+          s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask;
+          hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h];
+          s.head[s.ins_h] = s.strstart;
+          /***/
+        }
+Line 8102: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[s.strstart + MIN_MATCH - 1]) & s.hash_mask
+Line 8103: hash_head = s.prev[s.strstart & s.w_mask] = s.head[s.ins_h]
+Line 8104: s.head[s.ins_h] = s.strstart
+Line 8119: {
+      /* If there was no match at the previous position, output a
+       * single literal. If there was a match but the current match
+       * is longer, truncate the previous match to a single literal.
+       */
+      //Tracevv((stderr,"%c", s->window[s->strstart-1]));
+      /*** _tr_tally_lit(s, s.window[s.strstart-1], bflush); ***/
+      bflush = trees._tr_tally(s, 0, s.window[s.strstart - 1]);
+      if (bflush) {
+        /*** FLUSH_BLOCK_ONLY(s, 0) ***/
+        flush_block_only(s, false);
+        /***/
+      }
+      s.strstart++;
+      s.lookahead--;
+      if (s.strm.avail_out === 0) {
+        return BS_NEED_MORE;
+      }
+    }
+Line 8126: bflush = trees._tr_tally(s, 0, s.window[s.strstart - 1])
+Line 8147: {
+    //Tracevv((stderr,"%c", s->window[s->strstart-1]));
+    /*** _tr_tally_lit(s, s.window[s.strstart-1], bflush); ***/
+    bflush = trees._tr_tally(s, 0, s.window[s.strstart - 1]);
+    s.match_available = 0;
+  }
+Line 8150: bflush = trees._tr_tally(s, 0, s.window[s.strstart - 1])
+Line 8202: {
+      scan = s.strstart - 1;
+      prev = _win[scan];
+      if (prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan]) {
+        strend = s.strstart + MAX_MATCH;
+        do {
+          /*jshint noempty:false*/
+        } while (prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && prev === _win[++scan] && scan < strend);
+        s.match_length = MAX_MATCH - (strend - scan);
+        if (s.match_length > s.lookahead) {
+          s.match_length = s.lookahead;
+        }
+      }
+      //Assert(scan <= s->window+(uInt)(s->window_size-1), "wild scan");
+    }
+Line 8204: prev = _win[scan]
+Line 8227: {
+      /* No match, output a literal byte */
+      //Tracevv((stderr,"%c", s->window[s->strstart]));
+      /*** _tr_tally_lit(s, s.window[s.strstart], bflush); ***/
+      bflush = trees._tr_tally(s, 0, s.window[s.strstart]);
+      s.lookahead--;
+      s.strstart++;
+    }
+Line 8231: bflush = trees._tr_tally(s, 0, s.window[s.strstart])
+Line 8272: {
+    /* Make sure that we have a literal to write. */
+    if (s.lookahead === 0) {
+      fill_window(s);
+      if (s.lookahead === 0) {
+        if (flush === Z_NO_FLUSH) {
+          return BS_NEED_MORE;
+        }
+        break; /* flush the current block */
+      }
+    }
+
+    /* Output a literal byte */
+    s.match_length = 0;
+    //Tracevv((stderr,"%c", s->window[s->strstart]));
+    /*** _tr_tally_lit(s, s.window[s.strstart], bflush); ***/
+    bflush = trees._tr_tally(s, 0, s.window[s.strstart]);
+    s.lookahead--;
+    s.strstart++;
+    if (bflush) {
+      /*** FLUSH_BLOCK(s, 0); ***/
+      flush_block_only(s, false);
+      if (s.strm.avail_out === 0) {
+        return BS_NEED_MORE;
+      }
+      /***/
+    }
+  }
+Line 8288: bflush = trees._tr_tally(s, 0, s.window[s.strstart])
+Line 8335: _tmp_346.push(new Config(0, 0, 0, 0, deflate_stored))
+Line 8336: _tmp_346.push(new Config(4, 4, 8, 4, deflate_fast))
+Line 8337: _tmp_346.push(new Config(4, 5, 16, 8, deflate_fast))
+Line 8338: _tmp_346.push(new Config(4, 6, 32, 32, deflate_fast))
+Line 8340: _tmp_346.push(new Config(4, 4, 16, 16, deflate_slow))
+Line 8341: _tmp_346.push(new Config(8, 16, 32, 32, deflate_slow))
+Line 8342: _tmp_346.push(new Config(8, 16, 128, 128, deflate_slow))
+Line 8343: _tmp_346.push(new Config(8, 32, 128, 256, deflate_slow))
+Line 8344: _tmp_346.push(new Config(32, 128, 258, 1024, deflate_slow))
+Line 8345: _tmp_346.push(new Config(32, 258, 258, 4096, deflate_slow))
+Line 8350: {
+  s.window_size = 2 * s.w_size;
+
+  /*** CLEAR_HASH(s); ***/
+  zero(s.head); // Fill with NIL (= 0);
+
+  /* Set the default configuration parameters:
+   */
+  s.max_lazy_match = configuration_table[s.level].max_lazy;
+  s.good_match = configuration_table[s.level].good_length;
+  s.nice_match = configuration_table[s.level].nice_length;
+  s.max_chain_length = configuration_table[s.level].max_chain;
+  s.strstart = 0;
+  s.block_start = 0;
+  s.lookahead = 0;
+  s.insert = 0;
+  s.match_length = s.prev_length = MIN_MATCH - 1;
+  s.match_available = 0;
+  s.ins_h = 0;
+}
+Line 8354: zero(s.head)
+Line 8358: s.max_lazy_match = configuration_table[s.level].max_lazy
+Line 8359: s.good_match = configuration_table[s.level].good_length
+Line 8360: s.nice_match = configuration_table[s.level].nice_length
+Line 8361: s.max_chain_length = configuration_table[s.level].max_chain
+Line 8476: zero(this.dyn_ltree)
+Line 8477: zero(this.dyn_dtree)
+Line 8478: zero(this.bl_tree)
+Line 8489: zero(this.heap)
+Line 8497: zero(this.depth)
+Line 8576: deflateResetKeep(strm)
+Line 8653: deflateReset(strm)
+Line 8656: deflateInit2(strm, level, Z_DEFLATED$1, MAX_WBITS$1, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY)
+Line 8745: {
+        if (s.pending === s.pending_buf_size) {
+          if (s.gzhead.hcrc && s.pending > beg) {
+            strm.adler = crc32$1(strm.adler, s.pending_buf, s.pending - beg, beg);
+          }
+          flush_pending(strm);
+          beg = s.pending;
+          if (s.pending === s.pending_buf_size) {
+            break;
+          }
+        }
+        put_byte(s, s.gzhead.extra[s.gzindex] & 0xff);
+        s.gzindex++;
+      }
+Line 8756: put_byte(s, s.gzhead.extra[s.gzindex] & 0xff)
+Line 8876: rank(old_flush)
+Line 8887: {
+    var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush);
+    if (bstate === BS_FINISH_STARTED || bstate === BS_FINISH_DONE) {
+      s.status = FINISH_STATE;
+    }
+    if (bstate === BS_NEED_MORE || bstate === BS_FINISH_STARTED) {
+      if (strm.avail_out === 0) {
+        s.last_flush = -1;
+        /* avoid BUF_ERROR next call, see above */
+      }
+      return Z_OK$1;
+      /* If flush != Z_NO_FLUSH && avail_out == 0, the next call
+       * of deflate should use the same flush parameter to make sure
+       * that the flush is complete. So we don't have to output an
+       * empty block here, this will be done at next call. This also
+       * ensures that for a very small output buffer, we emit at most
+       * one empty block.
+       */
+    }
+    if (bstate === BS_BLOCK_DONE) {
+      if (flush === Z_PARTIAL_FLUSH) {
+        trees._tr_align(s);
+      } else if (flush !== Z_B...
+Line 8888: var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush)
+Line 8918: zero(s.head)
+Line 9015: zero(s.head)
+Line 9023: utils$2.arraySet(tmpDict, dictionary, dictLength - s.w_size, s.w_size, 0)
+Line 9038: {
+      /* UPDATE_HASH(s, s->ins_h, s->window[str + MIN_MATCH-1]); */
+      s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + MIN_MATCH - 1]) & s.hash_mask;
+      s.prev[str & s.w_mask] = s.head[s.ins_h];
+      s.head[s.ins_h] = str;
+      str++;
+    }
+Line 9040: s.ins_h = (s.ins_h << s.hash_shift ^ s.window[str + MIN_MATCH - 1]) & s.hash_mask
+Line 9041: s.prev[str & s.w_mask] = s.head[s.ins_h]
+Line 9042: s.head[s.ins_h] = str
+Line 9188: {
+    if (bits < 15) {
+      hold += input[_in++] << bits;
+      bits += 8;
+      hold += input[_in++] << bits;
+      bits += 8;
+    }
+    here = lcode[hold & lmask];
+    dolen: for (;;) {
+      // Goto emulation
+      op = here >>> 24 /*here.bits*/;
+      hold >>>= op;
+      bits -= op;
+      op = here >>> 16 & 0xff /*here.op*/;
+      if (op === 0) {
+        /* literal */
+        //Tracevv((stderr, here.val >= 0x20 && here.val < 0x7f ?
+        //        "inflate:         literal '%c'\n" :
+        //        "inflate:         literal 0x%02x\n", here.val));
+        output[_out++] = here & 0xffff /*here.val*/;
+      } else if (op & 16) {
+        /* length base */
+        len = here & 0xffff /*here.val*/;
+        op &= 15; /* number of extra bits */
+        if (op) {
+          if (bits < op) {
+            hold += input[_in++] << bits;
+            bits += 8;
+          }
+          len += hold & (1 << op) - 1;
+          hold >>>= op;
+          bits -= op;
+        }
+        //Tracevv((stder...
+Line 9189: {
+      hold += input[_in++] << bits;
+      bits += 8;
+      hold += input[_in++] << bits;
+      bits += 8;
+    }
+Line 9190: hold += input[_in++] << bits
+Line 9192: hold += input[_in++] << bits
+Line 9195: here = lcode[hold & lmask]
+Line 9202: {
+        /* literal */
+        //Tracevv((stderr, here.val >= 0x20 && here.val < 0x7f ?
+        //        "inflate:         literal '%c'\n" :
+        //        "inflate:         literal 0x%02x\n", here.val));
+        output[_out++] = here & 0xffff /*here.val*/;
+      }
+Line 9207: output[_out++] = here & 0xffff
+Line 9208: {
+        /* length base */
+        len = here & 0xffff /*here.val*/;
+        op &= 15; /* number of extra bits */
+        if (op) {
+          if (bits < op) {
+            hold += input[_in++] << bits;
+            bits += 8;
+          }
+          len += hold & (1 << op) - 1;
+          hold >>>= op;
+          bits -= op;
+        }
+        //Tracevv((stderr, "inflate:         length %u\n", len));
+        if (bits < 15) {
+          hold += input[_in++] << bits;
+          bits += 8;
+          hold += input[_in++] << bits;
+          bits += 8;
+        }
+        here = dcode[hold & dmask];
+        dodist: for (;;) {
+          // goto emulation
+          op = here >>> 24 /*here.bits*/;
+          hold >>>= op;
+          bits -= op;
+          op = here >>> 16 & 0xff /*here.op*/;
+          if (op & 16) {
+            /* distance base */
+            dist = here & 0xffff /*here.val*/;
+            op &= 15; /* number of extra bits */
+            if (bits < op) {
+              hold += input[_in++]...
+Line 9213: {
+            hold += input[_in++] << bits;
+            bits += 8;
+          }
+Line 9214: hold += input[_in++] << bits
+Line 9222: {
+          hold += input[_in++] << bits;
+          bits += 8;
+          hold += input[_in++] << bits;
+          bits += 8;
+        }
+Line 9223: hold += input[_in++] << bits
+Line 9225: hold += input[_in++] << bits
+Line 9228: here = dcode[hold & dmask]
+Line 9239: {
+              hold += input[_in++] << bits;
+              bits += 8;
+              if (bits < op) {
+                hold += input[_in++] << bits;
+                bits += 8;
+              }
+            }
+Line 9240: hold += input[_in++] << bits
+Line 9242: {
+                hold += input[_in++] << bits;
+                bits += 8;
+              }
+Line 9243: hold += input[_in++] << bits
+Line 9299: {
+                    output[_out++] = s_window[from++];
+                  }
+Line 9300: output[_out++] = s_window[from++]
+Line 9312: {
+                    output[_out++] = s_window[from++];
+                  }
+Line 9313: output[_out++] = s_window[from++]
+Line 9320: {
+                      output[_out++] = s_window[from++];
+                    }
+Line 9321: output[_out++] = s_window[from++]
+Line 9333: {
+                    output[_out++] = s_window[from++];
+                  }
+Line 9334: output[_out++] = s_window[from++]
+Line 9340: {
+                output[_out++] = from_source[from++];
+                output[_out++] = from_source[from++];
+                output[_out++] = from_source[from++];
+                len -= 3;
+              }
+Line 9341: output[_out++] = from_source[from++]
+Line 9342: output[_out++] = from_source[from++]
+Line 9343: output[_out++] = from_source[from++]
+Line 9346: {
+                output[_out++] = from_source[from++];
+                if (len > 1) {
+                  output[_out++] = from_source[from++];
+                }
+              }
+Line 9347: output[_out++] = from_source[from++]
+Line 9348: {
+                  output[_out++] = from_source[from++];
+                }
+Line 9349: output[_out++] = from_source[from++]
+Line 9354: {
+                /* minimum length is three */
+                output[_out++] = output[from++];
+                output[_out++] = output[from++];
+                output[_out++] = output[from++];
+                len -= 3;
+              }
+Line 9356: output[_out++] = output[from++]
+Line 9357: output[_out++] = output[from++]
+Line 9358: output[_out++] = output[from++]
+Line 9361: {
+                output[_out++] = output[from++];
+                if (len > 1) {
+                  output[_out++] = output[from++];
+                }
+              }
+Line 9362: output[_out++] = output[from++]
+Line 9363: {
+                  output[_out++] = output[from++];
+                }
+Line 9364: output[_out++] = output[from++]
+Line 9368: {
+            /* 2nd level distance code */
+            here = dcode[(here & 0xffff /*here.val*/) + (hold & (1 << op) - 1)];
+            continue dodist;
+          }
+Line 9370: here = dcode[(here & 0xffff /*here.val*/) + (hold & (1 << op) - 1)]
+Line 9379: {
+        /* 2nd level length code */
+        here = lcode[(here & 0xffff /*here.val*/) + (hold & (1 << op) - 1)];
+        continue dolen;
+      }
+Line 9381: here = lcode[(here & 0xffff /*here.val*/) + (hold & (1 << op) - 1)]
+Line 9442: _tmp_358.push(163)
+Line 9444: _tmp_359.push(16)
+Line 9446: _tmp_360.push(16385)
+Line 9448: _tmp_361.push(16)
+Line 9449: {
+  var bits = opts.bits;
+  //here = opts.here; /* table entry for duplication */
+
+  var len = 0; /* a code's length in bits */
+  var sym = 0; /* index of code symbols */
+  var min = 0,
+    max = 0; /* minimum and maximum code lengths */
+  var root = 0; /* number of index bits for root table */
+  var curr = 0; /* number of index bits for current table */
+  var drop = 0; /* code bits to drop for sub-table */
+  var left = 0; /* number of prefix codes available */
+  var used = 0; /* code entries in table used */
+  var huff = 0; /* Huffman code */
+  var incr; /* for incrementing code, index */
+  var fill; /* index for replicating entries */
+  var low; /* low bits for current root entry */
+  var mask; /* mask for low root bits */
+  var next; /* next available space in table */
+  var base = null; /* base value table to use */
+  var base_index = 0;
+  //  var shoextra;    /* extra bits table to use */
+  var end; /* use base and extra for symbol > end */
+  var count = new utils$1.Buf16(MAXBI...
+Line 9507: {
+    count[len] = 0;
+  }
+Line 9508: count[len] = 0
+Line 9510: {
+    count[lens[lens_index + sym]]++;
+  }
+Line 9511: count[lens[lens_index + sym]]++
+Line 9524: {
+    /* no symbols to code at all */
+    //table.op[opts.table_index] = 64;  //here.op = (var char)64;    /* invalid code marker */
+    //table.bits[opts.table_index] = 1;   //here.bits = (var char)1;
+    //table.val[opts.table_index++] = 0;   //here.val = (var short)0;
+    table[table_index++] = 1 << 24 | 64 << 16 | 0;
+
+    //table.op[opts.table_index] = 64;
+    //table.bits[opts.table_index] = 1;
+    //table.val[opts.table_index++] = 0;
+    table[table_index++] = 1 << 24 | 64 << 16 | 0;
+    opts.bits = 1;
+    return 0; /* no symbols, but wait for decoding to report error */
+  }
+Line 9529: table[table_index++] = 1 << 24 | 64 << 16 | 0
+Line 9534: table[table_index++] = 1 << 24 | 64 << 16 | 0
+Line 9549: {
+    left <<= 1;
+    left -= count[len];
+    if (left < 0) {
+      return -1;
+    } /* over-subscribed */
+  }
+Line 9551: left -= count[len]
+Line 9561: offs[1] = 0
+Line 9562: {
+    offs[len + 1] = offs[len] + count[len];
+  }
+Line 9563: offs[len + 1] = offs[len] + count[len]
+Line 9568: {
+      work[offs[lens[lens_index + sym]]++] = sym;
+    }
+Line 9569: work[offs[lens[lens_index + sym]]++] = sym
+Line 9639: {
+      here_op = 0;
+      here_val = work[sym];
+    }
+Line 9641: here_val = work[sym]
+Line 9642: {
+      here_op = extra[extra_index + work[sym]];
+      here_val = base[base_index + work[sym]];
+    }
+Line 9643: here_op = extra[extra_index + work[sym]]
+Line 9644: here_val = base[base_index + work[sym]]
+Line 9654: {
+      fill -= incr;
+      table[next + (huff >> drop) + fill] = here_bits << 24 | here_op << 16 | here_val | 0;
+    }
+Line 9656: table[next + (huff >> drop) + fill] = here_bits << 24 | here_op << 16 | here_val | 0
+Line 9673: {
+      if (len === max) {
+        break;
+      }
+      len = lens[lens_index + work[sym]];
+    }
+Line 9677: len = lens[lens_index + work[sym]]
+Line 9681: {
+      /* if first time, transition to sub-tables */
+      if (drop === 0) {
+        drop = root;
+      }
+
+      /* increment past last table */
+      next += min; /* here min is 1 << curr */
+
+      /* determine length of next table */
+      curr = len - drop;
+      left = 1 << curr;
+      while (curr + drop < max) {
+        left -= count[curr + drop];
+        if (left <= 0) {
+          break;
+        }
+        curr++;
+        left <<= 1;
+      }
+
+      /* check for enough space */
+      used += 1 << curr;
+      if (type === LENS$1 && used > ENOUGH_LENS$1 || type === DISTS$1 && used > ENOUGH_DISTS$1) {
+        return 1;
+      }
+
+      /* point entry in root table to sub-table */
+      low = huff & mask;
+      /*table.op[low] = curr;
+      table.bits[low] = root;
+      table.val[low] = next - opts.table_index;*/
+      table[low] = root << 24 | curr << 16 | next - table_index | 0;
+    }
+Line 9693: {
+        left -= count[curr + drop];
+        if (left <= 0) {
+          break;
+        }
+        curr++;
+        left <<= 1;
+      }
+Line 9694: left -= count[curr + drop]
+Line 9713: table[low] = root << 24 | curr << 16 | next - table_index | 0
+Line 9720: {
+    //table.op[next + huff] = 64;            /* invalid code marker */
+    //table.bits[next + huff] = len - drop;
+    //table.val[next + huff] = 0;
+    table[next + huff] = len - drop << 24 | 64 << 16 | 0;
+  }
+Line 9724: table[next + huff] = len - drop << 24 | 64 << 16 | 0
+Line 9930: inflateResetKeep(strm)
+Line 9964: inflateReset(strm)
+Line 9987: inflateInit2(strm, DEF_WBITS)
+Line 10012: {
+      state.lens[sym++] = 8;
+    }
+Line 10013: state.lens[sym++] = 8
+Line 10015: {
+      state.lens[sym++] = 9;
+    }
+Line 10016: state.lens[sym++] = 9
+Line 10018: {
+      state.lens[sym++] = 7;
+    }
+Line 10019: state.lens[sym++] = 7
+Line 10021: {
+      state.lens[sym++] = 8;
+    }
+Line 10022: state.lens[sym++] = 8
+Line 10030: {
+      state.lens[sym++] = 5;
+    }
+Line 10031: state.lens[sym++] = 5
+Line 10074: utils.arraySet(state.window, src, end - state.wsize, state.wsize, 0)
+Line 10083: utils.arraySet(state.window, src, end - copy, dist, state.wnext)
+Line 10087: utils.arraySet(state.window, src, end - copy, copy, 0)
+Line 10125: _tmp_211.push(17)
+Line 10151: switch (state.mode) {
+      case HEAD:
+        if (state.wrap === 0) {
+          state.mode = TYPEDO;
+          break;
+        }
+        //=== NEEDBITS(16);
+        while (bits < 16) {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+        //===//
+        if (state.wrap & 2 && hold === 0x8b1f) {
+          /* gzip header */
+          state.check = 0 /*crc32(0L, Z_NULL, 0)*/;
+          //=== CRC2(state.check, hold);
+          hbuf[0] = hold & 0xff;
+          hbuf[1] = hold >>> 8 & 0xff;
+          state.check = crc32(state.check, hbuf, 2, 0);
+          //===//
+
+          //=== INITBITS();
+          hold = 0;
+          bits = 0;
+          //===//
+          state.mode = FLAGS;
+          break;
+        }
+        state.flags = 0; /* expect zlib header */
+        if (state.head) {
+          state.head.done = false;
+        }
+        if (!(state.wrap & 1) || /* check if zlib header...
+Line 10158: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10163: hold += input[next++] << bits
+Line 10167: {
+          /* gzip header */
+          state.check = 0 /*crc32(0L, Z_NULL, 0)*/;
+          //=== CRC2(state.check, hold);
+          hbuf[0] = hold & 0xff;
+          hbuf[1] = hold >>> 8 & 0xff;
+          state.check = crc32(state.check, hbuf, 2, 0);
+          //===//
+
+          //=== INITBITS();
+          hold = 0;
+          bits = 0;
+          //===//
+          state.mode = FLAGS;
+          break;
+        }
+Line 10171: hbuf[0] = hold & 0xff
+Line 10172: hbuf[1] = hold >>> 8 & 0xff
+Line 10221: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10226: hold += input[next++] << bits
+Line 10244: {
+          //=== CRC2(state.check, hold);
+          hbuf[0] = hold & 0xff;
+          hbuf[1] = hold >>> 8 & 0xff;
+          state.check = crc32(state.check, hbuf, 2, 0);
+          //===//
+        }
+Line 10246: hbuf[0] = hold & 0xff
+Line 10247: hbuf[1] = hold >>> 8 & 0xff
+Line 10259: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10264: hold += input[next++] << bits
+Line 10271: {
+          //=== CRC4(state.check, hold)
+          hbuf[0] = hold & 0xff;
+          hbuf[1] = hold >>> 8 & 0xff;
+          hbuf[2] = hold >>> 16 & 0xff;
+          hbuf[3] = hold >>> 24 & 0xff;
+          state.check = crc32(state.check, hbuf, 4, 0);
+          //===
+        }
+Line 10273: hbuf[0] = hold & 0xff
+Line 10274: hbuf[1] = hold >>> 8 & 0xff
+Line 10275: hbuf[2] = hold >>> 16 & 0xff
+Line 10276: hbuf[3] = hold >>> 24 & 0xff
+Line 10288: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10293: hold += input[next++] << bits
+Line 10301: {
+          //=== CRC2(state.check, hold);
+          hbuf[0] = hold & 0xff;
+          hbuf[1] = hold >>> 8 & 0xff;
+          state.check = crc32(state.check, hbuf, 2, 0);
+          //===//
+        }
+Line 10303: hbuf[0] = hold & 0xff
+Line 10304: hbuf[1] = hold >>> 8 & 0xff
+Line 10317: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 10322: hold += input[next++] << bits
+Line 10330: {
+            //=== CRC2(state.check, hold);
+            hbuf[0] = hold & 0xff;
+            hbuf[1] = hold >>> 8 & 0xff;
+            state.check = crc32(state.check, hbuf, 2, 0);
+            //===//
+          }
+Line 10332: hbuf[0] = hold & 0xff
+Line 10333: hbuf[1] = hold >>> 8 & 0xff
+Line 10359: utils.arraySet(state.head.extra, input, next,
+              // extra field is limited to 65536 bytes
+              // - no need for additional size check
+              copy, /*len + copy > state.head.extra_max - len ? state.head.extra_max : copy,*/
+              len)
+Line 10388: {
+            // TODO: 2 or 1 bytes?
+            len = input[next + copy++];
+            /* use constant limit because in js we should not preallocate memory */
+            if (state.head && len && state.length < 65536 /*state.head.name_max*/) {
+              state.head.name += String.fromCharCode(len);
+            }
+          }
+Line 10390: len = input[next + copy++]
+Line 10393: String.fromCharCode(len)
+Line 10416: {
+            len = input[next + copy++];
+            /* use constant limit because in js we should not preallocate memory */
+            if (state.head && len && state.length < 65536 /*state.head.comm_max*/) {
+              state.head.comment += String.fromCharCode(len);
+            }
+          }
+Line 10417: len = input[next + copy++]
+Line 10420: String.fromCharCode(len)
+Line 10439: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 10444: hold += input[next++] << bits
+Line 10467: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10472: hold += input[next++] << bits
+Line 10513: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10518: hold += input[next++] << bits
+Line 10570: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10575: hold += input[next++] << bits
+Line 10612: utils.arraySet(output, input, next, copy, put)
+Line 10626: {
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+        }
+Line 10631: hold += input[next++] << bits
+Line 10662: {
+          //=== NEEDBITS(3);
+          while (bits < 3) {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+          //===//
+          state.lens[order[state.have++]] = hold & 0x07; //BITS(3);
+          //--- DROPBITS(3) ---//
+          hold >>>= 3;
+          bits -= 3;
+          //---//
+        }
+Line 10664: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 10669: hold += input[next++] << bits
+Line 10673: state.lens[order[state.have++]] = hold & 0x07
+Line 10679: {
+          state.lens[order[state.have++]] = 0;
+        }
+Line 10680: state.lens[order[state.have++]] = 0
+Line 10704: {
+            here = state.lencode[hold & (1 << state.lenbits) - 1]; /*BITS(state.lenbits)*/
+            here_bits = here >>> 24;
+            here_op = here >>> 16 & 0xff;
+            here_val = here & 0xffff;
+            if (here_bits <= bits) {
+              break;
+            }
+            //--- PULLBYTE() ---//
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+            //---//
+          }
+Line 10705: here = state.lencode[hold & (1 << state.lenbits) - 1]
+Line 10717: hold += input[next++] << bits
+Line 10721: {
+            //--- DROPBITS(here.bits) ---//
+            hold >>>= here_bits;
+            bits -= here_bits;
+            //---//
+            state.lens[state.have++] = here_val;
+          }
+Line 10726: state.lens[state.have++] = here_val
+Line 10728: {
+              //=== NEEDBITS(here.bits + 2);
+              n = here_bits + 2;
+              while (bits < n) {
+                if (have === 0) {
+                  break inf_leave;
+                }
+                have--;
+                hold += input[next++] << bits;
+                bits += 8;
+              }
+              //===//
+              //--- DROPBITS(here.bits) ---//
+              hold >>>= here_bits;
+              bits -= here_bits;
+              //---//
+              if (state.have === 0) {
+                strm.msg = 'invalid bit length repeat';
+                state.mode = BAD;
+                break;
+              }
+              len = state.lens[state.have - 1];
+              copy = 3 + (hold & 0x03); //BITS(2);
+              //--- DROPBITS(2) ---//
+              hold >>>= 2;
+              bits -= 2;
+              //---//
+            }
+Line 10731: {
+                if (have === 0) {
+                  break inf_leave;
+                }
+                have--;
+                hold += input[next++] << bits;
+                bits += 8;
+              }
+Line 10736: hold += input[next++] << bits
+Line 10749: len = state.lens[state.have - 1]
+Line 10758: {
+                if (have === 0) {
+                  break inf_leave;
+                }
+                have--;
+                hold += input[next++] << bits;
+                bits += 8;
+              }
+Line 10763: hold += input[next++] << bits
+Line 10780: {
+                if (have === 0) {
+                  break inf_leave;
+                }
+                have--;
+                hold += input[next++] << bits;
+                bits += 8;
+              }
+Line 10785: hold += input[next++] << bits
+Line 10805: {
+              state.lens[state.have++] = len;
+            }
+Line 10806: state.lens[state.have++] = len
+Line 10896: {
+          here = state.lencode[hold & (1 << state.lenbits) - 1]; /*BITS(state.lenbits)*/
+          here_bits = here >>> 24;
+          here_op = here >>> 16 & 0xff;
+          here_val = here & 0xffff;
+          if (here_bits <= bits) {
+            break;
+          }
+          //--- PULLBYTE() ---//
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+          //---//
+        }
+Line 10897: here = state.lencode[hold & (1 << state.lenbits) - 1]
+Line 10909: hold += input[next++] << bits
+Line 10917: {
+            here = state.lencode[last_val + ((hold & (1 << last_bits + last_op) - 1 /*BITS(last.bits + last.op)*/) >> last_bits)];
+            here_bits = here >>> 24;
+            here_op = here >>> 16 & 0xff;
+            here_val = here & 0xffff;
+            if (last_bits + here_bits <= bits) {
+              break;
+            }
+            //--- PULLBYTE() ---//
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+            //---//
+          }
+Line 10918: here = state.lencode[last_val + ((hold & (1 << last_bits + last_op) - 1 /*BITS(last.bits + last.op)*/) >> last_bits)]
+Line 10930: hold += input[next++] << bits
+Line 10971: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 10976: hold += input[next++] << bits
+Line 10992: {
+          here = state.distcode[hold & (1 << state.distbits) - 1]; /*BITS(state.distbits)*/
+          here_bits = here >>> 24;
+          here_op = here >>> 16 & 0xff;
+          here_val = here & 0xffff;
+          if (here_bits <= bits) {
+            break;
+          }
+          //--- PULLBYTE() ---//
+          if (have === 0) {
+            break inf_leave;
+          }
+          have--;
+          hold += input[next++] << bits;
+          bits += 8;
+          //---//
+        }
+Line 10993: here = state.distcode[hold & (1 << state.distbits) - 1]
+Line 11005: hold += input[next++] << bits
+Line 11013: {
+            here = state.distcode[last_val + ((hold & (1 << last_bits + last_op) - 1 /*BITS(last.bits + last.op)*/) >> last_bits)];
+            here_bits = here >>> 24;
+            here_op = here >>> 16 & 0xff;
+            here_val = here & 0xffff;
+            if (last_bits + here_bits <= bits) {
+              break;
+            }
+            //--- PULLBYTE() ---//
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+            //---//
+          }
+Line 11014: here = state.distcode[last_val + ((hold & (1 << last_bits + last_op) - 1 /*BITS(last.bits + last.op)*/) >> last_bits)]
+Line 11026: hold += input[next++] << bits
+Line 11054: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 11059: hold += input[next++] << bits
+Line 11131: {
+          output[put++] = from_source[from++];
+        }
+Line 11132: output[put++] = from_source[from++]
+Line 11142: output[put++] = state.length
+Line 11149: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            // Use '|' instead of '+' to make sure that result is signed
+            hold |= input[next++] << bits;
+            bits += 8;
+          }
+Line 11155: hold |= input[next++] << bits
+Line 11184: {
+            if (have === 0) {
+              break inf_leave;
+            }
+            have--;
+            hold += input[next++] << bits;
+            bits += 8;
+          }
+Line 11189: hold += input[next++] << bits
+Line 11240: updatewindow(strm, strm.output, strm.next_out, _out - strm.avail_out)
+Line 11311: updatewindow(strm, dictionary, dictLength, dictLength)
+Line 11395: var assert = require$$4
+Line 11400: for (var key in constants$1) {
+    exports[key] = constants$1[key];
+  }
+Line 11401: exports[key] = constants$1[key]
+Line 11493: browser$1.nextTick(function () {
+      self._process();
+      self._after();
+    })
+Line 11503: _tmp_367.push(avail_out)
+Line 11566: zlib_inflate.inflateSetDictionary(this.strm, this.dictionary)
+Line 11627: this.callback(avail_in, avail_out)
+Line 11645: {
+    assert(arguments.length === 4 || arguments.length === 5, 'init(windowBits, level, memLevel, strategy, [dictionary])');
+    assert(windowBits >= 8 && windowBits <= 15, 'invalid windowBits');
+    assert(level >= -1 && level <= 9, 'invalid compression level');
+    assert(memLevel >= 1 && memLevel <= 9, 'invalid memlevel');
+    assert(strategy === exports.Z_FILTERED || strategy === exports.Z_HUFFMAN_ONLY || strategy === exports.Z_RLE || strategy === exports.Z_FIXED || strategy === exports.Z_DEFAULT_STRATEGY, 'invalid strategy');
+    this._init(level, windowBits, memLevel, strategy, dictionary);
+    this._setDictionary();
+  }
+Line 11646: assert(arguments.length === 4 || arguments.length === 5, 'init(windowBits, level, memLevel, strategy, [dictionary])')
+Line 11682: zlib_deflate.deflateInit2(this.strm, this.level, exports.Z_DEFLATED, this.windowBits, this.memLevel, this.strategy)
+Line 11688: zlib_inflate.inflateInit2(this.strm, this.windowBits)
+Line 11708: zlib_deflate.deflateSetDictionary(this.strm, this.dictionary)
+Line 11721: zlib_deflate.deflateReset(this.strm)
+Line 11726: zlib_inflate.inflateReset(this.strm)
+Line 11740: var Buffer = require$$0.Buffer
+Line 11741: var Transform = require$$1.Transform
+Line 11743: var util = require$$3
+Line 11744: var assert = require$$4.ok
+Line 11745: var kMaxLength = require$$0.kMaxLength
+Line 11746: kMaxLength.toString(16)
+Line 11768: Object.keys(binding$1)
+Line 11769: {
+    var bkey = bkeys[bk];
+    if (bkey.match(/^Z/)) {
+      Object.defineProperty(exports, bkey, {
+        enumerable: true,
+        value: binding$1[bkey],
+        writable: false
+      });
+    }
+  }
+Line 11770: var bkey = bkeys[bk]
+Line 11771: {
+      Object.defineProperty(exports, bkey, {
+        enumerable: true,
+        value: binding$1[bkey],
+        writable: false
+      });
+    }
+Line 11772: Object.defineProperty(exports, bkey, {
+        enumerable: true,
+        value: binding$1[bkey],
+        writable: false
+      })
+Line 11774: _tmp_396.value = binding$1[bkey]
+Line 11792: Object.keys(codes)
+Line 11793: {
+    var ckey = ckeys[ck];
+    codes[codes[ckey]] = ckey;
+  }
+Line 11794: var ckey = ckeys[ck]
+Line 11795: codes[codes[ckey]] = ckey
+Line 11903: {
+    var buffers = [];
+    var nread = 0;
+    engine.on('error', onError);
+    engine.on('end', onEnd);
+    engine.end(buffer);
+    flow();
+    function flow() {
+      var chunk;
+      while (null !== (chunk = engine.read())) {
+        buffers.push(chunk);
+        nread += chunk.length;
+      }
+      engine.once('readable', flow);
+    }
+    function onError(err) {
+      engine.removeListener('end', onEnd);
+      engine.removeListener('readable', flow);
+      callback(err);
+    }
+    function onEnd() {
+      var buf;
+      var err = null;
+      if (nread >= kMaxLength) {
+        err = new RangeError(kRangeErrorMessage);
+      } else {
+        buf = Buffer.concat(buffers, nread);
+      }
+      buffers = [];
+      engine.close();
+      callback(err, buf);
+    }
+  }
+Line 11904: var buffers = []
+Line 11908: engine.end(buffer)
+Line 11909: flow()
+Line 11912: engine.read()
+Line 11913: buffers.push(chunk)
+Line 11916: engine.once('readable', flow)
+Line 11921: callback(err)
+Line 11923: {
+      var buf;
+      var err = null;
+      if (nread >= kMaxLength) {
+        err = new RangeError(kRangeErrorMessage);
+      } else {
+        buf = Buffer.concat(buffers, nread);
+      }
+      buffers = [];
+      engine.close();
+      callback(err, buf);
+    }
+Line 11931: buffers = []
+Line 11933: callback(err, buf)
+Line 11937: Buffer.from(buffer)
+Line 11938: Buffer.isBuffer(buffer)
+Line 11947: Zlib.call(this, opts, binding$1.DEFLATE)
+Line 11951: Zlib.call(this, opts, binding$1.INFLATE)
+Line 11957: Zlib.call(this, opts, binding$1.GZIP)
+Line 11961: Zlib.call(this, opts, binding$1.GUNZIP)
+Line 11967: Zlib.call(this, opts, binding$1.DEFLATERAW)
+Line 11971: Zlib.call(this, opts, binding$1.INFLATERAW)
+Line 11977: Zlib.call(this, opts, binding$1.UNZIP)
+Line 11992: Transform.call(this, opts)
+Line 11993: isValidFlushFlag(opts.flush)
+Line 11996: isValidFlushFlag(opts.finishFlush)
+Line 12027: Buffer.isBuffer(opts.dictionary)
+Line 12034: {
+      // there is no way to cleanly recover.
+      // continuing only obscures problems.
+      _close(self);
+      self._hadError = true;
+      var error = new Error(message);
+      error.errno = errno;
+      error.code = exports.codes[errno];
+      self.emit('error', error);
+    }
+Line 12041: error.code = exports.codes[errno]
+Line 12042: self.emit('error', error)
+Line 12048: this._handle.init(opts.windowBits || exports.Z_DEFAULT_WINDOWBITS, level, opts.memLevel || exports.Z_DEFAULT_MEMLEVEL, strategy, opts.dictionary)
+Line 12053: this.once('end', this.close)
+Line 12062: util.inherits(Zlib, Transform)
+Line 12078: callback()
+Line 12082: browser$1.nextTick(callback)
+Line 12103: browser$1.nextTick(callback)
+Line 12105: this.once('end', callback)
+Line 12108: this.once('drain', function () {
+          return _this2.flush(kind, callback);
+        })
+Line 12112: {
+      this._flushFlag = kind;
+      this.write(Buffer.alloc(0), '', callback);
+    }
+Line 12114: this.write(Buffer.alloc(0), '', callback)
+Line 12119: browser$1.nextTick(emitCloseNT, this)
+Line 12122: browser$1.nextTick(callback)
+Line 12130: self.emit('close')
+Line 12137: Buffer.isBuffer(chunk)
+Line 12155: {
+    var availInBefore = chunk && chunk.length;
+    var availOutBefore = this._chunkSize - this._offset;
+    var inOff = 0;
+    var self = this;
+    var async = typeof cb === 'function';
+    if (!async) {
+      var buffers = [];
+      var nread = 0;
+      var error;
+      this.on('error', function (er) {
+        error = er;
+      });
+      assert(this._handle, 'zlib binding closed');
+      do {
+        var res = this._handle.writeSync(flushFlag, chunk,
+        // in
+        inOff,
+        // in_off
+        availInBefore,
+        // in_len
+        this._buffer,
+        // out
+        this._offset,
+        //out_off
+        availOutBefore); // out_len
+      } while (!this._hadError && callback(res[0], res[1]));
+      if (this._hadError) {
+        throw error;
+      }
+      if (nread >= kMaxLength) {
+        _close(this);
+        throw new RangeError(kRangeErrorMessage);
+      }
+      var buf = Buffer.concat(buffers, nread);
+      _close(this);
+      return buf;
+    }
+    assert(this....
+Line 12161: {
+      var buffers = [];
+      var nread = 0;
+      var error;
+      this.on('error', function (er) {
+        error = er;
+      });
+      assert(this._handle, 'zlib binding closed');
+      do {
+        var res = this._handle.writeSync(flushFlag, chunk,
+        // in
+        inOff,
+        // in_off
+        availInBefore,
+        // in_len
+        this._buffer,
+        // out
+        this._offset,
+        //out_off
+        availOutBefore); // out_len
+      } while (!this._hadError && callback(res[0], res[1]));
+      if (this._hadError) {
+        throw error;
+      }
+      if (nread >= kMaxLength) {
+        _close(this);
+        throw new RangeError(kRangeErrorMessage);
+      }
+      var buf = Buffer.concat(buffers, nread);
+      _close(this);
+      return buf;
+    }
+Line 12162: var buffers = []
+Line 12181: callback(res[0], res[1])
+Line 12194: var req = this._handle.write(flushFlag, chunk,
+    // in
+    inOff,
+    // in_off
+    availInBefore,
+    // in_len
+    this._buffer,
+    // out
+    this._offset,
+    //out_off
+    availOutBefore)
+Line 12226: self.push(out)
+Line 12228: buffers.push(out)
+Line 12239: {
+        // Not actually done.  Need to reprocess.
+        // Also, update the availInBefore to the availInAfter value,
+        // so that if we have to hit it a third (fourth, etc.) time,
+        // it'll have the correct byte counts.
+        inOff += availInBefore - availInAfter;
+        availInBefore = availInAfter;
+        if (!async) return true;
+        var newReq = self._handle.write(flushFlag, chunk, inOff, availInBefore, self._buffer, self._offset, self._chunkSize);
+        newReq.callback = callback; // this same function
+        newReq.buffer = chunk;
+        return;
+      }
+Line 12247: var newReq = self._handle.write(flushFlag, chunk, inOff, availInBefore, self._buffer, self._offset, self._chunkSize)
+Line 12258: util.inherits(Deflate, Zlib)
+Line 12259: util.inherits(Inflate, Zlib)
+Line 12260: util.inherits(Gzip, Zlib)
+Line 12261: util.inherits(Gunzip, Zlib)
+Line 12262: util.inherits(DeflateRaw, Zlib)
+Line 12263: util.inherits(InflateRaw, Zlib)
+Line 12264: util.inherits(Unzip, Zlib)
+Line 12268: PNG = lib/png-js.browser.js::program:PNG:<init>
+Line 12279: {
+    let i;
+    this.data = data;
+    this.pos = 8; // Skip the default header
+
+    this.palette = [];
+    this.imgData = [];
+    this.transparency = {};
+    this.text = {};
+    while (true) {
+      const chunkSize = this.readUInt32();
+      let section = '';
+      for (i = 0; i < 4; i++) {
+        section += String.fromCharCode(this.data[this.pos++]);
+      }
+      switch (section) {
+        case 'IHDR':
+          // we can grab  interesting values from here (like width, height, etc)
+          this.width = this.readUInt32();
+          this.height = this.readUInt32();
+          this.bits = this.data[this.pos++];
+          this.colorType = this.data[this.pos++];
+          this.compressionMethod = this.data[this.pos++];
+          this.filterMethod = this.data[this.pos++];
+          this.interlaceMethod = this.data[this.pos++];
+          break;
+        case 'PLTE':
+          this.palette = this.read(chunkSize);
+          break;
+        case 'IDAT':
+          for (i = 0; i < chunkSize;...
+Line 12284: this.palette = []
+Line 12285: this.imgData = []
+Line 12291: {
+        section += String.fromCharCode(this.data[this.pos++]);
+      }
+Line 12292: section += String.fromCharCode(this.data[this.pos++])
+Line 12294: switch (section) {
+        case 'IHDR':
+          // we can grab  interesting values from here (like width, height, etc)
+          this.width = this.readUInt32();
+          this.height = this.readUInt32();
+          this.bits = this.data[this.pos++];
+          this.colorType = this.data[this.pos++];
+          this.compressionMethod = this.data[this.pos++];
+          this.filterMethod = this.data[this.pos++];
+          this.interlaceMethod = this.data[this.pos++];
+          break;
+        case 'PLTE':
+          this.palette = this.read(chunkSize);
+          break;
+        case 'IDAT':
+          for (i = 0; i < chunkSize; i++) {
+            this.imgData.push(this.data[this.pos++]);
+          }
+          break;
+        case 'tRNS':
+          // This chunk can only occur once and it must occur after the
+          // PLTE chunk and before the IDAT chunk.
+          this.transparency = {};
+          switch (this.colorType) {
+            case 3:
+              // Indexed color, RGB. Each byt...
+Line 12299: this.bits = this.data[this.pos++]
+Line 12300: this.colorType = this.data[this.pos++]
+Line 12301: this.compressionMethod = this.data[this.pos++]
+Line 12302: this.filterMethod = this.data[this.pos++]
+Line 12303: this.interlaceMethod = this.data[this.pos++]
+Line 12306: this.read(chunkSize)
+Line 12309: {
+            this.imgData.push(this.data[this.pos++]);
+          }
+Line 12310: this.imgData.push(this.data[this.pos++])
+Line 12317: switch (this.colorType) {
+            case 3:
+              // Indexed color, RGB. Each byte in this chunk is an alpha for
+              // the palette index in the PLTE ("palette") chunk up until the
+              // last non-opaque entry. Set up an array, stretching over all
+              // palette entries which will be 0 (opaque) or 1 (transparent).
+              this.transparency.indexed = this.read(chunkSize);
+              var short = 255 - this.transparency.indexed.length;
+              if (short > 0) {
+                for (i = 0; i < short; i++) {
+                  this.transparency.indexed.push(255);
+                }
+              }
+              break;
+            case 0:
+              // Greyscale. Corresponding to entries in the PLTE chunk.
+              // Grey is two bytes, range 0 .. (2 ^ bit-depth) - 1
+              this.transparency.grayscale = this.read(chunkSize)[0];
+              break;
+            case 2:
+              // True color with proper alpha channel.
+...
+Line 12323: this.read(chunkSize)
+Line 12327: this.transparency.indexed.push(255)
+Line 12334: this.transparency.grayscale = this.read(chunkSize)[0]
+Line 12338: this.read(chunkSize)
+Line 12343: this.read(chunkSize)
+Line 12345: var key = String.fromCharCode.apply(String, text.slice(0, index))
+Line 12346: this.text[key] = String.fromCharCode.apply(String, text.slice(index + 1))
+Line 12361: this.hasAlphaChannel = [4, 6].includes(this.colorType)
+Line 12372: Buffer.from(this.imgData)
+Line 12387: {
+      result[i] = this.data[this.pos++];
+    }
+Line 12388: result[i] = this.data[this.pos++]
+Line 12392: {
+    const b1 = this.data[this.pos++] << 24;
+    const b2 = this.data[this.pos++] << 16;
+    const b3 = this.data[this.pos++] << 8;
+    const b4 = this.data[this.pos++];
+    return b1 | b2 | b3 | b4;
+  }
+Line 12393: const b1 = this.data[this.pos++] << 24
+Line 12394: const b2 = this.data[this.pos++] << 16
+Line 12395: const b3 = this.data[this.pos++] << 8
+Line 12396: const b4 = this.data[this.pos++]
+Line 12399: {
+    const b1 = this.data[this.pos++] << 8;
+    const b2 = this.data[this.pos++];
+    return b1 | b2;
+  }
+Line 12400: const b1 = this.data[this.pos++] << 8
+Line 12401: const b2 = this.data[this.pos++]
+Line 12418: Math.ceil((width - x0) / dx)
+Line 12419: Math.ceil((height - y0) / dy)
+Line 12430: switch (data[pos++]) {
+            case 0:
+              // None
+              for (i = 0; i < scanlineLength; i++) {
+                buffer[c++] = data[pos++];
+              }
+              break;
+            case 1:
+              // Sub
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                buffer[c++] = (byte + left) % 256;
+              }
+              break;
+            case 2:
+              // Up
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (upper + byte) % 256;
+              }
+              break;
+            case 3:
+              // Average
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+ ...
+Line 12433: {
+                buffer[c++] = data[pos++];
+              }
+Line 12434: buffer[c++] = data[pos++]
+Line 12439: {
+                byte = data[pos++];
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                buffer[c++] = (byte + left) % 256;
+              }
+Line 12440: byte = data[pos++]
+Line 12441: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 12442: buffer[c++] = (byte + left) % 256
+Line 12447: {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (upper + byte) % 256;
+              }
+Line 12448: byte = data[pos++]
+Line 12450: upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 12451: buffer[c++] = (upper + byte) % 256
+Line 12456: {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (byte + Math.floor((left + upper) / 2)) % 256;
+              }
+Line 12457: byte = data[pos++]
+Line 12459: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 12460: upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 12461: buffer[c++] = (byte + Math.floor((left + upper) / 2)) % 256
+Line 12466: {
+                var paeth;
+                var upperLeft;
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                if (row === 0) {
+                  upper = upperLeft = 0;
+                } else {
+                  upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                  upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes];
+                }
+                const p = left + upper - upperLeft;
+                const pa = Math.abs(p - left);
+                const pb = Math.abs(p - upper);
+                const pc = Math.abs(p - upperLeft);
+                if (pa <= pb && pa <= pc) {
+                  paeth = left;
+                } else if (pb <= pc) {
+                  paeth = upper;
+                } else {
+                  paeth = upperLeft;
+                }
+                buf...
+Line 12469: byte = data[pos++]
+Line 12471: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 12474: {
+                  upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                  upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes];
+                }
+Line 12475: upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 12476: upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes]
+Line 12489: buffer[c++] = (byte + paeth) % 256
+Line 12493: throw new Error(`Invalid filter algorithm: ${data[pos - 1]}`);
+Line 12517: pass(0, 0, 8, 8)
+Line 12518: pass(4, 0, 8, 8)
+Line 12519: pass(0, 4, 4, 8)
+Line 12520: pass(2, 0, 4, 4)
+Line 12521: pass(0, 2, 2, 4)
+Line 12522: pass(1, 0, 2, 2)
+Line 12523: pass(0, 1, 1, 2)
+Line 12525: pass(0, 0, 1, 1, true)
+Line 12530: {
+    const {
+      palette
+    } = this;
+    const {
+      length
+    } = palette;
+    const transparency = this.transparency.indexed || [];
+    const ret = Buffer.alloc(transparency.length + length);
+    let pos = 0;
+    let c = 0;
+    for (let i = 0; i < length; i += 3) {
+      var left;
+      ret[pos++] = palette[i];
+      ret[pos++] = palette[i + 1];
+      ret[pos++] = palette[i + 2];
+      ret[pos++] = (left = transparency[c++]) != null ? left : 255;
+    }
+    return ret;
+  }
+Line 12537: const transparency = this.transparency.indexed || []
+Line 12541: {
+      var left;
+      ret[pos++] = palette[i];
+      ret[pos++] = palette[i + 1];
+      ret[pos++] = palette[i + 2];
+      ret[pos++] = (left = transparency[c++]) != null ? left : 255;
+    }
+Line 12543: ret[pos++] = palette[i]
+Line 12544: ret[pos++] = palette[i + 1]
+Line 12545: ret[pos++] = palette[i + 2]
+Line 12546: ret[pos++] = (left = transparency[c++]) != null ? left : 255
+Line 12570: {
+        k = palette ? pixels[i / 4] * 4 : j;
+        const v = input[k++];
+        data[i++] = v;
+        data[i++] = v;
+        data[i++] = v;
+        data[i++] = alpha ? input[k++] : 255;
+        j = k;
+      }
+Line 12571: k = palette ? pixels[i / 4] * 4 : j
+Line 12572: const v = input[k++]
+Line 12573: data[i++] = v
+Line 12574: data[i++] = v
+Line 12575: data[i++] = v
+Line 12576: data[i++] = alpha ? input[k++] : 255
+Line 12580: {
+        k = palette ? pixels[i / 4] * 4 : j;
+        data[i++] = input[k++];
+        data[i++] = input[k++];
+        data[i++] = input[k++];
+        data[i++] = alpha ? input[k++] : 255;
+        j = k;
+      }
+Line 12581: k = palette ? pixels[i / 4] * 4 : j
+Line 12582: data[i++] = input[k++]
+Line 12583: data[i++] = input[k++]
+Line 12584: data[i++] = input[k++]
+Line 12585: data[i++] = alpha ? input[k++] : 255
+Line 12592: this.decodePixels(pixels => {
+      this.copyToImageData(ret, pixels);
+      return fn(ret);
+    })
+
+// File: lib/png-js.js
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var zlib = require("zlib")
+Line 4: PNG = lib/png-js.js::program:PNG:<init>
+Line 7: fs.readFile(path, (err, file) => {
+        const png = new PNG(file);
+        return png.decode(pixels => fn(pixels));
+      })
+Line 15: const file = fs.readFileSync(path)
+Line 19: {
+    let i;
+    this.data = data;
+    this.pos = 8; // Skip the default header
+
+    this.palette = [];
+    this.imgData = [];
+    this.transparency = {};
+    this.text = {};
+    while (true) {
+      const chunkSize = this.readUInt32();
+      let section = '';
+      for (i = 0; i < 4; i++) {
+        section += String.fromCharCode(this.data[this.pos++]);
+      }
+      switch (section) {
+        case 'IHDR':
+          // we can grab  interesting values from here (like width, height, etc)
+          this.width = this.readUInt32();
+          this.height = this.readUInt32();
+          this.bits = this.data[this.pos++];
+          this.colorType = this.data[this.pos++];
+          this.compressionMethod = this.data[this.pos++];
+          this.filterMethod = this.data[this.pos++];
+          this.interlaceMethod = this.data[this.pos++];
+          break;
+        case 'PLTE':
+          this.palette = this.read(chunkSize);
+          break;
+        case 'IDAT':
+          for (i = 0; i < chunkSize;...
+Line 24: this.palette = []
+Line 25: this.imgData = []
+Line 31: {
+        section += String.fromCharCode(this.data[this.pos++]);
+      }
+Line 32: section += String.fromCharCode(this.data[this.pos++])
+Line 34: switch (section) {
+        case 'IHDR':
+          // we can grab  interesting values from here (like width, height, etc)
+          this.width = this.readUInt32();
+          this.height = this.readUInt32();
+          this.bits = this.data[this.pos++];
+          this.colorType = this.data[this.pos++];
+          this.compressionMethod = this.data[this.pos++];
+          this.filterMethod = this.data[this.pos++];
+          this.interlaceMethod = this.data[this.pos++];
+          break;
+        case 'PLTE':
+          this.palette = this.read(chunkSize);
+          break;
+        case 'IDAT':
+          for (i = 0; i < chunkSize; i++) {
+            this.imgData.push(this.data[this.pos++]);
+          }
+          break;
+        case 'tRNS':
+          // This chunk can only occur once and it must occur after the
+          // PLTE chunk and before the IDAT chunk.
+          this.transparency = {};
+          switch (this.colorType) {
+            case 3:
+              // Indexed color, RGB. Each byt...
+Line 39: this.bits = this.data[this.pos++]
+Line 40: this.colorType = this.data[this.pos++]
+Line 41: this.compressionMethod = this.data[this.pos++]
+Line 42: this.filterMethod = this.data[this.pos++]
+Line 43: this.interlaceMethod = this.data[this.pos++]
+Line 46: this.read(chunkSize)
+Line 49: {
+            this.imgData.push(this.data[this.pos++]);
+          }
+Line 50: this.imgData.push(this.data[this.pos++])
+Line 57: switch (this.colorType) {
+            case 3:
+              // Indexed color, RGB. Each byte in this chunk is an alpha for
+              // the palette index in the PLTE ("palette") chunk up until the
+              // last non-opaque entry. Set up an array, stretching over all
+              // palette entries which will be 0 (opaque) or 1 (transparent).
+              this.transparency.indexed = this.read(chunkSize);
+              var short = 255 - this.transparency.indexed.length;
+              if (short > 0) {
+                for (i = 0; i < short; i++) {
+                  this.transparency.indexed.push(255);
+                }
+              }
+              break;
+            case 0:
+              // Greyscale. Corresponding to entries in the PLTE chunk.
+              // Grey is two bytes, range 0 .. (2 ^ bit-depth) - 1
+              this.transparency.grayscale = this.read(chunkSize)[0];
+              break;
+            case 2:
+              // True color with proper alpha channel.
+...
+Line 63: this.read(chunkSize)
+Line 67: this.transparency.indexed.push(255)
+Line 74: this.transparency.grayscale = this.read(chunkSize)[0]
+Line 78: this.read(chunkSize)
+Line 83: this.read(chunkSize)
+Line 85: var key = String.fromCharCode.apply(String, text.slice(0, index))
+Line 86: this.text[key] = String.fromCharCode.apply(String, text.slice(index + 1))
+Line 101: this.hasAlphaChannel = [4, 6].includes(this.colorType)
+Line 112: Buffer.from(this.imgData)
+Line 127: {
+      result[i] = this.data[this.pos++];
+    }
+Line 128: result[i] = this.data[this.pos++]
+Line 132: {
+    const b1 = this.data[this.pos++] << 24;
+    const b2 = this.data[this.pos++] << 16;
+    const b3 = this.data[this.pos++] << 8;
+    const b4 = this.data[this.pos++];
+    return b1 | b2 | b3 | b4;
+  }
+Line 133: const b1 = this.data[this.pos++] << 24
+Line 134: const b2 = this.data[this.pos++] << 16
+Line 135: const b3 = this.data[this.pos++] << 8
+Line 136: const b4 = this.data[this.pos++]
+Line 139: {
+    const b1 = this.data[this.pos++] << 8;
+    const b2 = this.data[this.pos++];
+    return b1 | b2;
+  }
+Line 140: const b1 = this.data[this.pos++] << 8
+Line 141: const b2 = this.data[this.pos++]
+Line 158: Math.ceil((width - x0) / dx)
+Line 159: Math.ceil((height - y0) / dy)
+Line 170: switch (data[pos++]) {
+            case 0:
+              // None
+              for (i = 0; i < scanlineLength; i++) {
+                buffer[c++] = data[pos++];
+              }
+              break;
+            case 1:
+              // Sub
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                buffer[c++] = (byte + left) % 256;
+              }
+              break;
+            case 2:
+              // Up
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (upper + byte) % 256;
+              }
+              break;
+            case 3:
+              // Average
+              for (i = 0; i < scanlineLength; i++) {
+                byte = data[pos++];
+ ...
+Line 173: {
+                buffer[c++] = data[pos++];
+              }
+Line 174: buffer[c++] = data[pos++]
+Line 179: {
+                byte = data[pos++];
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                buffer[c++] = (byte + left) % 256;
+              }
+Line 180: byte = data[pos++]
+Line 181: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 182: buffer[c++] = (byte + left) % 256
+Line 187: {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (upper + byte) % 256;
+              }
+Line 188: byte = data[pos++]
+Line 190: upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 191: buffer[c++] = (upper + byte) % 256
+Line 196: {
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                buffer[c++] = (byte + Math.floor((left + upper) / 2)) % 256;
+              }
+Line 197: byte = data[pos++]
+Line 199: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 200: upper = row && buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 201: buffer[c++] = (byte + Math.floor((left + upper) / 2)) % 256
+Line 206: {
+                var paeth;
+                var upperLeft;
+                byte = data[pos++];
+                col = (i - i % pixelBytes) / pixelBytes;
+                left = i < pixelBytes ? 0 : buffer[c - pixelBytes];
+                if (row === 0) {
+                  upper = upperLeft = 0;
+                } else {
+                  upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                  upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes];
+                }
+                const p = left + upper - upperLeft;
+                const pa = Math.abs(p - left);
+                const pb = Math.abs(p - upper);
+                const pc = Math.abs(p - upperLeft);
+                if (pa <= pb && pa <= pc) {
+                  paeth = left;
+                } else if (pb <= pc) {
+                  paeth = upper;
+                } else {
+                  paeth = upperLeft;
+                }
+                buf...
+Line 209: byte = data[pos++]
+Line 211: left = i < pixelBytes ? 0 : buffer[c - pixelBytes]
+Line 214: {
+                  upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes];
+                  upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes];
+                }
+Line 215: upper = buffer[(row - 1) * scanlineLength + col * pixelBytes + i % pixelBytes]
+Line 216: upperLeft = col && buffer[(row - 1) * scanlineLength + (col - 1) * pixelBytes + i % pixelBytes]
+Line 229: buffer[c++] = (byte + paeth) % 256
+Line 233: throw new Error(`Invalid filter algorithm: ${data[pos - 1]}`);
+Line 257: pass(0, 0, 8, 8)
+Line 258: pass(4, 0, 8, 8)
+Line 259: pass(0, 4, 4, 8)
+Line 260: pass(2, 0, 4, 4)
+Line 261: pass(0, 2, 2, 4)
+Line 262: pass(1, 0, 2, 2)
+Line 263: pass(0, 1, 1, 2)
+Line 265: pass(0, 0, 1, 1, true)
+Line 270: {
+    const {
+      palette
+    } = this;
+    const {
+      length
+    } = palette;
+    const transparency = this.transparency.indexed || [];
+    const ret = Buffer.alloc(transparency.length + length);
+    let pos = 0;
+    let c = 0;
+    for (let i = 0; i < length; i += 3) {
+      var left;
+      ret[pos++] = palette[i];
+      ret[pos++] = palette[i + 1];
+      ret[pos++] = palette[i + 2];
+      ret[pos++] = (left = transparency[c++]) != null ? left : 255;
+    }
+    return ret;
+  }
+Line 277: const transparency = this.transparency.indexed || []
+Line 281: {
+      var left;
+      ret[pos++] = palette[i];
+      ret[pos++] = palette[i + 1];
+      ret[pos++] = palette[i + 2];
+      ret[pos++] = (left = transparency[c++]) != null ? left : 255;
+    }
+Line 283: ret[pos++] = palette[i]
+Line 284: ret[pos++] = palette[i + 1]
+Line 285: ret[pos++] = palette[i + 2]
+Line 286: ret[pos++] = (left = transparency[c++]) != null ? left : 255
+Line 310: {
+        k = palette ? pixels[i / 4] * 4 : j;
+        const v = input[k++];
+        data[i++] = v;
+        data[i++] = v;
+        data[i++] = v;
+        data[i++] = alpha ? input[k++] : 255;
+        j = k;
+      }
+Line 311: k = palette ? pixels[i / 4] * 4 : j
+Line 312: const v = input[k++]
+Line 313: data[i++] = v
+Line 314: data[i++] = v
+Line 315: data[i++] = v
+Line 316: data[i++] = alpha ? input[k++] : 255
+Line 320: {
+        k = palette ? pixels[i / 4] * 4 : j;
+        data[i++] = input[k++];
+        data[i++] = input[k++];
+        data[i++] = input[k++];
+        data[i++] = alpha ? input[k++] : 255;
+        j = k;
+      }
+Line 321: k = palette ? pixels[i / 4] * 4 : j
+Line 322: data[i++] = input[k++]
+Line 323: data[i++] = input[k++]
+Line 324: data[i++] = input[k++]
+Line 325: data[i++] = alpha ? input[k++] : 255
+Line 332: this.decodePixels(pixels => {
+      this.copyToImageData(ret, pixels);
+      return fn(ret);
+    })

@@ -1,0 +1,497 @@
+// File: index.js
+// ======================================================================
+Line 1: const DomainRobot = require("./src/Domainrobot")
+Line 2: const DomainRobotHeaders = require("./src/lib/Headers")
+Line 4: const domainrobot = require("./src/swagger/domainrobot.json")
+Line 5: const pcdomains = require("./src/swagger/pcdomains.json")
+Line 8: const ApiFactory = require("./src/lib/Factory")
+Line 12: const DomainRobotException = require("./src/lib/DomainRobotException")
+Line 13: const DomainRobotService = require("./src/services/DomainRobotService")
+
+// File: src/Domainrobot.js
+// ======================================================================
+Line 4: const ContactService = require("./services/ContactService")
+Line 5: const CertificateService = require("./services/CertificateService")
+Line 6: const DomainStudio = require("./services/DomainStudio")
+Line 7: const DomainService = require("./services/DomainService")
+Line 8: const SslContactService = require("./services/SslContactService")
+Line 9: const ZoneService = require("./services/ZoneService")
+Line 10: const TrustedAppService = require("./services/TrustedAppService")
+Line 11: const PollService = require("./services/PollService")
+Line 12: const TransferOutService = require("./services/TransferOutService")
+Line 13: const LoginService = require("./services/LoginService")
+Line 14: const UserService = require("./services/UserService")
+Line 15: const User2faService = require("./services/User2faService")
+Line 16: const WhoisService = require("./services/WhoisService")
+Line 17: const DomainBulkService = require("./services/DomainBulkService")
+Line 18: const PcDomainsService = require("./services/PcDomainsService")
+Line 19: const TradeMarkService = require("./services/TradeMarkService")
+
+// File: src/lib/DomainRobotConfig.js
+// ======================================================================
+Line 1: const config = require('./config')
+
+// File: src/lib/Factory.js
+// ======================================================================
+Line 10: for (const modelName in specs.definitions) {
+        const model = function (data) {
+            baseModel.call(this, specs.definitions[modelName], data);
+        };
+        model.prototype = Object.create(baseModel.prototype);
+        model.prototype.constructor = model;
+        this.models[modelName] = model;
+    }
+Line 11: {
+            baseModel.call(this, specs.definitions[modelName], data);
+        }
+Line 12: baseModel.call(this, specs.definitions[modelName], data)
+Line 16: this.models[modelName] = model
+Line 22: this.resolvePath.bind(this)
+Line 23: this.resolveTree.bind(this)
+Line 47: {
+                obj[p[0]] = this.makeProperty(
+                    p[1],
+                    typeof data === "object" && p[0] in data ? data[p[0]] : undefined
+                );
+            }
+Line 48: obj[p[0]] = this.makeProperty(
+                    p[1],
+                    typeof data === "object" && p[0] in data ? data[p[0]] : undefined
+                )
+Line 49: p[1]
+Line 50: typeof data === "object" && p[0] in data ? data[p[0]] : undefined
+Line 68: sub.spec.enum.includes(value)
+Line 92: parseInt(data, 10)
+Line 109: this.makeProperty(spec.items, d)
+Line 117: {
+    const parts = ref.split("/");
+    const modelName = parts[parts.length - 1];
+    if (modelName in this.specs.definitions) {
+        const result = {
+            name: modelName,
+            spec: this.specs.definitions[modelName]
+        };
+        if (props || propsDeep) {
+            result.props = this.resolveProps(result.spec, undefined, propsDeep);
+        }
+        return result;
+    }
+}
+Line 119: const modelName = parts[parts.length - 1]
+Line 120: {
+        const result = {
+            name: modelName,
+            spec: this.specs.definitions[modelName]
+        };
+        if (props || propsDeep) {
+            result.props = this.resolveProps(result.spec, undefined, propsDeep);
+        }
+        return result;
+    }
+Line 121: const result = {
+            name: modelName,
+            spec: this.specs.definitions[modelName]
+        }
+Line 123: _tmp_14.spec = this.specs.definitions[modelName]
+Line 126: this.resolveProps(result.spec, undefined, propsDeep)
+Line 139: this.resolveProps(sub.spec, obj)
+Line 145: this.resolveProps(subSpec, obj)
+Line 153: {
+                    obj[p[0]] = p[1];
+                }
+Line 154: obj[p[0]] = p[1]
+Line 155: {
+                    const refModel = this.resolveRef(p[1].$ref);
+                    if (!refModel) {
+                        return;
+                    }
+                    obj[p[0]] = refModel.spec;
+                }
+Line 156: const refModel = this.resolveRef(p[1].$ref)
+Line 160: obj[p[0]] = refModel.spec
+Line 170: this.resolveModel(ref)
+Line 182: {
+        modelName = model.name;
+        part = parts.shift();
+
+        if (!(part in model.props)) {
+            return;
+        }
+        prop = model.props[part];
+
+        if ("$ref" in prop) {
+            if (!(model = this.resolveRef(prop.$ref, { props: true }))) {
+                return;
+            }
+            prop = model.spec; // not props! we need $ref spec itself!
+            if (prop.type === "object") {
+                modelName = model.name;
+            } else {
+                prop.model = model.name;
+            }
+        }
+
+        if (parts.length > 0) {
+            if (prop.type !== "object") {
+                // impossible to follow path further / have to step into object
+                return;
+            } // else continue -> next part
+        } else {
+            // end of line reached
+            return {
+                name: part,
+                spec: prop,
+                model: modelName
+            };
+        }
+    }
+Line 189: prop = model.props[part]
+Line 218: {
+    const tree = {};
+    const model = this.resolvePath(ref, path);
+
+    Object.entries(model.spec.properties || []).forEach(p => {
+        this.resolveTreeBranch(tree, model.model, `${path}.${p[0]}`, p[1]);
+    });
+
+    return tree;
+}
+Line 222: Object.entries(model.spec.properties || []).forEach(p => {
+        this.resolveTreeBranch(tree, model.model, `${path}.${p[0]}`, p[1]);
+    })
+Line 223: this.resolveTreeBranch(tree, model.model, `${path}.${p[0]}`, p[1])
+Line 233: Object.keys(refModel.props)
+Line 234: {
+        tree[path] = {
+            name: path.split(".").slice(-1)[0],
+            spec: refModel ? refModel.spec : prop,
+            model: modelName
+        };
+    }
+Line 235: tree[path] = {
+            name: path.split(".").slice(-1)[0],
+            spec: refModel ? refModel.spec : prop,
+            model: modelName
+        }
+Line 236: _tmp_27.name = path.split(".").slice(-1)[0]
+Line 241: {
+            this.resolveTreeBranch(tree, refModel.name, `${path}.${p[0]}`, p[1]);
+        }
+Line 242: this.resolveTreeBranch(tree, refModel.name, `${path}.${p[0]}`, p[1])
+
+// File: src/lib/config.js
+// ======================================================================
+Line 2: const API_URL = "https://api.autodns.com/v1"
+
+// File: src/services/CertificateService.js
+// ======================================================================
+Line 2: let DomainRobotService = require("./DomainRobotService")
+Line 11: model.csr
+            .trim()
+Line 18: {
+            model.csr = [matches[1], matches[2], matches[3]].join("\r\n");
+        }
+Line 19: model.csr = [matches[1], matches[2], matches[3]].join("\r\n")
+Line 70: {
+        this.virtualPath = ['certificate', 'prepareOrder']
+        model.csr = model.plain
+        model = this.prepareCsr(model);
+        model.plain = model.csr;
+        model.csr = null;
+        model.lifetime = null;
+        model.name = null;
+        model.authentication = null;
+
+        return await this.sendPostRequest(
+            this.domainRobotConfig.url + "/certificate/_prepareOrder",
+            model
+        );
+    }
+Line 71: this.virtualPath = ['certificate', 'prepareOrder']
+Line 98: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 99: keysString = "?keys[]=" + keys.join('&keys[]=')
+Line 108: {
+        this.virtualPath = ['certificate', 'info']
+        return await this.sendGetRequest(
+            this.domainRobotConfig.url + "/certificate/" + certificateId
+        );
+    }
+Line 109: this.virtualPath = ['certificate', 'info']
+
+// File: src/services/ContactDocumentService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 8: {
+        let keysString = "";
+        if (keys.length > 0) {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+        axios.defaults.headers.common['Content-Type'] =
+            "multipart/form-data";
+            
+        return await this.sendPostRequest(
+            this.domainRobotConfig.url + "/contact/" + contactId + "/document/" + type + keysString,
+            formData
+        );
+    }
+Line 10: {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 11: keysString = "?keys[]=" + keys.join("&keys[]=")
+Line 13: axios.defaults.headers.common['Content-Type'] =
+            "multipart/form-data"
+Line 43: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 44: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/ContactService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 10: {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 11: keysString = "?keys[]=" + keys.join("&keys[]=")
+Line 41: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 42: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/DomainBulkService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 9: this.sendPatchRequest(
+      this.domainRobotConfig.url + "/bulk/domain",
+      model
+    )
+
+// File: src/services/DomainRobotService.js
+// ======================================================================
+Line 2: let axios = require("axios")
+Line 3: const Headers = require("../lib/Headers")
+Line 4: const config = require("../lib/config")
+Line 5: const packageJson = require("../../package.json")
+Line 7: const DomainRobotException = require("../lib/DomainRobotException")
+Line 8: const DomainRobotResult = require("../lib/DomainRobotResult")
+Line 9: const DomainRobotConfig = require("../lib/DomainRobotConfig")
+Line 11: const domainrobot = require("../swagger/domainrobot.json")
+Line 12: const pcdomains = require("../swagger/pcdomains.json")
+Line 13: let ApiFactory = require("../lib/Factory")
+Line 14: const getByVirtualPath = require('../../tests/mock')
+Line 21: {
+        // used if mock request/response mode is active
+        // has to be set in the respective services
+        this.virtualPath = null;
+
+        this.modelFactory = null;
+
+        this.domainRobotConfig = new DomainRobotConfig(domainRobotConfig);
+
+        // Reset the Axios global Headers
+        // https://stackoverflow.com/questions/47046575/axios-different-headers-for-express-request
+        axios.defaults.headers.common = {}
+
+        // add context header
+        if (domainRobotConfig.auth !== undefined) {
+            axios.defaults.headers.common[Headers.DOMAINROBOT_HEADER_CONTEXT] =
+                domainRobotConfig.auth.context;
+        }
+
+        // define basic headers
+        axios.defaults.headers.common[Headers.DOMAINROBOT_CONTENT_TYPE] =
+            "application/json";
+        axios.defaults.headers.common[Headers.DOMAINROBOT_USER_AGENT] =
+            "JSDomainrobotSdk/" + packageJson.version;
+
+        // if global headers were set in the config assign them
+     ...
+Line 35: {
+            axios.defaults.headers.common[Headers.DOMAINROBOT_HEADER_CONTEXT] =
+                domainRobotConfig.auth.context;
+        }
+Line 36: axios.defaults.headers.common[Headers.DOMAINROBOT_HEADER_CONTEXT] =
+                domainRobotConfig.auth.context
+Line 41: axios.defaults.headers.common[Headers.DOMAINROBOT_CONTENT_TYPE] =
+            "application/json"
+Line 43: axios.defaults.headers.common[Headers.DOMAINROBOT_USER_AGENT] =
+            "JSDomainrobotSdk/" + packageJson.version
+Line 48: for (let [headerKey, headerValue] of Object.entries(this.domainRobotConfig.headers)) {
+                axios.defaults.headers.common[headerKey] = headerValue
+            }
+Line 49: axios.defaults.headers.common[headerKey] = headerValue
+Line 62: {
+            // set the session_id header for authentication
+            axios.defaults.headers.common[Headers.DOMAINROBOT_HEADER_SESSION_ID] = this.domainRobotConfig.session_id;
+        }
+Line 64: axios.defaults.headers.common[Headers.DOMAINROBOT_HEADER_SESSION_ID] = this.domainRobotConfig.session_id
+Line 110: getByVirtualPath(this.virtualPath)
+Line 121: result = await this.axios(requestOptions)
+Line 126: this.logResponseIfCallbackSet(result, end - start)
+
+// File: src/services/DomainService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 81: {
+        keysString = "?keys[]=" + keys.join('&keys[]=');
+    }
+Line 82: keysString = "?keys[]=" + keys.join('&keys[]=')
+Line 118: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 119: keysString = "?keys[]=" + keys.join('&keys[]=')
+Line 173: {
+          keysString = "?keys[]=" + keys.join('&keys[]=');
+      }
+Line 174: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/DomainStudio.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 2: const DomainRobotException = require("../lib/DomainRobotException")
+Line 3: const DomainRobotResult = require("../lib/DomainRobotResult")
+
+// File: src/services/LoginService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 9: {
+        let qPArr = [];
+        for(let queryParam in queryParams){
+            qPArr.push(queryParam + "=" + queryParams[queryParam]);
+        }
+        let qP = qPArr.join("&");
+        return await this.sendPostRequest(
+            this.domainRobotConfig.url + "/login?"+qP,
+            model
+        );
+    }
+Line 10: let qPArr = []
+Line 11: for(let queryParam in queryParams){
+            qPArr.push(queryParam + "=" + queryParams[queryParam]);
+        }
+Line 12: qPArr.push(queryParam + "=" + queryParams[queryParam])
+Line 14: qPArr.join("&")
+
+// File: src/services/PcDomainsService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+
+// File: src/services/PollService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+
+// File: src/services/SslContactService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 34: {
+    this.virtualPath = ['sslcontact', 'list']
+
+    let keysString = '';
+    if (keys.length > 0) {
+      keysString = "?keys[]=" + keys.join('&keys[]=');
+    }
+
+    return await this.sendPostRequest(
+      this.domainRobotConfig.url + "/sslcontact/_search" + keysString,
+      model
+    );
+  }
+Line 35: this.virtualPath = ['sslcontact', 'list']
+Line 38: {
+      keysString = "?keys[]=" + keys.join('&keys[]=');
+    }
+Line 39: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/TradeMarkService.js
+// ======================================================================
+Line 1: const DomainRobotServiceInternal = require('./DomainRobotService')
+
+// File: src/services/TransferOutService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 10: {
+          keysString = "?keys[]=" + keys.join('&keys[]=');
+      }
+Line 11: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/TrustedAppService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 17: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 18: keysString = "?keys[]=" + keys.join('&keys[]=')
+Line 40: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 41: keysString = "?keys[]=" + keys.join('&keys[]=')
+
+// File: src/services/User2faService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+
+// File: src/services/UserService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 34: queries.join("&")
+Line 78: {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 79: keysString = "?keys[]=" + keys.join("&keys[]=")
+Line 147: {
+            queryString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 148: queryString = "?keys[]=" + keys.join("&keys[]=")
+Line 150: {
+            if ( queryString.length === 0 ) {
+                queryString += "?"
+            } else {
+                queryString += "&"
+            }
+            queryString += "articleTypes[]=" + articleTypes.join("&articleTypes[]=");
+        }
+Line 156: queryString += "articleTypes[]=" + articleTypes.join("&articleTypes[]=")
+Line 185: {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 186: keysString = "?keys[]=" + keys.join("&keys[]=")
+Line 204: {
+            keysString = "?keys[]=" + keys.join("&keys[]=");
+        }
+Line 205: keysString = "?keys[]=" + keys.join("&keys[]=")
+
+// File: src/services/WhoisService.js
+// ======================================================================
+Line 1: const domainrobot = require("../swagger/domainrobot.json")
+Line 2: let ApiFactory = require("../lib/Factory")
+Line 6: const DomainStudio = require("./DomainStudio")
+Line 19: {
+
+    let domains = []
+    
+    domains.push(domain)
+
+    return await this.sendWhoisRequest(domains)
+  }
+Line 21: let domains = []
+Line 23: domains.push(domain)
+Line 25: this.sendWhoisRequest(domains)
+Line 35: this.sendWhoisRequest(domains)
+Line 42: new DomainRobotModels.DomainStudioSourceCustom({
+      'domains': domains,
+      'services': [ 'WHOIS' ]
+    })
+Line 44: _tmp_3.services = [ 'WHOIS' ]
+
+// File: src/services/ZoneService.js
+// ======================================================================
+Line 1: let DomainRobotService = require("./DomainRobotService")
+Line 70: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 71: keysString = "?keys[]=" + keys.join('&keys[]=')
+Line 90: {
+            keysString = "?keys[]=" + keys.join('&keys[]=');
+        }
+Line 91: keysString = "?keys[]=" + keys.join('&keys[]=')

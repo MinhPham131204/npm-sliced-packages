@@ -1,0 +1,4809 @@
+// File: bin/calcdeps.js
+// ======================================================================
+Line 19: var $ = {
+  glob: require('glob'),
+  fs: require('fs'),
+  minimist: require('minimist'),
+  path: require('path'),
+  util: require('util'),
+  wordwrap: require('wordwrap')
+}
+Line 20: _tmp_4.glob = require('glob')
+Line 21: _tmp_4.fs = require('fs')
+Line 22: _tmp_4.minimist = require('minimist')
+Line 23: _tmp_4.path = require('path')
+Line 24: _tmp_4.util = require('util')
+Line 25: _tmp_4.wordwrap = require('wordwrap')
+Line 44: var REQUIRES_REGEX = /goog\.require\(['"](.+?)['"]\)/g
+Line 129: NAMESPACE_REGEX.test(str)
+Line 140: JSFILE_REGEX.test(str)
+Line 159: _tmp_11.push(arr)
+Line 190: tests.isJS(val)
+Line 213: tests.isJS(path)
+Line 214: _tmp_13.push(path)
+Line 216: $.glob.sync($.path.join(path, JSFILE_GLOB))
+Line 234: files.tree(paths)
+Line 250: files.list(paths)
+Line 269: {
+  this.path = path;
+  this.content = content;
+  this.provides = [];
+  this.requires = [];
+}
+Line 272: this.provides = []
+Line 273: this.requires = []
+Line 295: var content = $.fs.readFileSync(path, {encoding: 'utf8'})
+Line 309: arrays.filterJS(paths)
+Line 325: {
+      info.provides.push(tmp[1]);
+    }
+Line 326: info.provides.push(tmp[1])
+Line 328: {
+      info.requires.push(tmp[1]);
+    }
+Line 329: info.requires.push(tmp[1])
+Line 346: {
+    // Add the path to the map.
+    hash[info.path] = info;
+    // Add each provided namespace from that file to the map.
+    info.provides.forEach(function(ns) {
+      if (ns in hash) {
+        $.util.error($.util.format(
+            'Duplicate provide for "%s" in %s and %s.',
+            ns, info.path, hash[ns].path));
+        process.exit(1);
+      }
+      hash[ns] = info;
+    });
+  }
+Line 348: hash[info.path] = info
+Line 350: {
+      if (ns in hash) {
+        $.util.error($.util.format(
+            'Duplicate provide for "%s" in %s and %s.',
+            ns, info.path, hash[ns].path));
+        process.exit(1);
+      }
+      hash[ns] = info;
+    }
+Line 351: {
+        $.util.error($.util.format(
+            'Duplicate provide for "%s" in %s and %s.',
+            ns, info.path, hash[ns].path));
+        process.exit(1);
+      }
+Line 352: $.util.error($.util.format(
+            'Duplicate provide for "%s" in %s and %s.',
+            ns, info.path, hash[ns].path))
+Line 354: hash[ns].path
+Line 355: process.exit(1)
+Line 357: hash[ns] = info
+Line 378: {
+    if (!(ns in hash)) {
+      $.util.error($.util.format(
+          'Missing provide for "%s" required by %s.',
+          ns, info.path));
+      process.exit(1);
+    }
+    var depInfo = hash[ns];
+    if (!seen[depInfo.path]) {
+      seen[depInfo.path] = true;
+      deps.resolve(depInfo, hash, ordered, seen);
+      ordered.push(depInfo);
+    }
+  }
+Line 383: process.exit(1)
+Line 385: var depInfo = hash[ns]
+Line 386: {
+      seen[depInfo.path] = true;
+      deps.resolve(depInfo, hash, ordered, seen);
+      ordered.push(depInfo);
+    }
+Line 387: seen[depInfo.path] = true
+Line 389: ordered.push(depInfo)
+Line 404: {
+  var ordered = [];
+  var seen = {};
+  inputs.forEach(function(input) {
+    var info;
+    if (tests.isNS(input)) {
+      var ns = NAMESPACE_REGEX.exec(input)[1];
+      if (!(ns in hash)) {
+        $.util.error($.util.format('Missing input namespace "%s".', ns));
+        process.exit(1);
+      }
+      info = hash[ns];
+    } else {
+      if (!(input in hash)) {
+        $.util.error($.util.format('Missing input file "%s".', input));
+        process.exit(1);
+      }
+      info = hash[input];
+    }
+    deps.resolve(info, hash, ordered, seen);
+    ordered.push(info);
+  });
+  return ordered;
+}
+Line 405: var ordered = []
+Line 409: {
+      var ns = NAMESPACE_REGEX.exec(input)[1];
+      if (!(ns in hash)) {
+        $.util.error($.util.format('Missing input namespace "%s".', ns));
+        process.exit(1);
+      }
+      info = hash[ns];
+    }
+Line 410: var ns = NAMESPACE_REGEX.exec(input)[1]
+Line 413: process.exit(1)
+Line 415: info = hash[ns]
+Line 416: {
+      if (!(input in hash)) {
+        $.util.error($.util.format('Missing input file "%s".', input));
+        process.exit(1);
+      }
+      info = hash[input];
+    }
+Line 419: process.exit(1)
+Line 421: info = hash[input]
+Line 424: ordered.push(info)
+Line 441: deps.read(combined)
+Line 466: $.minimist(process.argv.slice(2), {
+    alias: FLAGS,
+    default: DEFAULTS
+  })
+Line 476: {
+  var program = $.path.basename(process.argv[1]);
+  console.log($.util.format(
+      'Usage: %s [options] argument [arguments]', program));
+  console.log('');
+  var wrap = $.wordwrap(78);
+  console.log('Arguments:');
+  console.log(wrap('The inputs to calculate dependencies for: files, ' +
+                 'directories, or namespaces (e.g. "ns:my.project").'));
+  console.log('');
+  wrap = $.wordwrap(8, 78);
+  console.log('Options:');
+  for (var flag in FLAGS) {
+    console.log($.util.format('--%s, -%s', flag, FLAGS[flag]));
+    console.log(wrap(DESCRIPTIONS[flag]));
+    if (flag in DEFAULTS) {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+  }
+}
+Line 477: var program = $.path.basename(process.argv[1])
+Line 481: $.wordwrap(78)
+Line 483: wrap('The inputs to calculate dependencies for: files, ' +
+                 'directories, or namespaces (e.g. "ns:my.project").')
+Line 486: $.wordwrap(8, 78)
+Line 488: for (var flag in FLAGS) {
+    console.log($.util.format('--%s, -%s', flag, FLAGS[flag]));
+    console.log(wrap(DESCRIPTIONS[flag]));
+    if (flag in DEFAULTS) {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+  }
+Line 489: console.log($.util.format('--%s, -%s', flag, FLAGS[flag]))
+Line 490: console.log(wrap(DESCRIPTIONS[flag]))
+Line 491: {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+Line 492: console.log(wrap('Default: ' + DEFAULTS[flag]))
+Line 501: {
+  if (cli.active) {
+    // If this is a command-line invocation, parse the args and opts.  If the
+    // args are missing or the help opt is given, print the help and exit.
+    opts = cli.parse();
+    args = opts._;
+    if (args.length < 1 || opts.help) {
+      cli.help();
+      process.exit();
+    }
+  } else {
+    // Create defaults for options if not provided.
+    opts = opts || {};
+    for (var d in DEFAULTS) {
+      if (!(d in opts)) {
+        opts[d] = DEFAULTS[d];
+      }
+    }
+  }
+
+  // Get all files specified.
+  var paths = files.find(opts.path);
+  var inputs = files.find(args);
+
+  // Calculate the dependencies.
+  var infos = deps.calculate(paths, inputs);
+
+  // Format output.
+  var output;
+  if (opts.mode == 'list') {
+    output = infos.map(function(info) { return info.path; });
+  } else if (opts.mode == 'concat') {
+    output = infos.map(function(info) { return info.content; }).join('\n');
+  } else {
+    $.util.error('Unknown output mode');
+    process.exit(1);
+  }
+
+  //...
+Line 508: cli.help()
+Line 509: process.exit()
+Line 514: _iterator_0.next()
+Line 515: {
+        opts[d] = DEFAULTS[d];
+      }
+Line 516: opts[d] = DEFAULTS[d]
+Line 522: var paths = files.find(opts.path)
+Line 523: var inputs = files.find(args)
+Line 533: infos.map(function(info) { return info.content; }).join('\n')
+Line 536: process.exit(1)
+Line 542: output.join('\n')
+Line 559: main()
+
+// File: bin/configure.js
+// ======================================================================
+Line 17: var $ = {
+  calcdeps: require('./calcdeps'),
+  childProcess: require('child_process'),
+  name: require('./name'),
+  glob: require('glob'),
+  ninjaBuildGen: require('ninja-build-gen'),
+  path: require('path'),
+  phantomjs: require('phantomjs'),
+  semver: require('semver'),
+  util: require('util')
+}
+Line 18: _tmp_197.calcdeps = require('./calcdeps')
+Line 19: _tmp_197.childProcess = require('child_process')
+Line 20: _tmp_197.name = require('./name')
+Line 21: _tmp_197.glob = require('glob')
+Line 22: _tmp_197.ninjaBuildGen = require('ninja-build-gen')
+Line 23: _tmp_197.path = require('path')
+Line 24: _tmp_197.phantomjs = require('phantomjs')
+Line 25: _tmp_197.semver = require('semver')
+Line 26: _tmp_197.util = require('util')
+Line 72: function requirements = function requirements() {
+  // Closure Compiler after v20131014 requires Java 7.
+  var required = $.semver('1.7.0');
+  $.childProcess.exec('java -version', function(error, stdout, stderr) {
+    if (error || !stderr) {
+      $.util.error([
+            'Unable to get java version.',
+            'Please install java before building.',
+          ].join('\n'));
+      process.exit(1);
+    }
+    var version;
+    var installed;
+    try {
+      version = stderr.split('\n')[0].split(' ').slice(-1)[0].replace(/"/g, '');
+      // Replace underscores to make Java's version string semver-compatible.
+      installed = $.semver.parse(version.replace('_', '-'));
+    } catch (ex) {}
+    if (!installed || installed < required) {
+      $.util.error($.util.format([
+            'Installed java version "%s" is less than the required "%s".',
+            'Please upgrade java before building.'
+          ].join('\n'), installed, required));
+      process.exit(1);
+    }
+  });
+}
+Line 75: $.childProcess.exec('java -version', function(error, stdout, stderr) {
+    if (error || !stderr) {
+      $.util.error([
+            'Unable to get java version.',
+            'Please install java before building.',
+          ].join('\n'));
+      process.exit(1);
+    }
+    var version;
+    var installed;
+    try {
+      version = stderr.split('\n')[0].split(' ').slice(-1)[0].replace(/"/g, '');
+      // Replace underscores to make Java's version string semver-compatible.
+      installed = $.semver.parse(version.replace('_', '-'));
+    } catch (ex) {}
+    if (!installed || installed < required) {
+      $.util.error($.util.format([
+            'Installed java version "%s" is less than the required "%s".',
+            'Please upgrade java before building.'
+          ].join('\n'), installed, required));
+      process.exit(1);
+    }
+  })
+Line 77: [
+            'Unable to get java version.',
+            'Please install java before building.',
+          ].join('\n')
+Line 78: _tmp_3.push("Unable to get java version.")
+Line 79: _tmp_3.push("Please install java before building.")
+Line 81: process.exit(1)
+Line 85: {
+      version = stderr.split('\n')[0].split(' ').slice(-1)[0].replace(/"/g, '');
+      // Replace underscores to make Java's version string semver-compatible.
+      installed = $.semver.parse(version.replace('_', '-'));
+    }
+Line 86: version = stderr.split('\n')[0].split(' ').slice(-1)[0].replace(/"/g, '')
+Line 91: (_tmp_10 = [
+            'Installed java version "%s" is less than the required "%s".',
+            'Please upgrade java before building.'
+          ])
+Line 92: _tmp_11.push("Installed java version "%s" is less than the required "%s".")
+Line 93: _tmp_11.push("Please upgrade java before building.")
+Line 95: process.exit(1)
+Line 103: _tmp_12.push("# Copyright 2014 Google Inc. All rights reserved.")
+Line 104: _tmp_12.push("#")
+Line 105: _tmp_12.push("# Use of this source code is governed by The MIT License.")
+Line 106: _tmp_12.push("# See the LICENSE file for details.")
+Line 107: _tmp_12.push("#")
+Line 108: _tmp_12.push("# This generated file is used to build SPF.")
+Line 109: _tmp_12.push('# To update, run ' + $.path.basename(__filename))
+Line 111: lines.join('\n')
+Line 133: $.name()
+Line 136: _tmp_14.push("--compilation_level ADVANCED_OPTIMIZATIONS")
+Line 137: _tmp_14.push("--define "COMPILED=true"")
+Line 138: _tmp_14.push("--manage_closure_dependencies true")
+Line 139: _tmp_14.push("--process_closure_primitives true")
+Line 141: var prod = common.concat([
+    '--define "SPF_DEBUG=false"',
+    '--summary_detail_level 3',
+    '--warning_level VERBOSE',
+    '--jscomp_error accessControls',
+    '--jscomp_error ambiguousFunctionDecl',
+    '--jscomp_error checkEventfulObjectDisposal',
+    '--jscomp_error checkRegExp',
+    '--jscomp_error checkTypes',
+    '--jscomp_error checkVars',
+    '--jscomp_error const',
+    '--jscomp_error constantProperty',
+    '--jscomp_error deprecated',
+    '--jscomp_error duplicateMessage',
+    '--jscomp_error es3',
+    '--jscomp_error es5Strict',
+    '--jscomp_error externsValidation',
+    '--jscomp_error fileoverviewTags',
+    '--jscomp_error globalThis',
+    '--jscomp_error internetExplorerChecks',
+    '--jscomp_error invalidCasts',
+    '--jscomp_error misplacedTypeAnnotation',
+    '--jscomp_error missingGetCssName',
+    '--jscomp_error missingProperties',
+    '--jscomp_error missingProvide',
+    '--jscomp_error missingRequire',
+    '--jscomp_error missingReturn',
+    '--jscomp_error ne...
+Line 142: _tmp_15.push("--define "SPF_DEBUG=false"")
+Line 143: _tmp_15.push("--summary_detail_level 3")
+Line 144: _tmp_15.push("--warning_level VERBOSE")
+Line 145: _tmp_15.push("--jscomp_error accessControls")
+Line 146: _tmp_15.push("--jscomp_error ambiguousFunctionDecl")
+Line 147: _tmp_15.push("--jscomp_error checkEventfulObjectDisposal")
+Line 148: _tmp_15.push("--jscomp_error checkRegExp")
+Line 149: _tmp_15.push("--jscomp_error checkTypes")
+Line 150: _tmp_15.push("--jscomp_error checkVars")
+Line 151: _tmp_15.push("--jscomp_error const")
+Line 152: _tmp_15.push("--jscomp_error constantProperty")
+Line 153: _tmp_15.push("--jscomp_error deprecated")
+Line 154: _tmp_15.push("--jscomp_error duplicateMessage")
+Line 155: _tmp_15.push("--jscomp_error es3")
+Line 156: _tmp_15.push("--jscomp_error es5Strict")
+Line 157: _tmp_15.push("--jscomp_error externsValidation")
+Line 158: _tmp_15.push("--jscomp_error fileoverviewTags")
+Line 159: _tmp_15.push("--jscomp_error globalThis")
+Line 160: _tmp_15.push("--jscomp_error internetExplorerChecks")
+Line 161: _tmp_15.push("--jscomp_error invalidCasts")
+Line 162: _tmp_15.push("--jscomp_error misplacedTypeAnnotation")
+Line 163: _tmp_15.push("--jscomp_error missingGetCssName")
+Line 164: _tmp_15.push("--jscomp_error missingProperties")
+Line 165: _tmp_15.push("--jscomp_error missingProvide")
+Line 166: _tmp_15.push("--jscomp_error missingRequire")
+Line 167: _tmp_15.push("--jscomp_error missingReturn")
+Line 168: _tmp_15.push("--jscomp_error newCheckTypes")
+Line 169: _tmp_15.push("--jscomp_error nonStandardJsDocs")
+Line 170: _tmp_15.push("--jscomp_error suspiciousCode")
+Line 171: _tmp_15.push("--jscomp_error strictModuleDepCheck")
+Line 172: _tmp_15.push("--jscomp_error typeInvalidation")
+Line 173: _tmp_15.push("--jscomp_error undefinedNames")
+Line 174: _tmp_15.push("--jscomp_error undefinedVars")
+Line 175: _tmp_15.push("--jscomp_error unknownDefines")
+Line 176: _tmp_15.push("--jscomp_error uselessCode")
+Line 177: _tmp_15.push("--jscomp_error useOfGoogBase")
+Line 178: _tmp_15.push("--jscomp_error visibility")
+Line 181: _tmp_16.push("--debug true")
+Line 182: _tmp_16.push("--formatting PRETTY_PRINT")
+Line 185: _tmp_17.push("--define "SPF_DEBUG=false"")
+Line 186: _tmp_17.push("--define "SPF_TRACING=true"")
+Line 189: _tmp_18.push("--compilation_level WHITESPACE_ONLY")
+Line 190: _tmp_18.push("--formatting PRETTY_PRINT")
+Line 191: _tmp_18.push("--manage_closure_dependencies true")
+Line 192: _tmp_18.push("--closure_entry_point spf.main")
+Line 195: _tmp_19.push("--closure_entry_point spf.main")
+Line 196: _tmp_19.push("--output_wrapper_file $wrapper_js")
+Line 199: _tmp_20.push("--define "SPF_BOOTLOADER=true"")
+Line 200: _tmp_20.push("--closure_entry_point spf.bootloader")
+Line 201: _tmp_20.push("--output_wrapper "(function(){%output%})();"")
+Line 203: prod.join(' ')
+Line 204: debug.join(' ')
+Line 205: trace.join(' ')
+Line 206: dev.join(' ')
+Line 207: main.join(' ')
+Line 208: bootloader.join(' ')
+Line 212: {
+  var cmds = {
+    configure: 'bin/configure.js',
+    jasmine: $.phantomjs.path + ' $jasmine_js $in',
+    jscompile: [
+          'cat $license_js > $out',
+          '&& (',
+          '  [[ "$preamble_file" ]] &&',
+          '  head -n $preamble_length $preamble_file >> $out',
+          '  || true',
+          ') ',
+          '&& java -jar $jscompiler_jar $flags $in >> $out',
+          '|| (rm $out; false)'
+        ].join(' '),
+    jsdist: 'cat $in | sed "1 s/SPF/$name_and_ver/" > $out',
+    jslint: 'python $gjslint_py $flags $in',
+    jsfix: 'python $fixjsstyle_py $flags $in',
+    manifest: [
+          'echo $in',
+          '| tr " " "\\n"',
+          '| sed "s,^,document.write(\'<script src=\\"$prefix,g"',
+          '| sed "s,$$,\\"></script>\');,g"',
+          '> $out'
+        ].join(' '),
+    symlink: 'ln -sf $prefix$in $out'
+  };
+
+  // configure: Generate the build file.
+  ninja.rule('configure')
+      .run(cmds.configure)
+      .description('configure')
+      .generator(true);...
+Line 216: (_tmp_22 = [
+          'cat $license_js > $out',
+          '&& (',
+          '  [[ "$preamble_file" ]] &&',
+          '  head -n $preamble_length $preamble_file >> $out',
+          '  || true',
+          ') ',
+          '&& java -jar $jscompiler_jar $flags $in >> $out',
+          '|| (rm $out; false)'
+        ]).join
+Line 217: _tmp_23.push("cat $license_js > $out")
+Line 218: _tmp_23.push("&& (")
+Line 219: _tmp_23.push("  [[ "$preamble_file" ]] &&")
+Line 220: _tmp_23.push("  head -n $preamble_length $preamble_file >> $out")
+Line 221: _tmp_23.push("  || true")
+Line 222: _tmp_23.push(") ")
+Line 223: _tmp_23.push("&& java -jar $jscompiler_jar $flags $in >> $out")
+Line 224: _tmp_23.push("|| (rm $out; false)")
+Line 229: [
+          'echo $in',
+          '| tr " " "\\n"',
+          '| sed "s,^,document.write(\'<script src=\\"$prefix,g"',
+          '| sed "s,$$,\\"></script>\');,g"',
+          '> $out'
+        ].join(' ')
+Line 230: _tmp_25.push("echo $in")
+Line 231: _tmp_25.push("| tr " " "\n"")
+Line 232: _tmp_25.push("| sed "s,^,document.write('<script src=\"$prefix,g"")
+Line 233: _tmp_25.push("| sed "s,$$,\"></script>');,g"")
+Line 234: _tmp_25.push("> $out")
+Line 240: ninja.rule('configure')
+      .run(cmds.configure)
+      .description('configure')
+      .generator(true)
+Line 246: ninja.rule('jasmine')
+      .run(cmds.jasmine)
+      .description('jasmine $in')
+Line 251: ninja.rule('jscompile')
+      .run(cmds.jscompile)
+      .description('jscompile $out')
+Line 256: ninja.rule('jsdist')
+      .run(cmds.jsdist)
+      .description('jsdist $out')
+Line 261: ninja.rule('jslint')
+      .run(cmds.jslint)
+      .description('jslint $in')
+Line 266: ninja.rule('jsfix')
+      .run(cmds.jsfix)
+      .description('jsfix $in')
+Line 271: ninja.rule('manifest')
+      .run(cmds.manifest)
+      .description('manifest $out')
+Line 276: ninja.rule('symlink')
+      .run(cmds.symlink)
+      .description('symlink $prefix$in -> $out')
+Line 282: {
+  // Define special files used in both rules and targets.
+  var files = {
+    jscompiler: '$jscompiler_jar',
+    license: '$license_js',
+    preamble: 'third-party/tracing-framework/shims/wtf-trace-closure.js',
+    wrapper: '$wrapper_js'
+  };
+
+  var globs = {
+    tests: 'src/client/**/*_test.js',
+    server: 'src/server/python/**/*.*',
+    demo: 'src/server/demo/**/*.*',
+    webpy: 'bower_components/webpy/web/**/*.py'
+  };
+
+  var libs = {
+    webpy: $.glob.sync(globs.webpy)
+  };
+
+  // Find source files.
+  var opts = {path: ['src/client/', 'third-party/']};
+  // Prepend the stub file since Closure Library isn't used.
+  var stub = 'src/client/stub.js';
+  var srcs = {
+    main: $.calcdeps(opts, [stub, 'ns:spf.main']),
+    bootloader: $.calcdeps(opts, [stub, 'ns:spf.bootloader']),
+    tests: $.calcdeps(opts, [stub].concat($.glob.sync(globs.tests))),
+    server: $.glob.sync(globs.server),
+    demo: $.glob.sync(globs.demo)
+  };
+
+  // Use all files for monitoring when the build file need...
+Line 299: $.glob.sync(globs.webpy)
+Line 303: var opts = {path: ['src/client/', 'third-party/']}
+Line 306: var srcs = {
+    main: $.calcdeps(opts, [stub, 'ns:spf.main']),
+    bootloader: $.calcdeps(opts, [stub, 'ns:spf.bootloader']),
+    tests: $.calcdeps(opts, [stub].concat($.glob.sync(globs.tests))),
+    server: $.glob.sync(globs.server),
+    demo: $.glob.sync(globs.demo)
+  }
+Line 307: _tmp_49.main = $.calcdeps(opts, [stub, 'ns:spf.main'])
+Line 308: _tmp_49.bootloader = $.calcdeps(opts, [stub, 'ns:spf.bootloader'])
+Line 309: _tmp_49.tests = $.calcdeps(opts, [stub].concat($.glob.sync(globs.tests)))
+Line 310: $.glob.sync(globs.server)
+Line 311: $.glob.sync(globs.demo)
+Line 315: var all = arrays.unique(['bin/configure.js', 'package.json']
+      .concat(srcs.main)
+      .concat(srcs.bootloader)
+      .concat(srcs.tests)
+      .concat(srcs.server)
+      .concat(srcs.demo)
+      )
+Line 324: ninja.edge('$builddir/spf.js')
+      .using('jscompile')
+      .from(srcs.main)
+      .need([files.jscompiler, files.license, files.wrapper])
+Line 327: _tmp_67.push(files.jscompiler)
+Line 330: ninja.edge('$builddir/spf-debug.js')
+      .using('jscompile')
+      .from(srcs.main)
+      .need([files.jscompiler, files.license, files.wrapper])
+Line 333: _tmp_72.push(files.jscompiler)
+Line 336: ninja.edge('$builddir/spf-trace.js')
+      .using('jscompile')
+      .from(srcs.main)
+      .need([files.jscompiler, files.license, files.wrapper, files.preamble])
+Line 339: _tmp_78.push(files.jscompiler)
+Line 344: ninja.edge('$builddir/boot.js')
+      .using('jscompile')
+      .from(srcs.bootloader)
+      .need([files.jscompiler, files.license])
+Line 347: _tmp_83.push(files.jscompiler)
+Line 350: ninja.edge('$builddir/boot-debug.js')
+      .using('jscompile')
+      .from(srcs.bootloader)
+      .need([files.jscompiler, files.license])
+Line 353: _tmp_88.push(files.jscompiler)
+Line 356: ninja.edge('$builddir/boot-trace.js')
+      .using('jscompile')
+      .from(srcs.bootloader)
+      .need([files.jscompiler, files.license, files.preamble])
+Line 359: _tmp_94.push(files.jscompiler)
+Line 364: ninja.edge('$builddir/dev-spf-bundle.js')
+      .using('jscompile')
+      .from(srcs.main)
+      .need(files.jscompiler, files.license)
+Line 371: ninja.edge('$builddir/test/manifest.js')
+      .using('manifest')
+      .from(srcs.tests)
+Line 376: ninja.edge('$builddir/test/jasmine.css')
+      .using('symlink')
+      .from('bower_components/jasmine-core/lib/jasmine-core/jasmine.css')
+Line 381: ninja.edge('$builddir/test/jasmine.js')
+      .using('symlink')
+      .from('bower_components/jasmine-core/lib/jasmine-core/jasmine.js')
+Line 386: ninja.edge('$builddir/test/jasmine-html.js')
+      .using('symlink')
+      .from('bower_components/jasmine-core/lib/jasmine-core/jasmine-html.js')
+Line 391: ninja.edge('$builddir/test/jasmine-boot.js')
+      .using('symlink')
+      .from('bower_components/jasmine-core/lib/jasmine-core/boot.js')
+Line 396: ninja.edge('$builddir/test/runner.html')
+      .using('symlink')
+      .from('src/client/testing/runner.html')
+      .need(srcs.tests.concat([
+            '$builddir/test/manifest.js',
+            '$builddir/test/jasmine.css',
+            '$builddir/test/jasmine.js',
+            '$builddir/test/jasmine-html.js',
+            '$builddir/test/jasmine-boot.js'
+          ]))
+Line 400: _tmp_119.push("$builddir/test/manifest.js")
+Line 401: _tmp_119.push("$builddir/test/jasmine.css")
+Line 402: _tmp_119.push("$builddir/test/jasmine.js")
+Line 403: _tmp_119.push("$builddir/test/jasmine-html.js")
+Line 404: _tmp_119.push("$builddir/test/jasmine-boot.js")
+Line 409: ninja.edge('$distdir/spf.js')
+      .using('jsdist')
+      .from('$builddir/spf.js')
+Line 413: ninja.edge('$distdir/spf-debug.js')
+      .using('jsdist')
+      .from('$builddir/spf-debug.js')
+Line 417: ninja.edge('$distdir/spf-trace.js')
+      .using('jsdist')
+      .from('$builddir/spf-trace.js')
+Line 421: ninja.edge('$distdir/boot.js')
+      .using('jsdist')
+      .from('$builddir/boot.js')
+Line 425: ninja.edge('$distdir/boot-debug.js')
+      .using('jsdist')
+      .from('$builddir/boot-debug.js')
+Line 429: ninja.edge('$distdir/boot-trace.js')
+      .using('jsdist')
+      .from('$builddir/boot-trace.js')
+Line 434: var outs = {demo: []}
+Line 440: {
+    var out = src.replace('src/server/demo/', '$builddir/demo/')
+        .replace('src/server/python/', '$builddir/demo/')
+        .replace('bower_components/webpy/', '$builddir/demo/');
+    var depth = (out.match(/\//g) || []).length;
+    ninja.edge(out)
+        .using('symlink')
+        .from(src)
+        .assign('prefix', strings.repeat('../', depth));
+    outs.demo.push(out);
+  }
+Line 444: var depth = (out.match(/\//g) || []).length
+Line 445: ninja.edge(out)
+        .using('symlink')
+        .from(src)
+Line 449: outs.demo.push(out)
+Line 453: {
+    var out = '$builddir/demo/static/dev/' + src;
+    var depth = (out.match(/\//g) || []).length;
+    ninja.edge(out)
+        .using('symlink')
+        .from(src)
+        .assign('prefix', strings.repeat('../', depth));
+    outs.demo.push(out);
+  }
+Line 455: var depth = (out.match(/\//g) || []).length
+Line 456: ninja.edge(out)
+        .using('symlink')
+        .from(src)
+Line 460: outs.demo.push(out)
+Line 463: ninja.edge('$builddir/demo/static/dev/manifest.js')
+      .using('manifest')
+      .from(srcs.main)
+Line 467: outs.demo.push('$builddir/demo/static/dev/manifest.js')
+Line 470: ninja.edge('$builddir/demo/app.py')
+      .using('symlink')
+      .from('src/server/demo/app.py')
+      .need(outs.demo.concat(['bower_components/webpy/web']))
+      .assign('prefix', '../../')
+Line 473: outs.demo.concat(['bower_components/webpy/web'])
+Line 477: ninja.edge('build.ninja')
+      .using('configure')
+      .need(all)
+Line 492: ninja.edge('test')
+      .using('jasmine')
+      .from('$builddir/test/runner.html')
+      .need(files.jasmine)
+Line 497: ninja.edge('lint')
+      .using('jslint')
+      .from('src/client')
+      .need(files.gjslint)
+Line 503: ninja.edge('fix')
+      .using('jsfix')
+      .from('src/client')
+      .need(files.fixjsstyle)
+Line 510: ninja.edge('spf')
+      .using('phony')
+      .from('$builddir/spf.js')
+Line 514: ninja.edge('spf-debug')
+      .using('phony')
+      .from('$builddir/spf-debug.js')
+Line 518: ninja.edge('spf-trace')
+      .using('phony')
+      .from('$builddir/spf-trace.js')
+Line 522: ninja.edge('boot')
+      .using('phony')
+      .from('$builddir/boot.js')
+Line 526: ninja.edge('boot-debug')
+      .using('phony')
+      .from('$builddir/boot-debug.js')
+Line 530: ninja.edge('boot-trace')
+      .using('phony')
+      .from('$builddir/boot-trace.js')
+Line 534: ninja.edge('dev')
+      .using('phony')
+      .from('$builddir/dev-spf-bundle.js')
+Line 538: ninja.edge('tests')
+      .using('phony')
+      .from('$builddir/test/runner.html')
+Line 542: ninja.edge('demo')
+      .using('phony')
+      .from('$builddir/demo/app.py')
+Line 546: ninja.edge('dist')
+      .using('phony')
+      .from([
+            '$distdir/spf.js',
+            '$distdir/spf-debug.js',
+            '$distdir/spf-trace.js',
+            '$distdir/boot.js',
+            '$distdir/boot-debug.js',
+            '$distdir/boot-trace.js'
+          ])
+Line 549: _tmp_193.push("$distdir/spf.js")
+Line 550: _tmp_193.push("$distdir/spf-debug.js")
+Line 551: _tmp_193.push("$distdir/spf-trace.js")
+Line 552: _tmp_193.push("$distdir/boot.js")
+Line 553: _tmp_193.push("$distdir/boot-debug.js")
+Line 554: _tmp_193.push("$distdir/boot-trace.js")
+Line 558: ninja.edge('all')
+      .using('phony')
+      .from([
+            '$builddir/spf.js',
+            '$builddir/spf-debug.js',
+            '$builddir/spf-trace.js',
+            '$builddir/boot.js',
+            '$builddir/boot-debug.js',
+            '$builddir/boot-trace.js',
+            '$builddir/dev-spf-bundle.js',
+            '$builddir/test/runner.html',
+            '$builddir/demo/app.py'
+          ])
+Line 561: _tmp_196.push("$builddir/spf.js")
+Line 562: _tmp_196.push("$builddir/spf-debug.js")
+Line 563: _tmp_196.push("$builddir/spf-trace.js")
+Line 564: _tmp_196.push("$builddir/boot.js")
+Line 565: _tmp_196.push("$builddir/boot-debug.js")
+Line 566: _tmp_196.push("$builddir/boot-trace.js")
+Line 567: _tmp_196.push("$builddir/dev-spf-bundle.js")
+Line 568: _tmp_196.push("$builddir/test/runner.html")
+Line 569: _tmp_196.push("$builddir/demo/app.py")
+Line 581: requirements()
+Line 588: ninja.save('build.ninja')
+Line 593: main()
+
+// File: bin/name.js
+// ======================================================================
+Line 17: var $ = {
+  fs: require('fs'),
+  minimist: require('minimist'),
+  path: require('path'),
+  semver: require('semver'),
+  util: require('util'),
+  wordwrap: require('wordwrap')
+}
+Line 18: _tmp_7.fs = require('fs')
+Line 19: _tmp_7.minimist = require('minimist')
+Line 20: _tmp_7.path = require('path')
+Line 21: _tmp_7.semver = require('semver')
+Line 22: _tmp_7.util = require('util')
+Line 23: _tmp_7.wordwrap = require('wordwrap')
+Line 85: $.minimist(process.argv.slice(2), {
+    alias: FLAGS,
+    default: DEFAULTS
+  })
+Line 95: {
+  var program = $.path.basename(process.argv[1]);
+  console.log($.util.format(
+      'Usage: %s [options]', program));
+  console.log('');
+  wrap = $.wordwrap(8, 78);
+  console.log('Options:');
+  for (var flag in FLAGS) {
+    console.log($.util.format('--%s, -%s', flag, FLAGS[flag]));
+    console.log(wrap(DESCRIPTIONS[flag]));
+    if (flag in DEFAULTS) {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+  }
+}
+Line 96: var program = $.path.basename(process.argv[1])
+Line 100: $.wordwrap(8, 78)
+Line 102: for (var flag in FLAGS) {
+    console.log($.util.format('--%s, -%s', flag, FLAGS[flag]));
+    console.log(wrap(DESCRIPTIONS[flag]));
+    if (flag in DEFAULTS) {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+  }
+Line 103: console.log($.util.format('--%s, -%s', flag, FLAGS[flag]))
+Line 104: console.log(wrap(DESCRIPTIONS[flag]))
+Line 105: {
+      console.log(wrap('Default: ' + DEFAULTS[flag]));
+    }
+Line 106: console.log(wrap('Default: ' + DEFAULTS[flag]))
+Line 122: cli.help()
+Line 123: process.exit()
+Line 128: _iterator_0.next()
+Line 129: {
+        opts[d] = DEFAULTS[d];
+      }
+Line 130: opts[d] = DEFAULTS[d]
+Line 136: var manifest = JSON.parse($.fs.readFileSync(opts.path, 'utf8'))
+Line 146: version.split('.').slice(0, 2).join('')
+Line 171: main()
+
+// File: src/client/array/array.js
+// ======================================================================
+Line 40: {
+      fn.call(opt_obj, arr[i], i, arr);
+    }
+Line 41: fn.call(opt_obj, arr[i], i, arr)
+Line 65: fn.call(opt_obj, arr[i], i, arr)
+Line 88: arr.some(fn, opt_obj)
+Line 91: fn.call(opt_obj, arr[i], i, arr)
+Line 111: {
+  // When built for the bootloader, optimize for size over speed.
+  if (!SPF_BOOTLOADER && arr.filter) {
+    return arr.filter(fn, opt_obj);
+  }
+  var res = [];
+  spf.array.each(arr, function(a, i, arr) {
+    if (fn.call(opt_obj, a, i, arr)) {
+      res.push(a);
+    }
+  });
+  return res;
+}
+Line 116: var res = []
+Line 117: spf.array.each(arr, function(a, i, arr) {
+    if (fn.call(opt_obj, a, i, arr)) {
+      res.push(a);
+    }
+  })
+Line 118: fn.call(opt_obj, a, i, arr)
+Line 119: res.push(a)
+Line 161: {
+  // When built for the bootloader, optimize for size over speed.
+  if (!SPF_BOOTLOADER && arr.map) {
+    return arr.map(fn, opt_obj);
+  }
+  var res = [];
+  res.length = arr.length;
+  spf.array.each(arr, function(a, i, arr) {
+    res[i] = fn.call(opt_obj, a, i, arr);
+  });
+  return res;
+}
+Line 166: var res = []
+Line 168: spf.array.each(arr, function(a, i, arr) {
+    res[i] = fn.call(opt_obj, a, i, arr);
+  })
+Line 169: res[i] = fn.call(opt_obj, a, i, arr)
+Line 182: _tmp_3.push(val)
+Line 199: Object.prototype.toString.call(val)
+
+// File: src/client/async/async.js
+// ======================================================================
+Line 34: {
+  var uid = spf.uid();
+  spf.async.defers_[uid] = fn;
+  if (spf.async.POSTMESSAGE_SUPPORTED_) {
+    window.postMessage(spf.async.PREFIX_ + uid, '*');
+  } else {
+    window.setTimeout(spf.bind(spf.async.run_, null, uid), 0);
+  }
+}
+Line 36: spf.async.defers_[uid] = fn
+Line 39: {
+    window.setTimeout(spf.bind(spf.async.run_, null, uid), 0);
+  }
+Line 40: window.setTimeout(spf.bind(spf.async.run_, null, uid), 0)
+Line 52: spf.string.isString(evt.data)
+Line 66: {
+  var fn = spf.async.defers_[uid];
+  if (fn) {
+    delete spf.async.defers_[uid];
+    fn();
+  }
+}
+Line 67: var fn = spf.async.defers_[uid]
+Line 68: {
+    delete spf.async.defers_[uid];
+    fn();
+  }
+Line 69: delete spf.async.defers_[uid]
+Line 83: window.addEventListener('message', fn, false)
+
+// File: src/client/base.js
+// ======================================================================
+Line 60: Array.prototype.slice.call(arguments, 2)
+Line 77: spf.execute
+Line 79: Array.prototype.slice.call(arguments, 1)
+Line 135: {
+  // Special case to not use spf.state directly to avoid circular dependencies.
+  var state = (window['_spf_state'] = window['_spf_state'] || {});
+  var uid = parseInt(state['uid'], 10) || 0;
+  uid++;
+  return (state['uid'] = uid);
+}
+Line 137: var state = (window['_spf_state'] = window['_spf_state'] || {})
+Line 138: var uid = parseInt(state['uid'], 10) || 0
+
+// File: src/client/bootloader.js
+// ======================================================================
+Line 25: spf.bootloader.api_ = {
+  'script': {
+    // The bootloader API.
+    // * Load scripts.
+    'load': spf.net.script.load,
+    'get': spf.net.script.get,
+    // * Wait until ready.
+    'ready': spf.net.script.ready,
+    'done': spf.net.script.done,
+    // * Load in depedency order.
+    'require': spf.net.script.require,
+    // * Set dependencies and paths.
+    'declare': spf.net.script.declare,
+    'path': spf.net.script.path
+  }
+}
+Line 26: _tmp_0.script = {
+    // The bootloader API.
+    // * Load scripts.
+    'load': spf.net.script.load,
+    'get': spf.net.script.get,
+    // * Wait until ready.
+    'ready': spf.net.script.ready,
+    'done': spf.net.script.done,
+    // * Load in depedency order.
+    'require': spf.net.script.require,
+    // * Set dependencies and paths.
+    'declare': spf.net.script.declare,
+    'path': spf.net.script.path
+  }
+Line 35: _tmp_1.require = spf.net.script.require
+Line 46: for (var fn in spf.bootloader.api_) {
+  api[fn] = spf.bootloader.api_[fn];
+}
+Line 47: api[fn] = spf.bootloader.api_[fn]
+
+// File: src/client/cache/cache.js
+// ======================================================================
+Line 29: {
+  var storage = spf.cache.storage_();
+  if (!(key in storage)) {
+    return;
+  }
+  var unit = storage[key];
+  // If the data is valid, return it.
+  if (spf.cache.valid_(unit)) {
+    spf.cache.updateCount_(unit);
+    return unit['data'];
+  }
+  // Otherwise, the data should be removed from the cache.
+  spf.cache.remove(key);
+}
+Line 34: var unit = storage[key]
+Line 55: {
+  var lifetime = parseInt(opt_lifetime, 10);
+  var max = parseInt(spf.config.get('cache-max'), 10);
+  if (lifetime <= 0 || max <= 0) {
+    return;
+  }
+  var storage = spf.cache.storage_();
+  storage[key] = spf.cache.create_(key, data, lifetime);
+  // When setting data in the cache, trigger an asynchronous garbage collection
+  // run to prevent unnecessary memory growth.
+  setTimeout(spf.cache.collect, 1000);
+}
+Line 56: parseInt(opt_lifetime, 10)
+Line 57: var max = parseInt(spf.config.get('cache-max'), 10)
+Line 62: storage[key] = spf.cache.create_(key, data, lifetime)
+Line 65: setTimeout(spf.cache.collect, 1000)
+Line 76: {
+    delete storage[key];
+  }
+Line 77: delete storage[key]
+Line 96: for (var key in storage) {
+    var unit = storage[key];
+    // If invalid data exists, remove.
+    if (!spf.cache.valid_(unit)) {
+      delete storage[key];
+    }
+  }
+Line 97: var unit = storage[key]
+Line 99: {
+      delete storage[key];
+    }
+Line 100: delete storage[key]
+Line 131: {
+  // Ensure valid data is availabe.
+  if (!(unit && 'data' in unit)) {
+    return false;
+  }
+  // A lifetime of NaN is considered forever.  If the age is less than the
+  // lifetime, then the unit is valid.  Note that if the timestamp is
+  // missing, the unit will not be valid.
+  var lifetime = unit['life'];
+  lifetime = isNaN(lifetime) ? Infinity : lifetime;
+  var timestamp = unit['time'];
+  var age = spf.now() - timestamp;
+  return age < lifetime;
+}
+Line 139: var lifetime = unit['life']
+Line 141: var timestamp = unit['time']
+Line 155: var max = parseInt(spf.config.get('cache-max'), 10)
+Line 157: Object.keys(storage)
+Line 164: {
+    var min = {count: Infinity};
+    for (var key in storage) {
+      if (storage[key].count < min.count) {
+        min.key = key;
+        min.count = storage[key].count;
+      }
+    }
+    delete storage[min.key];
+  }
+Line 166: _iterator_1.next()
+Line 167: {
+        min.key = key;
+        min.count = storage[key].count;
+      }
+Line 169: min.count = storage[key].count
+Line 172: delete storage[min.key]
+Line 198: parseInt(spf.state.get(spf.state.Key.CACHE_COUNTER), 10)
+
+// File: src/client/config.js
+// ======================================================================
+Line 57: for (var key in spf.config.defaults) {
+    var value = (key in config) ? config[key] : spf.config.defaults[key];
+    spf.config.set(key, value);
+  }
+Line 58: var value = (key in config) ? config[key] : spf.config.defaults[key]
+Line 62: _iterator_1.next()
+Line 63: {
+      spf.config.set(key, config[key]);
+    }
+Line 64: spf.config.set(key, config[key])
+Line 99: {
+  spf.config.values[name] = value;
+  return value;
+}
+Line 100: spf.config.values[name] = value
+Line 109: for (var key in spf.config.values) {
+    delete spf.config.values[key];
+  }
+Line 110: delete spf.config.values[key]
+
+// File: src/client/debug/debug.js
+// ======================================================================
+Line 81: Array.prototype.slice.call(args)
+Line 90: {
+    args.unshift('[' + prefix + ']');
+    // Note that passing null for execution context throws an Error in Chrome.
+    window.console[method].apply(window.console, args);
+  }
+Line 91: args.unshift('[' + prefix + ']')
+Line 93: window.console[method].apply(window.console, args)
+Line 94: {
+    args.unshift('[' + prefix + ' - ' + method + ']');
+    window.console.log(args.join(' '));
+  }
+Line 95: args.unshift('[' + prefix + ' - ' + method + ']')
+Line 96: args.join(' ')
+
+// File: src/client/dom/classlist.js
+// ======================================================================
+Line 44: node.classList.contains(cls)
+Line 47: spf.array.some(classes, function(item) {
+      return item == cls;
+    })
+Line 64: spf.dom.classlist.contains(node, cls)
+Line 86: newClasses.join(' ')
+
+// File: src/client/dom/dataset.js
+// ======================================================================
+Line 28: node.getAttribute('data-' + spf.string.toSelectorCase(key))
+Line 42: {
+    node.dataset[key] = val;
+  }
+Line 43: node.dataset[key] = val
+Line 45: node.setAttribute('data-' + spf.string.toSelectorCase(key), val)
+
+// File: src/client/dom/dom.js
+// ======================================================================
+Line 30: root.querySelectorAll(selector)
+Line 43: {
+  refNode.parentNode.insertBefore(newNode, refNode);
+}
+Line 44: refNode.parentNode.insertBefore(newNode, refNode)
+Line 55: {
+  refNode.parentNode.insertBefore(newNode, refNode.nextSibling);
+}
+Line 56: refNode.parentNode.insertBefore(newNode, refNode.nextSibling)
+Line 77: {
+        parent.insertBefore(child, element);
+      }
+Line 78: parent.insertBefore(child, element)
+Line 95: {
+    var child;
+    // Move all children of the original node down one level.
+    while ((child = element.firstChild)) {
+      container.appendChild(child);
+    }
+    // Attach the new parent.
+    element.appendChild(container);
+  }
+Line 98: {
+      container.appendChild(child);
+    }
+Line 99: container.appendChild(child)
+Line 102: element.appendChild(container)
+Line 150: for (var name in attributes) {
+    var value = attributes[name];
+    if (name == 'class') {
+      element.className = value;
+    } else if (name == 'style') {
+      element.style.cssText = value;
+    } else {
+      element.setAttribute(name, value);
+      // Updating the "value" attribute of an input via `el.setAttribute` does
+      // not change what is displayed, and assigning directly via `el.value` is
+      // needed.  But, _only_ updating via `el.value` means that calls to
+      // `el.getAttribute` will return the original value.  So, do both.
+      if (name == 'value') {
+        element[name] = value;
+      }
+    }
+  }
+Line 151: var value = attributes[name]
+Line 157: element.setAttribute(name, value)
+Line 162: {
+        element[name] = value;
+      }
+Line 163: element[name] = value
+Line 178: {
+  var id = opt_id || '';
+  var doc = opt_document || document;
+  var iframeEl = doc.createElement('iframe');
+  iframeEl.id = id;
+  iframeEl.src = 'javascript:""';
+  iframeEl.style.display = 'none';
+  if (opt_callback) {
+    iframeEl.onload = spf.bind(opt_callback, null, iframeEl);
+  }
+  doc.body.appendChild(iframeEl);
+  return /** @type {!HTMLIFrameElement} */ (iframeEl);
+}
+Line 186: spf.bind(opt_callback, null, iframeEl)
+Line 188: doc.body.appendChild(iframeEl)
+
+// File: src/client/history/history.js
+// ======================================================================
+Line 39: window.addEventListener('popstate', spf.history.pop_, false)
+Line 104: spf.debug.info('history.add ', opt_url)
+Line 132: for (var key in currentState) {
+      state[key] = currentState[key];
+    }
+Line 133: state[key] = currentState[key]
+Line 139: for (var key in opt_state) {
+      state[key] = opt_state[key];
+    }
+Line 140: state[key] = opt_state[key]
+Line 143: spf.debug.info('history.replace ', opt_url)
+Line 155: window.history.back()
+Line 168: {
+  if (!opt_url && !opt_state) {
+    return;
+  }
+  var url = opt_url || spf.history.getCurrentUrl_();
+  var state = opt_state || {};
+  var timestamp = spf.now();
+  spf.state.set(spf.state.Key.HISTORY_TIMESTAMP, timestamp);
+  state['spf-timestamp'] = timestamp;
+  if (replace) {
+    spf.history.doReplaceState_(state, '', url);
+    spf.debug.debug('    replaceState:  ', 'url=', url, 'state=', state);
+  } else {
+    spf.history.doPushState_(state, '', url);
+    spf.debug.debug('    pushState:  ', 'url=', url, 'state=', state);
+  }
+  spf.state.set(spf.state.Key.HISTORY_URL, url);
+  if (opt_doCallback) {
+    var callback = /** @type {function(string, Object=)} */ (
+        spf.state.get(spf.state.Key.HISTORY_CALLBACK));
+    if (callback) {
+      callback(url, state);
+    }
+  }
+}
+Line 176: state['spf-timestamp'] = timestamp
+Line 189: callback(url, state)
+Line 201: {
+  var url = spf.history.getCurrentUrl_();
+  spf.debug.info('history.pop ', 'url=', url, 'evt=', evt);
+  // Skip a pop event and reset flag if the ignore state is set.
+  if (spf.state.get(spf.state.Key.HISTORY_IGNORE_POP)) {
+    spf.state.set(spf.state.Key.HISTORY_IGNORE_POP, false);
+    return;
+  }
+  // Avoid the initial event on first load, and ignore events for history
+  // entries that are not handled by SPF (e.g. when navigating within a page
+  // using links with hash-only URLs, there are no associated states).
+  if (!evt.state) {
+    return;
+  }
+  var state = evt.state;
+  var timestamp = state['spf-timestamp'];
+  // If the URL is the same and a state is present, the browser has left
+  // and returned to first load via back/forward.  In this case, reset
+  // the state to the original.
+  if (url == spf.state.get(spf.state.Key.HISTORY_URL)) {
+    spf.state.set(spf.state.Key.HISTORY_TIMESTAMP, timestamp);
+    spf.history.doReplaceState_(state, '', url);
+    spf.debug.debug('    ...
+Line 203: spf.debug.info('history.pop ', 'url=', url, 'evt=', evt)
+Line 216: var timestamp = state['spf-timestamp']
+Line 224: {
+    var current = parseInt(spf.state.get(spf.state.Key.HISTORY_TIMESTAMP), 10);
+    state['spf-back'] = (timestamp < current);
+    state['spf-current'] = spf.state.get(spf.state.Key.HISTORY_URL);
+    spf.state.set(spf.state.Key.HISTORY_TIMESTAMP, timestamp);
+    spf.state.set(spf.state.Key.HISTORY_URL, url);
+    var callback = /** @type {function(string, Object=)} */ (
+        spf.state.get(spf.state.Key.HISTORY_CALLBACK));
+    if (callback) {
+      callback(url, state);
+    }
+  }
+Line 225: parseInt(spf.state.get(spf.state.Key.HISTORY_TIMESTAMP), 10)
+Line 226: state['spf-back'] = (timestamp < current)
+Line 227: state['spf-current'] = spf.state.get(spf.state.Key.HISTORY_URL)
+Line 233: callback(url, state)
+Line 270: pushState.call(window.history, data, title, opt_url)
+Line 287: replaceState.call(window.history, data, title, opt_url)
+Line 300: spf.dom.createIframe('history-iframe')
+
+// File: src/client/main.js
+// ======================================================================
+Line 33: spf.debug.info('main.init ', 'enable=', enable)
+Line 34: spf.config.init(opt_config)
+Line 36: spf.nav.init()
+Line 73: spf.net.script.discover()
+Line 74: spf.net.style.discover()
+Line 89: document.addEventListener(
+      'DOMContentLoaded', spf.main.discover_, false)
+Line 102: spf.main.api_ = {
+  'init': spf.main.init,
+  'dispose': spf.main.dispose,
+  'navigate': spf.nav.navigate,
+  'load': spf.nav.load,
+  'prefetch': spf.nav.prefetch,
+  'process': spf.nav.process
+}
+Line 107: _tmp_10.prefetch = spf.nav.prefetch
+Line 111: spf.main.extra_ = {
+  'cache': {
+    // Cache API.
+    // * Remove one entry.
+    'remove': spf.cache.remove,
+    // * Clear all entries.
+    'clear': spf.cache.clear
+  },
+  'script': {
+    // The bootloader API.
+    // * Load scripts.
+    'load': spf.net.script.load,
+    'get': spf.net.script.get,
+    // * Wait until ready.
+    'ready': spf.net.script.ready,
+    'done': spf.net.script.done,
+    // * Load in depedency order.
+    'require': spf.net.script.require,
+    // * Set dependencies and paths.
+    'declare': spf.net.script.declare,
+    'path': spf.net.script.path,
+    // Extended script loading API.
+    // * Unload scripts.
+    'unload': spf.net.script.unload,
+    // * Ignore ready.
+    'ignore': spf.net.script.ignore,
+    // * Unload in depedency order.
+    'unrequire': spf.net.script.unrequire,
+    // * Prefetch.
+    'prefetch': spf.net.script.prefetch
+  },
+  'style': {
+    // Style loading API.
+    // * Load styles.
+    'load': spf.net.style.load,
+    'get': spf.net.style.g...
+Line 119: _tmp_11.script = {
+    // The bootloader API.
+    // * Load scripts.
+    'load': spf.net.script.load,
+    'get': spf.net.script.get,
+    // * Wait until ready.
+    'ready': spf.net.script.ready,
+    'done': spf.net.script.done,
+    // * Load in depedency order.
+    'require': spf.net.script.require,
+    // * Set dependencies and paths.
+    'declare': spf.net.script.declare,
+    'path': spf.net.script.path,
+    // Extended script loading API.
+    // * Unload scripts.
+    'unload': spf.net.script.unload,
+    // * Ignore ready.
+    'ignore': spf.net.script.ignore,
+    // * Unload in depedency order.
+    'unrequire': spf.net.script.unrequire,
+    // * Prefetch.
+    'prefetch': spf.net.script.prefetch
+  }
+Line 128: _tmp_13.require = spf.net.script.require
+Line 138: _tmp_13.unrequire = spf.net.script.unrequire
+Line 140: _tmp_13.prefetch = spf.net.script.prefetch
+Line 142: _tmp_11.style = {
+    // Style loading API.
+    // * Load styles.
+    'load': spf.net.style.load,
+    'get': spf.net.style.get,
+    // * Unload styles.
+    'unload': spf.net.style.unload,
+    // * Set paths.
+    'path': spf.net.style.path,
+    // * Prefetch.
+    'prefetch': spf.net.style.prefetch
+  }
+Line 152: _tmp_14.prefetch = spf.net.style.prefetch
+Line 160: for (var fn1 in spf.main.api_) {
+  api[fn1] = spf.main.api_[fn1];
+}
+Line 161: api[fn1] = spf.main.api_[fn1]
+Line 165: for (var ns in spf.main.extra_) {
+  for (var fn2 in spf.main.extra_[ns]) {
+    api[ns] = api[ns] || {};
+    api[ns][fn2] = spf.main.extra_[ns][fn2];
+  }
+}
+Line 166: for (var fn2 in spf.main.extra_[ns]) {
+    api[ns] = api[ns] || {};
+    api[ns][fn2] = spf.main.extra_[ns][fn2];
+  }
+Line 167: api[ns] = api[ns] || {}
+Line 168: api[ns][fn2] = spf.main.extra_[ns][fn2]
+Line 173: spf.dispatch(spf.EventName.READY)
+
+// File: src/client/nav/nav.js
+// ======================================================================
+Line 39: spf.history.init(spf.nav.handleHistory_, spf.nav.dispatchError_)
+Line 49: document.addEventListener('click', spf.nav.handleClick_, false)
+Line 54: document.addEventListener('mousedown', spf.nav.handleMouseDown_, false)
+Line 59: document.addEventListener('scroll', spf.nav.handleScroll_, false)
+Line 104: spf.dom.classlist.contains(node, /** @type {string} */ (
+        spf.config.get('link-class')))
+Line 120: spf.dom.classlist.contains(node, /** @type {string} */ (
+        spf.config.get('nolink-class')))
+Line 199: spf.debug.warn('destination not same-origin')
+Line 217: spf.debug.warn('navigation not initialized')
+Line 221: parseInt(spf.state.get(spf.state.Key.NAV_COUNTER), 10)
+Line 223: var limit = parseInt(spf.config.get('navigate-limit'), 10)
+Line 226: spf.debug.warn('navigation limit reached')
+Line 230: parseInt(spf.state.get(spf.state.Key.NAV_INIT_TIME), 10)
+Line 233: var lifetime = parseInt(spf.config.get('navigate-lifetime'), 10)
+Line 236: spf.debug.warn('navigation lifetime reached')
+Line 257: spf.string.contains(url, '#')
+Line 258: spf.url.absolute(url)
+Line 259: spf.url.absolute(current)
+Line 316: {
+  spf.debug.debug('nav.handleMouseDown ', 'evt=', evt);
+  var url = spf.nav.getEventURL_(evt);
+  // Ignore clicks without a URL.
+  if (!url) {
+    return;
+  }
+  // Allow other mousedown handlers to run before issuing a prefetch request.
+  setTimeout(function() {
+    spf.nav.prefetch(/** @type {string} */(url));
+  }, 0);
+}
+Line 324: setTimeout(function() {
+    spf.nav.prefetch(/** @type {string} */(url));
+  }, 0)
+Line 325: spf.nav.prefetch(/** @type {string} */(url))
+Line 356: new spf.nav.Info({
+    current: opt_state && opt_state['spf-current'],
+    history: true,
+    position: opt_state && opt_state['spf-position'],
+    referer: opt_state && opt_state['spf-referer'],
+    reverse: !!(opt_state && opt_state['spf-back'])
+  })
+Line 357: _tmp_74.current = opt_state && opt_state['spf-current']
+Line 359: _tmp_74.position = opt_state && opt_state['spf-position']
+Line 360: _tmp_74.referer = opt_state && opt_state['spf-referer']
+Line 361: _tmp_74.reverse = !!(opt_state && opt_state['spf-back'])
+Line 364: var reloadId = /** @type {?string} */ (spf.config.get('reload-identifier'))
+Line 365: {
+    url = spf.url.removeParameters(url, [reloadId]);
+  }
+Line 366: url = spf.url.removeParameters(url, [reloadId])
+Line 449: {
+  spf.debug.info('nav.navigate_ ', url, options, info);
+
+  // Abort previous navigation, if needed.
+  spf.nav.cancel();
+
+  // If the URL is not navigable, attempt to scroll to support hash navigation.
+  if (!spf.nav.isNavigable_(url, info.current)) {
+    spf.debug.debug('non-navigable, just scroll');
+    // Add a history entry beforehand to save current position, if needed.
+    if (!info.history) {
+      var handleError = spf.bind(spf.nav.handleNavigateError_, null,
+                                 options);
+      spf.nav.navigateAddHistory_(url, info.referer, handleError);
+    }
+    // Then attempt to scroll.
+    spf.nav.navigateScroll_(url, info);
+    return;
+  }
+
+  // Reload if the "request" event is canceled.
+  if (!spf.nav.dispatchRequest_(url, info.referer, info.current, options)) {
+    spf.nav.reload(url, spf.nav.ReloadReason.REQUEST_CANCELED);
+    return;
+  }
+
+  // Set the navigation counter.
+  var count = (parseInt(spf.state.get(spf.state.Key.NAV_COUNTER), 10) || 0) + 1;
+...
+Line 450: spf.debug.info('nav.navigate_ ', url, options, info)
+Line 460: spf.bind(spf.nav.handleNavigateError_, null,
+                                 options)
+Line 476: parseInt(spf.state.get(spf.state.Key.NAV_COUNTER), 10)
+Line 488: spf.url.absolute(url)
+Line 493: var prefetches = spf.nav.prefetches_()
+Line 494: var prefetchXhr = prefetches[absoluteUrl]
+Line 520: {
+  spf.debug.debug('nav.navigatePromotePrefetch_ ', url);
+  var preprocessKey = spf.nav.preprocessKey(url);
+  var promoteKey = spf.nav.promoteKey(url);
+  spf.state.set(spf.state.Key.NAV_PROMOTE, url);
+  spf.state.set(spf.state.Key.NAV_PROMOTE_TIME, spf.now());
+  spf.tasks.cancel(preprocessKey);
+  spf.tasks.run(promoteKey, true);
+
+  // After starting the promote tasks, check for new navigation that needs
+  // a history entry added.
+  if (!info.history) {
+    var handleError = spf.bind(spf.nav.handleNavigateError_, null,
+                               options);
+    spf.nav.navigateAddHistory_(url, info.referer, handleError);
+  }
+}
+Line 527: spf.tasks.run(promoteKey, true)
+Line 532: spf.bind(spf.nav.handleNavigateError_, null,
+                               options)
+Line 548: {
+  var handleError = spf.bind(spf.nav.handleNavigateError_, null,
+                             options);
+  var handlePart = spf.bind(spf.nav.handleNavigatePart_, null,
+                            options, info);
+  var handleSuccess = spf.bind(spf.nav.handleNavigateSuccess_, null,
+                               options, info);
+
+  // Before sending a new navigation request, clear previous resource timings
+  // to avoid (1) hitting buffer size limits or (2) accidentally getting timings
+  // for a previous request in Chrome, where the API is asynchronous and the
+  // latest values will not be available immediately.
+  // Only do this for navigations to avoid removing unrelated resource timings
+  // during prefetch or load calls.
+  // As an advanced option, allow timings to persist if desired.
+  if (!spf.config.get('advanced-navigate-persist-timing')) {
+    spf.nav.clearResourceTimings_();
+  }
+
+  info.type = 'navigate';
+  if (info.history) {
+    info.type += info.reverse ? '-back' : '-fo...
+Line 549: spf.bind(spf.nav.handleNavigateError_, null,
+                             options)
+Line 551: spf.bind(spf.nav.handleNavigatePart_, null,
+                            options, info)
+Line 553: spf.bind(spf.nav.handleNavigateSuccess_, null,
+                               options, info)
+Line 572: var xhr = spf.nav.request.send(url, {
+    method: options['method'],
+    headers: options['headers'],
+    onPart: handlePart,
+    onError: handleError,
+    onSuccess: handleSuccess,
+    postData: options['postData'],
+    type: info.type,
+    current: info.current,
+    referer: info.referer
+  })
+Line 573: _tmp_126.method = options["method"]
+Line 574: _tmp_126.headers = options["headers"]
+Line 578: _tmp_126.postData = options["postData"]
+Line 616: {
+    var el = document.getElementById(result[2]);
+    if (el) {
+      spf.debug.debug('    clearing scroll temp position');
+      spf.nav.clearScrollTempPosition_();
+      spf.debug.debug('    scrolling into view', result[2]);
+      el.scrollIntoView();
+      info.scrolled = true;
+    }
+  }
+Line 617: var el = document.getElementById(result[2])
+Line 618: {
+      spf.debug.debug('    clearing scroll temp position');
+      spf.nav.clearScrollTempPosition_();
+      spf.debug.debug('    scrolling into view', result[2]);
+      el.scrollIntoView();
+      info.scrolled = true;
+    }
+Line 621: spf.debug.debug('    scrolling into view', result[2])
+Line 644: {
+    // Before adding the new history entry, update the existing one with the
+    // current scroll position (and timestamp, always done automatically).
+    var position = [window.pageXOffset, window.pageYOffset];
+    var updateState = {'spf-position': position};
+    spf.debug.debug('    updating history to scroll position', position);
+    spf.history.replace(null, updateState);
+    // Add the new history entry, unless the URL is the same as the current.
+    // (This can happen when clicking a hash-based target multiple times.)
+    if (spf.url.absolute(url, true) != window.location.href) {
+      var newState = {'spf-referer': referer};
+      spf.history.add(url, newState);
+    }
+  }
+Line 647: var position = [window.pageXOffset, window.pageYOffset]
+Line 653: spf.url.absolute(url, true)
+Line 680: spf.debug.warn('navigate error', '(url=', url, ')')
+Line 715: {
+    spf.nav.handleNavigateRedirect_(options, partial['redirect']);
+    return;
+  }
+Line 716: spf.nav.handleNavigateRedirect_(options, partial['redirect'])
+Line 745: {
+  spf.state.set(spf.state.Key.NAV_REQUEST, null);
+
+  // If this is a navigation from a promotion, manually set the
+  // navigation start time.
+  if (spf.state.get(spf.state.Key.NAV_PROMOTE) == info.original) {
+    var timing = response['timing'] || {};
+    timing['navigationStart'] = spf.state.get(spf.state.Key.NAV_PROMOTE_TIME);
+    timing['spfPrefetched'] = true;
+  }
+
+  // If a multipart response was received, all processing is already done,
+  // so don't fire the "process" event/callbacks.
+  var multipart = response['type'] == 'multipart';
+  if (!multipart) {
+    // Reload if the "process" event is canceled.
+    if (!spf.nav.dispatchProcess_(url, response, options)) {
+      spf.nav.reload(url, spf.nav.ReloadReason.PROCESS_CANCELED);
+      return;
+    }
+
+    // Check for reload responses.
+    if (response['reload']) {
+      spf.nav.reload(url, spf.nav.ReloadReason.RESPONSE_RECEIVED);
+      return;
+    }
+
+    // Check for redirect responses.
+    if (response['redirect']) {
+      ...
+Line 750: {
+    var timing = response['timing'] || {};
+    timing['navigationStart'] = spf.state.get(spf.state.Key.NAV_PROMOTE_TIME);
+    timing['spfPrefetched'] = true;
+  }
+Line 751: var timing = response['timing'] || {}
+Line 752: timing['navigationStart'] = spf.state.get(spf.state.Key.NAV_PROMOTE_TIME)
+Line 753: timing['spfPrefetched'] = true
+Line 758: var multipart = response['type'] == 'multipart'
+Line 773: {
+      spf.nav.handleNavigateRedirect_(options, response['redirect']);
+      return;
+    }
+Line 774: spf.nav.handleNavigateRedirect_(options, response['redirect'])
+Line 785: {
+      // After processing is complete, save the name for future use.
+      var name = response['name'] || '';
+      if (multipart) {
+        var parts = response['parts'];
+        spf.array.each(parts, function(part) {
+          name = part['name'] || name;
+        });
+      }
+      spf.dom.dataset.set(document.body, 'spfName', name);
+      // If this navigation was from history, attempt to scroll to the previous
+      // position after all processing is complete.  This should not be done
+      // earlier because the prevous position might rely on page width/height
+      // that is changed during the processing.
+      // Fallback to scrolling to the top if neither a hash target nor a
+      // history position exists and the window was not previously scrolled
+      // during response processing.
+      spf.nav.navigateScroll_(url, info);
+      spf.nav.dispatchDone_(url, response, options);
+    }
+Line 787: var name = response['name'] || ''
+Line 788: {
+        var parts = response['parts'];
+        spf.array.each(parts, function(part) {
+          name = part['name'] || name;
+        });
+      }
+Line 789: var parts = response['parts']
+Line 790: spf.array.each(parts, function(part) {
+          name = part['name'] || name;
+        })
+Line 791: name = part['name'] || name
+Line 848: spf.debug.warn('aborting previous navigate ',
+                   'xhr=', xhr)
+Line 867: {
+    var args = Array.prototype.slice.call(arguments);
+    args[0] = fn;
+    val = spf.execute.apply(null, args);
+    if (val instanceof Error) {
+      spf.debug.error('error in callback (url=', window.location.href,
+                      'err=', val, ')');
+    }
+  }
+Line 868: Array.prototype.slice.call(arguments)
+Line 869: args[0] = fn
+Line 870: val = spf.execute.apply(null, args)
+Line 888: {
+  var err = opt_err ? opt_err.message : '';
+  spf.debug.warn('reloading (', 'url=', url, 'reason=', reason,
+                 'error=', err, ')');
+  spf.nav.cancel();
+  spf.nav.cancelAllPrefetchesExcept();
+  // Dispatch the reload event to notify the app that a reload is required.
+  var logReason = reason;
+  if (err) {
+    logReason += ' Message: ' + err;
+  }
+  spf.nav.dispatchReload_(url, logReason);
+  var current = window.location.href;
+  // If the url has already changed, clear its entry to prevent browser
+  // inconsistency with history management for 301 responses on reloads. Chrome
+  // will identify that the starting url was the same, and replace the current
+  // history state, whereas Firefox will set a new state with the post 301
+  // value.
+  if (spf.config.get('experimental-remove-history') && current == url) {
+    spf.history.removeCurrentEntry();
+  }
+  // Delay the reload until after the history state has had time to clear.
+  setTimeout(function() {
+    var reloadId = ...
+Line 890: spf.debug.warn('reloading (', 'url=', url, 'reason=', reason,
+                 'error=', err, ')')
+Line 910: setTimeout(function() {
+    var reloadId = /** @type {?string} */ (spf.config.get('reload-identifier'));
+    if (reloadId) {
+      var params = {};
+      params[reloadId] = encodeURIComponent(reason);
+      url = spf.url.appendParameters(url, params);
+    }
+    window.location.href = url;
+    // If the new url only differs by a hash then just assigning to
+    // `location.href` is not enough to trigger a reload.  If this is the case,
+    // explicitly calling `location.reload()` is required, but it can't be done
+    // every time because an immediate call to `location.reload()` will cancel
+    // the navgation started by the assignment to `location.href`.  The
+    // `isNavigable_` function checks for hash-based navgiation that won't
+    // trigger, so use it here to determine whether to call `location.reload()`.
+    if (!spf.nav.isNavigable_(url, current)) {
+      window.location.reload();
+    }
+  }, 0)
+Line 911: var reloadId = /** @type {?string} */ (spf.config.get('reload-identifier'))
+Line 912: {
+      var params = {};
+      params[reloadId] = encodeURIComponent(reason);
+      url = spf.url.appendParameters(url, params);
+    }
+Line 914: params[reloadId] = encodeURIComponent(reason)
+Line 915: spf.url.appendParameters(url, params)
+Line 959: {
+  spf.debug.info('nav.load ', url, options, info);
+
+  info.original = info.original || url;
+
+  // Abort the load if the "request" callback is canceled.
+  // Note: pass "true" to only execute callbacks and not dispatch events.
+  if (!spf.nav.dispatchRequest_(url, undefined, undefined, options, true)) {
+    return;
+  }
+
+  var handleError = spf.bind(spf.nav.handleLoadError_, null,
+                             false, options, info);
+  var handlePart = spf.bind(spf.nav.handleLoadPart_, null,
+                            false, options, info);
+  var handleSuccess = spf.bind(spf.nav.handleLoadSuccess_, null,
+                               false, options, info);
+
+  info.type = 'load';
+
+  spf.nav.request.send(url, {
+    method: options['method'],
+    headers: options['headers'],
+    onPart: handlePart,
+    onError: handleError,
+    onSuccess: handleSuccess,
+    postData: options['postData'],
+    type: info.type
+  });
+}
+Line 960: spf.debug.info('nav.load ', url, options, info)
+Line 970: spf.bind(spf.nav.handleLoadError_, null,
+                             false, options, info)
+Line 972: spf.bind(spf.nav.handleLoadPart_, null,
+                            false, options, info)
+Line 974: spf.bind(spf.nav.handleLoadSuccess_, null,
+                               false, options, info)
+Line 979: spf.nav.request.send(url, {
+    method: options['method'],
+    headers: options['headers'],
+    onPart: handlePart,
+    onError: handleError,
+    onSuccess: handleSuccess,
+    postData: options['postData'],
+    type: info.type
+  })
+Line 980: _tmp_205.method = options["method"]
+Line 981: _tmp_205.headers = options["headers"]
+Line 985: _tmp_205.postData = options["postData"]
+Line 1018: {
+  spf.debug.info('nav.prefetch ', url, options, info);
+  info.original = info.original || url;
+
+  // Abort the prefetch if the "request" callback is canceled.
+  // Note: pass "true" to only execute callbacks and not dispatch events.
+  if (!spf.nav.dispatchRequest_(url, undefined, undefined, options, true)) {
+    return;
+  }
+
+  var handleError = spf.bind(spf.nav.handleLoadError_, null,
+                             true, options, info);
+  var handlePart = spf.bind(spf.nav.handleLoadPart_, null,
+                            true, options, info);
+  var handleSuccess = spf.bind(spf.nav.handleLoadSuccess_, null,
+                               true, options, info);
+
+  info.type = 'prefetch';
+
+  var xhr = spf.nav.request.send(url, {
+    method: options['method'],
+    headers: options['headers'],
+    onPart: handlePart,
+    onError: handleError,
+    onSuccess: handleSuccess,
+    postData: options['postData'],
+    type: info.type,
+    current: info.current
+  });
+  spf.nav.addPrefetch(url, xh...
+Line 1019: spf.debug.info('nav.prefetch ', url, options, info)
+Line 1028: spf.bind(spf.nav.handleLoadError_, null,
+                             true, options, info)
+Line 1030: spf.bind(spf.nav.handleLoadPart_, null,
+                            true, options, info)
+Line 1032: spf.bind(spf.nav.handleLoadSuccess_, null,
+                               true, options, info)
+Line 1035: info.type = 'prefetch'
+Line 1037: var xhr = spf.nav.request.send(url, {
+    method: options['method'],
+    headers: options['headers'],
+    onPart: handlePart,
+    onError: handleError,
+    onSuccess: handleSuccess,
+    postData: options['postData'],
+    type: info.type,
+    current: info.current
+  })
+Line 1038: _tmp_213.method = options["method"]
+Line 1039: _tmp_213.headers = options["headers"]
+Line 1043: _tmp_213.postData = options["postData"]
+Line 1063: spf.debug.warn(isPrefetch ? 'prefetch' : 'load', 'error', '(url=', url, ')')
+Line 1112: {
+    spf.nav.handleLoadRedirect_(isPrefetch, options, info, partial['redirect']);
+    return;
+  }
+Line 1113: spf.nav.handleLoadRedirect_(isPrefetch, options, info, partial['redirect'])
+Line 1122: spf.bind(spf.nav.handleNavigatePart_, null,
+                      options, info, url, partial)
+Line 1128: {
+      spf.tasks.run(promoteKey, true);
+      return;
+    }
+Line 1129: spf.tasks.run(promoteKey, true)
+Line 1134: var processFn = isPrefetch ?
+      spf.nav.response.preprocess :
+      spf.nav.response.process
+Line 1157: {
+  // If a multipart response was received, all processing is already done,
+  // so don't execute the "process" callback.
+  var multipart = response['type'] == 'multipart';
+  if (!multipart) {
+    // Abort the load/prefetch if the "process" callback is canceled.
+    // Note: pass "true" to only execute callbacks and not dispatch events.
+    if (!spf.nav.dispatchProcess_(url, response, options, true)) {
+      spf.nav.reload(url, spf.nav.ReloadReason.PROCESS_CANCELED);
+      return;
+    }
+
+    // Check for reload responses.
+    // For a load, abort; for a promoted prefetch, reload immediately; for a
+    // prefetch, ignore and the reload will be processed when a navigate occurs.
+    if (response['reload']) {
+      if (!isPrefetch) {
+        return;
+      }
+      if (spf.state.get(spf.state.Key.NAV_PROMOTE) == info.original) {
+        spf.nav.reload(url, spf.nav.ReloadReason.RESPONSE_RECEIVED);
+        return;
+      }
+    }
+
+    // Check for redirect responses.
+    if (response['redir...
+Line 1160: var multipart = response['type'] == 'multipart'
+Line 1183: {
+      spf.nav.handleLoadRedirect_(isPrefetch, options, info,
+                                  response['redirect']);
+      return;
+    }
+Line 1184: spf.nav.handleLoadRedirect_(isPrefetch, options, info,
+                                  response['redirect'])
+Line 1185: response["redirect"]
+Line 1199: {
+      // TODO(nicksay): Honor history/reverse/position during promotion in
+      // reponse to a popState. (This is an edge case.)
+      var fn = spf.bind(spf.nav.handleNavigateSuccess_, null,
+                        options, info, url, response);
+      spf.tasks.add(promoteKey, fn);
+      spf.tasks.run(promoteKey, true);
+      return;
+    }
+Line 1202: spf.bind(spf.nav.handleNavigateSuccess_, null,
+                        options, info, url, response)
+Line 1205: spf.tasks.run(promoteKey, true)
+Line 1213: var processFn = isPrefetch ?
+      spf.nav.response.preprocess :
+      spf.nav.response.process
+Line 1245: var redirectFn = isPrefetch ? spf.nav.prefetch_ : spf.nav.load_
+Line 1249: _tmp_244.push(spf.nav.Callback.ERROR)
+Line 1250: _tmp_244.push(spf.nav.Callback.REQUEST)
+Line 1251: _tmp_244.push(spf.nav.Callback.PART_PROCESS)
+Line 1252: _tmp_244.push(spf.nav.Callback.PART_DONE)
+Line 1253: _tmp_244.push(spf.nav.Callback.PROCESS)
+Line 1254: _tmp_244.push(spf.nav.Callback.DONE)
+Line 1257: spf.array.each(keys, function(key) {
+    redirectOpts[key] = options[key];
+  })
+Line 1258: redirectOpts[key] = options[key]
+Line 1273: {
+  var url = window.location.href;
+  var multipart = response['type'] == 'multipart';
+  var done = function(index, max, _, resp) {
+    if (index == max && opt_callback) {
+      opt_callback(resp);
+    }
+  };
+  if (multipart) {
+    var parts = response['parts'];
+    var max = parts.length - 1;
+    spf.array.each(parts, function(part, index) {
+      var fn = spf.bind(done, null, index, max);
+      spf.nav.response.process(url, part, null, fn);
+    });
+  } else {
+    response = /** @type {spf.SingleResponse} */ (response);
+    var fn = spf.bind(done, null, 0, 0);
+    spf.nav.response.process(url, response, null, fn);
+  }
+}
+Line 1275: var multipart = response['type'] == 'multipart'
+Line 1281: {
+    var parts = response['parts'];
+    var max = parts.length - 1;
+    spf.array.each(parts, function(part, index) {
+      var fn = spf.bind(done, null, index, max);
+      spf.nav.response.process(url, part, null, fn);
+    });
+  }
+Line 1282: var parts = response['parts']
+Line 1284: spf.array.each(parts, function(part, index) {
+      var fn = spf.bind(done, null, index, max);
+      spf.nav.response.process(url, part, null, fn);
+    })
+Line 1285: spf.bind(done, null, index, max)
+Line 1290: spf.bind(done, null, 0, 0)
+Line 1314: {
+  var detail = {'url': url, 'err': err, 'xhr': opt_xhr};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.ERROR];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.ERROR, detail);
+  }
+  return proceed;
+}
+Line 1317: var fn = options[spf.nav.Callback.ERROR]
+Line 1318: spf.nav.callback(fn, detail)
+Line 1320: spf.dispatch(spf.EventName.ERROR, detail)
+Line 1337: spf.dispatch(spf.EventName.RELOAD, detail)
+Line 1353: spf.dispatch(spf.EventName.CLICK, detail)
+Line 1371: spf.dispatch(spf.EventName.HISTORY, detail)
+Line 1394: {
+  var detail = {'url': url, 'referer': referer, 'previous': previous};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.REQUEST];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.REQUEST, detail);
+  }
+  return proceed;
+}
+Line 1397: var fn = options[spf.nav.Callback.REQUEST]
+Line 1398: spf.nav.callback(fn, detail)
+Line 1400: spf.dispatch(spf.EventName.REQUEST, detail)
+Line 1424: {
+  var detail = {'url': url, 'part': partial};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.PART_PROCESS];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.PART_PROCESS, detail);
+  }
+  return proceed;
+}
+Line 1427: var fn = options[spf.nav.Callback.PART_PROCESS]
+Line 1428: spf.nav.callback(fn, detail)
+Line 1430: spf.dispatch(spf.EventName.PART_PROCESS, detail)
+Line 1453: {
+  var detail = {'url': url, 'part': partial};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.PART_DONE];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.PART_DONE, detail);
+  }
+  return proceed;
+}
+Line 1456: var fn = options[spf.nav.Callback.PART_DONE]
+Line 1457: spf.nav.callback(fn, detail)
+Line 1459: spf.dispatch(spf.EventName.PART_DONE, detail)
+Line 1482: {
+  var detail = {'url': url, 'response': response};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.PROCESS];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.PROCESS, detail);
+  }
+  return proceed;
+}
+Line 1485: var fn = options[spf.nav.Callback.PROCESS]
+Line 1486: spf.nav.callback(fn, detail)
+Line 1488: spf.dispatch(spf.EventName.PROCESS, detail)
+Line 1511: {
+  var detail = {'url': url, 'response': response};
+  var options = opt_options || /** @type {spf.RequestOptions} */ ({});
+  var fn = options[spf.nav.Callback.DONE];
+  var proceed = spf.nav.callback(fn, detail);
+  if (proceed && !opt_noEvents) {
+    proceed = spf.dispatch(spf.EventName.DONE, detail);
+  }
+  return proceed;
+}
+Line 1514: var fn = options[spf.nav.Callback.DONE]
+Line 1515: spf.nav.callback(fn, detail)
+Line 1517: spf.dispatch(spf.EventName.DONE, detail)
+Line 1530: spf.url.absolute(url)
+Line 1541: spf.url.absolute(url)
+Line 1551: {
+  spf.debug.debug('nav.addPrefetch ', url, xhr);
+  var absoluteUrl = spf.url.absolute(url);
+  var prefetches = spf.nav.prefetches_();
+  prefetches[absoluteUrl] = xhr;
+}
+Line 1553: spf.url.absolute(url)
+Line 1554: var prefetches = spf.nav.prefetches_()
+Line 1555: prefetches[absoluteUrl] = xhr
+Line 1564: {
+  spf.debug.debug('nav.removePrefetch ', url);
+  var absoluteUrl = spf.url.absolute(url);
+  var prefetches = spf.nav.prefetches_();
+  var prefetchXhr = prefetches[absoluteUrl];
+  if (prefetchXhr) {
+    prefetchXhr.abort();
+  }
+  delete prefetches[absoluteUrl];
+}
+Line 1566: spf.url.absolute(url)
+Line 1567: var prefetches = spf.nav.prefetches_()
+Line 1568: var prefetchXhr = prefetches[absoluteUrl]
+Line 1572: delete prefetches[absoluteUrl]
+Line 1584: var prefetches = spf.nav.prefetches_()
+Line 1585: spf.url.absolute(opt_skipUrl)
+Line 1586: _iterator_0 = <operator>.iterator(prefetches)
+Line 1599: spf.nav.clearResourceTimings_ = (function() {
+  var clearResourceTimings = window.performance && (
+      window.performance.clearResourceTimings ||
+      window.performance['webkitClearResourceTimings'] ||
+      window.performance['mozClearResourceTimings'] ||
+      window.performance['msClearResourceTimings'] ||
+      window.performance['oClearResourceTimings']);
+  if (clearResourceTimings) {
+    return spf.bind(clearResourceTimings, window.performance);
+  }
+  return spf.nullFunction;
+})()
+Line 1600: var clearResourceTimings = window.performance && (
+      window.performance.clearResourceTimings ||
+      window.performance['webkitClearResourceTimings'] ||
+      window.performance['mozClearResourceTimings'] ||
+      window.performance['msClearResourceTimings'] ||
+      window.performance['oClearResourceTimings'])
+Line 1601: window.performance.clearResourceTimings ||
+      window.performance['webkitClearResourceTimings'] ||
+      window.performance['mozClearResourceTimings'] ||
+      window.performance['msClearResourceTimings'] ||
+      window.performance['oClearResourceTimings']
+Line 1602: window.performance["webkitClearResourceTimings"]
+Line 1603: window.performance["mozClearResourceTimings"]
+Line 1604: window.performance["msClearResourceTimings"]
+Line 1605: window.performance["oClearResourceTimings"]
+Line 1607: spf.bind(clearResourceTimings, window.performance)
+Line 1650: {
+  var position = [window.pageXOffset, window.pageYOffset];
+  spf.debug.debug('    saving scroll temp position', position);
+  spf.state.set(spf.state.Key.NAV_SCROLL_TEMP_POSITION, position);
+  spf.state.set(spf.state.Key.NAV_SCROLL_TEMP_URL, window.location.href);
+}
+Line 1651: var position = [window.pageXOffset, window.pageYOffset]
+Line 1675: 'ontouchstart' in window || window.navigator['maxTouchPoints'] > 0 ||
+      window.navigator['msMaxTouchPoints'] > 0
+Line 1676: window.navigator['msMaxTouchPoints'] > 0
+Line 1825: spf.nav.navigatePromotePrefetch_ = spf.tracing.instrument(
+        spf.nav.navigatePromotePrefetch_, 'spf.nav.navigatePromotePrefetch_')
+Line 1841: spf.nav.prefetch = spf.tracing.instrument(
+        spf.nav.prefetch, 'spf.nav.prefetch')
+Line 1843: spf.nav.prefetch_ = spf.tracing.instrument(
+        spf.nav.prefetch_, 'spf.nav.prefetch_')
+
+// File: src/client/nav/request.js
+// ======================================================================
+Line 86: {
+  spf.debug.debug('nav.request.send ', url, opt_options);
+  var options = opt_options || /** @type {spf.nav.request.Options} */ ({});
+  options.method = ((options.method || 'GET') + '').toUpperCase();
+  options.type = options.type || 'request';
+  // Add the SPF identifier, to be used for sending the request.
+  var requestUrl = spf.url.absolute(spf.url.identify(url, options.type));
+  spf.debug.debug('    request url ', requestUrl);
+  // Record a the time before sending the request or loading from cache.
+  // The startTime is consistent with W3C PerformanceResourceTiming for XHRs.
+  var timing = {};
+  // Keep actual absolute SPF request url info.
+  timing['spfUrl'] = requestUrl;
+  timing['startTime'] = spf.now();
+  // Try to find a cached response for the request before sending a new XHR.
+  // Record fetchStart time before loading from cache. If no cached response
+  // is found, this value will be replaced with the one provided by the XHR.
+  timing['fetchStart'] = timing['startTime'...
+Line 92: spf.url.absolute(spf.url.identify(url, options.type))
+Line 98: timing['spfUrl'] = requestUrl
+Line 99: timing['startTime'] = spf.now()
+Line 103: timing['fetchStart'] = timing['startTime']
+Line 104: var cacheKey = spf.nav.request.getCacheKey_(url, options.current, null,
+                                              options.type, false)
+Line 108: var cached = spf.nav.request.getCacheObject_(cacheKey, options.current)
+Line 109: timing['spfPrefetched'] = !!cached && cached.type == 'prefetch'
+Line 110: timing['spfCached'] = !!cached
+Line 116: spf.bind(spf.nav.request.handleResponseFromCache_, null,
+                               url, options, timing, cached.key, response)
+Line 128: var configHeaders = /** @type {Object.<string>} */ (
+      spf.config.get('request-headers'))
+Line 131: for (var key in configHeaders) {
+        var value = configHeaders[key];
+        // Treat undefined and null values as equivalent to an empty string.
+        // Note that undefined == null.
+        headers[key] = (value == null) ? '' : value;
+      }
+Line 132: var value = configHeaders[key]
+Line 135: headers[key] = (value == null) ? '' : value
+Line 140: for (var key in options.headers) {
+        var value = options.headers[key];
+        // Treat undefined and null values as equivalent to an empty string.
+        // Note that undefined == null.
+        headers[key] = (value == null) ? '' : value;
+      }
+Line 141: var value = options.headers[key]
+Line 144: headers[key] = (value == null) ? '' : value
+Line 149: {
+      headers['X-SPF-Referer'] = options.referer;
+    }
+Line 150: headers['X-SPF-Referer'] = options.referer
+Line 152: {
+      headers['X-SPF-Previous'] = options.current;
+    }
+Line 153: headers['X-SPF-Previous'] = options.current
+Line 176: var headerId = /** @type {?string} */ (
+        spf.config.get('advanced-header-identifier'))
+Line 178: {
+      headers['X-SPF-Request'] = headerId.replace('__type__', options.type);
+      headers['Accept'] = 'application/json';
+    }
+Line 179: headers['X-SPF-Request'] = headerId.replace('__type__', options.type)
+Line 180: headers['Accept'] = 'application/json'
+Line 183: spf.bind(spf.nav.request.handleHeadersFromXHR_, null,
+                                 url, chunking)
+Line 185: spf.bind(spf.nav.request.handleChunkFromXHR_, null,
+                               url, options, timing, chunking)
+Line 187: spf.bind(spf.nav.request.handleCompleteFromXHR_, null,
+                                  url, options, timing, chunking)
+Line 189: var xhrOpts = {
+      headers: headers,
+      timeoutMs: /** @type {number} */ (spf.config.get('request-timeout')),
+      onHeaders: handleHeaders,
+      onChunk: handleChunk,
+      onDone: handleComplete,
+      onTimeout: handleComplete
+    }
+Line 191: _tmp_15.timeoutMs = spf.config.get('request-timeout')
+Line 207: spf.net.xhr.post(requestUrl, options.postData, xhrOpts)
+Line 230: {
+  spf.debug.debug('nav.request.handleResponseFromCache_ ', url, response);
+  var updateCache = false;
+  // Record the timing information.
+  // Record responseStart and responseEnd times after loading from cache.
+  timing['responseStart'] = timing['responseEnd'] = spf.now();
+  // Also record navigationStart for navigate requests, consistent with
+  // W3C PerformanceTiming for page loads.
+  if (options.type && spf.string.startsWith(options.type, 'navigate')) {
+    timing['navigationStart'] = timing['startTime'];
+    // If this cached response was a navigate and a unified cache is not being
+    // used, then it was from prefetch-based caching and is only eligible to
+    // be used once.
+    if (!spf.config.get('cache-unified')) {
+      spf.cache.remove(cacheKey);
+      // Ensure the response will be stored in the history-based caching.
+      updateCache = true;
+    }
+  }
+  if (options.onPart && response['type'] == 'multipart') {
+    var parts = response['parts'];
+    spf.array.each(p...
+Line 235: timing['responseStart'] = timing['responseEnd'] = spf.now()
+Line 238: {
+    timing['navigationStart'] = timing['startTime'];
+    // If this cached response was a navigate and a unified cache is not being
+    // used, then it was from prefetch-based caching and is only eligible to
+    // be used once.
+    if (!spf.config.get('cache-unified')) {
+      spf.cache.remove(cacheKey);
+      // Ensure the response will be stored in the history-based caching.
+      updateCache = true;
+    }
+  }
+Line 239: timing['navigationStart'] = timing['startTime']
+Line 249: {
+    var parts = response['parts'];
+    spf.array.each(parts, function(part) {
+      if (!part['timing']) {
+        part['timing'] = {};
+      }
+      part['timing']['spfCached'] = !!timing['spfCached'];
+      part['timing']['spfPrefetched'] = !!timing['spfPrefetched'];
+      options.onPart(url, part);
+    });
+  }
+Line 250: var parts = response['parts']
+Line 251: spf.array.each(parts, function(part) {
+      if (!part['timing']) {
+        part['timing'] = {};
+      }
+      part['timing']['spfCached'] = !!timing['spfCached'];
+      part['timing']['spfPrefetched'] = !!timing['spfPrefetched'];
+      options.onPart(url, part);
+    })
+Line 252: {
+        part['timing'] = {};
+      }
+Line 253: part['timing'] = {}
+Line 255: part['timing']['spfCached'] = !!timing['spfCached']
+Line 256: part['timing']['spfPrefetched'] = !!timing['spfPrefetched']
+Line 276: spf.string.contains(responseType.toLowerCase(), 'multipart')
+Line 318: spf.array.each(parsed.parts, function(part) {
+      spf.debug.debug('    parsed part', part);
+      if (!part['timing']) {
+        part['timing'] = {};
+      }
+      part['timing']['spfCached'] = !!timing['spfCached'];
+      part['timing']['spfPrefetched'] = !!timing['spfPrefetched'];
+      options.onPart(url, part);
+    })
+Line 320: {
+        part['timing'] = {};
+      }
+Line 321: part['timing'] = {}
+Line 323: part['timing']['spfCached'] = !!timing['spfCached']
+Line 324: part['timing']['spfPrefetched'] = !!timing['spfPrefetched']
+Line 354: {
+    for (var t in xhr['timing']) {
+      timing[t] = xhr['timing'][t];
+    }
+  }
+Line 355: for (var t in xhr['timing']) {
+      timing[t] = xhr['timing'][t];
+    }
+Line 356: timing[t] = xhr['timing'][t]
+Line 362: {
+      // Record relative timings.
+      for (var key in xhr['resourceTiming']) {
+        timing[key] = xhr['resourceTiming'][key];
+      }
+    }
+Line 364: for (var key in xhr['resourceTiming']) {
+        timing[key] = xhr['resourceTiming'][key];
+      }
+Line 365: timing[key] = xhr['resourceTiming'][key]
+Line 367: {
+      // Normalize relative Resource Timing values as
+      // Navigation Timing absolute values using navigationStart as base.
+      var navigationStart = window.performance.timing.navigationStart;
+
+      // Use resource timing data (RT) only if RT.startTime is later than
+      // the one provided by SPF when request was initiated.
+      // This is specifically affecting Chrome 40+. See http://crbug.com/375388
+      var startTime = navigationStart + xhr['resourceTiming']['startTime'];
+      if (startTime >= timing['startTime']) {
+        for (var metric in xhr['resourceTiming']) {
+          var value = xhr['resourceTiming'][metric];
+          if (value !== undefined && (spf.string.endsWith(metric, 'Start') ||
+              spf.string.endsWith(metric, 'End') || metric == 'startTime')) {
+            timing[metric] = navigationStart + Math.round(value);
+          }
+        }
+      }
+    }
+Line 375: var startTime = navigationStart + xhr['resourceTiming']['startTime']
+Line 376: {
+        for (var metric in xhr['resourceTiming']) {
+          var value = xhr['resourceTiming'][metric];
+          if (value !== undefined && (spf.string.endsWith(metric, 'Start') ||
+              spf.string.endsWith(metric, 'End') || metric == 'startTime')) {
+            timing[metric] = navigationStart + Math.round(value);
+          }
+        }
+      }
+Line 377: for (var metric in xhr['resourceTiming']) {
+          var value = xhr['resourceTiming'][metric];
+          if (value !== undefined && (spf.string.endsWith(metric, 'Start') ||
+              spf.string.endsWith(metric, 'End') || metric == 'startTime')) {
+            timing[metric] = navigationStart + Math.round(value);
+          }
+        }
+Line 378: var value = xhr['resourceTiming'][metric]
+Line 379: spf.string.endsWith(metric, 'Start')
+Line 380: {
+            timing[metric] = navigationStart + Math.round(value);
+          }
+Line 381: timing[metric] = navigationStart + Math.round(value)
+Line 390: {
+    timing['navigationStart'] = timing['startTime'];
+  }
+Line 391: timing['navigationStart'] = timing['startTime']
+Line 398: spf.string.trim(chunking.extra)
+Line 443: {
+      spf.debug.debug('    parsed part', parts[i]);
+      var part = parts[i];
+      if (!part['timing']) {
+        part['timing'] = {};
+      }
+      part['timing']['spfCached'] = !!timing['spfCached'];
+      part['timing']['spfPrefetched'] = !!timing['spfPrefetched'];
+      options.onPart(url, part);
+    }
+Line 444: spf.debug.debug('    parsed part', parts[i])
+Line 445: var part = parts[i]
+Line 446: {
+        part['timing'] = {};
+      }
+Line 447: part['timing'] = {}
+Line 449: part['timing']['spfCached'] = !!timing['spfCached']
+Line 450: part['timing']['spfPrefetched'] = !!timing['spfPrefetched']
+Line 457: spf.array.each(parts, function(part) {
+      if (part['cacheType']) {
+        cacheType = part['cacheType'];
+      }
+    })
+Line 458: {
+        cacheType = part['cacheType'];
+      }
+Line 459: cacheType = part['cacheType']
+Line 466: {
+      response['cacheType'] = cacheType;
+    }
+Line 467: response['cacheType'] = cacheType
+Line 469: {
+    response = /** @type {spf.SingleResponse} */(parts[0]);
+  }
+Line 470: response = /** @type {spf.SingleResponse} */(parts[0])
+Line 490: {
+  spf.debug.debug('nav.request.done_', url, options, timing, response, cache);
+  if (cache && options.method != 'POST') {
+    // Cache the response for future requests.
+    var cacheKey = spf.nav.request.getCacheKey_(url, options.current,
+                                                response['cacheType'],
+                                                options.type, true);
+    if (cacheKey) {
+      response['cacheKey'] = cacheKey;
+      spf.nav.request.setCacheObject_(cacheKey, response, options.type || '');
+    }
+  }
+  // Set the timing for the response (avoid caching stale timing values).
+  response['timing'] = timing;
+  if (options.onSuccess) {
+    options.onSuccess(url, response);
+  }
+}
+Line 492: {
+    // Cache the response for future requests.
+    var cacheKey = spf.nav.request.getCacheKey_(url, options.current,
+                                                response['cacheType'],
+                                                options.type, true);
+    if (cacheKey) {
+      response['cacheKey'] = cacheKey;
+      spf.nav.request.setCacheObject_(cacheKey, response, options.type || '');
+    }
+  }
+Line 494: var cacheKey = spf.nav.request.getCacheKey_(url, options.current,
+                                                response['cacheType'],
+                                                options.type, true)
+Line 495: response["cacheType"]
+Line 497: {
+      response['cacheKey'] = cacheKey;
+      spf.nav.request.setCacheObject_(cacheKey, response, options.type || '');
+    }
+Line 498: response['cacheKey'] = cacheKey
+Line 503: response['timing'] = timing
+Line 525: spf.url.absolute(url)
+Line 542: cacheKey = (opt_set ? 'history ' : 'prefetch ') + absoluteUrl
+Line 545: cacheKey = opt_set ? ('prefetch ' + absoluteUrl) : ''
+Line 552: spf.url.path(opt_current)
+Line 568: {
+  var keys = [];
+  if (opt_current) {
+    keys.push(cacheKey + ' previous ' + opt_current);
+    keys.push(cacheKey + ' previous ' + spf.url.path(opt_current));
+  }
+  keys.push(cacheKey);
+
+  var cacheValue = null;
+
+  // Find the first cached object and break loop early when found.
+  spf.array.some(keys, function(key) {
+    var obj = spf.cache.get(key);
+    if (obj) {
+      cacheValue = {
+        key: key,
+        response: obj['response'],
+        type: obj['type']
+      };
+    }
+    return !!obj;
+  });
+
+  return cacheValue;
+}
+Line 569: var keys = []
+Line 571: keys.push(cacheKey + ' previous ' + opt_current)
+Line 572: keys.push(cacheKey + ' previous ' + spf.url.path(opt_current))
+Line 574: keys.push(cacheKey)
+Line 579: spf.array.some(keys, function(key) {
+    var obj = spf.cache.get(key);
+    if (obj) {
+      cacheValue = {
+        key: key,
+        response: obj['response'],
+        type: obj['type']
+      };
+    }
+    return !!obj;
+  })
+Line 581: {
+      cacheValue = {
+        key: key,
+        response: obj['response'],
+        type: obj['type']
+      };
+    }
+Line 582: cacheValue = {
+        key: key,
+        response: obj['response'],
+        type: obj['type']
+      }
+Line 584: _tmp_67.response = obj["response"]
+Line 585: _tmp_67.type = obj["type"]
+Line 621: {
+  /**
+   * Whether the request is multipart.
+   * @type {boolean}
+   */
+  this.multipart = false;
+  /**
+   * Any extra text from a previous chunk that was not successfully
+   * parsed on its own, usually due to an incomplete part split across
+   * chunk boundaries; combined with the text of a current chunk to complete.
+   * @type {string}
+   */
+  this.extra = '';
+  /**
+   * Complete parts that have been successfully parsed.
+   * @type {!Array}
+   */
+  this.complete = [];
+}
+Line 638: this.complete = []
+
+// File: src/client/nav/response.js
+// ======================================================================
+Line 47: {
+    var beginToken = spf.nav.response.Token.BEGIN;
+    var delimToken = spf.nav.response.Token.DELIMITER;
+    var endToken = spf.nav.response.Token.END;
+    var lastDitchHalfToken = '\r\n';
+    var parts = [];
+    var chunk;
+    var start = 0;
+    // With a last-ditch effort, append the token CRLF chars to the text, which
+    // might allow parsing the final section of a response that ends with a
+    // closing bracket but not the CRLF required of a well-formed END token.
+    // As a side-effect, this will also successfully parse a response section
+    // that ends with a comma (because the CRLF will create a well-formed
+    // DELIMITER token).  If the last character is not a comma or closing
+    // bracket, this last-ditch effort will have no effect.
+    if (opt_lastDitch) {
+      text += lastDitchHalfToken;
+    }
+    var finish = text.indexOf(beginToken, start);
+    if (finish > -1) {
+      start = finish + beginToken.length;
+    }
+    while ((finish = text.indexOf(delimToken, ...
+Line 52: var parts = []
+Line 70: spf.string.trim(text.substring(start, finish))
+Line 73: parts.push(JSON.parse(chunk))
+Line 78: spf.string.trim(text.substring(start, finish))
+Line 81: parts.push(JSON.parse(chunk))
+Line 87: spf.string.endsWith(extra, lastDitchHalfToken)
+Line 97: var response = JSON.parse(text)
+Line 117: {
+  spf.debug.info('nav.response.process ', response, opt_info);
+
+  var isNavigate = opt_info && spf.string.startsWith(opt_info.type, 'navigate');
+  var isReverse = opt_info && opt_info.reverse;
+  var hasPosition = opt_info && !!opt_info.position;
+  var hasScrolled = opt_info && opt_info.scrolled;
+
+  var name = response['name'] || '';
+
+  // Convert the URL to absolute, to be used for finding the task queue.
+  var key = 'process ' + spf.url.absolute(url);
+  var sync = !spf.config.get('experimental-process-async');
+
+  // NOTE: when adding tasks to a queue, use bind to avoid name/scope errors.
+  var fn;
+  var num = 0;
+
+  // Initialize the timing object if needed.
+  if (!response['timing']) {
+    response['timing'] = {};
+  }
+
+  // Update title (immediate).
+  if (response['title']) {
+    document.title = response['title'];
+  }
+
+  // Add the new history state (immediate), if needed.
+  // Only navigation requests should process URL changes.
+  if (isNavigate && response['url']) {
+    var fu...
+Line 118: spf.debug.info('nav.response.process ', response, opt_info)
+Line 125: var name = response['name'] || ''
+Line 128: spf.url.absolute(url)
+Line 129: var sync = !spf.config.get('experimental-process-async')
+Line 136: {
+    response['timing'] = {};
+  }
+Line 137: response['timing'] = {}
+Line 141: {
+    document.title = response['title'];
+  }
+Line 142: document.title = response['title']
+Line 147: {
+    var fullUrl = spf.url.absolute(response['url']);
+    // Update the history state if the url doesn't match.
+    if (fullUrl != spf.nav.response.getCurrentUrl_()) {
+      spf.debug.debug('  update history with response url');
+      // Add the URL to the history stack, including hash.
+      spf.history.replace(response['url'] + window.location.hash);
+    }
+  }
+Line 148: var fullUrl = spf.url.absolute(response['url'])
+Line 150: {
+      spf.debug.debug('  update history with response url');
+      // Add the URL to the history stack, including hash.
+      spf.history.replace(response['url'] + window.location.hash);
+    }
+Line 153: spf.history.replace(response['url'] + window.location.hash)
+Line 158: {
+    fn = spf.bind(function(head, timing) {
+      // Extract scripts and styles from the fragment.
+      var extracted = spf.nav.response.extract_(head);
+      // Install links.
+      spf.nav.response.installLinks_(extracted);
+      // Install styles.
+      spf.nav.response.installStyles_(extracted);
+      spf.debug.debug('    head css');
+      // Install scripts.
+      // Suspend main queue to allow JS execution to occur sequentially.
+      // TODO(nicksay): Consider using a sub-queue for JS execution.
+      spf.tasks.suspend(key);
+      spf.nav.response.installScripts_(extracted, function() {
+        timing['spfProcessHead'] = spf.now();
+        spf.debug.debug('    head js');
+        // Resume main queue after JS.
+        spf.tasks.resume(key, sync);
+        spf.debug.debug('  process task done: head');
+      });
+    }, null, response['head'], response['timing']);
+    num = spf.tasks.add(key, fn);
+    spf.debug.debug('  process task queued: head', num);
+  }
+Line 159: fn = spf.bind(function(head, timing) {
+      // Extract scripts and styles from the fragment.
+      var extracted = spf.nav.response.extract_(head);
+      // Install links.
+      spf.nav.response.installLinks_(extracted);
+      // Install styles.
+      spf.nav.response.installStyles_(extracted);
+      spf.debug.debug('    head css');
+      // Install scripts.
+      // Suspend main queue to allow JS execution to occur sequentially.
+      // TODO(nicksay): Consider using a sub-queue for JS execution.
+      spf.tasks.suspend(key);
+      spf.nav.response.installScripts_(extracted, function() {
+        timing['spfProcessHead'] = spf.now();
+        spf.debug.debug('    head js');
+        // Resume main queue after JS.
+        spf.tasks.resume(key, sync);
+        spf.debug.debug('  process task done: head');
+      });
+    }, null, response['head'], response['timing'])
+Line 171: {
+        timing['spfProcessHead'] = spf.now();
+        spf.debug.debug('    head js');
+        // Resume main queue after JS.
+        spf.tasks.resume(key, sync);
+        spf.debug.debug('  process task done: head');
+      }
+Line 172: timing['spfProcessHead'] = spf.now()
+Line 178: response["timing"]
+Line 184: {
+    fn = spf.bind(function(attrs, timing) {
+      for (var id in attrs) {
+        var el = document.getElementById(id);
+        if (el) {
+          spf.dom.setAttributes(el, attrs[id]);
+          spf.debug.debug('    attr set', id);
+        }
+      }
+      timing['spfProcessAttr'] = spf.now();
+      spf.debug.debug('  process task done: attr');
+    }, null, response['attr'], response['timing']);
+    num = spf.tasks.add(key, fn);
+    spf.debug.debug('  process task queued: attr', num);
+  }
+Line 185: fn = spf.bind(function(attrs, timing) {
+      for (var id in attrs) {
+        var el = document.getElementById(id);
+        if (el) {
+          spf.dom.setAttributes(el, attrs[id]);
+          spf.debug.debug('    attr set', id);
+        }
+      }
+      timing['spfProcessAttr'] = spf.now();
+      spf.debug.debug('  process task done: attr');
+    }, null, response['attr'], response['timing'])
+Line 186: _iterator_0.next()
+Line 188: {
+          spf.dom.setAttributes(el, attrs[id]);
+          spf.debug.debug('    attr set', id);
+        }
+Line 189: spf.dom.setAttributes(el, attrs[id])
+Line 193: timing['spfProcessAttr'] = spf.now()
+Line 195: response["timing"]
+Line 201: var fragments = response['body'] || {}
+Line 203: _iterator_1.next()
+Line 204: spf.bind(function(id, body, timing) {
+      var el = document.getElementById(id);
+      if (el) {
+        // Scroll to the top before the first content update, if needed.
+        // Only non-history navigation requests scroll to the top immediately.
+        // Other history navigation requests handle scrolling after all
+        // processing is done to avoid jumping to the top and back down to the
+        // saved position afterwards.
+        if (isNavigate && !hasPosition && !hasScrolled) {
+          spf.state.set(spf.state.Key.NAV_SCROLL_TEMP_POSITION, null);
+          spf.state.set(spf.state.Key.NAV_SCROLL_TEMP_URL, null);
+          spf.debug.debug('    scrolling to top');
+          window.scroll(0, 0);
+          hasScrolled = true;
+          if (opt_info) {
+            opt_info.scrolled = true;
+          }
+        }
+        // Extract scripts and styles from the fragment.
+        var extracted = spf.nav.response.extract_(body);
+        // Install styles.
+        spf.nav.response...
+Line 239: var animationClass = /** @type {string} */ (
+            spf.config.get('animation-class'))
+Line 242: spf.dom.classlist.contains(el, animationClass)
+Line 244: var htmlHandler = /** @type {Function} */(
+              spf.config.get('experimental-html-handler'))
+Line 246: {
+            // Suspend main queue for the experimental HTML handler.
+            spf.tasks.suspend(key);
+            htmlHandler(extracted['html'], el, function() {
+              installScripts();
+              // Resume main queue after the experimental HTML handler.
+              spf.tasks.resume(key, sync);
+            });
+          }
+Line 249: htmlHandler(extracted['html'], el, function() {
+              installScripts();
+              // Resume main queue after the experimental HTML handler.
+              spf.tasks.resume(key, sync);
+            })
+Line 254: {
+            el.innerHTML = extracted['html'];
+            installScripts();
+          }
+Line 255: el.innerHTML = extracted['html']
+Line 258: {
+          var animation = new spf.nav.response.Animation_(
+              el,
+              extracted['html'],
+              animationClass,
+              name,
+              parseInt(spf.config.get('animation-duration'), 10),
+              !!isReverse);
+          // Suspend main queue while the animation is running.
+          spf.tasks.suspend(key);
+          // Finish a previous animation on this sub-queue, if needed.
+          spf.tasks.run(animation.key, true);
+          // Animation task 1: insert new, delay = 0.
+          spf.tasks.add(
+              animation.key,
+              spf.bind(spf.nav.response.prepareAnimation_, null, animation),
+              0);
+          spf.debug.debug('  process queued prepare animation', id);
+          // Animation task 2: switch, delay = 17ms = 1 frame @ 60fps.
+          spf.tasks.add(
+              animation.key,
+              spf.bind(spf.nav.response.runAnimation_, null, animation),
+              17);
+          spf.debug.debug('  process ...
+Line 259: var animation = new spf.nav.response.Animation_(
+              el,
+              extracted['html'],
+              animationClass,
+              name,
+              parseInt(spf.config.get('animation-duration'), 10),
+              !!isReverse)
+Line 261: extracted["html"]
+Line 264: parseInt(spf.config.get('animation-duration'), 10)
+Line 269: spf.tasks.run(animation.key, true)
+Line 273: spf.bind(spf.nav.response.prepareAnimation_, null, animation)
+Line 279: spf.bind(spf.nav.response.runAnimation_, null, animation)
+Line 285: spf.bind(spf.nav.response.completeAnimation_, null, animation)
+Line 291: spf.bind(function() {
+                installScripts();
+                spf.tasks.resume(key, sync);
+              }, null)
+Line 296: spf.tasks.run(animation.key)
+Line 299: response["timing"]
+Line 308: spf.bind(function(foot, timing, numFragments) {
+      // Use the page scripts task as a signal that the content is updated,
+      // only recording the content completion time if fragments were processed.
+      if (numFragments) {
+        timing['spfProcessBody'] = spf.now();
+      }
+      // Extract scripts and styles from the fragment.
+      var extracted = spf.nav.response.extract_(foot);
+      // Install styles.
+      spf.nav.response.installStyles_(extracted);
+      spf.debug.debug('    foot css');
+      // Install scripts.
+      // Suspend main queue to allow JS execution to occur sequentially.
+      // TODO(nicksay): Consider using a sub-queue for JS execution.
+      spf.tasks.suspend(key);
+      spf.nav.response.installScripts_(extracted, function() {
+        timing['spfProcessFoot'] = spf.now();
+        spf.debug.debug('    foot js');
+        spf.tasks.resume(key, sync);  // Resume main queue after JS.
+        spf.debug.debug('  process task done: foot');
+      });
+    }, n...
+Line 311: {
+        timing['spfProcessBody'] = spf.now();
+      }
+Line 312: timing['spfProcessBody'] = spf.now()
+Line 323: {
+        timing['spfProcessFoot'] = spf.now();
+        spf.debug.debug('    foot js');
+        spf.tasks.resume(key, sync);  // Resume main queue after JS.
+        spf.debug.debug('  process task done: foot');
+      }
+Line 324: timing['spfProcessFoot'] = spf.now()
+Line 329: response["timing"]
+Line 333: {
+    // If a page scripts task is unnecessary and fragments were processed,
+    // add a task to record the completion time.  Doing this only if page
+    // scripts won't be installed prevents unnecessary task execution and
+    // potential delays.
+    fn = spf.bind(function(timing) {
+      timing['spfProcessBody'] = spf.now();
+      spf.debug.debug('  process task done: timing-for-body');
+    }, null, response['timing']);
+    num = spf.tasks.add(key, fn);
+    spf.debug.debug('  process task queued: timing-for-body', num);
+  }
+Line 338: fn = spf.bind(function(timing) {
+      timing['spfProcessBody'] = spf.now();
+      spf.debug.debug('  process task done: timing-for-body');
+    }, null, response['timing'])
+Line 339: timing['spfProcessBody'] = spf.now()
+Line 341: response["timing"]
+Line 348: spf.bind(opt_callback, null, url, response)
+Line 353: spf.tasks.run(key, sync)
+Line 370: {
+  spf.debug.info('nav.response.preprocess ', response);
+  // Convert the URL to absolute, to be used for finding the task queue.
+  var key = 'preprocess ' + spf.url.absolute(url);
+
+  // NOTE: when adding tasks to a queue, use bind to avoid name/scope errors.
+  var fn;
+
+  // Preinstall page styles (single task), if needed.
+  if (response['head']) {
+    fn = spf.bind(function(head) {
+      var extracted = spf.nav.response.extract_(head);
+      spf.nav.response.preinstallLinks_(extracted);
+      spf.nav.response.preinstallStyles_(extracted);
+      spf.nav.response.preinstallScripts_(extracted);
+      spf.debug.debug('  preprocess task done: head');
+    }, null, response['head']);
+    spf.tasks.add(key, fn);
+    spf.debug.debug('  preprocess task queued: head');
+  }
+
+  // Preinstall fragment scripts and styles (one task per fragment).
+  var fragments = response['body'] || {};
+  for (var id in fragments) {
+    if (fragments[id]) {
+      fn = spf.bind(function(id, body) {
+        var ex...
+Line 371: spf.debug.info('nav.response.preprocess ', response)
+Line 373: spf.url.absolute(url)
+Line 379: {
+    fn = spf.bind(function(head) {
+      var extracted = spf.nav.response.extract_(head);
+      spf.nav.response.preinstallLinks_(extracted);
+      spf.nav.response.preinstallStyles_(extracted);
+      spf.nav.response.preinstallScripts_(extracted);
+      spf.debug.debug('  preprocess task done: head');
+    }, null, response['head']);
+    spf.tasks.add(key, fn);
+    spf.debug.debug('  preprocess task queued: head');
+  }
+Line 380: fn = spf.bind(function(head) {
+      var extracted = spf.nav.response.extract_(head);
+      spf.nav.response.preinstallLinks_(extracted);
+      spf.nav.response.preinstallStyles_(extracted);
+      spf.nav.response.preinstallScripts_(extracted);
+      spf.debug.debug('  preprocess task done: head');
+    }, null, response['head'])
+Line 386: response["head"]
+Line 392: var fragments = response['body'] || {}
+Line 393: _iterator_2.next()
+Line 394: {
+      fn = spf.bind(function(id, body) {
+        var extracted = spf.nav.response.extract_(body);
+        spf.nav.response.preinstallStyles_(extracted);
+        spf.nav.response.preinstallScripts_(extracted);
+        spf.debug.debug('    body js', id);
+        spf.debug.debug('  preprocess task done: body', id);
+      }, null, id, fragments[id]);
+      spf.tasks.add(key, fn);
+      spf.debug.debug('  preprocess task queued: body', id);
+    }
+Line 395: fn = spf.bind(function(id, body) {
+        var extracted = spf.nav.response.extract_(body);
+        spf.nav.response.preinstallStyles_(extracted);
+        spf.nav.response.preinstallScripts_(extracted);
+        spf.debug.debug('    body js', id);
+        spf.debug.debug('  preprocess task done: body', id);
+      }, null, id, fragments[id])
+Line 401: fragments[id]
+Line 408: {
+    fn = spf.bind(function(foot) {
+      var extracted = spf.nav.response.extract_(foot);
+      spf.nav.response.preinstallStyles_(extracted);
+      spf.nav.response.preinstallScripts_(extracted);
+      spf.debug.debug('  preprocess task done: foot');
+    }, null, response['foot']);
+    spf.tasks.add(key, fn);
+    spf.debug.debug('  preprocess task queued: foot');
+  }
+Line 409: fn = spf.bind(function(foot) {
+      var extracted = spf.nav.response.extract_(foot);
+      spf.nav.response.preinstallStyles_(extracted);
+      spf.nav.response.preinstallScripts_(extracted);
+      spf.debug.debug('  preprocess task done: foot');
+    }, null, response['foot'])
+Line 414: response["foot"]
+Line 421: spf.bind(opt_callback, null, url, response)
+Line 426: spf.tasks.run(key)
+Line 502: spf.array.each(parts, function(part) {
+    if (part) {
+      if (part['head']) {
+        part['head'] = spf.nav.response.extract_(part['head']);
+      }
+      if (part['body']) {
+        for (var id in part['body']) {
+          part['body'][id] = spf.nav.response.extract_(part['body'][id]);
+        }
+      }
+      if (part['foot']) {
+        part['foot'] = spf.nav.response.extract_(part['foot']);
+      }
+    }
+  })
+Line 504: {
+        part['head'] = spf.nav.response.extract_(part['head']);
+      }
+Line 505: part['head'] = spf.nav.response.extract_(part['head'])
+Line 507: {
+        for (var id in part['body']) {
+          part['body'][id] = spf.nav.response.extract_(part['body'][id]);
+        }
+      }
+Line 508: for (var id in part['body']) {
+          part['body'][id] = spf.nav.response.extract_(part['body'][id]);
+        }
+Line 509: part['body'][id] = spf.nav.response.extract_(part['body'][id])
+Line 512: {
+        part['foot'] = spf.nav.response.extract_(part['foot']);
+      }
+Line 513: part['foot'] = spf.nav.response.extract_(part['foot'])
+Line 532: {
+  var result = new spf.nav.response.Extraction_();
+  if (!frag) {
+    return result;
+  }
+
+  // If the fragment isn't a string, it's a pre-parsed object.  Use the
+  // provided values to populate the result instead.
+  if (!spf.string.isString(frag)) {
+    // Add the parsed scripts to the result.
+    if (frag['scripts']) {
+      spf.array.each(frag['scripts'], function(script) {
+        result['scripts'].push({url: script['url'] || '',
+                             text: script['text'] || '',
+                             name: script['name'] || '',
+                             async: script['async'] || false});
+      });
+    }
+    // Add the parsed styles to the result.
+    if (frag['styles']) {
+      spf.array.each(frag['styles'], function(style) {
+        result['styles'].push({url: style['url'] || '',
+                            text: style['text'] || '',
+                            name: style['name'] || ''});
+      });
+    }
+    // Add the parsed links to the result.
+    if (fra...
+Line 540: {
+    // Add the parsed scripts to the result.
+    if (frag['scripts']) {
+      spf.array.each(frag['scripts'], function(script) {
+        result['scripts'].push({url: script['url'] || '',
+                             text: script['text'] || '',
+                             name: script['name'] || '',
+                             async: script['async'] || false});
+      });
+    }
+    // Add the parsed styles to the result.
+    if (frag['styles']) {
+      spf.array.each(frag['styles'], function(style) {
+        result['styles'].push({url: style['url'] || '',
+                            text: style['text'] || '',
+                            name: style['name'] || ''});
+      });
+    }
+    // Add the parsed links to the result.
+    if (frag['links']) {
+      spf.array.each(frag['links'], function(link) {
+        if (link['rel'] == 'spf-preconnect') {
+          result['links'].push({url: link['url'] || '',
+                             rel: link['rel'] || ''});
+        }
+      });
+    }
+...
+Line 542: {
+      spf.array.each(frag['scripts'], function(script) {
+        result['scripts'].push({url: script['url'] || '',
+                             text: script['text'] || '',
+                             name: script['name'] || '',
+                             async: script['async'] || false});
+      });
+    }
+Line 543: spf.array.each(frag['scripts'], function(script) {
+        result['scripts'].push({url: script['url'] || '',
+                             text: script['text'] || '',
+                             name: script['name'] || '',
+                             async: script['async'] || false});
+      })
+Line 544: result['scripts'].push({url: script['url'] || '',
+                             text: script['text'] || '',
+                             name: script['name'] || '',
+                             async: script['async'] || false})
+Line 545: _tmp_138.text = script['text'] || ''
+Line 546: _tmp_138.name = script['name'] || ''
+Line 547: _tmp_138.async = script['async'] || false
+Line 551: {
+      spf.array.each(frag['styles'], function(style) {
+        result['styles'].push({url: style['url'] || '',
+                            text: style['text'] || '',
+                            name: style['name'] || ''});
+      });
+    }
+Line 552: spf.array.each(frag['styles'], function(style) {
+        result['styles'].push({url: style['url'] || '',
+                            text: style['text'] || '',
+                            name: style['name'] || ''});
+      })
+Line 553: result['styles'].push({url: style['url'] || '',
+                            text: style['text'] || '',
+                            name: style['name'] || ''})
+Line 554: _tmp_141.text = style['text'] || ''
+Line 555: _tmp_141.name = style['name'] || ''
+Line 559: {
+      spf.array.each(frag['links'], function(link) {
+        if (link['rel'] == 'spf-preconnect') {
+          result['links'].push({url: link['url'] || '',
+                             rel: link['rel'] || ''});
+        }
+      });
+    }
+Line 560: spf.array.each(frag['links'], function(link) {
+        if (link['rel'] == 'spf-preconnect') {
+          result['links'].push({url: link['url'] || '',
+                             rel: link['rel'] || ''});
+        }
+      })
+Line 561: {
+          result['links'].push({url: link['url'] || '',
+                             rel: link['rel'] || ''});
+        }
+Line 562: result['links'].push({url: link['url'] || '',
+                             rel: link['rel'] || ''})
+Line 563: _tmp_144.rel = link['rel'] || ''
+Line 567: result['html'] = frag['html'] || ''
+Line 579: {
+          var name = attr.match(spf.nav.response.AttributeRegEx.NAME);
+          name = name ? name[1] : '';
+          var url = attr.match(spf.nav.response.AttributeRegEx.SRC);
+          url = url ? url[1] : '';
+          var async = spf.nav.response.AttributeRegEx.ASYNC.test(attr);
+          var type = spf.nav.response.AttributeRegEx.TYPE.exec(attr);
+          var inject = !type || spf.string.contains(type[1], '/javascript') ||
+              spf.string.contains(type[1], '/x-javascript') ||
+              spf.string.contains(type[1], '/ecmascript');
+          if (inject) {
+            result['scripts'].push(
+                {url: url, text: text, name: name, async: async});
+            return '';
+          } else {
+            return full;
+          }
+        }
+Line 581: name = name ? name[1] : ''
+Line 583: url = url ? url[1] : ''
+Line 584: spf.nav.response.AttributeRegEx.ASYNC.test(attr)
+Line 585: var type = spf.nav.response.AttributeRegEx.TYPE.exec(attr)
+Line 586: var inject = !type || spf.string.contains(type[1], '/javascript') ||
+              spf.string.contains(type[1], '/x-javascript') ||
+              spf.string.contains(type[1], '/ecmascript')
+Line 587: spf.string.contains(type[1], '/x-javascript')
+Line 588: spf.string.contains(type[1], '/ecmascript')
+Line 589: {
+            result['scripts'].push(
+                {url: url, text: text, name: name, async: async});
+            return '';
+          }
+Line 590: result['scripts'].push(
+                {url: url, text: text, name: name, async: async})
+Line 598: {
+          var name = attr.match(spf.nav.response.AttributeRegEx.NAME);
+          name = name ? name[1] : '';
+          var type = spf.nav.response.AttributeRegEx.TYPE.exec(attr);
+          var inject = !type || spf.string.contains(type[1], 'text/css');
+          if (inject) {
+            result['styles'].push({url: '', text: text, name: name});
+            return '';
+          } else {
+            return full;
+          }
+        }
+Line 600: name = name ? name[1] : ''
+Line 601: var type = spf.nav.response.AttributeRegEx.TYPE.exec(attr)
+Line 602: var inject = !type || spf.string.contains(type[1], 'text/css')
+Line 603: {
+            result['styles'].push({url: '', text: text, name: name});
+            return '';
+          }
+Line 604: result['styles'].push({url: '', text: text, name: name})
+Line 616: {
+        var rel = attr.match(spf.nav.response.AttributeRegEx.REL);
+        rel = rel ? rel[1] : '';
+        // A rel=stylesheet tag is an external style.
+        // Parse the name and href attributes.
+        if (rel == 'stylesheet') {
+          var name = attr.match(spf.nav.response.AttributeRegEx.NAME);
+          name = name ? name[1] : '';
+          var url = attr.match(spf.nav.response.AttributeRegEx.HREF);
+          url = url ? url[1] : '';
+          result['styles'].push({url: url, text: '', name: name});
+          return '';
+        }
+        // A rel=spf-preconnect tag indicates early connection.
+        // Parse the href attribute.
+        if (rel == 'spf-preconnect') {
+          var url = attr.match(spf.nav.response.AttributeRegEx.HREF);
+          url = url ? url[1] : '';
+          result['links'].push({url: url, rel: rel});
+          return '';
+        }
+        // An unknown link was matched.  Do nothing.
+        return full;
+      }
+Line 618: rel = rel ? rel[1] : ''
+Line 621: {
+          var name = attr.match(spf.nav.response.AttributeRegEx.NAME);
+          name = name ? name[1] : '';
+          var url = attr.match(spf.nav.response.AttributeRegEx.HREF);
+          url = url ? url[1] : '';
+          result['styles'].push({url: url, text: '', name: name});
+          return '';
+        }
+Line 623: name = name ? name[1] : ''
+Line 625: url = url ? url[1] : ''
+Line 626: result['styles'].push({url: url, text: '', name: name})
+Line 631: {
+          var url = attr.match(spf.nav.response.AttributeRegEx.HREF);
+          url = url ? url[1] : '';
+          result['links'].push({url: url, rel: rel});
+          return '';
+        }
+Line 633: url = url ? url[1] : ''
+Line 634: result['links'].push({url: url, rel: rel})
+Line 642: result['html'] = frag
+Line 667: {
+      var item = result['scripts'][index];
+      var fn = function() {};
+      if (item.url) {
+        if (item.name) {
+          fn = spf.bind(spf.net.script.load, null, item.url, item.name);
+        } else {
+          fn = spf.bind(spf.net.script.get, null, item.url);
+        }
+      } else if (item.text) {
+        if (item.name) {
+          fn = spf.bind(spf.net.script.eval, null, item.text, item.name);
+        } else {
+          fn = spf.bind(spf.net.script.exec, null, item.text);
+        }
+      }
+      if (item.url && !item.async) {
+        fn(next);
+      } else {
+        fn();
+        next();
+      }
+    }
+Line 668: var item = result['scripts'][index]
+Line 672: spf.bind(spf.net.script.load, null, item.url, item.name)
+Line 674: spf.bind(spf.net.script.get, null, item.url)
+Line 678: spf.bind(spf.net.script.eval, null, item.text, item.name)
+Line 680: fn = spf.bind(spf.net.script.exec, null, item.text)
+Line 687: next()
+Line 693: next()
+Line 704: {
+  if (result['scripts'].length <= 0) {
+    return;
+  }
+  // Prefetch the scripts.
+  var urls = spf.array.map(result['scripts'], function(item) {
+    return item.url;
+  });
+  spf.net.script.prefetch(urls);
+}
+Line 709: var urls = spf.array.map(result['scripts'], function(item) {
+    return item.url;
+  })
+Line 712: spf.net.script.prefetch(urls)
+Line 724: {
+  if (result['styles'].length <= 0) {
+    return;
+  }
+  // Install the styles.
+  spf.array.each(result['styles'], function(item) {
+    if (item.url) {
+      if (item.name) {
+        spf.net.style.load(item.url, item.name);
+      } else {
+        spf.net.style.get(item.url);
+      }
+    } else if (item.text) {
+      if (item.name) {
+        spf.net.style.eval(item.text, item.name);
+      } else {
+        spf.net.style.exec(item.text);
+      }
+    }
+  });
+}
+Line 729: spf.array.each(result['styles'], function(item) {
+    if (item.url) {
+      if (item.name) {
+        spf.net.style.load(item.url, item.name);
+      } else {
+        spf.net.style.get(item.url);
+      }
+    } else if (item.text) {
+      if (item.name) {
+        spf.net.style.eval(item.text, item.name);
+      } else {
+        spf.net.style.exec(item.text);
+      }
+    }
+  })
+Line 732: spf.net.style.load(item.url, item.name)
+Line 737: {
+        spf.net.style.eval(item.text, item.name);
+      }
+Line 738: spf.net.style.eval(item.text, item.name)
+Line 739: {
+        spf.net.style.exec(item.text);
+      }
+Line 740: (_tmp_166 = spf.net.style).exec
+Line 754: {
+  if (result['styles'].length <= 0) {
+    return;
+  }
+  // Prefetch the styles.
+  var urls = spf.array.map(result['styles'], function(item) {
+    return item.url;
+  });
+  spf.net.style.prefetch(urls);
+}
+Line 759: var urls = spf.array.map(result['styles'], function(item) {
+    return item.url;
+  })
+Line 762: spf.net.style.prefetch(urls)
+Line 786: {
+  if (result['links'].length <= 0) {
+    return;
+  }
+  // Preconnect.
+  var urls = spf.array.map(result['links'], function(item) {
+    return item.rel == 'spf-preconnect' ? item.url : '';
+  });
+  spf.net.connect.preconnect(urls);
+}
+Line 791: var urls = spf.array.map(result['links'], function(item) {
+    return item.rel == 'spf-preconnect' ? item.url : '';
+  })
+Line 794: (_tmp_171 = spf.net.connect)
+Line 804: spf.url.absolute(window.location.href)
+Line 875: {
+  /** @type {string} */
+  this['html'] = '';
+  /** @type {!Array.<{url:string, text:string, name:string, async:boolean}>} */
+  this['scripts'] = [];
+  /** @type {!Array.<{url:string, text:string, name:string}>} */
+  this['styles'] = [];
+  /** @type {!Array.<{url:string, rel:string}>} */
+  this['links'] = [];
+}
+Line 877: this['html'] = ''
+Line 879: this['scripts'] = []
+Line 881: this['styles'] = []
+Line 883: this['links'] = []
+Line 891: {
+  var testEl = document.createElement('div');
+  if ('transition' in testEl.style) {
+    return true;
+  }
+  var prefixes = ['webkit', 'Moz', 'Ms', 'O', 'Khtml'];
+  return spf.array.some(prefixes, function(prefix) {
+    return prefix + 'Transition' in testEl.style;
+  });
+}
+Line 896: var prefixes = ['webkit', 'Moz', 'Ms', 'O', 'Khtml']
+Line 897: spf.array.some(prefixes, function(prefix) {
+    return prefix + 'Transition' in testEl.style;
+  })
+Line 908: spf.nav.response.ElementRegEx = {
+  LINK: /\x3clink([\s\S]*?)\x3e/ig,
+  SCRIPT_STYLE: /\x3c(script|style)([\s\S]*?)\x3e([\s\S]*?)\x3c\/\1\x3e/ig
+}
+Line 909: _tmp_177.LINK = /\x3clink([\s\S]*?)\x3e/ig
+Line 910: _tmp_177.SCRIPT_STYLE = /\x3c(script|style)([\s\S]*?)\x3e([\s\S]*?)\x3c\/\1\x3e/ig
+Line 918: spf.nav.response.AttributeRegEx = {
+  ASYNC: /(?:\s|^)async(?:\s|=|$)/i,
+  HREF: /(?:\s|^)href\s*=\s*["']?([^\s"']+)/i,
+  NAME: /(?:\s|^)name\s*=\s*["']?([^\s"']+)/i,
+  REL: /(?:\s|^)rel\s*=\s*["']?([^\s"']+)/i,
+  SRC: /(?:\s|^)src\s*=\s*["']?([^\s"']+)/i,
+  TYPE: /(?:\s|^)type\s*=\s*["']([^"']+)["']/i
+}
+Line 920: _tmp_178.HREF = /(?:\s|^)href\s*=\s*["']?([^\s"']+)/i
+Line 921: _tmp_178.NAME = /(?:\s|^)name\s*=\s*["']?([^\s"']+)/i
+Line 922: _tmp_178.REL = /(?:\s|^)rel\s*=\s*["']?([^\s"']+)/i
+Line 923: _tmp_178.SRC = /(?:\s|^)src\s*=\s*["']?([^\s"']+)/i
+Line 924: _tmp_178.TYPE = /(?:\s|^)type\s*=\s*["']([^"']+)["']/i
+
+// File: src/client/net/connect.js
+// ======================================================================
+Line 31: spf.array.each(urls, function(url) {
+    // When preconnecting, always fetch the image and make the request.
+    // This is necessary to consistenly establish connections to repeat
+    // URLs when the keep-alive time is shorter than the interval between
+    // attempts.
+    spf.net.resource.prefetch(type, url, true);  // Force repeat fetching.
+  })
+Line 36: spf.net.resource.prefetch(type, url, true)
+Line 43: spf.net.connect.preconnect = spf.tracing.instrument(
+        spf.net.connect.preconnect, 'spf.net.connect.preconnect')
+
+// File: src/client/net/resource.js
+// ======================================================================
+Line 51: spf.net.resource.canonicalize(type, url)
+Line 73: spf.dispatch(evt, {'name': name, 'url': prevUrl})
+Line 77: spf.bind(spf.net.resource.unloadComplete_, null,
+                                    type, name, prevUrl)
+Line 101: spf.bind(spf.net.resource.check, null, type)
+Line 106: {
+      // If changing names for this resource and it's already loaded, find
+      // it and update the name attribute to keep the DOM in sync.
+      var el = spf.net.resource.find(type, url);
+      if (el) {
+        el.setAttribute('name', name || '');
+      }
+    }
+Line 109: var el = spf.net.resource.find(type, url)
+Line 111: el.setAttribute('name', name || '')
+Line 122: el.setAttribute('name', name)
+Line 135: spf.debug.warn('resource.unload', type, name)
+Line 175: {
+    spf.debug.debug('  > resource.unloadComplete_', type, url);
+    var evt = isJS ? spf.EventName.JS_UNLOAD :
+                     spf.EventName.CSS_UNLOAD;
+    spf.dispatch(evt, {'name': name, 'url': url});
+    spf.net.resource.destroy(type, url);
+  }
+Line 179: spf.dispatch(evt, {'name': name, 'url': url})
+Line 180: spf.net.resource.destroy(type, url)
+Line 194: _iterator_0.next()
+Line 197: spf.bind(spf.net.resource.url.loaded, null, type)
+Line 232: {
+  spf.debug.debug('resource.create', type, url, 'loading');
+  // When built for the bootloader, always assume JS is being loaded.
+  var isJS = SPF_BOOTLOADER || type == spf.net.resource.Type.JS;
+  url = spf.net.resource.canonicalize(type, url);
+  spf.net.resource.status.set(spf.net.resource.State.LOADING,
+                              type, url, opt_statusGroup);
+  var tag = isJS ? 'script' : 'link';
+  var doc = opt_document || document;
+  var el = doc.createElement(tag);
+  var next = function() {
+    spf.debug.debug('resource.create', type, url, 'done');
+    // Only update status if the resource has not been removed in the interim.
+    if (spf.net.resource.status.get(type, url, opt_statusGroup)) {
+      spf.debug.debug('resource.create', type, url, 'loaded');
+      spf.net.resource.status.set(spf.net.resource.State.LOADED,
+                                  type, url, opt_statusGroup);
+    }
+    if (isJS && el && el.parentNode && doc == document && !SPF_DEBUG) {
+      // Remove sc...
+Line 236: spf.net.resource.canonicalize(type, url)
+Line 256: {
+      setTimeout(opt_callback, 0);
+    }
+Line 257: setTimeout(opt_callback, 0)
+Line 262: next()
+Line 281: /^c|loade/.test(el.readyState)
+Line 282: next()
+Line 290: var targetEl = doc.getElementsByTagName('head')[0] || doc.body
+Line 291: {
+    el.async = true;
+    el.src = url;
+    // Use insertBefore for JS to avoid IE execution errors.
+    targetEl.insertBefore(el, targetEl.firstChild);
+  }
+Line 295: targetEl.insertBefore(el, targetEl.firstChild)
+Line 296: {
+    el.rel = 'stylesheet';
+    el.href = url;
+    // If this stylesheet already exists under a different URL,
+    // reload it in-place to prevent changing the order of the cascade.
+    // It is only reloaded it in-place if it already exists in the head,
+    // otherwise the new element is appended.
+    var prevEl = opt_prevUrl ?
+        spf.net.resource.find(type, opt_prevUrl, targetEl) : null;
+    if (prevEl) {
+      targetEl.insertBefore(el, prevEl);
+    } else {
+      targetEl.appendChild(el);
+    }
+  }
+Line 303: var prevEl = opt_prevUrl ?
+        spf.net.resource.find(type, opt_prevUrl, targetEl) : null
+Line 304: spf.net.resource.find(type, opt_prevUrl, targetEl)
+Line 305: {
+      targetEl.insertBefore(el, prevEl);
+    }
+Line 306: targetEl.insertBefore(el, prevEl)
+Line 307: {
+      targetEl.appendChild(el);
+    }
+Line 308: targetEl.appendChild(el)
+Line 323: {
+  url = spf.net.resource.canonicalize(type, url);
+  var el = spf.net.resource.find(type, url, opt_document);
+  if (el && el.parentNode) {
+    el.parentNode.removeChild(el);
+  }
+  spf.net.resource.status.clear(type, url);
+}
+Line 324: spf.net.resource.canonicalize(type, url)
+Line 325: var el = spf.net.resource.find(type, url, opt_document)
+Line 343: {
+  var label = spf.net.resource.label(url);
+  var cls = spf.net.resource.key(type, label);
+  var selector = '.' + cls;
+  var els = spf.dom.query(selector, opt_root);
+  return els[0];
+}
+Line 347: var els = spf.dom.query(selector, opt_root)
+Line 358: {
+  spf.debug.debug('resource.discover', type);
+  var isJS = type == spf.net.resource.Type.JS;
+  var selector = isJS ? 'script[src]' : 'link[rel~="stylesheet"]';
+  var els = [];
+  spf.array.each(spf.dom.query(selector), function(el) {
+    var url = isJS ? el.src : el.href;
+    url = spf.net.resource.canonicalize(type, url);
+    // Ignore if already loading or loaded.
+    if (!spf.net.resource.status.get(type, url)) {
+      spf.net.resource.status.set(spf.net.resource.State.LOADED, type, url);
+      var label = spf.net.resource.label(url);
+      var cls = spf.net.resource.key(type, label);
+      spf.dom.classlist.add(el, cls);
+      var name = el.getAttribute('name');
+      if (name) {
+        spf.net.resource.name.set(type, url, name);
+        spf.net.resource.url.set(type, name, url);
+      }
+      els.push(el);
+      spf.debug.debug('  found', url, cls, name);
+    }
+  });
+  return els;
+}
+Line 361: var selector = isJS ? 'script[src]' : 'link[rel~="stylesheet"]'
+Line 362: var els = []
+Line 363: spf.array.each(spf.dom.query(selector), function(el) {
+    var url = isJS ? el.src : el.href;
+    url = spf.net.resource.canonicalize(type, url);
+    // Ignore if already loading or loaded.
+    if (!spf.net.resource.status.get(type, url)) {
+      spf.net.resource.status.set(spf.net.resource.State.LOADED, type, url);
+      var label = spf.net.resource.label(url);
+      var cls = spf.net.resource.key(type, label);
+      spf.dom.classlist.add(el, cls);
+      var name = el.getAttribute('name');
+      if (name) {
+        spf.net.resource.name.set(type, url, name);
+        spf.net.resource.url.set(type, name, url);
+      }
+      els.push(el);
+      spf.debug.debug('  found', url, cls, name);
+    }
+  })
+Line 365: spf.net.resource.canonicalize(type, url)
+Line 372: el.getAttribute('name')
+Line 377: els.push(el)
+Line 401: spf.net.resource.canonicalize(type, url)
+Line 416: var key = spf.net.resource.key(type, 'prefetch')
+Line 419: spf.dom.createIframe(key, null, function(el) {
+      // Use the title attribute as the iframe's loaded flag.
+      el.title = key;
+      spf.tasks.run(key, true);
+    })
+Line 422: spf.tasks.run(key, true)
+Line 433: var next = spf.bind(spf.net.resource.prefetch_, null, el, type, url, id, key)
+Line 437: next()
+Line 463: (_tmp_80 = fetchEl.parentNode)
+Line 465: {
+    fetchEl = doc.createElement('object');
+    if (spf.net.resource.IS_IE) {
+      // IE needs a <script> in order to complete the request, but
+      // fortunately will not execute it unless in the DOM.  Attempting to
+      // use an <object> like other browsers will cause the download to hang.
+      // The <object> will just be a placeholder for the request made.
+      var extraElForIE = doc.createElement('script');
+      extraElForIE.src = url;
+    } else {
+      // Otherwise scripts need to be prefetched as objects to avoid execution.
+      fetchEl.data = url;
+    }
+    fetchEl.id = id;
+    doc.body.appendChild(fetchEl);
+  }
+Line 479: doc.body.appendChild(fetchEl)
+Line 484: {
+    // For establishing a preconnection, use an image request.
+    fetchEl = doc.createElement('img');
+    if (spf.net.resource.IS_IE) {
+      // IE needs page-level cache busting to properly re-request images, but
+      // not network-level.  Use URL hashes to trick it into re-sending.
+      url = url + '#' + spf.now();
+    }
+    fetchEl.src = url;
+    fetchEl.id = id;
+    doc.body.appendChild(fetchEl);
+  }
+Line 494: doc.body.appendChild(fetchEl)
+Line 525: {
+  var isJS = type == spf.net.resource.Type.JS;
+  var previous = spf.net.resource.url.get(type, name);
+  // Use a hashcode to identify the resource instead of a URL.
+  var id = 'hash-' + spf.string.hashcode(text.replace(/\s/g, ''));
+  spf.net.resource.url.set(type, name, id);
+  var complete = spf.net.resource.status.loaded(type, id);
+  if (complete) {
+    return;
+  }
+  var el = spf.net.resource.exec(type, text);
+  if (!el) {
+    return;
+  }
+  spf.net.resource.status.set(spf.net.resource.State.LOADED, type, id);
+  if (el && (!isJS || SPF_DEBUG)) {
+    // Script elements are removed after execution, so only modify attributes
+    // if a style or in debug mode.
+    var label = spf.net.resource.label(id);
+    var cls = spf.net.resource.key(type, label);
+    el.className = cls;
+    el.setAttribute('name', name);
+  }
+  previous = previous && previous[0];
+  if (previous) {
+    spf.net.resource.destroy(type, previous);
+  }
+}
+Line 529: spf.string.hashcode(text.replace(/\s/g, ''))
+Line 535: var el = spf.net.resource.exec(type, text)
+Line 546: el.setAttribute('name', name)
+Line 548: previous = previous && previous[0]
+Line 549: {
+    spf.net.resource.destroy(type, previous);
+  }
+Line 550: spf.net.resource.destroy(type, previous)
+Line 563: {
+  text = spf.string.trim(text);
+  if (!text) {
+    return null;
+  }
+  var isJS = type == spf.net.resource.Type.JS;
+  var targetEl = document.getElementsByTagName('head')[0] || document.body;
+  var el;
+  if (isJS) {
+    el = document.createElement('script');
+    el.text = text;
+    // Place the scripts in the head instead of the body to avoid errors
+    // when called from the head in the first place.
+    targetEl.appendChild(el);
+    if (!SPF_DEBUG) {
+      // Remove scripts afterwards to avoid unnecessary increased DOM size.
+      targetEl.removeChild(el);
+    }
+  } else {
+    el = document.createElement('style');
+    // IE requires the style element to be in the document before accessing
+    // the StyleSheet object.
+    targetEl.appendChild(el);
+    if ('styleSheet' in el) {
+      el.styleSheet.cssText = text;
+    } else {
+      el.appendChild(document.createTextNode(text));
+    }
+  }
+  return el;
+}
+Line 564: spf.string.trim(text)
+Line 569: var targetEl = document.getElementsByTagName('head')[0] || document.body
+Line 571: {
+    el = document.createElement('script');
+    el.text = text;
+    // Place the scripts in the head instead of the body to avoid errors
+    // when called from the head in the first place.
+    targetEl.appendChild(el);
+    if (!SPF_DEBUG) {
+      // Remove scripts afterwards to avoid unnecessary increased DOM size.
+      targetEl.removeChild(el);
+    }
+  }
+Line 576: targetEl.appendChild(el)
+Line 581: {
+    el = document.createElement('style');
+    // IE requires the style element to be in the document before accessing
+    // the StyleSheet object.
+    targetEl.appendChild(el);
+    if ('styleSheet' in el) {
+      el.styleSheet.cssText = text;
+    } else {
+      el.appendChild(document.createTextNode(text));
+    }
+  }
+Line 585: targetEl.appendChild(el)
+Line 588: {
+      el.appendChild(document.createTextNode(text));
+    }
+Line 589: el.appendChild(document.createTextNode(text))
+Line 637: spf.string.isString(paths)
+Line 640: for (var p in paths) {
+          url = url.replace(p, paths[p]);
+        }
+Line 641: url = url.replace(p, paths[p])
+Line 648: spf.url.absolute(url)
+Line 651: spf.url.absolute(url)
+Line 690: {
+  var key = spf.net.resource.key(type, url, opt_group);
+  spf.net.resource.status_[key] = status;
+}
+Line 692: spf.net.resource.status_[key] = status
+Line 716: {
+  var key = spf.net.resource.key(type, url);
+  delete spf.net.resource.status_[key];
+}
+Line 718: delete spf.net.resource.status_[key]
+Line 743: {
+  var key = spf.net.resource.key(type, url);
+  spf.net.resource.name_[key] = name;
+}
+Line 745: spf.net.resource.name_[key] = name
+Line 768: {
+  var key = spf.net.resource.key(type, url);
+  delete spf.net.resource.name_[key];
+}
+Line 770: delete spf.net.resource.name_[key]
+Line 781: {
+  var key = spf.net.resource.key(type, name);
+  spf.net.resource.url_[key] = url;
+}
+Line 783: spf.net.resource.url_[key] = url
+Line 794: {
+  var key = spf.net.resource.key(type, name);
+  var url = spf.net.resource.url_[key];
+  return url;
+}
+Line 796: var url = spf.net.resource.url_[key]
+Line 807: {
+  var key = spf.net.resource.key(type, name);
+  delete spf.net.resource.url_[key];
+}
+Line 809: delete spf.net.resource.url_[key]
+Line 856: spf.string.contains(navigator.userAgent, ' Trident/')
+Line 934: spf.net.resource.prefetch = spf.tracing.instrument(
+        spf.net.resource.prefetch, 'spf.net.resource.prefetch')
+Line 936: spf.net.resource.prefetch_ = spf.tracing.instrument(
+        spf.net.resource.prefetch_, 'spf.net.resource.prefetch_')
+Line 940: spf.net.resource.exec
+Line 941: spf.net.resource.exec
+
+// File: src/client/net/script.js
+// ======================================================================
+Line 71: spf.net.resource.load(type, url, name, opt_fn)
+Line 94: spf.net.resource.discover(type)
+Line 124: spf.array.each(urls, function(url) {
+    spf.net.resource.prefetch(type, url);
+  })
+Line 125: spf.net.resource.prefetch(type, url)
+Line 141: {
+  var type = spf.net.resource.Type.JS;
+
+  // Convert to an array if needed.
+  names = spf.array.toArray(names);
+  spf.debug.debug('script.ready', names);
+
+  // Filter out empty names.
+  names = spf.array.filter(names, function(name) {
+    return !!name;
+  });
+
+  // Find unknown names.
+  var unknown = [];
+  spf.array.each(names, function(name) {
+    if (spf.net.resource.url.get(type, name) == undefined) {
+      unknown.push(name);
+    }
+  });
+
+  // Check if all urls for the names are loaded.
+  var known = !unknown.length;
+  if (opt_fn) {
+    var loaded = spf.bind(spf.net.resource.url.loaded, null, type);
+    var ready = spf.array.every(names, loaded);
+    if (known && ready) {
+      // If ready, execute the callback.
+      opt_fn();
+    } else {
+      // Otherwise, wait for them to be loaded.
+      var topic = spf.net.resource.key(type, names.sort().join('|'));
+      spf.debug.debug('  subscribing', topic);
+      spf.pubsub.subscribe(topic, opt_fn);
+    }
+  }
+  // If provided, call...
+Line 154: var unknown = []
+Line 155: spf.array.each(names, function(name) {
+    if (spf.net.resource.url.get(type, name) == undefined) {
+      unknown.push(name);
+    }
+  })
+Line 157: unknown.push(name)
+Line 164: spf.bind(spf.net.resource.url.loaded, null, type)
+Line 171: names.sort().join('|')
+Line 213: names.sort().join('|')
+Line 238: spf.array.each(names, function(name) {
+      if (name) {
+        var url = spf.net.script.url_[name] || name;
+        url = spf.net.resource.canonicalize(type, url);
+        var previous = spf.net.resource.url.get(type, name);
+        if (previous && url != previous) {
+          spf.net.script.unrequire(name);
+        }
+      }
+    })
+Line 239: {
+        var url = spf.net.script.url_[name] || name;
+        url = spf.net.resource.canonicalize(type, url);
+        var previous = spf.net.resource.url.get(type, name);
+        if (previous && url != previous) {
+          spf.net.script.unrequire(name);
+        }
+      }
+Line 240: var url = spf.net.script.url_[name] || name
+Line 241: spf.net.resource.canonicalize(type, url)
+Line 264: spf.array.each(names, function(name) {
+    var deps = spf.net.script.deps_[name];
+    var url = spf.net.script.url_[name] || name;
+    var next = function() {
+      spf.net.script.load(url, name);
+    };
+    if (deps) {
+      spf.net.script.require(deps, next);
+    } else {
+      next();
+    }
+  })
+Line 265: var deps = spf.net.script.deps_[name]
+Line 266: var url = spf.net.script.url_[name] || name
+Line 268: spf.net.script.load(url, name)
+Line 273: next()
+Line 289: spf.array.each(names, function(name) {
+    var descendants = [];
+    for (var dep in spf.net.script.deps_) {
+      var list = spf.net.script.deps_[dep];
+      list = spf.array.toArray(list);
+      spf.array.each(list, function(l) {
+        if (l == name) {
+          descendants.push(dep);
+        }
+      });
+    }
+    spf.array.each(descendants, function(descend) {
+      spf.net.script.unrequire(descend);
+    });
+    spf.net.script.unload(name);
+  })
+Line 290: var descendants = []
+Line 291: for (var dep in spf.net.script.deps_) {
+      var list = spf.net.script.deps_[dep];
+      list = spf.array.toArray(list);
+      spf.array.each(list, function(l) {
+        if (l == name) {
+          descendants.push(dep);
+        }
+      });
+    }
+Line 292: var list = spf.net.script.deps_[dep]
+Line 294: spf.array.each(list, function(l) {
+        if (l == name) {
+          descendants.push(dep);
+        }
+      })
+Line 296: descendants.push(dep)
+Line 300: spf.array.each(descendants, function(descend) {
+      spf.net.script.unrequire(descend);
+    })
+Line 318: {
+  var type = spf.net.resource.Type.JS;
+  var el = spf.net.resource.eval(type, text, name);
+}
+Line 320: var el = spf.net.resource.eval(type, text, name)
+Line 329: {
+  var type = spf.net.resource.Type.JS;
+  var el = spf.net.resource.exec(type, text);
+}
+Line 331: var el = spf.net.resource.exec(type, text)
+Line 344: for (var name in deps) {
+      spf.net.script.deps_[name] = deps[name];
+    }
+Line 345: spf.net.script.deps_[name] = deps[name]
+Line 348: for (var name in opt_urls) {
+        spf.net.script.url_[name] = opt_urls[name];
+      }
+Line 349: spf.net.script.url_[name] = opt_urls[name]
+Line 365: spf.net.resource.path(type, paths)
+Line 416: spf.net.script.prefetch = spf.tracing.instrument(
+        spf.net.script.prefetch, 'spf.net.script.prefetch')
+Line 424: spf.net.script.require = spf.tracing.instrument(
+        spf.net.script.require, 'spf.net.script.require')
+Line 426: spf.net.script.require_ = spf.tracing.instrument(
+        spf.net.script.require_, 'spf.net.script.require_')
+Line 428: spf.net.script.unrequire = spf.tracing.instrument(
+        spf.net.script.unrequire, 'spf.net.script.unrequire')
+
+// File: src/client/net/style.js
+// ======================================================================
+Line 48: spf.net.resource.load(type, url, name, opt_fn)
+Line 68: spf.net.resource.discover(type)
+Line 100: spf.array.each(urls, function(url) {
+    spf.net.resource.prefetch(type, url);
+  })
+Line 101: spf.net.resource.prefetch(type, url)
+Line 116: {
+  var type = spf.net.resource.Type.CSS;
+  spf.net.resource.eval(type, text, name);
+}
+Line 118: spf.net.resource.eval(type, text, name)
+Line 127: {
+  var type = spf.net.resource.Type.CSS;
+  spf.net.resource.exec(type, text);
+}
+Line 129: spf.net.resource.exec(type, text)
+Line 142: spf.net.resource.path(type, paths)
+Line 156: spf.net.style.prefetch = spf.tracing.instrument(
+        spf.net.style.prefetch, 'spf.net.style.prefetch')
+
+// File: src/client/net/xhr.js
+// ======================================================================
+Line 62: spf.net.xhr.send('GET', url, null, opt_options)
+Line 75: spf.net.xhr.send('POST', url, data, opt_options)
+Line 88: {
+  var options = opt_options || {};
+  var chunked = false;
+  var offset = 0;
+  var timer;
+
+  var xhr = new XMLHttpRequest();
+  xhr.open(method, url, true);
+  xhr['timing'] = {};
+
+  // Overload the abort method to handle the timer.
+  var xhr_abort = xhr.abort;
+  xhr.abort = function() {
+    clearTimeout(timer);
+    xhr.onreadystatechange = null;
+    xhr_abort.call(xhr);
+  };
+
+  xhr.onreadystatechange = function() {
+    var timing = xhr['timing'];
+    if (xhr.readyState == spf.net.xhr.State.HEADERS_RECEIVED) {
+      // Record responseStart time when first byte is received.
+      timing['responseStart'] = timing['responseStart'] || spf.now();
+      // Determine whether to process chunks as they arrive.
+      chunked = spf.net.xhr.isChunked_(xhr);
+      if (options.onHeaders) {
+        options.onHeaders(xhr);
+      }
+    } else if (xhr.readyState == spf.net.xhr.State.LOADING) {
+      if (chunked && options.onChunk) {
+        var chunk = xhr.responseText.substring(offset);
+        offse...
+Line 95: xhr.open(method, url, true)
+Line 96: xhr['timing'] = {}
+Line 101: clearTimeout(timer)
+Line 103: xhr_abort.call(xhr)
+Line 106: {
+    var timing = xhr['timing'];
+    if (xhr.readyState == spf.net.xhr.State.HEADERS_RECEIVED) {
+      // Record responseStart time when first byte is received.
+      timing['responseStart'] = timing['responseStart'] || spf.now();
+      // Determine whether to process chunks as they arrive.
+      chunked = spf.net.xhr.isChunked_(xhr);
+      if (options.onHeaders) {
+        options.onHeaders(xhr);
+      }
+    } else if (xhr.readyState == spf.net.xhr.State.LOADING) {
+      if (chunked && options.onChunk) {
+        var chunk = xhr.responseText.substring(offset);
+        offset = xhr.responseText.length;
+        options.onChunk(xhr, chunk);
+      }
+    } else if (xhr.readyState == spf.net.xhr.State.DONE) {
+      // Record responseEnd time when full response is received.
+      timing['responseEnd'] = timing['responseEnd'] || spf.now();
+      // Record Resource Timing relative timings (where available) to later be
+      // converted into Navigation Timing absolute timings.
+      if (wind...
+Line 107: var timing = xhr['timing']
+Line 108: {
+      // Record responseStart time when first byte is received.
+      timing['responseStart'] = timing['responseStart'] || spf.now();
+      // Determine whether to process chunks as they arrive.
+      chunked = spf.net.xhr.isChunked_(xhr);
+      if (options.onHeaders) {
+        options.onHeaders(xhr);
+      }
+    }
+Line 110: timing['responseStart'] = timing['responseStart'] || spf.now()
+Line 122: {
+      // Record responseEnd time when full response is received.
+      timing['responseEnd'] = timing['responseEnd'] || spf.now();
+      // Record Resource Timing relative timings (where available) to later be
+      // converted into Navigation Timing absolute timings.
+      if (window.performance && window.performance.getEntriesByName) {
+        // Get always the latest entry available just in case old entries were
+        // not cleared out by performance.clearResourceTimings.
+        xhr['resourceTiming'] = window.performance.getEntriesByName(url).pop();
+      }
+      // If processing chunks as they arrive and the state was transitioned
+      // at response end to DONE without a LOADING, process the final chunk now.
+      if (chunked && options.onChunk && xhr.responseText.length > offset) {
+        var chunk = xhr.responseText.substring(offset);
+        offset = xhr.responseText.length;
+        options.onChunk(xhr, chunk);
+      }
+      clearTimeout(timer);
+      if (options.on...
+Line 124: timing['responseEnd'] = timing['responseEnd'] || spf.now()
+Line 127: {
+        // Get always the latest entry available just in case old entries were
+        // not cleared out by performance.clearResourceTimings.
+        xhr['resourceTiming'] = window.performance.getEntriesByName(url).pop();
+      }
+Line 130: xhr['resourceTiming'] = window.performance.getEntriesByName(url).pop()
+Line 139: clearTimeout(timer)
+Line 158: for (var key in options.headers) {
+      xhr.setRequestHeader(key, options.headers[key]);
+      if ('content-type' == key.toLowerCase()) {
+        addContentTypeFormUrlEncoded = false;
+      }
+    }
+Line 159: xhr.setRequestHeader(key, options.headers[key])
+Line 166: xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded')
+Line 170: {
+    timer = setTimeout(function() {
+      xhr.abort();
+      if (options.onTimeout) {
+        options.onTimeout(xhr);
+      }
+    }, options.timeoutMs);
+  }
+Line 171: timer = setTimeout(function() {
+      xhr.abort();
+      if (options.onTimeout) {
+        options.onTimeout(xhr);
+      }
+    }, options.timeoutMs)
+Line 180: xhr['timing']['fetchStart'] = spf.now()
+Line 181: xhr.send(data)
+
+// File: src/client/pubsub/pubsub.js
+// ======================================================================
+Line 32: {
+    if (!(topic in spf.pubsub.subscriptions)) {
+      spf.pubsub.subscriptions[topic] = [];
+    }
+    spf.pubsub.subscriptions[topic].push(fn);
+  }
+Line 33: {
+      spf.pubsub.subscriptions[topic] = [];
+    }
+Line 34: spf.pubsub.subscriptions[topic] = []
+Line 36: spf.pubsub.subscriptions[topic].push(fn)
+Line 50: {
+    spf.array.every(spf.pubsub.subscriptions[topic], function(subFn, i, arr) {
+      if (subFn == fn) {
+        arr[i] = null;
+        return false;
+      }
+      return true;
+    });
+  }
+Line 51: spf.array.every(spf.pubsub.subscriptions[topic], function(subFn, i, arr) {
+      if (subFn == fn) {
+        arr[i] = null;
+        return false;
+      }
+      return true;
+    })
+Line 52: {
+        arr[i] = null;
+        return false;
+      }
+Line 53: arr[i] = null
+Line 97: {
+    spf.array.each(spf.pubsub.subscriptions[topic], function(subFn, i, arr) {
+      if (opt_unsub) {
+        arr[i] = null;
+      }
+      if (subFn) {
+        subFn();
+      }
+    });
+  }
+Line 98: spf.array.each(spf.pubsub.subscriptions[topic], function(subFn, i, arr) {
+      if (opt_unsub) {
+        arr[i] = null;
+      }
+      if (subFn) {
+        subFn();
+      }
+    })
+Line 99: {
+        arr[i] = null;
+      }
+Line 100: arr[i] = null
+Line 120: {
+    var existing = spf.pubsub.subscriptions[newTopic] || [];
+    spf.pubsub.subscriptions[newTopic] =
+        existing.concat(spf.pubsub.subscriptions[oldTopic]);
+    spf.pubsub.clear(oldTopic);
+  }
+Line 121: var existing = spf.pubsub.subscriptions[newTopic] || []
+Line 122: spf.pubsub.subscriptions[newTopic] =
+        existing.concat(spf.pubsub.subscriptions[oldTopic])
+Line 123: existing.concat(spf.pubsub.subscriptions[oldTopic])
+Line 134: {
+  delete spf.pubsub.subscriptions[topic];
+}
+Line 135: delete spf.pubsub.subscriptions[topic]
+
+// File: src/client/state.js
+// ======================================================================
+Line 45: {
+  spf.state.values_[key] = value;
+  return value;
+}
+Line 46: spf.state.values_[key] = value
+Line 54: spf.state.Key = {
+  ASYNC_DEFERS: 'async-defers',
+  ASYNC_LISTENER: 'async-listener',
+  CACHE_COUNTER: 'cache-counter',
+  CACHE_MAX: 'cache-max',
+  CACHE_STORAGE: 'cache-storage',
+  CONFIG_VALUES: 'config',
+  HISTORY_CALLBACK: 'history-callback',
+  HISTORY_ERROR_CALLBACK: 'history-error-callback',
+  HISTORY_IGNORE_POP: 'history-ignore-pop',
+  HISTORY_INIT: 'history-init',
+  HISTORY_LISTENER: 'history-listener',
+  HISTORY_TIMESTAMP: 'history-timestamp',
+  HISTORY_URL: 'history-url',
+  NAV_COUNTER: 'nav-counter',
+  NAV_INIT: 'nav-init',
+  NAV_INIT_TIME: 'nav-init-time',
+  NAV_CLICK_LISTENER: 'nav-listener',
+  NAV_MOUSEDOWN_LISTENER: 'nav-mousedown-listener',
+  NAV_SCROLL_LISTENER: 'nav-scroll-listener',
+  NAV_SCROLL_TEMP_POSITION: 'nav-scroll-position',
+  NAV_SCROLL_TEMP_URL: 'nav-scroll-url',
+  NAV_PREFETCHES: 'nav-prefetches',
+  NAV_PROMOTE: 'nav-promote',
+  NAV_PROMOTE_TIME: 'nav-promote-time',
+  NAV_REQUEST: 'nav-request',
+  PUBSUB_SUBS: 'ps-s',
+  RESOURCE_NAME: 'rsrc-n',
+  RESOUR...
+Line 76: _tmp_0.NAV_PREFETCHES = "nav-prefetches"
+
+// File: src/client/string/string.js
+// ======================================================================
+Line 77: Object.prototype.toString.call(val)
+Line 89: str.trim()
+Line 109: _tmp_1.push(nosep ? "" : arr.slice(1).join(sep))
+
+// File: src/client/stub.js
+// ======================================================================
+Line 33: {
+      cur = cur[name];
+    }
+Line 34: cur = cur[name]
+Line 35: {
+      cur = cur[name] = {};
+    }
+Line 36: cur = cur[name] = {}
+
+// File: src/client/tasks/tasks.js
+// ======================================================================
+Line 30: {
+  var queues = spf.tasks.queues_;
+  var queue = queues[key];
+  if (key && fn) {
+    if (!queue) {
+      queue = queues[key] = spf.tasks.createQueue_();
+    }
+    var task = spf.tasks.createTask_(fn, opt_delay || 0);
+    return queue.items.push(task);
+  }
+  return (queue && queue.items.length) || 0;
+}
+Line 32: var queue = queues[key]
+Line 34: {
+      queue = queues[key] = spf.tasks.createQueue_();
+    }
+Line 35: queue = queues[key] = spf.tasks.createQueue_()
+Line 38: queue.items.push(task)
+Line 51: {
+  var queue = spf.tasks.queues_[key];
+  if (queue) {
+    var active = !!queue.scheduledKey || !!queue.timeoutKey;
+    var suspended = !(queue.semaphore > 0);
+    if (!suspended && (opt_sync || !active)) {
+      spf.tasks.do_(key, opt_sync);
+    }
+  }
+}
+Line 52: var queue = spf.tasks.queues_[key]
+Line 75: {
+  var queue = spf.tasks.queues_[key];
+  if (queue) {
+    queue.semaphore--;
+  }
+}
+Line 76: var queue = spf.tasks.queues_[key]
+Line 97: {
+  var queue = spf.tasks.queues_[key];
+  if (queue) {
+    queue.semaphore++;
+    spf.tasks.run(key, opt_sync);
+  }
+}
+Line 98: var queue = spf.tasks.queues_[key]
+Line 99: {
+    queue.semaphore++;
+    spf.tasks.run(key, opt_sync);
+  }
+Line 101: spf.tasks.run(key, opt_sync)
+Line 111: {
+  var queue = spf.tasks.queues_[key];
+  if (queue) {
+    spf.tasks.clearAsyncTasks_(queue);
+    delete spf.tasks.queues_[key];
+  }
+}
+Line 112: var queue = spf.tasks.queues_[key]
+Line 113: {
+    spf.tasks.clearAsyncTasks_(queue);
+    delete spf.tasks.queues_[key];
+  }
+Line 115: delete spf.tasks.queues_[key]
+Line 130: _iterator_0.next()
+Line 146: parseInt(spf.state.get(spf.state.Key.TASKS_UID), 10)
+Line 148: obj['spf-key'] || (
+      obj['spf-key'] = '' + spf.state.set(spf.state.Key.TASKS_UID, uid))
+Line 149: obj['spf-key'] = '' + spf.state.set(spf.state.Key.TASKS_UID, uid)
+Line 159: {
+  var queue = spf.tasks.queues_[key];
+  if (queue) {
+    spf.tasks.clearAsyncTasks_(queue);
+    if (queue.semaphore > 0 && queue.items.length) {
+      var task = queue.items[0];
+      if (task) {
+        var next = spf.bind(spf.tasks.do_, null, key, opt_sync);
+        var step = spf.bind(function(nextFn, taskFn) {
+          taskFn();
+          nextFn();
+        }, null, next);
+        if (opt_sync) {
+          queue.items.shift();
+          step(task.fn);
+        } else {
+          spf.tasks.scheduleTask_(queue, task, step);
+        }
+      }
+    }
+  }
+}
+Line 160: var queue = spf.tasks.queues_[key]
+Line 163: {
+      var task = queue.items[0];
+      if (task) {
+        var next = spf.bind(spf.tasks.do_, null, key, opt_sync);
+        var step = spf.bind(function(nextFn, taskFn) {
+          taskFn();
+          nextFn();
+        }, null, next);
+        if (opt_sync) {
+          queue.items.shift();
+          step(task.fn);
+        } else {
+          spf.tasks.scheduleTask_(queue, task, step);
+        }
+      }
+    }
+Line 164: var task = queue.items[0]
+Line 166: spf.bind(spf.tasks.do_, null, key, opt_sync)
+Line 167: spf.bind(function(nextFn, taskFn) {
+          taskFn();
+          nextFn();
+        }, null, next)
+Line 173: step(task.fn)
+Line 191: {
+    // For a delay an empty step is run, and the task's functionality is saved
+    // for the next step.
+    var fn = spf.bind(step, null, spf.nullFunction);
+    queue.timeoutKey = setTimeout(fn, task.delay);
+    // Instead of removing the task from the queue, set it's delay to 0 so it
+    // will be processed traditionally on the next step.
+    task.delay = 0;
+  }
+Line 194: var fn = spf.bind(step, null, spf.nullFunction)
+Line 195: queue.timeoutKey = setTimeout(fn, task.delay)
+Line 199: {
+    queue.items.shift();
+    var fn = spf.bind(step, null, task.fn);
+    var scheduler = /** @type {spf.TaskScheduler} */ (
+        spf.config.get('advanced-task-scheduler'));
+    var addTask = scheduler && scheduler['addTask'];
+    if (addTask) {
+      queue.scheduledKey = addTask(fn);
+    } else {
+      queue.timeoutKey = setTimeout(fn, 0);
+    }
+  }
+Line 201: spf.bind(step, null, task.fn)
+Line 202: var scheduler = /** @type {spf.TaskScheduler} */ (
+        spf.config.get('advanced-task-scheduler'))
+Line 204: var addTask = scheduler && scheduler['addTask']
+Line 207: {
+      queue.timeoutKey = setTimeout(fn, 0);
+    }
+Line 208: queue.timeoutKey = setTimeout(fn, 0)
+Line 220: {
+    var scheduler = /** @type {spf.TaskScheduler} */ (
+        spf.config.get('advanced-task-scheduler'));
+    var cancelTask = scheduler && scheduler['cancelTask'];
+    if (cancelTask) {
+      cancelTask(queue.scheduledKey);
+    }
+    queue.scheduledKey = 0;
+  }
+Line 221: var scheduler = /** @type {spf.TaskScheduler} */ (
+        spf.config.get('advanced-task-scheduler'))
+Line 223: var cancelTask = scheduler && scheduler['cancelTask']
+Line 230: clearTimeout(queue.timeoutKey)
+
+// File: src/client/testing/dom.js
+// ======================================================================
+Line 35: {
+  var element = document.createElement(spf.testing.dom.TAG_NAME);
+  element.id = id;
+  element.innerHTML = opt_initialHTML || '';
+  if (opt_initialAttributes) {
+    spf.dom.setAttributes(element, opt_initialAttributes);
+  }
+  document.body.appendChild(element);
+  return element;
+}
+Line 42: document.body.appendChild(element)
+Line 52: document.getElementsByTagName(spf.testing.dom.TAG_NAME)
+Line 55: {
+    document.body.removeChild(elements[0]);
+  }
+Line 56: document.body.removeChild(elements[0])
+
+// File: src/client/tracing/tracing.js
+// ======================================================================
+Line 115: spf.tracing.RUNTIME_DISABLED_ =
+    window['_spf_tracing_runtime_disabled'] || false
+Line 116: window['_spf_tracing_runtime_disabled'] || false
+Line 185: spf.tracing.initializeDomEventProperties = spf.tracing.USE_WTF_ ?
+    WTF.trace.initializeDomEventProperties : spf.tracing.nullFunction
+Line 292: spf.tracing.traceMethods = spf.tracing.USE_WTF_ ?
+    WTF.trace.instrumentTypeSimple : spf.tracing.nullFunction
+Line 312: spf.tracing.enterScope = spf.tracing.USE_WTF_ ?
+    WTF.trace.enterScope : spf.tracing.nullFunction
+Line 328: spf.tracing.leaveScope = spf.tracing.USE_WTF_ ?
+    WTF.trace.leaveScope : spf.tracing.nullFunction
+Line 358: spf.tracing.appendScopeData = spf.tracing.USE_WTF_ ?
+    WTF.trace.appendScopeData : spf.tracing.nullFunction
+Line 381: spf.tracing.markTimeline = spf.tracing.USE_WTF_ ?
+    WTF.trace.mark : spf.tracing.nullFunction
+Line 397: spf.tracing.timeStamp = spf.tracing.USE_WTF_ ?
+    WTF.trace.timeStamp : spf.tracing.nullFunction
+Line 429: spf.tracing.beginTimeRange = spf.tracing.USE_WTF_ ?
+    WTF.trace.beginTimeRange : spf.tracing.nullFunction
+Line 441: spf.tracing.endTimeRange = spf.tracing.USE_WTF_ ?
+    WTF.trace.endTimeRange : spf.tracing.nullFunction
+Line 468: spf.tracing.instrument = spf.tracing.USE_WTF_ ?
+    WTF.trace.instrument : spf.tracing.identityFunction
+
+// File: src/client/url/url.js
+// ======================================================================
+Line 124: var ident = /** @type {string} */ (spf.config.get('url-identifier')) || ''
+Line 125: {
+    var type = opt_type || '';
+    ident = ident.replace('__type__', type);
+
+    // Split the URL.
+    var hashParts = spf.string.partition(url, '#');
+    var queryParts = spf.string.partition(hashParts[0], '?');
+    var path = queryParts[0];
+    var querySep = queryParts[1];
+    var queryVal = queryParts[2];
+    var hashSep = hashParts[1];
+    var hashVal = hashParts[2];
+
+    // Inject the identifier.
+    if (spf.string.startsWith(ident, '?')) {
+      // If using a query-based identifier, append the identifier to the
+      // existing query string.
+      // For "?ident":
+      //     /path -> path?ident
+      //     /path?query -> path?query&ident
+      if (querySep) {
+        ident = ident.replace('?', '&');
+      }
+      queryVal += ident;
+    } else if (spf.string.startsWith(ident, '.')) {
+      // If using an extension-based identifier, replace the existing
+      // extension with the identifier.  If no extension exists, the
+      // identifier is appended.  However, if the U...
+Line 131: var queryParts = spf.string.partition(hashParts[0], '?')
+Line 132: var path = queryParts[0]
+Line 133: var querySep = queryParts[1]
+Line 134: var queryVal = queryParts[2]
+Line 135: var hashSep = hashParts[1]
+Line 136: var hashVal = hashParts[2]
+Line 158: spf.string.endsWith(path, '/')
+Line 176: spf.string.endsWith(path, '/')
+Line 198: {
+  var result = spf.string.partition(url, '#');
+  url = result[0];
+  var delim = spf.string.contains(url, '?') ? '&' : '?';
+  for (var key in parameters) {
+    url += delim + key;
+    if (parameters[key]) {
+      url += '=' + parameters[key];
+    }
+    delim = '&';
+  }
+  // Reattach the hash.
+  return url + result[1] + result[2];
+}
+Line 200: url = result[0]
+Line 201: spf.string.contains(url, '?')
+Line 202: _iterator_0.next()
+Line 204: {
+      url += '=' + parameters[key];
+    }
+Line 205: url += '=' + parameters[key]
+Line 221: {
+  var result = spf.string.partition(url, '#');
+  url = result[0];
+  spf.array.each(parameters, function(param) {
+    // Strip all parameters matching the param key.
+    var regex = new RegExp('([?&])' + param + '(?:=[^&]*)?(?:(?=[&])|$)', 'g');
+    url = url.replace(regex, function(_, delim) {
+      return delim == '?' ? delim : '';
+    });
+  });
+  // Remove an unecessary trailing question marks.
+  if (spf.string.endsWith(url, '?')) {
+    url = url.slice(0, -1);
+  }
+  // Reattach the hash.
+  return url + result[1] + result[2];
+}
+Line 223: url = result[0]
+Line 224: spf.array.each(parameters, function(param) {
+    // Strip all parameters matching the param key.
+    var regex = new RegExp('([?&])' + param + '(?:=[^&]*)?(?:(?=[&])|$)', 'g');
+    url = url.replace(regex, function(_, delim) {
+      return delim == '?' ? delim : '';
+    });
+  })
+Line 226: var regex = new RegExp('([?&])' + param + '(?:=[^&]*)?(?:(?=[&])|$)', 'g')
+Line 232: spf.string.endsWith(url, '?')
+Line 246: {
+  // Get the param config of the form "abc=def&foo=bar"
+  var parameterConfig = spf.config.get('advanced-persistent-parameters') || '';
+  var result = spf.string.partition(url, '#');
+  url = result[0];
+  var delim = spf.string.contains(url, '?') ? '&' : '?';
+  // Append the persistent parameters to the URL.
+  url += parameterConfig ? delim + parameterConfig : '';
+  // Reattach the hash.
+  return url + result[1] + result[2];
+}
+Line 248: var parameterConfig = spf.config.get('advanced-persistent-parameters') || ''
+Line 250: url = result[0]
+Line 251: spf.string.contains(url, '?')
+
+// File: src/server/demo/static/app-chunked.js
+// ======================================================================
+Line 31: {
+  var args = Array.prototype.slice.call(arguments);
+  var text = args.join(' ') + '\n';
+  var log = document.getElementById('chunked-log');
+  log.appendChild(document.createTextNode(text));
+}
+Line 32: Array.prototype.slice.call(arguments)
+Line 33: args.join(' ')
+Line 35: log.appendChild(document.createTextNode(text))
+Line 58: for (var id in els) {
+    var el = document.getElementById(id);
+    params[el.name] = el.value;
+  }
+Line 60: params[el.name] = el.value
+Line 62: for (var k in opt_params) {
+    params[k] = opt_params[k];
+  }
+Line 63: params[k] = opt_params[k]
+Line 67: _iterator_2.next()
+Line 68: {
+      url += '?' + k + '=' + params[k];
+      first = false;
+    }
+Line 69: url += '?' + k + '=' + params[k]
+Line 71: {
+      url += '&' + k + '=' + params[k];
+    }
+Line 72: url += '&' + k + '=' + params[k]
+Line 83: {
+  app.chunked.clear();
+  var url = app.chunked.getRequestUrl('/chunked_sample_single', opt_params);
+  spf.nav.request.send(url, {
+    onPart: app.chunked.onPart,
+    onSuccess: app.chunked.onSuccess,
+    onError: app.chunked.onError
+  });
+}
+Line 86: spf.nav.request.send(url, {
+    onPart: app.chunked.onPart,
+    onSuccess: app.chunked.onSuccess,
+    onError: app.chunked.onError
+  })
+Line 99: {
+  app.chunked.clear();
+  var url = app.chunked.getRequestUrl('/chunked_sample_multipart', opt_params);
+  spf.nav.request.send(url, {
+    onPart: app.chunked.onPart,
+    onSuccess: app.chunked.onSuccess,
+    onError: app.chunked.onError
+  });
+}
+Line 102: spf.nav.request.send(url, {
+    onPart: app.chunked.onPart,
+    onSuccess: app.chunked.onSuccess,
+    onError: app.chunked.onError
+  })
+
+// File: src/server/demo/static/app-demo.js
+// ======================================================================
+Line 22: {
+    window.console.log('[app] ' + msg);
+  }
+Line 23: window.console.log('[app] ' + msg)
+
+// File: src/server/demo/static/app.js
+// ======================================================================
+Line 23: {
+  app.start_ = +new Date();
+  app.timer_ = window.setInterval(app.updateTime, 500);
+  if (window.addEventListener) {
+    window.addEventListener('spfclick', app.onClick);
+    window.addEventListener('spfhistory', app.onHistory);
+    window.addEventListener('spfrequest', app.onRequest);
+    window.addEventListener('spfpartprocess', app.onPartProcess);
+    window.addEventListener('spfpartdone', app.onPartDone);
+    window.addEventListener('spfprocess', app.onProcess);
+    window.addEventListener('spfdone', app.onDone);
+    window.addEventListener('spferror', app.onError);
+
+    window.addEventListener('spfjsbeforeunload', app.onScriptBeforeUnload);
+    window.addEventListener('spfjsunload', app.onScriptUnload);
+    window.addEventListener('spfcssbeforeunload', app.onStyleBeforeUnload);
+    window.addEventListener('spfcssunload', app.onStyleUnload);
+  }
+  app.enabled = spf.init();
+  app.updateStatus();
+}
+Line 25: app.timer_ = window.setInterval(app.updateTime, 500)
+Line 27: window.addEventListener('spfclick', app.onClick)
+Line 28: window.addEventListener('spfhistory', app.onHistory)
+Line 29: window.addEventListener('spfrequest', app.onRequest)
+Line 30: window.addEventListener('spfpartprocess', app.onPartProcess)
+Line 31: window.addEventListener('spfpartdone', app.onPartDone)
+Line 32: window.addEventListener('spfprocess', app.onProcess)
+Line 33: window.addEventListener('spfdone', app.onDone)
+Line 34: window.addEventListener('spferror', app.onError)
+Line 36: window.addEventListener('spfjsbeforeunload', app.onScriptBeforeUnload)
+Line 37: window.addEventListener('spfjsunload', app.onScriptUnload)
+Line 38: window.addEventListener('spfcssbeforeunload', app.onStyleBeforeUnload)
+Line 39: window.addEventListener('spfcssunload', app.onStyleUnload)
+Line 41: spf.init()
+Line 42: app.updateStatus()
+Line 53: app.updateStatus()
+Line 78: {
+    window.console.log('[app] ' + msg);
+  }
+Line 79: window.console.log('[app] ' + msg)
+Line 280: spf.load('/index_ajax', {'method': 'POST'})
+
+// File: third-party/tracing-framework/shims/wtf-trace-closure.js
+// ======================================================================
+Line 76: WTF.PRESENT = WTF.ENABLED && !!goog.global['wtf'] &&
+    (goog.global['wtf']['trace']['API_VERSION'] ==
+        WTF.EXPECTED_API_VERSION_)
+Line 77: goog.global['wtf']['trace']['API_VERSION'] ==
+        WTF.EXPECTED_API_VERSION_
+Line 86: WTF.hasHighResolutionTimes = WTF.PRESENT ?
+    goog.global['wtf']['hasHighResolutionTimes'] : false
+Line 87: goog.global["wtf"]["hasHighResolutionTimes"]
+Line 96: WTF.timebase = WTF.PRESENT ?
+    goog.global['wtf']['timebase'] : function() { return 0; }
+Line 97: goog.global["wtf"]["timebase"]
+Line 111: WTF.now = WTF.PRESENT ?
+    goog.global['wtf']['now'] : function() { return 0; }
+Line 112: goog.global["wtf"]["now"]
+Line 253: WTF.trace.prepare = WTF.PRESENT ?
+    goog.global['wtf']['trace']['prepare'] : goog.nullFunction
+Line 254: goog.global["wtf"]["trace"]["prepare"]
+Line 260: WTF.trace.shutdown = WTF.PRESENT ?
+    goog.global['wtf']['trace']['shutdown'] : goog.nullFunction
+Line 261: goog.global["wtf"]["trace"]["shutdown"]
+Line 275: WTF.trace.start = WTF.PRESENT ?
+    goog.global['wtf']['trace']['start'] : goog.nullFunction
+Line 276: goog.global["wtf"]["trace"]["start"]
+Line 285: WTF.trace.snapshot = WTF.PRESENT ?
+    goog.global['wtf']['trace']['snapshot'] : goog.nullFunction
+Line 286: goog.global["wtf"]["trace"]["snapshot"]
+Line 303: WTF.trace.snapshotAll = WTF.PRESENT ?
+    goog.global['wtf']['trace']['snapshotAll'] : goog.nullFunction
+Line 304: goog.global["wtf"]["trace"]["snapshotAll"]
+Line 311: WTF.trace.reset = WTF.PRESENT ?
+    goog.global['wtf']['trace']['reset'] : goog.nullFunction
+Line 312: goog.global["wtf"]["trace"]["reset"]
+Line 318: WTF.trace.stop = WTF.PRESENT ?
+    goog.global['wtf']['trace']['stop'] : goog.nullFunction
+Line 319: goog.global["wtf"]["trace"]["stop"]
+Line 333: WTF.trace.createZone = WTF.PRESENT ?
+    goog.global['wtf']['trace']['createZone'] : goog.nullFunction
+Line 334: goog.global["wtf"]["trace"]["createZone"]
+Line 342: WTF.trace.deleteZone = WTF.PRESENT ?
+    goog.global['wtf']['trace']['deleteZone'] : goog.nullFunction
+Line 343: goog.global["wtf"]["trace"]["deleteZone"]
+Line 350: WTF.trace.pushZone = WTF.PRESENT ?
+    goog.global['wtf']['trace']['pushZone'] : goog.nullFunction
+Line 351: goog.global["wtf"]["trace"]["pushZone"]
+Line 357: WTF.trace.popZone = WTF.PRESENT ?
+    goog.global['wtf']['trace']['popZone'] : goog.nullFunction
+Line 358: goog.global["wtf"]["trace"]["popZone"]
+Line 382: WTF.trace.enterScope = WTF.PRESENT ?
+    goog.global['wtf']['trace']['enterScope'] : goog.nullFunction
+Line 383: goog.global["wtf"]["trace"]["enterScope"]
+Line 393: WTF.trace.enterTracingScope = WTF.PRESENT ?
+    goog.global['wtf']['trace']['enterTracingScope'] : goog.nullFunction
+Line 394: goog.global["wtf"]["trace"]["enterTracingScope"]
+Line 406: WTF.trace.leaveScope = WTF.PRESENT ?
+    goog.global['wtf']['trace']['leaveScope'] :
+    function(scope, opt_result, opt_time) {
+      return opt_result;
+    }
+Line 407: goog.global["wtf"]["trace"]["leaveScope"]
+Line 447: WTF.trace.appendScopeData = WTF.PRESENT ?
+    goog.global['wtf']['trace']['appendScopeData'] : goog.nullFunction
+Line 448: goog.global["wtf"]["trace"]["appendScopeData"]
+Line 460: WTF.trace.branchFlow = WTF.PRESENT ?
+    goog.global['wtf']['trace']['branchFlow'] : goog.nullFunction
+Line 461: goog.global["wtf"]["trace"]["branchFlow"]
+Line 471: WTF.trace.extendFlow = WTF.PRESENT ?
+    goog.global['wtf']['trace']['extendFlow'] : goog.nullFunction
+Line 472: goog.global["wtf"]["trace"]["extendFlow"]
+Line 482: WTF.trace.terminateFlow = WTF.PRESENT ?
+    goog.global['wtf']['trace']['terminateFlow'] : goog.nullFunction
+Line 483: goog.global["wtf"]["trace"]["terminateFlow"]
+Line 497: WTF.trace.appendFlowData = WTF.PRESENT ?
+    goog.global['wtf']['trace']['appendFlowData'] : goog.nullFunction
+Line 498: goog.global["wtf"]["trace"]["appendFlowData"]
+Line 504: WTF.trace.clearFlow = WTF.PRESENT ?
+    goog.global['wtf']['trace']['clearFlow'] : goog.nullFunction
+Line 505: goog.global["wtf"]["trace"]["clearFlow"]
+Line 514: WTF.trace.spanFlow = WTF.PRESENT ?
+    goog.global['wtf']['trace']['spanFlow'] : goog.nullFunction
+Line 515: goog.global["wtf"]["trace"]["spanFlow"]
+Line 534: WTF.trace.mark = WTF.PRESENT ?
+    goog.global['wtf']['trace']['mark'] : goog.nullFunction
+Line 535: goog.global["wtf"]["trace"]["mark"]
+Line 547: WTF.trace.timeStamp = WTF.PRESENT ?
+    goog.global['wtf']['trace']['timeStamp'] : goog.nullFunction
+Line 548: goog.global["wtf"]["trace"]["timeStamp"]
+Line 576: WTF.trace.beginTimeRange = WTF.PRESENT ?
+    goog.global['wtf']['trace']['beginTimeRange'] : goog.nullFunction
+Line 577: goog.global["wtf"]["trace"]["beginTimeRange"]
+Line 585: WTF.trace.endTimeRange = WTF.PRESENT ?
+    goog.global['wtf']['trace']['endTimeRange'] : goog.nullFunction
+Line 586: goog.global["wtf"]["trace"]["endTimeRange"]
+Line 607: WTF.trace.ignoreListener = WTF.PRESENT ?
+    goog.global['wtf']['trace']['ignoreListener'] : goog.nullFunction
+Line 608: goog.global["wtf"]["trace"]["ignoreListener"]
+Line 616: WTF.trace.ignoreDomTree = WTF.PRESENT ?
+    goog.global['wtf']['trace']['ignoreDomTree'] : goog.nullFunction
+Line 617: goog.global["wtf"]["trace"]["ignoreDomTree"]
+Line 635: WTF.trace.initializeDomEventProperties = WTF.PRESENT ?
+    goog.global['wtf']['trace']['initializeDomEventProperties'] :
+    goog.nullFunction
+Line 636: goog.global["wtf"]["trace"]["initializeDomEventProperties"]
+Line 671: WTF.trace.events.createInstance = WTF.PRESENT ?
+    goog.global['wtf']['trace']['events']['createInstance'] :
+    function(signature, opt_flags) {
+      return goog.nullFunction;
+    }
+Line 672: goog.global["wtf"]["trace"]["events"]["createInstance"]
+Line 711: WTF.trace.events.createScope = WTF.PRESENT ?
+    goog.global['wtf']['trace']['events']['createScope'] :
+    function(signature, opt_flags) {
+      return goog.nullFunction;
+    }
+Line 712: goog.global["wtf"]["trace"]["events"]["createScope"]
+Line 741: WTF.trace.instrument = WTF.PRESENT ?
+    goog.global['wtf']['trace']['instrument'] : goog.identityFunction
+Line 742: goog.global["wtf"]["trace"]["instrument"]
+Line 770: WTF.trace.instrumentType = WTF.PRESENT ?
+    goog.global['wtf']['trace']['instrumentType'] : goog.identityFunction
+Line 771: goog.global["wtf"]["trace"]["instrumentType"]
+Line 784: WTF.trace.instrumentTypeSimple = WTF.PRESENT ?
+    goog.global['wtf']['trace']['instrumentTypeSimple'] : goog.nullFunction
+Line 785: goog.global["wtf"]["trace"]["instrumentTypeSimple"]
+Line 802: !COMPILED &&
+    WTF.REPLACE_GOOG_BASE &&
+    WTF.PRESENT &&
+    goog.global['goog'] && goog.global['goog']['base']
+Line 805: {
+  /**
+   * A variant of {@code goog.base} that supports our method rewriting.
+   * This should only be used in uncompiled builds.
+   *
+   * To use, replace {@code goog.base} with this method as soon as possible.
+   *
+   * @param {!Object} me Should always be "this".
+   * @param {*=} opt_methodName The method name if calling a super method.
+   * @param {...*} var_args The rest of the arguments.
+   * @return {*} The return value of the superclass method.
+   * @suppress {es5Strict}
+   */
+  goog.global['goog']['base'] = function(me, opt_methodName, var_args) {
+    var caller = arguments.callee.caller;
+    if (caller.superClass_) {
+      // This is a constructor. Call the superclass constructor.
+      return caller.superClass_.constructor.apply(
+          me, Array.prototype.slice.call(arguments, 1));
+    }
+
+    var args = Array.prototype.slice.call(arguments, 2);
+    var foundCaller = false;
+    for (var ctor = me.constructor;
+         ctor; ctor = ctor.superClass_ && ctor.superClass_...
+Line 818: goog.global['goog']['base'] = function(me, opt_methodName, var_args) {
+    var caller = arguments.callee.caller;
+    if (caller.superClass_) {
+      // This is a constructor. Call the superclass constructor.
+      return caller.superClass_.constructor.apply(
+          me, Array.prototype.slice.call(arguments, 1));
+    }
+
+    var args = Array.prototype.slice.call(arguments, 2);
+    var foundCaller = false;
+    for (var ctor = me.constructor;
+         ctor; ctor = ctor.superClass_ && ctor.superClass_.constructor) {
+      if (ctor.prototype[opt_methodName] === caller ||
+          ctor.prototype[opt_methodName]['uninstrumented'] === caller) {
+        foundCaller = true;
+      } else if (foundCaller) {
+        return ctor.prototype[opt_methodName].apply(me, args);
+      }
+    }
+
+    // If we did not find the caller in the prototype chain,
+    // then one of two things happened:
+    // 1) The caller is an instance method.
+    // 2) This method was not called by the right caller.
+    if (m...
+Line 823: Array.prototype.slice.call(arguments, 1)
+Line 826: Array.prototype.slice.call(arguments, 2)
+Line 830: ctor.prototype[opt_methodName] === caller ||
+          ctor.prototype[opt_methodName]['uninstrumented'] === caller
+Line 831: ctor.prototype[opt_methodName]['uninstrumented'] === caller
+Line 842: me[opt_methodName] === caller ||
+        me[opt_methodName]['uninstrumented'] === caller
+Line 843: me[opt_methodName]['uninstrumented'] === caller
+
+// File: web/assets/scripts/main.js
+// ======================================================================
+Line 6: {
+  'use strict';
+
+  var html = document.getElementsByTagName('html')[0];
+  var body = document.body;
+  var nav = document.getElementById('nav');
+  var appbar = document.getElementById('app-bar');
+  var menu = document.getElementById('menu');
+  var content = document.getElementById('content');
+  var progress = document.getElementById('progress');
+
+  var position = -1;
+  var start = -1;
+  var timer = -1;
+
+  // Animation states: start time, duration, progress complete, and css class.
+  var animation = {
+    // Most progress waiting for response; duration is 3x expected to
+    // accommodate slow networks and will be short-circuited by next step.
+    REQUEST: [0, 300, '95%', 'waiting'],
+    // Finish during short processing time.
+    PROCESS: [100, 25, '101%', 'waiting'],
+    // Fade it out slowly.
+    DONE: [125, 150, '101%', 'done']
+  };
+
+  html.className = html.className.replace('no-js', '');
+  if (!('ontouchstart' in window)) {
+    html.className = html.className + ' no-touch';
+  }...
+Line 9: var html = document.getElementsByTagName('html')[0]
+Line 22: var animation = {
+    // Most progress waiting for response; duration is 3x expected to
+    // accommodate slow networks and will be short-circuited by next step.
+    REQUEST: [0, 300, '95%', 'waiting'],
+    // Finish during short processing time.
+    PROCESS: [100, 25, '101%', 'waiting'],
+    // Fade it out slowly.
+    DONE: [125, 150, '101%', 'done']
+  }
+Line 25: _tmp_12.REQUEST = [0, 300, '95%', 'waiting']
+Line 27: _tmp_12.PROCESS = [100, 25, '101%', 'waiting']
+Line 29: _tmp_12.DONE = [125, 150, '101%', 'done']
+Line 49: {
+    clearTimeout(timer);
+    var elapsed = (new Date()).getTime() - start;
+    var scheduled = anim[0];
+    var duration = anim[1];
+    var percentage = anim[2];
+    var classes = anim[3];
+    var wait = scheduled - elapsed;
+    // Since navigation can often be faster than the animation,
+    // wait for the last scheduled step of the progress bar to complete
+    // before finishing.
+    if (classes == 'done' && wait > 0) {
+      timer = setTimeout(function() {
+        setProgress(anim);
+      }, wait);
+      return;
+    }
+    progress.className = '';
+    var ps = progress.style;
+    ps.transitionDuration = ps.webkitTransitionDuration = duration + 'ms';
+    ps.width = percentage;
+    if (classes == 'done') {
+      // If done, set the class now to start the fade-out and wait until
+      // the duration is over (i.e. the fade is complete) to reset the bar
+      // to the beginning.
+      progress.className = classes;
+      timer = setTimeout(function() {
+        ps.width = '0%';
+    ...
+Line 50: clearTimeout(timer)
+Line 52: var scheduled = anim[0]
+Line 53: var duration = anim[1]
+Line 54: var percentage = anim[2]
+Line 55: var classes = anim[3]
+Line 60: {
+      timer = setTimeout(function() {
+        setProgress(anim);
+      }, wait);
+      return;
+    }
+Line 61: timer = setTimeout(function() {
+        setProgress(anim);
+      }, wait)
+Line 70: {
+      // If done, set the class now to start the fade-out and wait until
+      // the duration is over (i.e. the fade is complete) to reset the bar
+      // to the beginning.
+      progress.className = classes;
+      timer = setTimeout(function() {
+        ps.width = '0%';
+      }, duration);
+    }
+Line 75: timer = setTimeout(function() {
+        ps.width = '0%';
+      }, duration)
+Line 78: {
+      // If waiting, set the class after the duration is over (i.e. the
+      // bar has finished moving) to set the class and start the pulse.
+      timer = setTimeout(function() {
+        progress.className = classes;
+      }, duration);
+    }
+Line 81: timer = setTimeout(function() {
+        progress.className = classes;
+      }, duration)
+Line 88: clearTimeout(timer)
+Line 123: handleScroll()
+Line 135: content.addEventListener('click', closeMenu)
+Line 136: menu.addEventListener('click', toggleMenu)
+Line 137: nav.addEventListener('click', handleNavClick)
+Line 138: window.addEventListener('scroll', handleScroll)
+Line 140: spf.init({
+      'cache-unified': true,
+      'url-identifier': '.spf.json'
+    })
+Line 144: document.addEventListener('spfrequest', handleRequest)
+Line 145: document.addEventListener('spfprocess', handleProcess)
+Line 146: document.addEventListener('spfdone', handleDone)
+Line 147: document.addEventListener('spfjsbeforeunload', handleScriptBeforeUnload)
+Line 165: init()

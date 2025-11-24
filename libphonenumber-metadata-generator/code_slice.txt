@@ -1,0 +1,2191 @@
+// File: bin/generate-metadata.js
+// ======================================================================
+Line 3: var path     = require('path')
+Line 4: var fs       = require('fs')
+Line 5: var minimist = require('minimist')
+Line 7: var download = require('../commonjs/download').default
+Line 8: var generate = require('../commonjs/generate').default
+Line 9: var compress = require('../commonjs/compress').default
+Line 10: var version = require('../commonjs/version').default
+Line 22: minimist(process.argv.slice(3))
+Line 51: (_tmp_5 = download()
+	.then(function({ version: metadataVersion, changes: metadataChanges, xml }) {
+		// Print the metadata version and a list of changes.
+		console.log('========================================')
+		console.log(`= Metadata version: ${metadataVersion}`)
+		console.log(`= Changes:\n${metadataChanges.map(_ => '= * ' + _)}`)
+		console.log('========================================')
+
+		// Generate and compress metadata
+		return generate(xml, version, included_countries, extended, included_phone_number_types)
+	})
+	.then(function(output) {
+		// Compare metadata
+		var previous_metadata = fs.existsSync(metadata_path) && fs.readFileSync(metadata_path, 'utf8')
+		var new_metadata = JSON.stringify(compress(output))
+
+		if (!previous_metadata || previous_metadata !== new_metadata) {
+			console.log('========================================')
+			console.log('=       Metadata has been updated      =')
+			console.log('========================================')
+			// Write the new metadata to file...)
+Line 60: generate(xml, version, included_countries, extended, included_phone_number_types)
+Line 64: var previous_metadata = fs.existsSync(metadata_path) && fs.readFileSync(metadata_path, 'utf8')
+Line 65: compress(output)
+Line 77: process.exit(1)
+Line 80: {
+	if (reason) {
+		console.log(reason)
+		console.log('')
+	}
+
+	console.log('Usage:')
+	console.log('')
+	console.log('libphonenumber-generate-metadata <path-to-the-output-metadata.min.json> [options]')
+	console.log('')
+	console.log('Options:')
+	console.log('')
+	console.log('   countries - Include only specific countries')
+	console.log('')
+	console.log('               Example: "--countries RU,FR,DE"')
+	console.log('')
+	console.log('   extended - Include all the extra regular expressions for more precise phone number validation')
+	console.log('')
+	console.log('              Example: "--extended"')
+
+	if (reason) {
+		return process.exit(1)
+	}
+
+	process.exit(0)
+}
+Line 88: console.log('libphonenumber-generate-metadata <path-to-the-output-metadata.min.json> [options]')
+Line 101: process.exit(1)
+Line 104: process.exit(0)
+
+// File: commonjs/compress.js
+// ======================================================================
+Line 11: {
+    var countryCode = _Object$keys[_i];
+    countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode]);
+  }
+Line 12: var countryCode = _Object$keys[_i]
+Line 13: countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode])
+Line 18: {
+    var callingCode = _Object$keys2[_i2];
+    nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode]);
+  }
+Line 19: var callingCode = _Object$keys2[_i2]
+Line 20: nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode])
+Line 33: _tmp_3.push(country.national_number_pattern)
+Line 34: _tmp_3.push(country.formats && country.formats.map(function (format) {
+    // When changing this array also change getters in `./metadata.js`
+    var format_array = [format.pattern, format.format, format.leading_digits_patterns, format.national_prefix_formatting_rule, format.national_prefix_is_optional_when_formatting, // format.domestic_carrier_code_formatting_rule,
+    format.international_format];
+    return trimArray(format_array);
+  }))
+Line 36: _tmp_5.push(format.national_prefix_is_optional_when_formatting)
+Line 37: _tmp_5.push(format.international_format)
+Line 39: _tmp_3.push(country.national_prefix_is_optional_when_formatting)
+Line 43: _tmp_7.push(country.types.personal_number)
+Line 44: _tmp_7.push(country.types.shared_cost)
+Line 45: _tmp_8.push(type.possible_lengths)
+Line 48: country_array.push(trimArray(types_array))
+Line 50: country_array.push(null)
+Line 53: country_array.push(country.default_idd_prefix)
+Line 54: country_array.push(country.ext)
+
+// File: commonjs/download.js
+// ======================================================================
+Line 8: var _parseReleaseNotes = _interopRequireDefault(require("./parseReleaseNotes"))
+Line 10: var _downloadFile = _interopRequireDefault(require("./downloadFile"))
+Line 28: var Constructor = Function.bind.apply(Parent, a)
+Line 30: Date.prototype.toString.call(Reflect.construct(Date, [], function () {}))
+Line 32: function _isNativeFunction = function _isNativeFunction(fn) { return Function.toString.call(fn).indexOf("[native code]") !== -1; }
+Line 38: Object.getOwnPropertyDescriptor(object, sym)
+Line 40: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+Line 45: downloadPhoneNumberMetadataXmlForLatestReleaseFromGitHub()
+Line 51: var RELEASE_NOTES_URL = 'https://raw.githubusercontent.com/googlei18n/libphonenumber/master/release_notes.txt'
+Line 53: var METADATA_XML_URL_TEMPLATE = 'https://raw.githubusercontent.com/google/libphonenumber/refs/tags/{tag}/resources/PhoneNumberMetadata.xml'
+Line 56: {
+    if (releaseNotes === FILE_NOT_FOUND_CONTENT) {
+      throw new FileNotFoundError('`release_notes.txt` file was not found in Google\'s git repository', RELEASE_NOTES_URL);
+    } // Read the latest version's entry in the release notes.
+
+
+    var releasedVersionsInfo = (0, _parseReleaseNotes["default"])(releaseNotes); // If not a single release notes entry has been parsed, throw an error.
+
+    if (releasedVersionsInfo.length === 0) {
+      throw new Error('Couldn\'t parse released versions\' entries from Google\'s release notes');
+    } // Download metadata XML.
+    //
+    // It has been pointed out that a release version "tag" in the git repository usually gets created with a delay
+    // that could be up to a couple of hours: https://gitlab.com/catamphetamine/libphonenumber-metadata-generator/-/issues/4
+    //
+    // A workaround is to attempt to download the latest release metadata
+    // and then fall back to the previous release metadata.
+    //
+
+
+    return downloadMetadata...
+Line 62: var releasedVersionsInfo = (0, _parseReleaseNotes["default"])(releaseNotes)
+Line 76: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[0].version).then( // If the latest release metadata file exists then return the result.
+    function (xml) {
+      return _objectSpread(_objectSpread({}, releasedVersionsInfo[0]), {}, {
+        xml: xml
+      });
+    }, function (error) {
+      // If the latest release metadata file was not found,
+      // it's likely to the git "tag" not having been created yet.
+      if (error instanceof FileNotFoundError) {
+        // If there's no previous release then exit with an error.
+        if (releasedVersionsInfo.length === 1) {
+          throw error;
+        } // Fall back to the previous release metadata.
+
+
+        return downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version).then( // If the previous release metadata file exists then return the result.
+        function (xml) {
+          return _objectSpread(_objectSpread({}, releasedVersionsInfo[1]), {}, {
+            xml: xml
+          });
+        }, function (er...
+Line 91: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version).then( // If the previous release metadata file exists then return the result.
+        function (xml) {
+          return _objectSpread(_objectSpread({}, releasedVersionsInfo[1]), {}, {
+            xml: xml
+          });
+        }, function (error) {
+          // If the prevoius release metadata file was not found
+          // then it seems like some kind of an unusual error.
+          if (error instanceof FileNotFoundError) {
+            throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+          } else {
+            throw error;
+          }
+        })
+Line 99: {
+            throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+          }
+Line 100: throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+Line 115: download('https://raw.githubusercontent.com/googlei18n/libphonenumber/master/resources/PhoneNumberMetadata.xml').then(function (xml) {
+    return {
+      version: 'latest',
+      changes: [],
+      xml: xml
+    };
+  })
+Line 132: (0, _downloadFile["default"])(metadataXmlUrl).then(function (xml) {
+    if (xml === FILE_NOT_FOUND_CONTENT) {
+      throw new FileNotFoundError("Tag \"v".concat(version, "\" was not found in Google's git repository. Perhaps it hasn't been created yet. Try again later."), metadataXmlUrl);
+    }
+
+    return xml;
+  })
+Line 151: _super.call(this, message)
+
+// File: commonjs/downloadFile.js
+// ======================================================================
+Line 8: var _https = _interopRequireDefault(require("https"))
+Line 13: {
+    var request = _https["default"].request(url, function (response) {
+      response.setEncoding('utf8');
+      var response_body = '';
+      response.on('data', function (chunk) {
+        return response_body += chunk;
+      });
+      response.on('end', function () {
+        return resolve(response_body);
+      });
+    });
+
+    request.on('error', reject);
+    request.end();
+  }
+Line 14: var request = _https["default"].request(url, function (response) {
+      response.setEncoding('utf8');
+      var response_body = '';
+      response.on('data', function (chunk) {
+        return response_body += chunk;
+      });
+      response.on('end', function () {
+        return resolve(response_body);
+      });
+    })
+Line 26: request.end()
+
+// File: commonjs/generate.js
+// ======================================================================
+Line 8: var _xml2js = require("xml2js")
+Line 14: _arr.push(_s.value)
+Line 18: it.next()
+Line 20: /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)
+Line 26: _tmp_81.push("personal_number")
+Line 180: {
+    // https://github.com/googlei18n/libphonenumber/blob/master/resources/PhoneNumberMetadata.xml
+    // https://github.com/googlei18n/libphonenumber/blob/master/resources/phonemetadata.proto
+    // https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/phonenumberutil.js
+    // https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/asyoutypeformatter.js
+    var country_calling_code_to_countries = {};
+    var countries = {};
+    var nonGeographic = {};
+
+    var _iterator2 = _createForOfIteratorHelper(xml.phoneNumberMetadata.territories[0].territory),
+        _step2;
+
+    try {
+      var _loop = function _loop() {
+        var territory = _step2.value;
+        // A two-letter country code
+        var country_code = territory.$.id; // Skip this country if it has not been explicitly included
+
+        if (includedCountries && !includedCountries.has(country_code)) {
+          return "continue";
+        }
+
+        if (territor...
+Line 189: var _iterator2 = _createForOfIteratorHelper(xml.phoneNumberMetadata.territories[0].territory),
+        _step2;
+Line 193: {
+        var territory = _step2.value;
+        // A two-letter country code
+        var country_code = territory.$.id; // Skip this country if it has not been explicitly included
+
+        if (includedCountries && !includedCountries.has(country_code)) {
+          return "continue";
+        }
+
+        if (territory.$.nationalPrefixOptionalWhenFormatting) {
+          throw new Error('`nationalPrefixOptionalWhenFormatting` encountered on a country level: uncomment the relevant code part below.');
+        } // Country metadata
+
+
+        var country = {
+          // Phone code related fields:
+          // Phone code for phone numbers in this country.
+          //
+          // E.g. `1` for both USA and Canada.
+          //
+          phone_code: territory.$.countryCode,
+          // International Direct Dialing prefix.
+          idd_prefix: territory.$.internationalPrefix,
+          default_idd_prefix: territory.$.preferredInternationalPrefix,
+          // Localized " ext. " prefix.
+      ...
+Line 207: var country = {
+          // Phone code related fields:
+          // Phone code for phone numbers in this country.
+          //
+          // E.g. `1` for both USA and Canada.
+          //
+          phone_code: territory.$.countryCode,
+          // International Direct Dialing prefix.
+          idd_prefix: territory.$.internationalPrefix,
+          default_idd_prefix: territory.$.preferredInternationalPrefix,
+          // Localized " ext. " prefix.
+          ext: territory.$.preferredExtnPrefix,
+          // In case of several countries
+          // having the same country phone code,
+          // these leading digits are the means
+          // of classifying an international phone number
+          // whether it belongs to a certain country.
+          //
+          // E.g. for Antigua and Barbuda
+          // country phone code is `1` (same as USA)
+          // and leading digits are `268`.
+          //
+          leading_digits: territory.$.leadingDigits,
+          // The regular expressi...
+Line 232: _tmp_16.national_number_pattern = territory.generalDesc[0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 340: {
+              pattern: number_format.$.pattern,
+              leading_digits_patterns: number_format.leadingDigits ? number_format.leadingDigits.map(function (leading_digits) {
+                return leading_digits.replace(/\s/g, '');
+              }) : undefined,
+              national_prefix_formatting_rule: getNationalPrefixFormattingRule(number_format.$.nationalPrefixFormattingRule, territory.$.nationalPrefix),
+              national_prefix_is_optional_when_formatting: number_format.$.nationalPrefixOptionalWhenFormatting ? Boolean(number_format.$.nationalPrefixOptionalWhenFormatting) : undefined,
+              format: number_format.format[0],
+              international_format: number_format.intlFormat ? number_format.intlFormat[0] : undefined,
+              domestic_carrier_code_formatting_rule: number_format.$.carrierCodeFormattingRule
+            }
+Line 347: _tmp_25.format = number_format.format[0]
+Line 348: _tmp_25.international_format = number_format.intlFormat ? number_format.intlFormat[0] : undefined
+Line 380: {
+          nonGeographic[country.phone_code] = country; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(country);
+        }
+Line 381: nonGeographic[country.phone_code] = country
+Line 383: populateNumberingPlanPossibleLengths(country)
+Line 384: {
+          // Add this country's metadata
+          // to the metadata map.
+          countries[country_code] = country; // Register this country's "country phone code"
+
+          if (!country_calling_code_to_countries[country.phone_code]) {
+            country_calling_code_to_countries[country.phone_code] = [];
+          } // In case of several countries
+          // having the same country phone code.
+          //
+          // E.g. for USA and Canada, USA is the
+          // "main country for phone code 1".
+          //
+          // (maybe this field is not used at all
+          //  in which case this field is to be removed)
+          //
+
+
+          if (territory.$.mainCountryForCode === "true") {
+            country_calling_code_to_countries[country.phone_code].unshift(country_code);
+          } else {
+            country_calling_code_to_countries[country.phone_code].push(country_code);
+          }
+        }
+Line 387: countries[country_code] = country
+Line 389: {
+            country_calling_code_to_countries[country.phone_code] = [];
+          }
+Line 390: country_calling_code_to_countries[country.phone_code] = []
+Line 402: {
+            country_calling_code_to_countries[country.phone_code].unshift(country_code);
+          }
+Line 403: country_calling_code_to_countries[country.phone_code].unshift(country_code)
+Line 404: {
+            country_calling_code_to_countries[country.phone_code].push(country_code);
+          }
+Line 405: country_calling_code_to_countries[country.phone_code].push(country_code)
+Line 429: {
+      var country_code = _Object$keys[_i];
+      var country = countries[country_code];
+      var main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0];
+
+      if (main_country_for_region_code === country_code) {
+        // Some countries like Saint Helena and Falkland Islands
+        // ('AC', 'FK', 'KI', 'NU', 'SH', 'TA', ...)
+        // don't have any phone number formats defined
+        // and phone numbers are not formatted in those countries.
+        if (!country.formats) {
+          country.formats = [];
+        }
+      } else {
+        if (country.formats !== undefined) {
+          throw new Error("Country \"".concat(country_code, "\" is supposed to inherit formats from \"").concat(main_country_for_region_code, "\" but has its own formats defined."));
+        }
+
+        if (country.national_prefix_formatting_rule !== undefined) {
+          throw new Error("Country \"".concat(country_code, "\" is supposed to inherit \"national_prefix_format...
+Line 430: var country_code = _Object$keys[_i]
+Line 431: var country = countries[country_code]
+Line 432: var main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0]
+Line 439: {
+          country.formats = [];
+        }
+Line 440: country.formats = []
+Line 468: {
+      var country_calling_code = _Object$keys2[_i2];
+      var country_codes = country_calling_code_to_countries[country_calling_code];
+
+      var _iterator3 = _createForOfIteratorHelper(country_codes),
+          _step3;
+
+      try {
+        for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+          var _country_code = _step3.value;
+
+          if (visited_countries[_country_code]) {
+            continue;
+          }
+
+          visited_countries[_country_code] = true; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(countries[_country_code]);
+
+          if (countries[_country_code].possible_lengths.length === 0) {
+            throw new Error("No \"possibleLengths\" set for country \"".concat(_country_code, "\". \"react-phone-number-input\" relies on \"possibleLengths\" being always present."));
+          }
+        } // Purge `types` regular expressions (they are huge)
+        // when they're not needed for resolving country phone ...
+Line 469: var country_calling_code = _Object$keys2[_i2]
+Line 470: var country_codes = country_calling_code_to_countries[country_calling_code]
+Line 476: {
+          var _country_code = _step3.value;
+
+          if (visited_countries[_country_code]) {
+            continue;
+          }
+
+          visited_countries[_country_code] = true; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(countries[_country_code]);
+
+          if (countries[_country_code].possible_lengths.length === 0) {
+            throw new Error("No \"possibleLengths\" set for country \"".concat(_country_code, "\". \"react-phone-number-input\" relies on \"possibleLengths\" being always present."));
+          }
+        }
+Line 483: visited_countries[_country_code] = true
+Line 485: populateNumberingPlanPossibleLengths(countries[_country_code])
+Line 504: {
+        delete countries[country_codes[0]].types;
+        continue;
+      }
+Line 505: delete countries[country_codes[0]].types
+Line 513: {
+          var _country_code2 = _step4.value;
+
+          // Leading digits for a country are sufficient
+          // to resolve country phone code ambiguity.
+          // So retaining all phone number type regular expressions
+          // is not required in this case.
+          if (!extended && !includedPhoneNumberTypes) {
+            if (countries[_country_code2].leading_digits) {
+              delete countries[_country_code2].types;
+              continue;
+            }
+          }
+
+          var types = countries[_country_code2].types; // Find duplicate regular expressions for types
+          // and just discard such duplicate types
+          // to reduce metadata size (by 5 KiloBytes).
+          // Or retain regular expressions just for the
+          // specified phone number types (if configured).
+
+          var _iterator5 = _createForOfIteratorHelper(PHONE_NUMBER_TYPES),
+              _step5;
+
+          try {
+            for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) ...
+Line 521: {
+              delete countries[_country_code2].types;
+              continue;
+            }
+Line 522: delete countries[_country_code2].types
+Line 527: var types = countries[_country_code2].types
+Line 547: {
+                  delete types[_type2];
+                }
+Line 548: delete types[_type2]
+Line 593: {
+    var camel_cased_type = underscoreToCamelCase(type);
+    var pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '');
+    var possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national;
+    var possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly;
+
+    if (pattern) {
+      output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      };
+    }
+
+    return output;
+  }
+Line 595: var pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 596: var possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national
+Line 597: var possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly
+Line 599: {
+      output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      };
+    }
+Line 600: output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      }
+Line 613: {
+    var camel_cased_type = underscoreToCamelCase(type);
+    var example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0];
+
+    if (example) {
+      output[type] = example;
+    }
+
+    return output;
+  }
+Line 615: var example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0]
+Line 617: {
+      output[type] = example;
+    }
+Line 618: output[type] = example
+Line 659: {
+        if (length[length.length - 1] !== ']') {
+          throw new TypeError("Missing end of range character in possible length string ".concat(length, "."));
+        } // Strip the leading and trailing [], and split on the -.
+
+
+        var min_max = length.slice(1, length.length - 1).split('-').map(function (_) {
+          return parseInt(_);
+        });
+
+        if (min_max.length !== 2) {
+          throw new TypeError("Ranges must have exactly one - character: missing for ".concat(length, "."));
+        }
+
+        var _min_max = _slicedToArray(min_max, 2),
+            min = _min_max[0],
+            max = _min_max[1]; // We don't even accept [6-7] since we prefer the shorter 6,7 variant;
+        // for a range to be in use the hyphen needs to replace at least one digit.
+
+
+        if (max - min < 2) {
+          throw new TypeError("The first number in a range should be two or more digits lower than the second. Culprit possibleLength string: ".concat(length));
+        }
+
+       ...
+Line 666: parseInt(_)
+Line 673: var _min_max = _slicedToArray(min_max, 2),
+            min = _min_max[0],
+            max = _min_max[1];
+Line 674: var min = _min_max[0]
+Line 675: var max = _min_max[1]
+Line 691: parseInt(length)
+Line 726: {
+    var _type = _Object$keys3[_i4];
+    var type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths);
+
+    var _iterator8 = _createForOfIteratorHelper(type_possible_lengths),
+        _step8;
+
+    try {
+      for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
+        var _i5 = _step8.value;
+        possible_lengths.add(_i5);
+      }
+    } catch (err) {
+      _iterator8.e(err);
+    } finally {
+      _iterator8.f();
+    }
+
+    types[_type].possible_lengths = Array.from(type_possible_lengths);
+
+    if (types[_type].possible_lengths_local) {
+      var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local);
+
+      var _iterator9 = _createForOfIteratorHelper(type_possible_lengths_local),
+          _step9;
+
+      try {
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var i = _step9.value;
+          possible_lengths_local.add(i);
+        }
+      } catch (err) {
+        _iterator9.e(err);
+      } finally...
+Line 727: var _type = _Object$keys3[_i4]
+Line 728: var type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths)
+Line 744: types[_type].possible_lengths = Array.from(type_possible_lengths)
+Line 746: {
+      var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local);
+
+      var _iterator9 = _createForOfIteratorHelper(type_possible_lengths_local),
+          _step9;
+
+      try {
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var i = _step9.value;
+          possible_lengths_local.add(i);
+        }
+      } catch (err) {
+        _iterator9.e(err);
+      } finally {
+        _iterator9.f();
+      }
+
+      types[_type].possible_lengths_local = Array.from(type_possible_lengths_local);
+    }
+Line 747: var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local)
+Line 763: types[_type].possible_lengths_local = Array.from(type_possible_lengths_local)
+Line 774: {
+        possible_lengths_local["delete"](_i7);
+      }
+Line 775: possible_lengths_local["delete"](_i7)
+Line 784: Array.from(possible_lengths)
+Line 785: metadata.possible_lengths.sort(function (a, b) {
+    return a - b;
+  })
+Line 790: Array.from(possible_lengths_local)
+Line 791: metadata.possible_lengths_local.sort(function (a, b) {
+      return a - b;
+    })
+Line 797: {
+    var _type3 = _Object$keys4[_i6];
+
+    if (areEqualArrays(types[_type3].possible_lengths, metadata.possible_lengths)) {
+      delete types[_type3].possible_lengths;
+    }
+
+    if (types[_type3].possible_lengths_local && metadata.possible_lengths_local && areEqualArrays(types[_type3].possible_lengths_local, metadata.possible_lengths_local)) {
+      delete types[_type3].possible_lengths_local;
+    }
+  }
+Line 798: var _type3 = _Object$keys4[_i6]
+Line 800: {
+      delete types[_type3].possible_lengths;
+    }
+Line 801: delete types[_type3].possible_lengths
+Line 804: {
+      delete types[_type3].possible_lengths_local;
+    }
+Line 805: delete types[_type3].possible_lengths_local
+
+// File: commonjs/parseReleaseNotes.js
+// ======================================================================
+Line 12: /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)
+Line 16: _arr.push(_s.value)
+Line 20: {
+  var versionsInfo = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : [];
+
+  // Get a block of release notes that describes a released version.
+  var _getVersionNotes = getVersionNotes(text),
+      _getVersionNotes2 = _slicedToArray(_getVersionNotes, 2),
+      versionNotes = _getVersionNotes2[0],
+      restText = _getVersionNotes2[1]; // Read the first line of the release notes.
+  // It contains the release date and the version number.
+  // Example: "Aug 13, 2025: v9.0.12"
+
+
+  var _readLine = readLine(versionNotes),
+      _readLine2 = _slicedToArray(_readLine, 2),
+      dateAndVersionText = _readLine2[0],
+      textAfterDateAndVersion = _readLine2[1]; // Old release notes entries might have a "\n\n" sequence after the "date and version" line.
+  // Skip such old release notes entries.
+
+
+  if (textAfterDateAndVersion) {
+    // Parse `date` and `version` from the first line of text.
+    // `date` example: "Nov 23, 2016".
+    // `version` example: "9.0.12".
+    var ...
+Line 21: var versionsInfo = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : []
+Line 24: var _getVersionNotes = getVersionNotes(text),
+      _getVersionNotes2 = _slicedToArray(_getVersionNotes, 2),
+      versionNotes = _getVersionNotes2[0],
+      restText = _getVersionNotes2[1];
+Line 26: var versionNotes = _getVersionNotes2[0]
+Line 27: var restText = _getVersionNotes2[1]
+Line 32: var _readLine = readLine(versionNotes),
+      _readLine2 = _slicedToArray(_readLine, 2),
+      dateAndVersionText = _readLine2[0],
+      textAfterDateAndVersion = _readLine2[1];
+Line 34: var dateAndVersionText = _readLine2[0]
+Line 35: var textAfterDateAndVersion = _readLine2[1]
+Line 49: parseMetadataChanges(textAfterDateAndVersion)
+Line 51: _tmp_5.push({
+        date: date,
+        version: version,
+        changes: metadataChanges
+      })
+Line 74: {
+  var metadataChanges = []; // First, it looks for a "Metadata changes:" line which denotes a start of metadata changes block.
+
+  var metadataChangesStartsAt = text.indexOf(METADATA_CHANGES_START_MARKER);
+
+  if (metadataChangesStartsAt >= 0) {
+    // If the "Metadata changes:" line is found, the next lines describe metadata changes.
+    // Those lines start with either " - " or "   ".
+    // If it encounters anything different then it assumes the end of metadata changes block.
+    var metadataChangesAndRest = text.slice(metadataChangesStartsAt + METADATA_CHANGES_START_MARKER.length + '\n'.length);
+
+    while (metadataChangesAndRest) {
+      var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+
+      if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+        // If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+        ...
+Line 75: var metadataChanges = []
+Line 85: {
+      var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+
+      if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+        // If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+        metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length));
+      } else if (line.indexOf(METADATA_CHANGES_ITEM_NEW_LINE_MARKER) === 0) {
+        // If it encounters a "new line" sequence within a given "list item",
+        // it appends the text on the new line to the text of the latest entry in the list of changes.
+        metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length);
+      } else {
+        // If it encounters anything different then it assumes the end of metadata changes block.
+        break;
+      }
+
+      metadataChangesAndRest = rest;
+    }
+Line 86: var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+Line 88: var line = _readLine4[0]
+Line 89: var rest = _readLine4[1]
+Line 93: metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length))
+Line 94: {
+        // If it encounters a "new line" sequence within a given "list item",
+        // it appends the text on the new line to the text of the latest entry in the list of changes.
+        metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length);
+      }
+Line 97: metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length)
+Line 116: _tmp_7.push(text.slice(indexOfNewLineCharacter + '\n'.length))
+Line 119: _tmp_8.push(undefined)
+Line 130: _tmp_9.push(versionNotes)
+Line 132: _tmp_10.push(undefined)
+Line 144: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 145: _tmp_11.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 146: _tmp_11.version = match[4]
+Line 154: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 155: _tmp_13.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 156: _tmp_13.version = match[4]
+Line 164: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 165: _tmp_15.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 166: _tmp_15.version = match[4]
+Line 176: MONTHS_SHORT.includes(text)
+Line 180: MONTHS_LONG.includes(text)
+Line 187: parseInt(text, 10)
+Line 190: _tmp_18.push("Jan")
+Line 191: _tmp_19.push("September")
+
+// File: index.commonjs.js
+// ======================================================================
+Line 1: exports.download = require('./commonjs/download').default
+Line 2: exports.generate = require('./commonjs/generate').default
+Line 3: exports.compress = require('./commonjs/compress').default
+Line 4: exports.version = require('./commonjs/version').default
+
+// File: index.js
+// ======================================================================
+Line 1: var _download = require("./modules/download")
+Line 2: var _generate = require("./modules/generate")
+Line 3: var _compress = require("./modules/compress")
+Line 4: var _version = require("./modules/version")
+
+// File: modules/compress.js
+// ======================================================================
+Line 4: {
+    var countryCode = _Object$keys[_i];
+    countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode]);
+  }
+Line 5: var countryCode = _Object$keys[_i]
+Line 6: countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode])
+Line 11: {
+    var callingCode = _Object$keys2[_i2];
+    nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode]);
+  }
+Line 12: var callingCode = _Object$keys2[_i2]
+Line 13: nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode])
+Line 26: _tmp_0.push(country.national_number_pattern)
+Line 27: _tmp_0.push(country.formats && country.formats.map(function (format) {
+    // When changing this array also change getters in `./metadata.js`
+    var format_array = [format.pattern, format.format, format.leading_digits_patterns, format.national_prefix_formatting_rule, format.national_prefix_is_optional_when_formatting, // format.domestic_carrier_code_formatting_rule,
+    format.international_format];
+    return trimArray(format_array);
+  }))
+Line 29: _tmp_2.push(format.national_prefix_is_optional_when_formatting)
+Line 30: _tmp_2.push(format.international_format)
+Line 32: _tmp_0.push(country.national_prefix_is_optional_when_formatting)
+Line 36: _tmp_4.push(country.types.personal_number)
+Line 37: _tmp_4.push(country.types.shared_cost)
+Line 38: _tmp_5.push(type.possible_lengths)
+Line 41: country_array.push(trimArray(types_array))
+Line 43: country_array.push(null)
+Line 46: country_array.push(country.default_idd_prefix)
+Line 47: country_array.push(country.ext)
+
+// File: modules/download.js
+// ======================================================================
+Line 15: var Constructor = Function.bind.apply(Parent, a)
+Line 17: Date.prototype.toString.call(Reflect.construct(Date, [], function () {}))
+Line 19: function _isNativeFunction = function _isNativeFunction(fn) { return Function.toString.call(fn).indexOf("[native code]") !== -1; }
+Line 25: Object.getOwnPropertyDescriptor(object, sym)
+Line 27: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+Line 31: var parseReleaseNotes = require("./parseReleaseNotes")
+Line 32: var downloadFile = require("./downloadFile")
+Line 34: downloadPhoneNumberMetadataXmlForLatestReleaseFromGitHub()
+Line 39: var RELEASE_NOTES_URL = 'https://raw.githubusercontent.com/googlei18n/libphonenumber/master/release_notes.txt'
+Line 41: var METADATA_XML_URL_TEMPLATE = 'https://raw.githubusercontent.com/google/libphonenumber/refs/tags/{tag}/resources/PhoneNumberMetadata.xml'
+Line 44: downloadFile(RELEASE_NOTES_URL).then(function (releaseNotes) {
+    if (releaseNotes === FILE_NOT_FOUND_CONTENT) {
+      throw new FileNotFoundError('`release_notes.txt` file was not found in Google\'s git repository', RELEASE_NOTES_URL);
+    } // Read the latest version's entry in the release notes.
+
+
+    var releasedVersionsInfo = parseReleaseNotes(releaseNotes); // If not a single release notes entry has been parsed, throw an error.
+
+    if (releasedVersionsInfo.length === 0) {
+      throw new Error('Couldn\'t parse released versions\' entries from Google\'s release notes');
+    } // Download metadata XML.
+    //
+    // It has been pointed out that a release version "tag" in the git repository usually gets created with a delay
+    // that could be up to a couple of hours: https://gitlab.com/catamphetamine/libphonenumber-metadata-generator/-/issues/4
+    //
+    // A workaround is to attempt to download the latest release metadata
+    // and then fall back to the previous release me...
+Line 64: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[0].version).then( // If the latest release metadata file exists then return the result.
+    function (xml) {
+      return _objectSpread(_objectSpread({}, releasedVersionsInfo[0]), {}, {
+        xml: xml
+      });
+    }, function (error) {
+      // If the latest release metadata file was not found,
+      // it's likely to the git "tag" not having been created yet.
+      if (error instanceof FileNotFoundError) {
+        // If there's no previous release then exit with an error.
+        if (releasedVersionsInfo.length === 1) {
+          throw error;
+        } // Fall back to the previous release metadata.
+
+
+        return downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version).then( // If the previous release metadata file exists then return the result.
+        function (xml) {
+          return _objectSpread(_objectSpread({}, releasedVersionsInfo[1]), {}, {
+            xml: xml
+          });
+        }, function (er...
+Line 79: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version).then( // If the previous release metadata file exists then return the result.
+        function (xml) {
+          return _objectSpread(_objectSpread({}, releasedVersionsInfo[1]), {}, {
+            xml: xml
+          });
+        }, function (error) {
+          // If the prevoius release metadata file was not found
+          // then it seems like some kind of an unusual error.
+          if (error instanceof FileNotFoundError) {
+            throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+          } else {
+            throw error;
+          }
+        })
+Line 87: {
+            throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+          }
+Line 88: throw new Error("Neither tag \"".concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version), "\" nor tag \"").concat(GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version), "\" were found in Google's git repository. This is not supposed to happen."));
+Line 103: download('https://raw.githubusercontent.com/googlei18n/libphonenumber/master/resources/PhoneNumberMetadata.xml').then(function (xml) {
+    return {
+      version: 'latest',
+      changes: [],
+      xml: xml
+    };
+  })
+Line 120: downloadFile(metadataXmlUrl).then(function (xml) {
+    if (xml === FILE_NOT_FOUND_CONTENT) {
+      throw new FileNotFoundError("Tag \"v".concat(version, "\" was not found in Google's git repository. Perhaps it hasn't been created yet. Try again later."), metadataXmlUrl);
+    }
+
+    return xml;
+  })
+Line 139: _super.call(this, message)
+
+// File: modules/downloadFile.js
+// ======================================================================
+Line 1: var https = require("https")
+Line 3: {
+    var request = https.request(url, function (response) {
+      response.setEncoding('utf8');
+      var response_body = '';
+      response.on('data', function (chunk) {
+        return response_body += chunk;
+      });
+      response.on('end', function () {
+        return resolve(response_body);
+      });
+    });
+    request.on('error', reject);
+    request.end();
+  }
+Line 4: var request = https.request(url, function (response) {
+      response.setEncoding('utf8');
+      var response_body = '';
+      response.on('data', function (chunk) {
+        return response_body += chunk;
+      });
+      response.on('end', function () {
+        return resolve(response_body);
+      });
+    })
+Line 15: request.end()
+
+// File: modules/generate.js
+// ======================================================================
+Line 5: _arr.push(_s.value)
+Line 9: it.next()
+Line 11: /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)
+Line 15: var parseString = require("xml2js").parseString
+Line 18: _tmp_39.push("personal_number")
+Line 172: {
+    // https://github.com/googlei18n/libphonenumber/blob/master/resources/PhoneNumberMetadata.xml
+    // https://github.com/googlei18n/libphonenumber/blob/master/resources/phonemetadata.proto
+    // https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/phonenumberutil.js
+    // https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/asyoutypeformatter.js
+    var country_calling_code_to_countries = {};
+    var countries = {};
+    var nonGeographic = {};
+
+    var _iterator2 = _createForOfIteratorHelper(xml.phoneNumberMetadata.territories[0].territory),
+        _step2;
+
+    try {
+      var _loop = function _loop() {
+        var territory = _step2.value;
+        // A two-letter country code
+        var country_code = territory.$.id; // Skip this country if it has not been explicitly included
+
+        if (includedCountries && !includedCountries.has(country_code)) {
+          return "continue";
+        }
+
+        if (territor...
+Line 181: var _iterator2 = _createForOfIteratorHelper(xml.phoneNumberMetadata.territories[0].territory),
+        _step2;
+Line 185: {
+        var territory = _step2.value;
+        // A two-letter country code
+        var country_code = territory.$.id; // Skip this country if it has not been explicitly included
+
+        if (includedCountries && !includedCountries.has(country_code)) {
+          return "continue";
+        }
+
+        if (territory.$.nationalPrefixOptionalWhenFormatting) {
+          throw new Error('`nationalPrefixOptionalWhenFormatting` encountered on a country level: uncomment the relevant code part below.');
+        } // Country metadata
+
+
+        var country = {
+          // Phone code related fields:
+          // Phone code for phone numbers in this country.
+          //
+          // E.g. `1` for both USA and Canada.
+          //
+          phone_code: territory.$.countryCode,
+          // International Direct Dialing prefix.
+          idd_prefix: territory.$.internationalPrefix,
+          default_idd_prefix: territory.$.preferredInternationalPrefix,
+          // Localized " ext. " prefix.
+      ...
+Line 199: var country = {
+          // Phone code related fields:
+          // Phone code for phone numbers in this country.
+          //
+          // E.g. `1` for both USA and Canada.
+          //
+          phone_code: territory.$.countryCode,
+          // International Direct Dialing prefix.
+          idd_prefix: territory.$.internationalPrefix,
+          default_idd_prefix: territory.$.preferredInternationalPrefix,
+          // Localized " ext. " prefix.
+          ext: territory.$.preferredExtnPrefix,
+          // In case of several countries
+          // having the same country phone code,
+          // these leading digits are the means
+          // of classifying an international phone number
+          // whether it belongs to a certain country.
+          //
+          // E.g. for Antigua and Barbuda
+          // country phone code is `1` (same as USA)
+          // and leading digits are `268`.
+          //
+          leading_digits: territory.$.leadingDigits,
+          // The regular expressi...
+Line 224: _tmp_46.national_number_pattern = territory.generalDesc[0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 332: {
+              pattern: number_format.$.pattern,
+              leading_digits_patterns: number_format.leadingDigits ? number_format.leadingDigits.map(function (leading_digits) {
+                return leading_digits.replace(/\s/g, '');
+              }) : undefined,
+              national_prefix_formatting_rule: getNationalPrefixFormattingRule(number_format.$.nationalPrefixFormattingRule, territory.$.nationalPrefix),
+              national_prefix_is_optional_when_formatting: number_format.$.nationalPrefixOptionalWhenFormatting ? Boolean(number_format.$.nationalPrefixOptionalWhenFormatting) : undefined,
+              format: number_format.format[0],
+              international_format: number_format.intlFormat ? number_format.intlFormat[0] : undefined,
+              domestic_carrier_code_formatting_rule: number_format.$.carrierCodeFormattingRule
+            }
+Line 339: _tmp_55.format = number_format.format[0]
+Line 340: _tmp_55.international_format = number_format.intlFormat ? number_format.intlFormat[0] : undefined
+Line 372: {
+          nonGeographic[country.phone_code] = country; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(country);
+        }
+Line 373: nonGeographic[country.phone_code] = country
+Line 375: populateNumberingPlanPossibleLengths(country)
+Line 376: {
+          // Add this country's metadata
+          // to the metadata map.
+          countries[country_code] = country; // Register this country's "country phone code"
+
+          if (!country_calling_code_to_countries[country.phone_code]) {
+            country_calling_code_to_countries[country.phone_code] = [];
+          } // In case of several countries
+          // having the same country phone code.
+          //
+          // E.g. for USA and Canada, USA is the
+          // "main country for phone code 1".
+          //
+          // (maybe this field is not used at all
+          //  in which case this field is to be removed)
+          //
+
+
+          if (territory.$.mainCountryForCode === "true") {
+            country_calling_code_to_countries[country.phone_code].unshift(country_code);
+          } else {
+            country_calling_code_to_countries[country.phone_code].push(country_code);
+          }
+        }
+Line 379: countries[country_code] = country
+Line 381: {
+            country_calling_code_to_countries[country.phone_code] = [];
+          }
+Line 382: country_calling_code_to_countries[country.phone_code] = []
+Line 394: {
+            country_calling_code_to_countries[country.phone_code].unshift(country_code);
+          }
+Line 395: country_calling_code_to_countries[country.phone_code].unshift(country_code)
+Line 396: {
+            country_calling_code_to_countries[country.phone_code].push(country_code);
+          }
+Line 397: country_calling_code_to_countries[country.phone_code].push(country_code)
+Line 421: {
+      var country_code = _Object$keys[_i];
+      var country = countries[country_code];
+      var main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0];
+
+      if (main_country_for_region_code === country_code) {
+        // Some countries like Saint Helena and Falkland Islands
+        // ('AC', 'FK', 'KI', 'NU', 'SH', 'TA', ...)
+        // don't have any phone number formats defined
+        // and phone numbers are not formatted in those countries.
+        if (!country.formats) {
+          country.formats = [];
+        }
+      } else {
+        if (country.formats !== undefined) {
+          throw new Error("Country \"".concat(country_code, "\" is supposed to inherit formats from \"").concat(main_country_for_region_code, "\" but has its own formats defined."));
+        }
+
+        if (country.national_prefix_formatting_rule !== undefined) {
+          throw new Error("Country \"".concat(country_code, "\" is supposed to inherit \"national_prefix_format...
+Line 422: var country_code = _Object$keys[_i]
+Line 423: var country = countries[country_code]
+Line 424: var main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0]
+Line 431: {
+          country.formats = [];
+        }
+Line 432: country.formats = []
+Line 460: {
+      var country_calling_code = _Object$keys2[_i2];
+      var country_codes = country_calling_code_to_countries[country_calling_code];
+
+      var _iterator3 = _createForOfIteratorHelper(country_codes),
+          _step3;
+
+      try {
+        for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+          var _country_code = _step3.value;
+
+          if (visited_countries[_country_code]) {
+            continue;
+          }
+
+          visited_countries[_country_code] = true; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(countries[_country_code]);
+
+          if (countries[_country_code].possible_lengths.length === 0) {
+            throw new Error("No \"possibleLengths\" set for country \"".concat(_country_code, "\". \"react-phone-number-input\" relies on \"possibleLengths\" being always present."));
+          }
+        } // Purge `types` regular expressions (they are huge)
+        // when they're not needed for resolving country phone ...
+Line 461: var country_calling_code = _Object$keys2[_i2]
+Line 462: var country_codes = country_calling_code_to_countries[country_calling_code]
+Line 468: {
+          var _country_code = _step3.value;
+
+          if (visited_countries[_country_code]) {
+            continue;
+          }
+
+          visited_countries[_country_code] = true; // Populate numbering plan possible lengths.
+
+          populateNumberingPlanPossibleLengths(countries[_country_code]);
+
+          if (countries[_country_code].possible_lengths.length === 0) {
+            throw new Error("No \"possibleLengths\" set for country \"".concat(_country_code, "\". \"react-phone-number-input\" relies on \"possibleLengths\" being always present."));
+          }
+        }
+Line 475: visited_countries[_country_code] = true
+Line 477: populateNumberingPlanPossibleLengths(countries[_country_code])
+Line 496: {
+        delete countries[country_codes[0]].types;
+        continue;
+      }
+Line 497: delete countries[country_codes[0]].types
+Line 505: {
+          var _country_code2 = _step4.value;
+
+          // Leading digits for a country are sufficient
+          // to resolve country phone code ambiguity.
+          // So retaining all phone number type regular expressions
+          // is not required in this case.
+          if (!extended && !includedPhoneNumberTypes) {
+            if (countries[_country_code2].leading_digits) {
+              delete countries[_country_code2].types;
+              continue;
+            }
+          }
+
+          var types = countries[_country_code2].types; // Find duplicate regular expressions for types
+          // and just discard such duplicate types
+          // to reduce metadata size (by 5 KiloBytes).
+          // Or retain regular expressions just for the
+          // specified phone number types (if configured).
+
+          var _iterator5 = _createForOfIteratorHelper(PHONE_NUMBER_TYPES),
+              _step5;
+
+          try {
+            for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) ...
+Line 513: {
+              delete countries[_country_code2].types;
+              continue;
+            }
+Line 514: delete countries[_country_code2].types
+Line 519: var types = countries[_country_code2].types
+Line 539: {
+                  delete types[_type2];
+                }
+Line 540: delete types[_type2]
+Line 584: {
+    var camel_cased_type = underscoreToCamelCase(type);
+    var pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '');
+    var possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national;
+    var possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly;
+
+    if (pattern) {
+      output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      };
+    }
+
+    return output;
+  }
+Line 586: var pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 587: var possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national
+Line 588: var possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly
+Line 590: {
+      output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      };
+    }
+Line 591: output[type] = {
+        pattern: pattern,
+        possible_lengths: possible_lengths // possible_lengths_local
+
+      }
+Line 604: {
+    var camel_cased_type = underscoreToCamelCase(type);
+    var example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0];
+
+    if (example) {
+      output[type] = example;
+    }
+
+    return output;
+  }
+Line 606: var example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0]
+Line 608: {
+      output[type] = example;
+    }
+Line 609: output[type] = example
+Line 650: {
+        if (length[length.length - 1] !== ']') {
+          throw new TypeError("Missing end of range character in possible length string ".concat(length, "."));
+        } // Strip the leading and trailing [], and split on the -.
+
+
+        var min_max = length.slice(1, length.length - 1).split('-').map(function (_) {
+          return parseInt(_);
+        });
+
+        if (min_max.length !== 2) {
+          throw new TypeError("Ranges must have exactly one - character: missing for ".concat(length, "."));
+        }
+
+        var _min_max = _slicedToArray(min_max, 2),
+            min = _min_max[0],
+            max = _min_max[1]; // We don't even accept [6-7] since we prefer the shorter 6,7 variant;
+        // for a range to be in use the hyphen needs to replace at least one digit.
+
+
+        if (max - min < 2) {
+          throw new TypeError("The first number in a range should be two or more digits lower than the second. Culprit possibleLength string: ".concat(length));
+        }
+
+       ...
+Line 657: parseInt(_)
+Line 664: var _min_max = _slicedToArray(min_max, 2),
+            min = _min_max[0],
+            max = _min_max[1];
+Line 665: var min = _min_max[0]
+Line 666: var max = _min_max[1]
+Line 682: parseInt(length)
+Line 717: {
+    var _type = _Object$keys3[_i4];
+    var type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths);
+
+    var _iterator8 = _createForOfIteratorHelper(type_possible_lengths),
+        _step8;
+
+    try {
+      for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
+        var _i5 = _step8.value;
+        possible_lengths.add(_i5);
+      }
+    } catch (err) {
+      _iterator8.e(err);
+    } finally {
+      _iterator8.f();
+    }
+
+    types[_type].possible_lengths = Array.from(type_possible_lengths);
+
+    if (types[_type].possible_lengths_local) {
+      var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local);
+
+      var _iterator9 = _createForOfIteratorHelper(type_possible_lengths_local),
+          _step9;
+
+      try {
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var i = _step9.value;
+          possible_lengths_local.add(i);
+        }
+      } catch (err) {
+        _iterator9.e(err);
+      } finally...
+Line 718: var _type = _Object$keys3[_i4]
+Line 719: var type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths)
+Line 735: types[_type].possible_lengths = Array.from(type_possible_lengths)
+Line 737: {
+      var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local);
+
+      var _iterator9 = _createForOfIteratorHelper(type_possible_lengths_local),
+          _step9;
+
+      try {
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var i = _step9.value;
+          possible_lengths_local.add(i);
+        }
+      } catch (err) {
+        _iterator9.e(err);
+      } finally {
+        _iterator9.f();
+      }
+
+      types[_type].possible_lengths_local = Array.from(type_possible_lengths_local);
+    }
+Line 738: var type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local)
+Line 754: types[_type].possible_lengths_local = Array.from(type_possible_lengths_local)
+Line 765: {
+        possible_lengths_local["delete"](_i7);
+      }
+Line 766: possible_lengths_local["delete"](_i7)
+Line 775: Array.from(possible_lengths)
+Line 776: metadata.possible_lengths.sort(function (a, b) {
+    return a - b;
+  })
+Line 781: Array.from(possible_lengths_local)
+Line 782: metadata.possible_lengths_local.sort(function (a, b) {
+      return a - b;
+    })
+Line 788: {
+    var _type3 = _Object$keys4[_i6];
+
+    if (areEqualArrays(types[_type3].possible_lengths, metadata.possible_lengths)) {
+      delete types[_type3].possible_lengths;
+    }
+
+    if (types[_type3].possible_lengths_local && metadata.possible_lengths_local && areEqualArrays(types[_type3].possible_lengths_local, metadata.possible_lengths_local)) {
+      delete types[_type3].possible_lengths_local;
+    }
+  }
+Line 789: var _type3 = _Object$keys4[_i6]
+Line 791: {
+      delete types[_type3].possible_lengths;
+    }
+Line 792: delete types[_type3].possible_lengths
+Line 795: {
+      delete types[_type3].possible_lengths_local;
+    }
+Line 796: delete types[_type3].possible_lengths_local
+
+// File: modules/parseReleaseNotes.js
+// ======================================================================
+Line 5: /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)
+Line 9: _arr.push(_s.value)
+Line 13: {
+  var versionsInfo = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : [];
+
+  // Get a block of release notes that describes a released version.
+  var _getVersionNotes = getVersionNotes(text),
+      _getVersionNotes2 = _slicedToArray(_getVersionNotes, 2),
+      versionNotes = _getVersionNotes2[0],
+      restText = _getVersionNotes2[1]; // Read the first line of the release notes.
+  // It contains the release date and the version number.
+  // Example: "Aug 13, 2025: v9.0.12"
+
+
+  var _readLine = readLine(versionNotes),
+      _readLine2 = _slicedToArray(_readLine, 2),
+      dateAndVersionText = _readLine2[0],
+      textAfterDateAndVersion = _readLine2[1]; // Old release notes entries might have a "\n\n" sequence after the "date and version" line.
+  // Skip such old release notes entries.
+
+
+  if (textAfterDateAndVersion) {
+    // Parse `date` and `version` from the first line of text.
+    // `date` example: "Nov 23, 2016".
+    // `version` example: "9.0.12".
+    var ...
+Line 14: var versionsInfo = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : []
+Line 17: var _getVersionNotes = getVersionNotes(text),
+      _getVersionNotes2 = _slicedToArray(_getVersionNotes, 2),
+      versionNotes = _getVersionNotes2[0],
+      restText = _getVersionNotes2[1];
+Line 19: var versionNotes = _getVersionNotes2[0]
+Line 20: var restText = _getVersionNotes2[1]
+Line 25: var _readLine = readLine(versionNotes),
+      _readLine2 = _slicedToArray(_readLine, 2),
+      dateAndVersionText = _readLine2[0],
+      textAfterDateAndVersion = _readLine2[1];
+Line 27: var dateAndVersionText = _readLine2[0]
+Line 28: var textAfterDateAndVersion = _readLine2[1]
+Line 42: parseMetadataChanges(textAfterDateAndVersion)
+Line 44: _tmp_15.push({
+        date: date,
+        version: version,
+        changes: metadataChanges
+      })
+Line 66: {
+  var metadataChanges = []; // First, it looks for a "Metadata changes:" line which denotes a start of metadata changes block.
+
+  var metadataChangesStartsAt = text.indexOf(METADATA_CHANGES_START_MARKER);
+
+  if (metadataChangesStartsAt >= 0) {
+    // If the "Metadata changes:" line is found, the next lines describe metadata changes.
+    // Those lines start with either " - " or "   ".
+    // If it encounters anything different then it assumes the end of metadata changes block.
+    var metadataChangesAndRest = text.slice(metadataChangesStartsAt + METADATA_CHANGES_START_MARKER.length + '\n'.length);
+
+    while (metadataChangesAndRest) {
+      var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+
+      if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+        // If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+        ...
+Line 67: var metadataChanges = []
+Line 77: {
+      var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+
+      if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+        // If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+        metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length));
+      } else if (line.indexOf(METADATA_CHANGES_ITEM_NEW_LINE_MARKER) === 0) {
+        // If it encounters a "new line" sequence within a given "list item",
+        // it appends the text on the new line to the text of the latest entry in the list of changes.
+        metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length);
+      } else {
+        // If it encounters anything different then it assumes the end of metadata changes block.
+        break;
+      }
+
+      metadataChangesAndRest = rest;
+    }
+Line 78: var _readLine3 = readLine(metadataChangesAndRest),
+          _readLine4 = _slicedToArray(_readLine3, 2),
+          line = _readLine4[0],
+          rest = _readLine4[1];
+Line 80: var line = _readLine4[0]
+Line 81: var rest = _readLine4[1]
+Line 85: metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length))
+Line 86: {
+        // If it encounters a "new line" sequence within a given "list item",
+        // it appends the text on the new line to the text of the latest entry in the list of changes.
+        metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length);
+      }
+Line 89: metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length)
+Line 108: _tmp_5.push(text.slice(indexOfNewLineCharacter + '\n'.length))
+Line 111: _tmp_6.push(undefined)
+Line 122: _tmp_7.push(versionNotes)
+Line 124: _tmp_8.push(undefined)
+Line 136: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 137: _tmp_9.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 138: _tmp_9.version = match[4]
+Line 146: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 147: _tmp_11.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 148: _tmp_11.version = match[4]
+Line 156: {
+      date: new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2]))),
+      version: match[4]
+    }
+Line 157: _tmp_13.date = new Date(Date.UTC(getYearNumber(match[3]), getMonthNumber(match[1]) - 1, getDayNumber(match[2])))
+Line 158: _tmp_13.version = match[4]
+Line 168: MONTHS_SHORT.includes(text)
+Line 172: MONTHS_LONG.includes(text)
+Line 179: parseInt(text, 10)
+Line 182: _tmp_17.push("Jan")
+Line 183: _tmp_18.push("September")
+
+// File: source/compress.js
+// ======================================================================
+Line 3: for (const countryCode of Object.keys(metadata.countries)) {
+		countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode])
+	}
+Line 4: countries[countryCode] = compressNumberingPlan(metadata.countries[countryCode])
+Line 7: for (const callingCode of Object.keys(metadata.nonGeographic)) {
+		nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode])
+	}
+Line 8: nonGeographic[callingCode] = compressNumberingPlan(metadata.nonGeographic[callingCode])
+Line 21: _tmp_0.push(country.phone_code)
+Line 22: _tmp_0.push(country.idd_prefix)
+Line 23: _tmp_0.push(country.national_number_pattern)
+Line 24: _tmp_0.push(country.possible_lengths)
+Line 26: _tmp_0.push(country.formats && country.formats.map((format) => {
+			// When changing this array also change getters in `./metadata.js`
+			const format_array = [
+				format.pattern,
+				format.format,
+				format.leading_digits_patterns,
+				format.national_prefix_formatting_rule,
+				format.national_prefix_is_optional_when_formatting,
+				// format.domestic_carrier_code_formatting_rule,
+				format.international_format
+			]
+			return trimArray(format_array)
+		}))
+Line 29: _tmp_2.push(format.pattern)
+Line 30: _tmp_2.push(format.format)
+Line 31: _tmp_2.push(format.leading_digits_patterns)
+Line 32: _tmp_2.push(format.national_prefix_formatting_rule)
+Line 33: _tmp_2.push(format.national_prefix_is_optional_when_formatting)
+Line 35: _tmp_2.push(format.international_format)
+Line 39: _tmp_0.push(country.national_prefix)
+Line 40: _tmp_0.push(country.national_prefix_formatting_rule)
+Line 41: _tmp_0.push(country.national_prefix_for_parsing)
+Line 42: _tmp_0.push(country.national_prefix_transform_rule)
+Line 43: _tmp_0.push(country.national_prefix_is_optional_when_formatting)
+Line 44: _tmp_0.push(country.leading_digits)
+Line 50: _tmp_4.push(country.types.fixed_line)
+Line 51: _tmp_4.push(country.types.mobile)
+Line 52: _tmp_4.push(country.types.toll_free)
+Line 53: _tmp_4.push(country.types.premium_rate)
+Line 54: _tmp_4.push(country.types.personal_number)
+Line 57: _tmp_4.push(country.types.voicemail)
+Line 58: _tmp_4.push(country.types.uan)
+Line 59: _tmp_4.push(country.types.pager)
+Line 60: _tmp_4.push(country.types.voip)
+Line 61: _tmp_4.push(country.types.shared_cost)
+Line 64: _tmp_5.push(type.pattern)
+Line 65: _tmp_5.push(type.possible_lengths)
+Line 69: country_array.push(trimArray(types_array))
+Line 71: country_array.push(null)
+Line 74: country_array.push(country.default_idd_prefix)
+Line 76: country_array.push(country.ext)
+
+// File: source/download.js
+// ======================================================================
+Line 1: var parseReleaseNotes = require("./parseReleaseNotes")
+Line 2: var downloadFile = require("./downloadFile")
+Line 5: downloadPhoneNumberMetadataXmlForLatestReleaseFromGitHub()
+Line 12: const RELEASE_NOTES_URL = 'https://raw.githubusercontent.com/googlei18n/libphonenumber/master/release_notes.txt'
+Line 15: const METADATA_XML_URL_TEMPLATE = 'https://raw.githubusercontent.com/google/libphonenumber/refs/tags/{tag}/resources/PhoneNumberMetadata.xml'
+Line 19: downloadFile(RELEASE_NOTES_URL)
+		.then((releaseNotes) => {
+			if (releaseNotes === FILE_NOT_FOUND_CONTENT) {
+				throw new FileNotFoundError(
+					'`release_notes.txt` file was not found in Google\'s git repository',
+					RELEASE_NOTES_URL
+				)
+			}
+
+			// Read the latest version's entry in the release notes.
+			const releasedVersionsInfo = parseReleaseNotes(releaseNotes)
+			// If not a single release notes entry has been parsed, throw an error.
+			if (releasedVersionsInfo.length === 0) {
+				throw new Error('Couldn\'t parse released versions\' entries from Google\'s release notes')
+			}
+
+			// Download metadata XML.
+			//
+			// It has been pointed out that a release version "tag" in the git repository usually gets created with a delay
+			// that could be up to a couple of hours: https://gitlab.com/catamphetamine/libphonenumber-metadata-generator/-/issues/4
+			//
+			// A workaround is to attempt to download the latest release metadata
+			// and then fall back...
+Line 43: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[0].version)
+				.then(
+					// If the latest release metadata file exists then return the result.
+					(xml) => ({ ...releasedVersionsInfo[0], xml }),
+					(error) => {
+						// If the latest release metadata file was not found,
+						// it's likely to the git "tag" not having been created yet.
+						if (error instanceof FileNotFoundError) {
+							// If there's no previous release then exit with an error.
+							if (releasedVersionsInfo.length === 1) {
+								throw error
+							}
+							// Fall back to the previous release metadata.
+							return downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version)
+								.then(
+									// If the previous release metadata file exists then return the result.
+									(xml) => ({ ...releasedVersionsInfo[1], xml }),
+									(error) => {
+										// If the prevoius release metadata file was not found
+										// then it seems like some kind of an unusual...
+Line 56: downloadMetadataXmlForReleaseVersion(releasedVersionsInfo[1].version)
+								.then(
+									// If the previous release metadata file exists then return the result.
+									(xml) => ({ ...releasedVersionsInfo[1], xml }),
+									(error) => {
+										// If the prevoius release metadata file was not found
+										// then it seems like some kind of an unusual error.
+										if (error instanceof FileNotFoundError) {
+											throw new Error(`Neither tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version)}" nor tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version)}" were found in Google's git repository. This is not supposed to happen.`)
+										} else {
+											throw error
+										}
+									}
+								)
+Line 63: {
+											throw new Error(`Neither tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version)}" nor tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version)}" were found in Google's git repository. This is not supposed to happen.`)
+										}
+Line 64: throw new Error(`Neither tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[0].version)}" nor tag "${GOOGLE_REPOSITORY_TAG_NAME_TEMPLATE.replace('{version}', releasedVersionsInfo[1].version)}" were found in Google's git repository. This is not supposed to happen.`)
+Line 81: download('https://raw.githubusercontent.com/googlei18n/libphonenumber/master/resources/PhoneNumberMetadata.xml')
+		.then((xml) => {
+			return {
+				version: 'latest',
+				changes: [],
+				xml
+			}
+		})
+Line 99: downloadFile(metadataXmlUrl)
+		.then((xml) => {
+			if (xml === FILE_NOT_FOUND_CONTENT) {
+				throw new FileNotFoundError(
+					`Tag "v${version}" was not found in Google's git repository. Perhaps it hasn't been created yet. Try again later.`,
+					metadataXmlUrl
+				)
+			}
+			return xml
+		})
+
+// File: source/downloadFile.js
+// ======================================================================
+Line 1: var https = require("https")
+Line 4: {
+		const request = https.request(url, (response) => {
+			response.setEncoding('utf8')
+			let response_body = ''
+			response.on('data', chunk => response_body += chunk)
+			response.on('end', () => resolve(response_body))
+		})
+		request.on('error', reject)
+		request.end()
+	}
+Line 5: const request = https.request(url, (response) => {
+			response.setEncoding('utf8')
+			let response_body = ''
+			response.on('data', chunk => response_body += chunk)
+			response.on('end', () => resolve(response_body))
+		})
+Line 12: request.end()
+
+// File: source/generate.js
+// ======================================================================
+Line 1: var parseString = require("xml2js").parseString
+Line 7: _tmp_22.push("premium_rate")
+Line 8: _tmp_22.push("toll_free")
+Line 9: _tmp_22.push("shared_cost")
+Line 10: _tmp_22.push("voip")
+Line 11: _tmp_22.push("personal_number")
+Line 12: _tmp_22.push("pager")
+Line 13: _tmp_22.push("uan")
+Line 14: _tmp_22.push("voicemail")
+Line 15: _tmp_22.push("fixed_line")
+Line 16: _tmp_22.push("mobile")
+Line 152: _iterator_6.next()
+Line 161: {
+		// https://github.com/googlei18n/libphonenumber/blob/master/resources/PhoneNumberMetadata.xml
+		// https://github.com/googlei18n/libphonenumber/blob/master/resources/phonemetadata.proto
+		// https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/phonenumberutil.js
+		// https://github.com/googlei18n/libphonenumber/blob/master/javascript/i18n/phonenumbers/asyoutypeformatter.js
+
+		const country_calling_code_to_countries = {}
+		const countries = {}
+		const nonGeographic = {}
+
+		for (const territory of xml.phoneNumberMetadata.territories[0].territory) {
+			// A two-letter country code
+			const country_code = territory.$.id
+
+			// Skip this country if it has not been explicitly included
+			if (includedCountries && !includedCountries.has(country_code)) {
+				continue
+			}
+
+			if (territory.$.nationalPrefixOptionalWhenFormatting) {
+				throw new Error('`nationalPrefixOptionalWhenFormatting` encountered on a country level: uncomment the ...
+Line 171: for (const territory of xml.phoneNumberMetadata.territories[0].territory) {
+			// A two-letter country code
+			const country_code = territory.$.id
+
+			// Skip this country if it has not been explicitly included
+			if (includedCountries && !includedCountries.has(country_code)) {
+				continue
+			}
+
+			if (territory.$.nationalPrefixOptionalWhenFormatting) {
+				throw new Error('`nationalPrefixOptionalWhenFormatting` encountered on a country level: uncomment the relevant code part below.')
+			}
+
+			// Country metadata
+			const country = {
+				// Phone code related fields:
+
+				// Phone code for phone numbers in this country.
+				//
+				// E.g. `1` for both USA and Canada.
+				//
+				phone_code: territory.$.countryCode,
+
+				// International Direct Dialing prefix.
+				idd_prefix: territory.$.internationalPrefix,
+				default_idd_prefix: territory.$.preferredInternationalPrefix,
+
+				// Localized " ext. " prefix.
+				ext: territory.$.preferredExtnPrefix,
+
+				...
+Line 185: const country = {
+				// Phone code related fields:
+
+				// Phone code for phone numbers in this country.
+				//
+				// E.g. `1` for both USA and Canada.
+				//
+				phone_code: territory.$.countryCode,
+
+				// International Direct Dialing prefix.
+				idd_prefix: territory.$.internationalPrefix,
+				default_idd_prefix: territory.$.preferredInternationalPrefix,
+
+				// Localized " ext. " prefix.
+				ext: territory.$.preferredExtnPrefix,
+
+				// In case of several countries
+				// having the same country phone code,
+				// these leading digits are the means
+				// of classifying an international phone number
+				// whether it belongs to a certain country.
+				//
+				// E.g. for Antigua and Barbuda
+				// country phone code is `1` (same as USA)
+				// and leading digits are `268`.
+				//
+				leading_digits: territory.$.leadingDigits,
+
+				// The regular expression of all possible
+				// national (significant) numbers for this country.
+				national_number_pattern:...
+Line 215: _tmp_28.national_number_pattern = territory.generalDesc[0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 332: {
+				country.formats = territory.availableFormats[0].numberFormat.map((number_format) => ({
+					pattern: number_format.$.pattern,
+					leading_digits_patterns: number_format.leadingDigits ? number_format.leadingDigits.map(leading_digits => leading_digits.replace(/\s/g, '')) : undefined,
+					national_prefix_formatting_rule: getNationalPrefixFormattingRule(number_format.$.nationalPrefixFormattingRule, territory.$.nationalPrefix),
+					national_prefix_is_optional_when_formatting: number_format.$.nationalPrefixOptionalWhenFormatting ? Boolean(number_format.$.nationalPrefixOptionalWhenFormatting) : undefined,
+					format: number_format.format[0],
+					international_format: number_format.intlFormat ? number_format.intlFormat[0] : undefined,
+					domestic_carrier_code_formatting_rule: number_format.$.carrierCodeFormattingRule
+				}))
+				// Screw local-only formats
+				.filter(format => format.international_format !== 'NA')
+
+				// Sanity check (using no "default" for this ...
+Line 333: country.formats = territory.availableFormats[0].numberFormat.map((number_format) => ({
+					pattern: number_format.$.pattern,
+					leading_digits_patterns: number_format.leadingDigits ? number_format.leadingDigits.map(leading_digits => leading_digits.replace(/\s/g, '')) : undefined,
+					national_prefix_formatting_rule: getNationalPrefixFormattingRule(number_format.$.nationalPrefixFormattingRule, territory.$.nationalPrefix),
+					national_prefix_is_optional_when_formatting: number_format.$.nationalPrefixOptionalWhenFormatting ? Boolean(number_format.$.nationalPrefixOptionalWhenFormatting) : undefined,
+					format: number_format.format[0],
+					international_format: number_format.intlFormat ? number_format.intlFormat[0] : undefined,
+					domestic_carrier_code_formatting_rule: number_format.$.carrierCodeFormattingRule
+				}))
+				// Screw local-only formats
+				.filter(format => format.international_format !== 'NA')
+Line 338: _tmp_35.format = number_format.format[0]
+Line 339: _tmp_35.international_format = number_format.intlFormat ? number_format.intlFormat[0] : undefined
+Line 346: _iterator_8.next()
+Line 358: {
+				nonGeographic[country.phone_code] = country
+				// Populate numbering plan possible lengths.
+				populateNumberingPlanPossibleLengths(country)
+			}
+Line 359: nonGeographic[country.phone_code] = country
+Line 361: populateNumberingPlanPossibleLengths(country)
+Line 362: {
+				// Add this country's metadata
+				// to the metadata map.
+				countries[country_code] = country
+
+				// Register this country's "country phone code"
+				if (!country_calling_code_to_countries[country.phone_code]) {
+					country_calling_code_to_countries[country.phone_code] = []
+				}
+
+				// In case of several countries
+				// having the same country phone code.
+				//
+				// E.g. for USA and Canada, USA is the
+				// "main country for phone code 1".
+				//
+				// (maybe this field is not used at all
+				//  in which case this field is to be removed)
+				//
+				if (territory.$.mainCountryForCode === "true") {
+					country_calling_code_to_countries[country.phone_code].unshift(country_code)
+				} else {
+					country_calling_code_to_countries[country.phone_code].push(country_code)
+				}
+			}
+Line 365: countries[country_code] = country
+Line 368: {
+					country_calling_code_to_countries[country.phone_code] = []
+				}
+Line 369: country_calling_code_to_countries[country.phone_code] = []
+Line 381: {
+					country_calling_code_to_countries[country.phone_code].unshift(country_code)
+				}
+Line 382: country_calling_code_to_countries[country.phone_code].unshift(country_code)
+Line 383: {
+					country_calling_code_to_countries[country.phone_code].push(country_code)
+				}
+Line 384: country_calling_code_to_countries[country.phone_code].push(country_code)
+Line 397: {
+			const country = countries[country_code]
+			const main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0]
+			if (main_country_for_region_code === country_code) {
+				// Some countries like Saint Helena and Falkland Islands
+				// ('AC', 'FK', 'KI', 'NU', 'SH', 'TA', ...)
+				// don't have any phone number formats defined
+				// and phone numbers are not formatted in those countries.
+				if (!country.formats) {
+					country.formats = []
+				}
+			}
+			else {
+				if (country.formats !== undefined) {
+					throw new Error(`Country "${country_code}" is supposed to inherit formats from "${main_country_for_region_code}" but has its own formats defined.`)
+				}
+				if (country.national_prefix_formatting_rule !== undefined) {
+					throw new Error(`Country "${country_code}" is supposed to inherit "national_prefix_formatting_rule" from "${main_country_for_region_code}" but has its own "national_prefix_formatting_rule" defined.`)
+				}
+				i...
+Line 398: const country = countries[country_code]
+Line 399: const main_country_for_region_code = country_calling_code_to_countries[country.phone_code][0]
+Line 405: {
+					country.formats = []
+				}
+Line 406: country.formats = []
+Line 432: {
+			const country_codes = country_calling_code_to_countries[country_calling_code]
+
+			for (const country_code of country_codes) {
+				if (visited_countries[country_code]) {
+					continue
+				}
+
+				visited_countries[country_code] = true
+
+				// Populate numbering plan possible lengths.
+				populateNumberingPlanPossibleLengths(countries[country_code])
+
+				if (countries[country_code].possible_lengths.length === 0) {
+					throw new Error(`No "possibleLengths" set for country "${country_code}". "react-phone-number-input" relies on "possibleLengths" being always present.`)
+				}
+			}
+
+			// Purge `types` regular expressions (they are huge)
+			// when they're not needed for resolving country phone code
+			// to country phone number matching.
+			// E.g. when there's a one-to-one correspondence
+			// between a country phone code and a country code
+			const all_types_required = country_codes.length > 1
+
+			if (!extended && !includedPhoneNumberTypes && !all_types_re...
+Line 433: const country_codes = country_calling_code_to_countries[country_calling_code]
+Line 435: for (const country_code of country_codes) {
+				if (visited_countries[country_code]) {
+					continue
+				}
+
+				visited_countries[country_code] = true
+
+				// Populate numbering plan possible lengths.
+				populateNumberingPlanPossibleLengths(countries[country_code])
+
+				if (countries[country_code].possible_lengths.length === 0) {
+					throw new Error(`No "possibleLengths" set for country "${country_code}". "react-phone-number-input" relies on "possibleLengths" being always present.`)
+				}
+			}
+Line 440: visited_countries[country_code] = true
+Line 443: populateNumberingPlanPossibleLengths(countries[country_code])
+Line 457: {
+				delete countries[country_codes[0]].types
+				continue
+			}
+Line 458: delete countries[country_codes[0]].types
+Line 462: {
+				// Leading digits for a country are sufficient
+				// to resolve country phone code ambiguity.
+				// So retaining all phone number type regular expressions
+				// is not required in this case.
+				if (!extended && !includedPhoneNumberTypes) {
+					if (countries[country_code].leading_digits) {
+						delete countries[country_code].types
+						continue
+					}
+				}
+
+				const types = countries[country_code].types
+
+				// Find duplicate regular expressions for types
+				// and just discard such duplicate types
+				// to reduce metadata size (by 5 KiloBytes).
+				// Or retain regular expressions just for the
+				// specified phone number types (if configured).
+				for (const _type of PHONE_NUMBER_TYPES) {
+					if (!types[_type]) {
+						continue
+					}
+					// Retain regular expressions just for the
+					// specified phone number types (if configured).
+					if (includedPhoneNumberTypes) {
+						if (!includedPhoneNumberTypes.has(_type)) {
+							delete ty...
+Line 468: {
+						delete countries[country_code].types
+						continue
+					}
+Line 469: delete countries[country_code].types
+Line 474: const types = countries[country_code].types
+Line 481: _iterator_13.next()
+Line 488: {
+							delete types[_type]
+						}
+Line 489: delete types[_type]
+Line 527: {
+		const camel_cased_type = underscoreToCamelCase(type)
+		const pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '')
+		const possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national
+		const possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly
+		if (pattern) {
+			output[type] = {
+				pattern,
+				possible_lengths,
+				// possible_lengths_local
+			}
+		}
+		return output
+	}
+Line 529: const pattern = territory[camel_cased_type] && territory[camel_cased_type][0].nationalNumberPattern[0].replace(/\s/g, '')
+Line 530: const possible_lengths = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.national
+Line 531: const possible_lengths_local = territory[camel_cased_type] && territory[camel_cased_type][0].possibleLengths[0].$.localOnly
+Line 532: {
+			output[type] = {
+				pattern,
+				possible_lengths,
+				// possible_lengths_local
+			}
+		}
+Line 533: output[type] = {
+				pattern,
+				possible_lengths,
+				// possible_lengths_local
+			}
+Line 546: {
+		const camel_cased_type = underscoreToCamelCase(type)
+		const example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0]
+		if (example) {
+			output[type] = example
+		}
+		return output
+	}
+Line 548: const example = territory[camel_cased_type] && territory[camel_cased_type][0].exampleNumber[0]
+Line 549: {
+			output[type] = example
+		}
+Line 550: output[type] = example
+Line 576: _iterator_0.next()
+Line 581: {
+			if (length[length.length - 1] !== ']') {
+				throw new TypeError(`Missing end of range character in possible length string ${length}.`)
+			}
+
+			// Strip the leading and trailing [], and split on the -.
+			const min_max = length.slice(1, length.length - 1).split('-').map(_ => parseInt(_))
+
+			if (min_max.length !== 2) {
+				throw new TypeError(`Ranges must have exactly one - character: missing for ${length}.`)
+			}
+
+			const [min, max] = min_max
+
+			// We don't even accept [6-7] since we prefer the shorter 6,7 variant;
+			// for a range to be in use the hyphen needs to replace at least one digit.
+			if (max - min < 2) {
+				throw new TypeError(`The first number in a range should be two or more digits lower than the second. Culprit possibleLength string: ${length}`)
+			}
+
+			for (let i = min; i <= max; i++) {
+				if (lengths.has(i)) {
+					throw new TypeError(`Duplicate length element found (${i}) in possibleLength string ${length}.`)
+				}
+				lengths.ad...
+Line 587: parseInt(_)
+Line 593: const [min, max] = min_max
+Line 609: parseInt(length)
+Line 633: for (const _type of Object.keys(types)) {
+		const type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths)
+		for (const i of type_possible_lengths) {
+			possible_lengths.add(i)
+		}
+		types[_type].possible_lengths = Array.from(type_possible_lengths)
+
+		if (types[_type].possible_lengths_local) {
+			const type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local)
+			for (const i of type_possible_lengths_local) {
+				possible_lengths_local.add(i)
+			}
+			types[_type].possible_lengths_local = Array.from(type_possible_lengths_local)
+		}
+	}
+Line 634: const type_possible_lengths = parse_possible_lengths(types[_type].possible_lengths)
+Line 635: _iterator_2.next()
+Line 638: types[_type].possible_lengths = Array.from(type_possible_lengths)
+Line 640: {
+			const type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local)
+			for (const i of type_possible_lengths_local) {
+				possible_lengths_local.add(i)
+			}
+			types[_type].possible_lengths_local = Array.from(type_possible_lengths_local)
+		}
+Line 641: const type_possible_lengths_local = parse_possible_lengths(types[_type].possible_lengths_local)
+Line 642: _iterator_3.next()
+Line 645: types[_type].possible_lengths_local = Array.from(type_possible_lengths_local)
+Line 649: _iterator_4.next()
+Line 655: Array.from(possible_lengths)
+Line 656: metadata.possible_lengths.sort((a, b) => a - b)
+Line 659: Array.from(possible_lengths_local)
+Line 660: metadata.possible_lengths_local.sort((a, b) => a - b)
+Line 664: _iterator_5.next()
+Line 665: {
+			delete types[_type].possible_lengths
+		}
+Line 666: delete types[_type].possible_lengths
+Line 668: types[_type].possible_lengths_local && metadata.possible_lengths_local &&
+			areEqualArrays(types[_type].possible_lengths_local, metadata.possible_lengths_local)
+Line 669: areEqualArrays(types[_type].possible_lengths_local, metadata.possible_lengths_local)
+Line 670: delete types[_type].possible_lengths_local
+
+// File: source/parseReleaseNotes.js
+// ======================================================================
+Line 1: {
+	// Get a block of release notes that describes a released version.
+	const [versionNotes, restText] = getVersionNotes(text)
+
+	// Read the first line of the release notes.
+	// It contains the release date and the version number.
+	// Example: "Aug 13, 2025: v9.0.12"
+	const [dateAndVersionText, textAfterDateAndVersion] = readLine(versionNotes)
+
+	// Old release notes entries might have a "\n\n" sequence after the "date and version" line.
+	// Skip such old release notes entries.
+	if (textAfterDateAndVersion) {
+		// Parse `date` and `version` from the first line of text.
+		// `date` example: "Nov 23, 2016".
+		// `version` example: "9.0.12".
+		const dateAndVersion = parseDateAndVersion(dateAndVersionText)
+
+		if (dateAndVersion) {
+			const { date, version } = dateAndVersion
+
+			// Read the metadata changes.
+			const metadataChanges = parseMetadataChanges(textAfterDateAndVersion)
+
+			// Add this version's info to the list and proceed recursively.
+			versionsInfo = v...
+Line 3: const [versionNotes, restText] = getVersionNotes(text)
+Line 8: const [dateAndVersionText, textAfterDateAndVersion] = readLine(versionNotes)
+Line 22: parseMetadataChanges(textAfterDateAndVersion)
+Line 25: _tmp_14.push({
+				date,
+				version,
+				changes: metadataChanges
+			})
+Line 49: {
+	const metadataChanges = []
+
+	// First, it looks for a "Metadata changes:" line which denotes a start of metadata changes block.
+	const metadataChangesStartsAt = text.indexOf(METADATA_CHANGES_START_MARKER)
+	if (metadataChangesStartsAt >= 0) {
+		// If the "Metadata changes:" line is found, the next lines describe metadata changes.
+		// Those lines start with either " - " or "   ".
+		// If it encounters anything different then it assumes the end of metadata changes block.
+		let metadataChangesAndRest = text.slice(metadataChangesStartsAt + METADATA_CHANGES_START_MARKER.length + '\n'.length)
+		while (metadataChangesAndRest) {
+			const [line, rest] = readLine(metadataChangesAndRest)
+			if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+				// If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+				metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length))
+			} else if (line.indexOf(METADATA_CHANGES_ITEM_NEW...
+Line 50: const metadataChanges = []
+Line 59: {
+			const [line, rest] = readLine(metadataChangesAndRest)
+			if (line.indexOf(METADATA_CHANGES_ITEM_START_MARKER) === 0) {
+				// If it encounters a "new list item" sequence, it adds a new entry in the list of changes,
+				metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length))
+			} else if (line.indexOf(METADATA_CHANGES_ITEM_NEW_LINE_MARKER) === 0) {
+				// If it encounters a "new line" sequence within a given "list item",
+				// it appends the text on the new line to the text of the latest entry in the list of changes.
+				metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length)
+			} else {
+				// If it encounters anything different then it assumes the end of metadata changes block.
+				break
+			}
+			metadataChangesAndRest = rest
+		}
+Line 60: const [line, rest] = readLine(metadataChangesAndRest)
+Line 63: metadataChanges.push(line.slice(METADATA_CHANGES_ITEM_START_MARKER.length))
+Line 64: {
+				// If it encounters a "new line" sequence within a given "list item",
+				// it appends the text on the new line to the text of the latest entry in the list of changes.
+				metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length)
+			}
+Line 67: metadataChanges[metadataChanges.length - 1] += '\n' + line.slice(METADATA_CHANGES_ITEM_NEW_LINE_MARKER.length)
+Line 85: _tmp_1.push(text.slice(0, indexOfNewLineCharacter))
+Line 86: _tmp_1.push(text.slice(indexOfNewLineCharacter + '\n'.length))
+Line 89: _tmp_2.push(undefined)
+Line 99: _tmp_3.push(versionNotes)
+Line 101: _tmp_4.push(undefined)
+Line 112: {
+			date: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			)),
+			version: match[4]
+		}
+Line 113: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			))
+Line 114: getYearNumber(match[3])
+Line 115: getMonthNumber(match[1]) - 1
+Line 116: getDayNumber(match[2])
+Line 118: _tmp_5.version = match[4]
+Line 125: {
+			date: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			)),
+			version: match[4]
+		}
+Line 126: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			))
+Line 127: getYearNumber(match[3])
+Line 128: getMonthNumber(match[1]) - 1
+Line 129: getDayNumber(match[2])
+Line 131: _tmp_7.version = match[4]
+Line 138: {
+			date: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			)),
+			version: match[4]
+		}
+Line 139: new Date(Date.UTC(
+				getYearNumber(match[3]),
+				getMonthNumber(match[1]) - 1,
+				getDayNumber(match[2])
+			))
+Line 140: getYearNumber(match[3])
+Line 141: getMonthNumber(match[1]) - 1
+Line 142: getDayNumber(match[2])
+Line 144: _tmp_9.version = match[4]
+Line 154: MONTHS_SHORT.includes(text)
+Line 157: MONTHS_LONG.includes(text)
+Line 164: parseInt(text, 10)
+Line 168: _tmp_16.push("Jan")
+Line 169: _tmp_16.push("Feb")
+Line 170: _tmp_16.push("Mar")
+Line 171: _tmp_16.push("Apr")
+Line 172: _tmp_16.push("May")
+Line 173: _tmp_16.push("Jun")
+Line 174: _tmp_16.push("Jul")
+Line 175: _tmp_16.push("Aug")
+Line 176: _tmp_16.push("Sep")
+Line 177: _tmp_16.push("Oct")
+Line 178: _tmp_16.push("Nov")
+Line 179: _tmp_16.push("Dec")
+Line 183: _tmp_17.push("January")
+Line 184: _tmp_17.push("February")
+Line 185: _tmp_17.push("March")
+Line 186: _tmp_17.push("April")
+Line 187: _tmp_17.push("May")
+Line 188: _tmp_17.push("June")
+Line 189: _tmp_17.push("July")
+Line 190: _tmp_17.push("August")
+Line 191: _tmp_17.push("September")
+Line 192: _tmp_17.push("October")
+Line 193: _tmp_17.push("November")
+Line 194: _tmp_17.push("December")

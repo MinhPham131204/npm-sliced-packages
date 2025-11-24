@@ -1,0 +1,265 @@
+// File: lib/connect.js
+// ======================================================================
+Line 1: var JSLoader = require('./jsloader').JSLoader
+Line 2: var url = require('url')
+Line 6: query = url.parse(req.url, true).query
+Line 8: {
+        res.writeHead(500, {'Content-Type': 'text/plain'});
+        res.end("ERROR: Missing or invalid sources parameter.\n");
+        return;
+    }
+Line 10: res.end("ERROR: Missing or invalid sources parameter.\n")
+Line 18: {
+            res.writeHead(500, {'Content-Type': 'text/plain'});
+            res.end("ERROR: " + err + "\n");
+        }
+Line 20: res.end("ERROR: " + err + "\n")
+Line 21: {
+            res.writeHead(200, {'Content-Type': 'application/x-javascript'});
+            res.end(content);
+        }
+Line 23: res.end(content)
+Line 31: var pathname = url.parse(req.url).pathname
+Line 36: next()
+
+// File: lib/file.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 3: {
+	this.path = path;
+	this.resolvedPath = null;
+	this.content = null;
+	this.dependencies = [];
+}
+Line 7: this.dependencies = []
+Line 15: fs.readFile(this.resolvedPath, 'utf8', function(err, data) {
+    	if (err) return callback(err);
+        self.content = data;
+        self.parseDependencies();
+        callback(null);
+    })
+Line 16: callback(err)
+Line 19: callback(null)
+Line 33: this.dependencies.push(this.extractDependency(lines.shift()))
+Line 36: lines.join("\n")
+Line 40: (_tmp_2 = /^\/\/require/)
+
+// File: lib/jsloader.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 2: var path = require('path')
+Line 3: var util = require('util')
+Line 4: var uglify = require('uglify-js')
+Line 5: var Request = require('./request').Request
+Line 6: var Response = require('./response').Response
+Line 7: var File = require('./file').File
+Line 8: var ResponseCache = require('./responseCache').ResponseCache
+Line 14: this.setSourceDirectories(srcDirs)
+Line 23: {
+            srcDirs[i] = srcDirs[i].substring(0, srcDirs[i].length - 1);
+        }
+Line 24: srcDirs[i] = srcDirs[i].substring(0, srcDirs[i].length - 1)
+Line 36: _iterator_0.next()
+Line 42: callback('No files requested')
+Line 45: callback(null, response.content)
+Line 48: callback(err)
+Line 50: callback(null, response.content)
+Line 58: {
+        var file = request.files[fileIdx];
+        
+        self.findFile(file.path, function(err, filePath) {
+            if (err) return callback(err);
+            file.resolvedPath = filePath;
+            file.loadContent(function(err) {
+            	request.addFilesIfUnique(file.dependencies);
+            	if (fileIdx < request.files.length - 1) {
+                    return readFileWithDependencies(fileIdx + 1);
+                } else {
+                    return callback(null, request);
+                }
+            });
+        });
+    }
+Line 59: var file = request.files[fileIdx]
+Line 61: self.findFile(file.path, function(err, filePath) {
+            if (err) return callback(err);
+            file.resolvedPath = filePath;
+            file.loadContent(function(err) {
+            	request.addFilesIfUnique(file.dependencies);
+            	if (fileIdx < request.files.length - 1) {
+                    return readFileWithDependencies(fileIdx + 1);
+                } else {
+                    return callback(null, request);
+                }
+            });
+        })
+Line 62: callback(err)
+Line 65: request.addFilesIfUnique(file.dependencies)
+Line 67: readFileWithDependencies(fileIdx + 1)
+Line 69: callback(null, request)
+Line 74: readFileWithDependencies(0)
+Line 81: {
+    	response.content += request.files[i].content;
+    }
+Line 82: response.content += request.files[i].content
+Line 92: {
+        var filePath = self.srcDirs[i] + '/' + file;
+        path.exists(filePath, function(exists) {
+            if (exists) {
+                callback(null, filePath);
+            } else if (++i < self.srcDirs.length) {
+                checkFileFunc(i);
+            } else {
+                callback('cannot find file "' + file + '"');
+            }
+        });
+    }
+Line 93: var filePath = self.srcDirs[i] + '/' + file
+Line 96: callback(null, filePath)
+Line 100: callback('cannot find file "' + file + '"')
+
+// File: lib/main.js
+// ======================================================================
+Line 1: module.exports = {
+    JSLoader: require('./jsloader').JSLoader,
+    connect: require('./connect')
+}
+Line 2: _tmp_0.JSLoader = require('./jsloader').JSLoader
+Line 3: _tmp_0.connect = require('./connect')
+
+// File: lib/request.js
+// ======================================================================
+Line 1: var File = require('./file').File
+Line 3: {
+	this.files = [];
+	this.addFiles(filePaths);
+	this.minify = Boolean(minify);
+	this.fileDataList = [];
+	this.fileDataMap = {};
+}
+Line 4: this.files = []
+Line 5: this.addFiles(filePaths)
+Line 7: this.fileDataList = []
+Line 13: {
+			this.addFile(filePaths[i]);
+		}
+Line 14: this.addFile(filePaths[i])
+Line 19: {
+    filePaths = filePaths || [];
+	for (var i = 0; i < filePaths.length; i++) {
+		this.addFile(filePaths[i]);
+	}
+}
+Line 20: filePaths = filePaths || []
+Line 21: {
+		this.addFile(filePaths[i]);
+	}
+Line 22: this.addFile(filePaths[i])
+Line 27: this.files.push(new File(filePath))
+Line 39: {
+	var files = this.files;
+	this.files = [];
+	while (files.length > 0) {
+        this.files.push(removeNextFileData(files));
+    }
+    
+    function removeNextFileData(files) {
+		var i, file;
+		for (i = 0; i < files.length; i++) {
+		    if (files[i].dependencies.length == 0) {
+		        file = files.splice(i, 1)[0];
+		        removeFromAllDependencies(files, file);
+		        return file;
+		    }
+		}
+		throw new Error('Unable to resolve dependencies. You probably have a ' +
+			'circular dependency or a dependency on a file that is unavailable.');
+	}
+	
+	function removeFromAllDependencies(files, file) {
+		var i, c, dependencies;
+		for (i = 0; i < files.length; i++) {
+		    dependencies = files[i].dependencies;
+		    for (c = 0; c < dependencies.length; c++) {
+		        if (dependencies[c] == file.path) {
+		            dependencies.splice(c, 1);
+		        }
+		    }
+		}
+	}
+}
+Line 41: this.files = []
+Line 43: this.files.push(removeNextFileData(files))
+Line 49: {
+		        file = files.splice(i, 1)[0];
+		        removeFromAllDependencies(files, file);
+		        return file;
+		    }
+Line 50: file = files.splice(i, 1)[0]
+Line 61: {
+		    dependencies = files[i].dependencies;
+		    for (c = 0; c < dependencies.length; c++) {
+		        if (dependencies[c] == file.path) {
+		            dependencies.splice(c, 1);
+		        }
+		    }
+		}
+Line 62: dependencies = files[i].dependencies
+
+// File: lib/responseCache.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 8: {
+	var i, filePaths = [];
+	for (i = 0; i < request.files.length; i++) {
+		filePaths.push(request.files[i].path);
+	}
+    return filePaths.sort().join(',') + (request.minify ? '|min' : '');
+}
+Line 9: var i, filePaths = [];
+Line 10: {
+		filePaths.push(request.files[i].path);
+	}
+Line 11: filePaths.push(request.files[i].path)
+Line 13: filePaths.sort().join(',')
+Line 21: {
+    var self = this,
+        cacheKey = this.buildCacheKey(request);
+    this.cache[cacheKey] = response;
+    this.watchFiles(request.files, cacheKey);
+}
+Line 24: this.cache[cacheKey] = response
+Line 30: {
+        if (!this.cacheKeysByFilePath[files[i].resolvedPath]) {
+            this.cacheKeysByFilePath[files[i].resolvedPath] = [];
+            (function(filePath) {
+                fs.watchFile(filePath, function(curr, prev) {
+                    self.expireByFilePath(filePath);
+                });
+            })(files[i].resolvedPath);
+        }
+        this.cacheKeysByFilePath[files[i].resolvedPath].push(cacheKey);
+    }
+Line 31: {
+            this.cacheKeysByFilePath[files[i].resolvedPath] = [];
+            (function(filePath) {
+                fs.watchFile(filePath, function(curr, prev) {
+                    self.expireByFilePath(filePath);
+                });
+            })(files[i].resolvedPath);
+        }
+Line 32: this.cacheKeysByFilePath[files[i].resolvedPath] = []
+Line 33: (function(filePath) {
+                fs.watchFile(filePath, function(curr, prev) {
+                    self.expireByFilePath(filePath);
+                });
+            })(files[i].resolvedPath)
+Line 35: self.expireByFilePath(filePath)
+Line 37: files[i].resolvedPath
+Line 39: this.cacheKeysByFilePath[files[i].resolvedPath].push(cacheKey)
+Line 43: {
+    var cacheKey = this.cacheKeysByFilePath[filePath];
+    delete this.cache[cacheKey];
+}
+Line 44: var cacheKey = this.cacheKeysByFilePath[filePath]
+Line 45: delete this.cache[cacheKey]

@@ -1,0 +1,1144 @@
+// File: src/ECLArchiveViewer.ts
+// ======================================================================
+Line 1: var Editor = require("@hpcc-js/codemirror").Editor
+Line 2: var Workunit = require("@hpcc-js/comms").Workunit
+Line 3: var SplitPanel = require("@hpcc-js/phosphor").SplitPanel
+Line 4: var DirectoryTree = require("@hpcc-js/tree").DirectoryTree
+Line 5: var xml2json = require("@hpcc-js/util").xml2json
+Line 11: new Editor()
+        .text("")
+Line 17: {
+            this._fileEditorPane
+                .text(text)
+                .render()
+                ;
+        }
+Line 18: this._fileEditorPane
+                .text(text)
+                .render()
+Line 36: _tmp_13.push({
+                        label: "error",
+                        content: JSON.stringify(ret, null, 4)
+                    })
+Line 45: {
+            const _node: any = {};
+            _node.label = node.name + (node["$"] && node["$"].key ? ` (${node["$"].key})` : "");
+            if (node._children && node._children.length > 0) {
+                _node.children = node._children.map(_node => {
+                    return transformNode(_node);
+                })
+                .filter(n => n)
+                ;
+            } else if (typeof node.content === "string" && node.content.trim()) {
+                _node.content = node.content;
+            } else {
+                return false;
+            }
+            return _node;
+        }
+Line 47: _node.label = node.name + (node["$"] && node["$"].key ? ` (${node["$"].key})` : "")
+Line 54: node.content.trim()
+Line 67: json = JSON.parse(contentStr)
+Line 69: xml2json(contentStr)
+Line 72: {
+            const _data = this.transformArchiveTreeData(json);
+            this._directoryPane
+                .data(_data)
+                .render()
+                ;
+        }
+Line 73: this.transformArchiveTreeData(json)
+Line 74: this._directoryPane
+                .data(_data)
+                .render()
+Line 89: {
+        super.update(domNode, element);
+
+        const hash = hashSum({
+            baseUrl: this.baseUrl(),
+            wuid: this.wuid()
+        });
+
+        if (this._prevHash !== hash || typeof this._contentStr === "undefined") {
+            Workunit.attach({ baseUrl: this.baseUrl() }, this.wuid())
+                .fetchArchive()
+                .then(resp => {
+
+                    this._contentStr = resp;
+                    this.updateDirectoryPane(this._contentStr);
+
+                    this._prevHash = hash;
+                });
+        } else {
+            this.updateDirectoryPane(this._contentStr);
+        }
+
+        this.relativeSizes([this.directoryWidthRatio(), 1 - this.directoryWidthRatio()]);
+    }
+Line 94: this.wuid()
+Line 98: Workunit.attach({ baseUrl: this.baseUrl() }, this.wuid())
+                .fetchArchive()
+                .then(resp => {
+
+                    this._contentStr = resp;
+                    this.updateDirectoryPane(this._contentStr);
+
+                    this._prevHash = hash;
+                })
+Line 111: this.relativeSizes([this.directoryWidthRatio(), 1 - this.directoryWidthRatio()])
+Line 150: ECLArchiveViewer.prototype.publishProxy("directoryPaneColor", "_directoryPane", "backgroundColor")
+Line 151: ECLArchiveViewer.prototype.publishProxy("directoryPaneHoverColor", "_directoryPane", "hoverBackgroundColor")
+Line 152: ECLArchiveViewer.prototype.publishProxy("iconSize", "_directoryPane")
+Line 153: ECLArchiveViewer.prototype.publishProxy("fontColor", "_directoryPane")
+Line 154: ECLArchiveViewer.prototype.publishProxy("fontFamily", "_directoryPane")
+Line 155: ECLArchiveViewer.prototype.publishProxy("fontSize", "_directoryPane")
+Line 156: ECLArchiveViewer.prototype.publishProxy("folderIconOpen", "_directoryPane")
+Line 157: ECLArchiveViewer.prototype.publishProxy("folderIconClosed", "_directoryPane")
+Line 158: ECLArchiveViewer.prototype.publishProxy("textFileIcon", "_directoryPane")
+Line 159: ECLArchiveViewer.prototype.publishProxy("codeFileIcon", "_directoryPane")
+Line 160: ECLArchiveViewer.prototype.publishProxy("verticalScroll", "_directoryPane")
+
+// File: src/WUGraph.ts
+// ======================================================================
+Line 1: var ToggleButton = require("@hpcc-js/common").ToggleButton
+Line 2: var ScopeGraph = require("@hpcc-js/comms").ScopeGraph
+Line 3: var Table = require("@hpcc-js/dgrid").Table
+Line 4: var GraphWidget = require("@hpcc-js/graph").Graph
+Line 5: var ChartPanel = require("@hpcc-js/layout").ChartPanel
+Line 6: var hashSum = require("@hpcc-js/util").hashSum
+Line 7: var WUGraphLegend = require("./WUGraphLegend.ts").WUGraphLegend
+Line 8: var WUScopeController = require("./WUScopeController.ts").WUScopeController
+Line 10: var ../src/WUGraph.css = require("../src/WUGraph.css")
+Line 71: const verticesMap: { [id: string]: boolean } = {};
+            for (const vertex of this._gc.vertices(kind)) {
+                verticesMap[vertex.id()] = true;
+            }
+            this._graph.highlightVerticies(verticesMap);
+        })
+Line 72: const erticesMap: { [id: string]: boolean } = {};
+Line 73: or (const vertex of this._gc.vertices(kind)) {
+                verticesMap[vertex.id()] = true;
+            }
+Line 74: erticesMap[vertex.id()] = true;
+Line 83: rotected _view = new Carousel().widgets([this._graph, this._activities, this._edges, this._subgraphs]);
+Line 87: super();
+        this.topOverlay(false);
+        this.widget(this._view);
+        const buttons: Widget[] = [
+            this._toggleGraph,
+            this._toggleActivities,
+            this._toggleEdges,
+            this._toggleSubgraphs,
+            new Spacer(),
+            this._partialAll,
+            this._maxAll,
+            new Spacer(),
+            ...this._graph.iconBarButtons(),
+            new Spacer()];
+        this.buttons(buttons.concat(this.buttons()));
+        this._gc.minClick = (sg: Subgraph) => {
+            this.loadGraph();
+            this._graph.render(w => {
+                this._graph
+                    .selection([sg])
+                    .centerOnItem(sg)
+                    ;
+            });
+        };
+
+        this._graph.tooltipHTML((v: Vertex) => {
+            return this._gc.calcGraphTooltip(v);
+        });
+    }
+Line 92: _tmp_51.push(his..toggleGraph,)
+Line 93: _tmp_51.push(his..toggleActivities,)
+Line 94: _tmp_51.push(his..toggleEdges,)
+Line 95: _tmp_51.push(his..toggleSubgraphs,)
+Line 96: _tmp_51.push(ew Spacer(),)
+Line 97: _tmp_51.push(his..partialAll,)
+Line 98: _tmp_51.push(his..maxAll,)
+Line 99: _tmp_51.push(ew Spacer(),)
+Line 100: _tmp_51.push(..this._graph.iconBarButtons(),)
+Line 101: _tmp_51.push(ew Spacer()])
+Line 107: _tmp_59.push(sg)
+Line 171: (_tmp_77 = u.fetchGraphs().then(graphs => {
+                for (const graph of graphs) {
+                    if (graph.Name === this.graphID()) {
+                        this.finishProgress();
+                        return graph.fetchScopeGraph(this.subgraphID());
+                    }
+                }
+            }).)
+Line 172: _iterator_1.next()
+Line 228: (_tmp_98 = his.fetchScopeGraph().)
+Line 243: this._graph.selection([item]);
+        }
+Line 244: his._graph.selection([item]);
+
+// File: src/WUGraphLegend.ts
+// ======================================================================
+Line 1: var Vertex = require("@hpcc-js/graph").Vertex
+Line 2: var Legend = require("@hpcc-js/layout").Legend
+Line 3: var d3Select = require("d3-selection").select
+Line 5: var ../src/WUGraphLegend.css = require("../src/WUGraphLegend.css")
+Line 23: this.data()
+Line 45: {
+        if (!arguments.length) {
+            const retVal = [];
+            for (const key in this._disabled2) {
+                if (this._disabled2[key]) {
+                    retVal.push(key);
+                }
+            }
+            return retVal;
+        }
+        this._disabled2 = {};
+        _.forEach(kind => this._disabled2[kind] = true);
+        return this;
+    }
+Line 46: {
+            const retVal = [];
+            for (const key in this._disabled2) {
+                if (this._disabled2[key]) {
+                    retVal.push(key);
+                }
+            }
+            return retVal;
+        }
+Line 47: const retVal = []
+Line 48: _iterator_0.next()
+Line 50: retVal.push(key)
+Line 56: _.forEach(kind => this._disabled2[kind] = true)
+Line 60: {
+        this._disabled2[kind] = !this._disabled2[kind];
+    }
+Line 61: this._disabled2[kind] = !this._disabled2[kind]
+Line 68: this._g.selectAll(".legendItem").data(this.data(), (d: any) => d.kind)
+Line 69: items.enter().append("g")
+            .attr("class", "legendItem")
+            .each(function (this: HTMLElement, d) {
+                context.icon.set(this, new LegendVertex()
+                    .target(this)
+                    .data(d.kind)
+                    .textbox_shape_colorStroke("none")
+                    .textbox_shape_colorFill("none")
+                    .iconAnchor("left")
+                    .faChar(d.faChar)
+                    .text(`${d.label} (${d.count})`)
+                    .tooltip(`${d.kind} - ${d.label}`)
+                    .on("click", kind => {
+                        context.toggle(kind);
+                        context.render();
+                        context.click(kind);
+                    })
+                    .on("mouseover", kind => {
+                        context.mouseover(kind);
+                    })
+                    .on("mouseout", kind => {
+                        context.mouseout(kind);
+                    })
+                );
+    ...
+Line 72: new LegendVertex()
+                    .target(this)
+                    .data(d.kind)
+                    .textbox_shape_colorStroke("none")
+                    .textbox_shape_colorFill("none")
+                    .iconAnchor("left")
+                    .faChar(d.faChar)
+                    .text(`${d.label} (${d.count})`)
+Line 81: {
+                        context.toggle(kind);
+                        context.render();
+                        context.click(kind);
+                    }
+Line 83: context.render()
+Line 90: context.mouseout(kind)
+Line 96: (_tmp_25 = context.icon.get(this)
+                    .icon_shape_colorFill(context._disabled2[d.kind] ? "gray" : null)
+                    .render()).getBBox
+Line 97: context._disabled2[d.kind] ? "gray" : null
+Line 100: d3Select(this)
+                    .attr("transform", `translate(${+bbox.width / 2}, ${i * 30})`)
+Line 105: items.exit()
+            .each(function (this: HTMLElement, d) {
+                context.icon.get(this)
+                    .target(null)
+                    .render();
+            })
+Line 106: {
+                context.icon.get(this)
+                    .target(null)
+                    .render();
+            }
+Line 107: context.icon.get(this)
+                    .target(null)
+                    .render()
+Line 113: this._g.attr("transform", `translate(16, ${this.height() / 2 - bbox.height / 2})`)
+
+// File: src/WUResult.ts
+// ======================================================================
+Line 1: var ResultFilter = require("@hpcc-js/comms").ResultFilter
+Line 2: var Common = require("@hpcc-js/dgrid").Common
+Line 3: var hashSum = require("@hpcc-js/util").hashSum
+Line 4: var Store = require("./WUResultStore.ts").Store
+Line 19: this.wuid()
+Line 21: this.sequence()
+Line 24: this.user()
+Line 25: this.password()
+Line 39: this.user()
+Line 40: this.password()
+Line 42: this.wuid()
+Line 43: this.wuid()
+Line 44: this.sequence()
+Line 45: this.sequence()
+Line 79: result.fetchXMLSchema().then(schema => {
+                    this._localStore = new Store(result, schema, this.renderHtml(), this.filter(), (msg) => {
+                        if (this._dgrid) {
+                            this._dgrid.noDataMessage = `<span class='dojoxGridNoData'>${msg}</span>`;
+                            this._dgrid.refresh();
+                        }
+                    });
+                    this._dgrid?.set("columns", this._localStore.columns());
+                    this._dgrid?.set("collection", this._localStore);
+                })
+
+// File: src/WUResultStore.ts
+// ======================================================================
+Line 1: var ResultFilter = require("@hpcc-js/comms").ResultFilter
+Line 2: var RowFormatter = require("@hpcc-js/dgrid").RowFormatter
+Line 9: Object.prototype.toString.call(item)
+Line 17: console.warn("Unknown cell type:  " + Object.prototype.toString.call(item))
+Line 26: protected _cache: { [key: string]: Promise<{ totalLength: number, data: any[] }> } = {};
+Line 31: {
+        this.wuResult = wuResult;
+        this.schema = schema;
+        this._columns = this.schema2Columns(this.schema.root);
+        this.rowFormatter = new RowFormatter(this._columns, renderHtml);
+        this._filter = filter;
+        this.onError = onError;
+    }
+Line 46: {
+            const label = node.name;
+            const keyed = node.attrs["hpcc:keyed"];
+            const column: ColumnType = {
+                field: prefix + label,
+                leafID: label,
+                idx,
+                label: label + (keyed ? " (i)" : ""),
+                className: "resultGridCell",
+                sortable: false,
+                width: keyed ? 16 : 0,
+                isSet: node.isSet
+            };
+            const children = this.schema2Columns(node, prefix + label + "_");
+            if (children.length) {
+                column.width += 10 + children.reduce((prev: number, childNode: ColumnType) => {
+                    return prev + childNode.width!;
+                }, 0);
+                column.children = children;
+            } else {
+                column.width += node.charWidth() * 9;
+                column.formatter = (cell, row) => {
+                    switch (typeof cell) {
+                        case "string":
+                 ...
+Line 48: const keyed = node.attrs["hpcc:keyed"]
+Line 71: cell.replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;").trim()
+Line 84: Object.prototype.toString.call(cell)
+Line 89: _iterator_0.next()
+Line 90: {
+                firstPropType = Object.prototype.toString.call(cell[key]);
+            }
+Line 91: firstPropType = Object.prototype.toString.call(cell[key])
+Line 100: for (const key in cell) {
+                this.rowToTable(cell[key], __row, node);
+            }
+Line 101: this.rowToTable(cell[key], __row, node)
+Line 107: Object.prototype.toString.call(cell)
+Line 110: _iterator_2.next()
+Line 114: _iterator_3.next()
+Line 115: switch (Object.prototype.toString.call(cell[key])) {
+                        case "[object Object]":
+                        case "[object Array]":
+                            this.rowToTable(cell[key], __row, node);
+                            break;
+                        default:
+                            domConstruct.create("td", { innerHTML: safeEncode(cell[key]) }, tr);
+                            break;
+                    }
+Line 118: this.rowToTable(cell[key], __row, node)
+Line 121: domConstruct.create("td", { innerHTML: safeEncode(cell[key]) }, tr)
+Line 128: switch (Object.prototype.toString.call(cell[i])) {
+                        case "[object Boolean]":
+                        case "[object Number]":
+                        case "[object String]":
+                            //  Item in Scalar  ---
+                            const tr1 = domConstruct.create("tr", null, table);
+                            domConstruct.create("td", { innerHTML: safeEncode(cell[i]) }, tr1);
+                            break;
+                        default:
+                            //  Child Dataset  ---
+                            if (i === 0) {
+                                const tr2 = domConstruct.create("tr", null, table);
+                                for (const key in cell[i]) {
+                                    domConstruct.create("th", { innerHTML: safeEncode(key) }, tr2);
+                                }
+                            }
+                            domConstruct.create("tr", null, table);
+                            for (c...
+Line 134: domConstruct.create("td", { innerHTML: safeEncode(cell[i]) }, tr1)
+Line 138: {
+                                const tr2 = domConstruct.create("tr", null, table);
+                                for (const key in cell[i]) {
+                                    domConstruct.create("th", { innerHTML: safeEncode(key) }, tr2);
+                                }
+                            }
+Line 140: for (const key in cell[i]) {
+                                    domConstruct.create("th", { innerHTML: safeEncode(key) }, tr2);
+                                }
+Line 145: for (const key in cell[i]) {
+                                if (cell[i][key]) {
+                                    if (Object.prototype.toString.call(cell[i][key]) === "[object Object]" || Object.prototype.toString.call(cell[i][key]) === "[object Array]") {
+                                        const td = domConstruct.create("td", null, tr1);
+                                        this.rowToTable(cell[i][key], cell[i], td);
+                                    } else if (key.indexOf("__html", key.length - "__html".length) !== -1) {
+                                        domConstruct.create("td", { innerHTML: cell[i][key] }, tr1);
+                                    } else if (key.indexOf("__javascript", key.length - "__javascript".length) !== -1) {
+                                        /*const td = */ domConstruct.create("td", null, tr1);
+                                        // this.injectJavascript(cell[i][key], cell[i], td);
+                                    } else {
+ ...
+Line 147: {
+                                        const td = domConstruct.create("td", null, tr1);
+                                        this.rowToTable(cell[i][key], cell[i], td);
+                                    }
+Line 149: this.rowToTable(cell[i][key], cell[i], td)
+Line 150: {
+                                        domConstruct.create("td", { innerHTML: cell[i][key] }, tr1);
+                                    }
+Line 151: domConstruct.create("td", { innerHTML: cell[i][key] }, tr1)
+Line 155: {
+                                        const val = cell[i][key];
+                                        domConstruct.create("td", { innerHTML: safeEncode(val) }, tr1);
+                                    }
+Line 156: const val = cell[i][key]
+Line 173: {
+        if (!this.wuResult) return Promise.resolve({ totalLength: 0, data: [] });
+        const cacheKey = `${start}->${end}`;
+        if (this._cache[cacheKey]) return this._cache[cacheKey];
+        const retVal = this.wuResult.fetchRows(start, end - start, false, this._filter).then((rows: any[]) => {
+            return {
+                totalLength: this.wuResult.Total,
+                data: rows.map((row, idx) => {
+                    const formattedRow: any = this.rowFormatter.format(row);
+                    formattedRow.__hpcc_id = start + idx;
+                    formattedRow.__hpcc_orig = row;
+                    return formattedRow;
+                })
+            };
+        }).catch((err: Exception) => {
+            this.onError(err.Message || "An exception has occurred");
+            return { totalLength: 0, data: [] };
+        });
+        this._cache[cacheKey] = retVal;
+        return retVal;
+    }
+Line 177: const retVal = this.wuResult.fetchRows(start, end - start, false, this._filter).then((rows: any[]) => {
+            return {
+                totalLength: this.wuResult.Total,
+                data: rows.map((row, idx) => {
+                    const formattedRow: any = this.rowFormatter.format(row);
+                    formattedRow.__hpcc_id = start + idx;
+                    formattedRow.__hpcc_orig = row;
+                    return formattedRow;
+                })
+            };
+        }).catch((err: Exception) => {
+            this.onError(err.Message || "An exception has occurred");
+            return { totalLength: 0, data: [] };
+        })
+Line 191: this._cache[cacheKey] = retVal
+Line 197: this._request(options.start, options.end).then(response => retVal.resolve(response))
+Line 198: retVal.then(response => response.data)
+Line 199: retVal.then(response => response.totalLength)
+
+// File: src/WUScopeController.ts
+// ======================================================================
+Line 1: var Icon = require("@hpcc-js/common").Icon
+Line 2: var ScopeSubgraph = require("@hpcc-js/comms").ScopeSubgraph
+Line 3: var IGraphData = require("@hpcc-js/graph").IGraphData
+Line 4: var UtilSubgraph = require("@hpcc-js/util").Subgraph
+Line 5: var WUGraphLegendData = require("./WUGraphLegend.ts").WUGraphLegendData
+Line 85: this.graphGui(this.graphDB)
+Line 88: this.graphDB.walk(item => {
+            if (item instanceof UtilSubgraph) {
+            } else if (item instanceof UtilVertex) {
+                const kind = item._.attr("Kind").RawValue;
+                if (!this.kindMap[kind]) {
+                    this.kindMap[kind] = [];
+                }
+                this.kindMap[kind].push(item);
+            } else if (item instanceof UtilEdge) {
+            }
+        })
+Line 90: {
+                const kind = item._.attr("Kind").RawValue;
+                if (!this.kindMap[kind]) {
+                    this.kindMap[kind] = [];
+                }
+                this.kindMap[kind].push(item);
+            }
+Line 91: item._.attr("Kind")
+Line 92: {
+                    this.kindMap[kind] = [];
+                }
+Line 93: this.kindMap[kind] = []
+Line 95: this.kindMap[kind].push(item)
+Line 103: {
+        if (!arguments.length) {
+            const retVal = [];
+            for (const key in this._disabled) {
+                if (this._disabled[key]) {
+                    retVal.push(key);
+                }
+            }
+            return retVal;
+        }
+        this._disabled = {};
+        _.forEach(kind => this._disabled[kind] = true);
+        return this;
+    }
+Line 104: {
+            const retVal = [];
+            for (const key in this._disabled) {
+                if (this._disabled[key]) {
+                    retVal.push(key);
+                }
+            }
+            return retVal;
+        }
+Line 105: const retVal = []
+Line 106: _iterator_0.next()
+Line 108: retVal.push(key)
+Line 114: _.forEach(kind => this._disabled[kind] = true)
+Line 126: graphDB.walk((item) => {
+            if (item instanceof UtilSubgraph) {
+                const subgraph = this.appendSubgraph(item, graphGui.hierarchy, graphGui.subgraphs);
+                subgraph.showMinMax(item.vertices.length > 3 || subgraph.minState() !== "normal");
+            } else if (item instanceof UtilVertex) {
+                this.appendVertex(item, graphGui.hierarchy, graphGui.vertices);
+            } else if (item instanceof UtilEdge) {
+                this.appendEdge(item, graphGui.edges);
+            }
+        })
+Line 129: subgraph.minState()
+Line 131: this.appendVertex(item, graphGui.hierarchy, graphGui.vertices)
+Line 144: {
+            retVal += labelTpl.substring(rpos + 1, lpos);
+            rpos = labelTpl.indexOf("%", lpos + 1);
+            if (rpos < 0) {
+                console.warn("Invalid Label Template");
+                break;
+            }
+            const key = labelTpl.substring(lpos + 1, rpos);
+            retVal += !key ? "%" : (obj[labelTpl.substring(lpos + 1, rpos)] || "");
+            lpos = labelTpl.indexOf("%", rpos + 1);
+        }
+Line 148: console.warn("Invalid Label Template")
+Line 152: retVal += !key ? "%" : (obj[labelTpl.substring(lpos + 1, rpos)] || "")
+Line 156: retVal.split("\\n").join("\n")
+Line 159: {
+        let sg = this.subgraphsMap[subgraph._.Id];
+        if (!sg) {
+            sg = new Subgraph()
+                .title(subgraph._.Id)
+                .on("minClick", () => {
+                    this.minClick(sg);
+                })
+                ;
+            this.subgraphsMap[subgraph._.Id] = sg;
+            this.rSubgraphsMap[sg.id()] = subgraph;
+        }
+        return sg;
+    }
+Line 160: let sg = this.subgraphsMap[subgraph._.Id]
+Line 161: {
+            sg = new Subgraph()
+                .title(subgraph._.Id)
+                .on("minClick", () => {
+                    this.minClick(sg);
+                })
+                ;
+            this.subgraphsMap[subgraph._.Id] = sg;
+            this.rSubgraphsMap[sg.id()] = subgraph;
+        }
+Line 165: this.minClick(sg)
+Line 168: this.subgraphsMap[subgraph._.Id] = sg
+Line 169: this.rSubgraphsMap[sg.id()] = subgraph
+Line 174: {
+        let v = this.verticesMap[vertex._.Id];
+        if (!v) {
+            const attrs = vertex._.rawAttrs();
+            if (vertex._.ScopeType === "dummy") {
+                const parent = this.subgraphsMap[vertex.parent._.Id];
+                v = new Icon()
+                    .shape_colorFill("darkred")
+                    .shape_colorStroke("darkred")
+                    .image_colorFill("white")
+                    .faChar("\uf067")
+                    .on("click", () => {
+                        parent.minState("normal");
+                        this.minClick(parent);
+                    })
+                    ;
+            } else {
+                v = new Vertex()
+                    .icon_shape_colorFill("#1f77b4")
+                    .icon_image_colorFill("white")
+                    .faChar(faCharFactory(attrs["Kind"]))
+                    .text(attrs["Label"])
+                    ;
+                const annotations = [];
+                if (vertex._.hasAttr("Definiti...
+Line 175: let v = this.verticesMap[vertex._.Id]
+Line 176: {
+            const attrs = vertex._.rawAttrs();
+            if (vertex._.ScopeType === "dummy") {
+                const parent = this.subgraphsMap[vertex.parent._.Id];
+                v = new Icon()
+                    .shape_colorFill("darkred")
+                    .shape_colorStroke("darkred")
+                    .image_colorFill("white")
+                    .faChar("\uf067")
+                    .on("click", () => {
+                        parent.minState("normal");
+                        this.minClick(parent);
+                    })
+                    ;
+            } else {
+                v = new Vertex()
+                    .icon_shape_colorFill("#1f77b4")
+                    .icon_image_colorFill("white")
+                    .faChar(faCharFactory(attrs["Kind"]))
+                    .text(attrs["Label"])
+                    ;
+                const annotations = [];
+                if (vertex._.hasAttr("Definition")) {
+                    annotations.push({
+                  ...
+Line 177: vertex._.rawAttrs()
+Line 178: {
+                const parent = this.subgraphsMap[vertex.parent._.Id];
+                v = new Icon()
+                    .shape_colorFill("darkred")
+                    .shape_colorStroke("darkred")
+                    .image_colorFill("white")
+                    .faChar("\uf067")
+                    .on("click", () => {
+                        parent.minState("normal");
+                        this.minClick(parent);
+                    })
+                    ;
+            }
+Line 179: const parent = this.subgraphsMap[vertex.parent._.Id]
+Line 186: parent.minState("normal")
+Line 187: this.minClick(parent)
+Line 190: {
+                v = new Vertex()
+                    .icon_shape_colorFill("#1f77b4")
+                    .icon_image_colorFill("white")
+                    .faChar(faCharFactory(attrs["Kind"]))
+                    .text(attrs["Label"])
+                    ;
+                const annotations = [];
+                if (vertex._.hasAttr("Definition")) {
+                    annotations.push({
+                        faChar: "\uf036",
+                        tooltip: "Definition",
+                        shape_colorFill: "lightgray",
+                        shape_colorStroke: "lightgray",
+                        image_colorFill: "black"
+                    });
+                }
+                if (vertex._.hasAttr("IsInternal")) {
+                    annotations.push({
+                        faChar: "\uf085",
+                        tooltip: "IsInternal",
+                        shape_colorFill: "red",
+                        shape_colorStroke: "red",
+                        image_col...
+Line 191: v = new Vertex()
+                    .icon_shape_colorFill("#1f77b4")
+                    .icon_image_colorFill("white")
+                    .faChar(faCharFactory(attrs["Kind"]))
+                    .text(attrs["Label"])
+Line 194: faCharFactory(attrs["Kind"])
+Line 195: attrs["Label"]
+Line 197: const annotations = []
+Line 199: annotations.push({
+                        faChar: "\uf036",
+                        tooltip: "Definition",
+                        shape_colorFill: "lightgray",
+                        shape_colorStroke: "lightgray",
+                        image_colorFill: "black"
+                    })
+Line 208: annotations.push({
+                        faChar: "\uf085",
+                        tooltip: "IsInternal",
+                        shape_colorFill: "red",
+                        shape_colorStroke: "red",
+                        image_colorFill: "white"
+                    })
+Line 218: this.verticesMap[vertex._.Id] = v
+Line 219: this.rVerticesMap[v.id()] = vertex
+Line 225: edge.source._.attr("Kind")
+Line 226: edge.target._.attr("Kind")
+Line 234: {
+        let e = this.edgesMap[edge._.Id];
+        if (!e) {
+            const attrs = edge._.rawAttrs();
+            const sourceV = this.verticesMap[edge.source._.Id];
+            const targetV = this.verticesMap[edge.target._.Id];
+            if (sourceV && targetV) {
+                const isSpill = this.isSpill(edge);
+                const spansSubgraph = this.spansSubgraph(edge);
+
+                const label = this.format("%Label%\n%NumRowsProcessed%", attrs);
+                /*  TODO:  Add extra annotations once WUDetails is fixed...
+                const numSlaves = parseInt(attrs["NumSlaves"]);
+                const numStarts = parseInt(attrs["NumStarts"]);
+                const numStops = parseInt(attrs["NumStops"]);
+                const started = numStarts > 0;
+                const finished = numStops === numSlaves;
+                const active = started && !finished;
+                */
+
+                let strokeDasharray = null;
+                let weight = 100;
+     ...
+Line 235: let e = this.edgesMap[edge._.Id]
+Line 236: {
+            const attrs = edge._.rawAttrs();
+            const sourceV = this.verticesMap[edge.source._.Id];
+            const targetV = this.verticesMap[edge.target._.Id];
+            if (sourceV && targetV) {
+                const isSpill = this.isSpill(edge);
+                const spansSubgraph = this.spansSubgraph(edge);
+
+                const label = this.format("%Label%\n%NumRowsProcessed%", attrs);
+                /*  TODO:  Add extra annotations once WUDetails is fixed...
+                const numSlaves = parseInt(attrs["NumSlaves"]);
+                const numStarts = parseInt(attrs["NumStarts"]);
+                const numStops = parseInt(attrs["NumStops"]);
+                const started = numStarts > 0;
+                const finished = numStops === numSlaves;
+                const active = started && !finished;
+                */
+
+                let strokeDasharray = null;
+                let weight = 100;
+                if (attrs["IsDependency"]) {
+                    ...
+Line 237: edge._.rawAttrs()
+Line 238: const sourceV = this.verticesMap[edge.source._.Id]
+Line 239: const targetV = this.verticesMap[edge.target._.Id]
+Line 240: {
+                const isSpill = this.isSpill(edge);
+                const spansSubgraph = this.spansSubgraph(edge);
+
+                const label = this.format("%Label%\n%NumRowsProcessed%", attrs);
+                /*  TODO:  Add extra annotations once WUDetails is fixed...
+                const numSlaves = parseInt(attrs["NumSlaves"]);
+                const numStarts = parseInt(attrs["NumStarts"]);
+                const numStops = parseInt(attrs["NumStops"]);
+                const started = numStarts > 0;
+                const finished = numStops === numSlaves;
+                const active = started && !finished;
+                */
+
+                let strokeDasharray = null;
+                let weight = 100;
+                if (attrs["IsDependency"]) {
+                    weight = 10;
+                    strokeDasharray = "1,5";
+                } else if (attrs["_childGraph"]) {
+                    strokeDasharray = "5,5";
+                } else if (isSpill) {
+                   ...
+Line 268: new Edge()
+                    .sourceVertex(sourceV)
+                    .targetVertex(targetV)
+                    .sourceMarker("circle")
+                    .targetMarker("arrow")
+                    .weight(weight)
+                    .strokeDasharray(strokeDasharray)
+                    .text(label)
+Line 277: this.edgesMap[edge._.Id] = e
+Line 278: this.rEdgesMap[e.id()] = edge
+Line 284: {
+        const sg = this.createSubgraph(subgraph);
+        subgraphs.push(sg);
+        const parent = this.subgraphsMap[subgraph.parent._.Id];
+        if (parent) {
+            hierarchy.push({ parent, child: sg });
+        }
+        return sg;
+    }
+Line 286: subgraphs.push(sg)
+Line 287: const parent = this.subgraphsMap[subgraph.parent._.Id]
+Line 289: hierarchy.push({ parent, child: sg })
+Line 294: {
+        const v = this.createVertex(vertex);
+        vertices.push(v);
+        const parent = this.subgraphsMap[vertex.parent._.Id];
+        if (parent) {
+            hierarchy.push({ parent, child: v });
+        }
+        return v;
+    }
+Line 295: this.createVertex(vertex)
+Line 296: vertices.push(v)
+Line 297: const parent = this.subgraphsMap[vertex.parent._.Id]
+Line 299: hierarchy.push({ parent, child: v })
+Line 307: edges.push(e)
+Line 313: {
+            const vertex = graphDB.vertices[i];
+            const kind = vertex._.attr("Kind").RawValue;
+            if (this._disabled[kind]) {
+                vertex.remove(false, (source: BaseScope, target: BaseScope) => {
+                    return new BaseScope({
+                        ScopeName: vertex._.ScopeName + ":in",
+                        Id: source.Id + "->" + target.Id,
+                        ScopeType: "dummy-edge",
+                        Properties: {
+                            Property: [vertex._.attr("Label")]
+                        },
+                        Notes: {
+                            Note: []
+                        },
+                        SinkActivity: ""
+                    });
+                });
+            }
+        }
+Line 314: const vertex = graphDB.vertices[i]
+Line 315: vertex._.attr("Kind")
+Line 318: new BaseScope({
+                        ScopeName: vertex._.ScopeName + ":in",
+                        Id: source.Id + "->" + target.Id,
+                        ScopeType: "dummy-edge",
+                        Properties: {
+                            Property: [vertex._.attr("Label")]
+                        },
+                        Notes: {
+                            Note: []
+                        },
+                        SinkActivity: ""
+                    })
+Line 322: _tmp_55.Properties = {
+                            Property: [vertex._.attr("Label")]
+                        }
+Line 323: _tmp_56.Property = [vertex._.attr("Label")]
+Line 336: {
+            const sg = this.subgraphsMap[subgraph._.Id];
+            switch (sg.minState()) {
+                case "partial":
+                    const childVertices: ReadonlyArray<ScopeVertex> = subgraph.vertices;
+                    const vShow: ScopeVertex[] = [];
+                    const vHide: ScopeVertex[] = [];
+
+                    for (const vertex of childVertices) {
+                        if (vertex.inEdges.length === 0 || vertex.inEdges.some(edge => edge.source.parent !== edge.target.parent) ||
+                            vertex.outEdges.length === 0 || vertex.outEdges.some(edge => edge.source.parent !== edge.target.parent)) {
+                            vShow.push(vertex);
+                        } else {
+                            vHide.push(vertex);
+                        }
+                    }
+
+                    if (vHide.length > 1) {
+                        const dummyDetails = {
+                            ScopeName: subgraph._.ScopeName,
+                 ...
+Line 337: const sg = this.subgraphsMap[subgraph._.Id]
+Line 338: switch (sg.minState()) {
+                case "partial":
+                    const childVertices: ReadonlyArray<ScopeVertex> = subgraph.vertices;
+                    const vShow: ScopeVertex[] = [];
+                    const vHide: ScopeVertex[] = [];
+
+                    for (const vertex of childVertices) {
+                        if (vertex.inEdges.length === 0 || vertex.inEdges.some(edge => edge.source.parent !== edge.target.parent) ||
+                            vertex.outEdges.length === 0 || vertex.outEdges.some(edge => edge.source.parent !== edge.target.parent)) {
+                            vShow.push(vertex);
+                        } else {
+                            vHide.push(vertex);
+                        }
+                    }
+
+                    if (vHide.length > 1) {
+                        const dummyDetails = {
+                            ScopeName: subgraph._.ScopeName,
+                            Id: subgraph._.Id + ":dummy",
+                            Sc...
+Line 341: const vShow: ScopeVertex[] = []
+Line 342: const vHide: ScopeVertex[] = []
+Line 344: _iterator_2.next()
+Line 345: vertex.inEdges.some(edge => edge.source.parent !== edge.target.parent)
+Line 346: vertex.outEdges.some(edge => edge.source.parent !== edge.target.parent)
+Line 347: vShow.push(vertex)
+Line 349: vHide.push(vertex)
+Line 359: _tmp_64.push({
+                                    Name: "Activities",
+                                    RawValue: "" + vHide.length,
+                                    Formatted: "" + vHide.length,
+                                    Measure: "count",
+                                    Creator: "",
+                                    CreatorType: ""
+                                })
+Line 374: subgraph.createVertex(dummyScope)
+Line 376: _iterator_3.next()
+Line 377: _iterator_4.next()
+Line 394: _iterator_5.next()
+Line 427: {
+        for (const subgraph of [...graphDB.subgraphs]) {
+            if (subgraph.vertices.length === 0) {
+                subgraph.remove(false);
+            }
+        }
+    }
+Line 428: for (const subgraph of [...graphDB.subgraphs]) {
+            if (subgraph.vertices.length === 0) {
+                subgraph.remove(false);
+            }
+        }
+Line 437: this.filterLegend(graphDB)
+Line 439: this.filterEmptySubgraphs(graphDB)
+Line 441: this.graphGui(graphDB)
+Line 444: {
+        const retVal: WUGraphLegendData[] = [];
+        for (const kind in this.kindMap) {
+            retVal.push({
+                kind: parseInt(kind),
+                faChar: faCharFactory(kind),
+                label: this.kindMap[kind][0]._.attr("Label").RawValue.split("\n")[0],
+                count: this.kindMap[kind].length
+            });
+        }
+        return retVal;
+    }
+Line 445: const retVal: WUGraphLegendData[] = []
+Line 446: for (const kind in this.kindMap) {
+            retVal.push({
+                kind: parseInt(kind),
+                faChar: faCharFactory(kind),
+                label: this.kindMap[kind][0]._.attr("Label").RawValue.split("\n")[0],
+                count: this.kindMap[kind].length
+            });
+        }
+Line 447: retVal.push({
+                kind: parseInt(kind),
+                faChar: faCharFactory(kind),
+                label: this.kindMap[kind][0]._.attr("Label").RawValue.split("\n")[0],
+                count: this.kindMap[kind].length
+            })
+Line 448: parseInt(kind)
+Line 450: _tmp_79.label = this.kindMap[kind][0]._.attr("Label").RawValue.split("\n")[0]
+Line 451: _tmp_79.count = this.kindMap[kind].length
+Line 457: {
+        const retVal: VertexType[] = [];
+        for (const v of this.kindMap[kind]) {
+            retVal.push(this.verticesMap[v._.Id]);
+        }
+        return retVal;
+    }
+Line 458: const retVal: VertexType[] = []
+Line 459: for (const v of this.kindMap[kind]) {
+            retVal.push(this.verticesMap[v._.Id]);
+        }
+Line 460: retVal.push(this.verticesMap[v._.Id])
+Line 467: _iterator_9.next()
+Line 469: {
+                columns.push(key);
+                row.push(attrs[key]);
+            }
+Line 470: columns.push(key)
+Line 471: row.push(attrs[key])
+Line 472: {
+                row[idx] = attrs[key];
+            }
+Line 473: row[idx] = attrs[key]
+Line 477: {
+                row[i] = "";
+            }
+Line 478: row[i] = ""
+Line 484: {
+        const columns = ["Id", "Kind", "Label"];
+        const data = this.graphDB.vertices.map(v => {
+            const row = [parseInt(v._.Id.split("a")[1])];
+            return this.formatRow(v, columns, row);
+        });
+        return { columns, data };
+    }
+Line 485: const columns = ["Id", "Kind", "Label"]
+Line 486: {
+            const row = [parseInt(v._.Id.split("a")[1])];
+            return this.formatRow(v, columns, row);
+        }
+Line 487: const row = [parseInt(v._.Id.split("a")[1])]
+Line 493: {
+        const columns = ["Id", "Label"];
+        const data = this.graphDB.edges.map(e => {
+            const row = [e._.Id];
+            return this.formatRow(e, columns, row);
+        });
+        return { columns, data };
+    }
+Line 494: const columns = ["Id", "Label"]
+Line 495: {
+            const row = [e._.Id];
+            return this.formatRow(e, columns, row);
+        }
+Line 496: const row = [e._.Id]
+Line 502: {
+        const columns = ["Id", "Label"];
+        const data = this.graphDB.subgraphs.map(sg => {
+            const row = [sg._.Id];
+            return this.formatRow(sg, columns, row);
+        });
+        return { columns, data };
+    }
+Line 503: const columns = ["Id", "Label"]
+Line 504: {
+            const row = [sg._.Id];
+            return this.formatRow(sg, columns, row);
+        }
+Line 505: const row = [sg._.Id]
+Line 514: {
+            const subgraph = this.rSubgraphsMap[item.id()];
+            scope = subgraph._;
+            parentScope = subgraph.parent._;
+        }
+Line 515: const subgraph = this.rSubgraphsMap[item.id()]
+Line 518: {
+            const vertex = this.rVerticesMap[item.id()];
+            scope = vertex._;
+            parentScope = vertex.parent._;
+        }
+Line 519: const vertex = this.rVerticesMap[item.id()]
+Line 522: {
+            const edge = this.rEdgesMap[item.id()];
+            scope = edge._;
+            parentScope = edge.parent._;
+        }
+Line 523: const edge = this.rEdgesMap[item.id()]
+
+// File: src/WUStatus.ts
+// ======================================================================
+Line 1: var WUStateID = require("@hpcc-js/comms").WUStateID
+Line 2: var Vertex = require("@hpcc-js/graph").Vertex
+Line 3: var IObserverHandle = require("@hpcc-js/util").IObserverHandle
+Line 31: this
+            .zoomable(false)
+Line 45: this.wuid()
+Line 49: this.wuid()
+Line 81: this._wu.isFailed()
+Line 82: this._create.text(STATUS.CREATE)
+Line 83: this._compile.text(STATUS.COMPILE)
+Line 84: this._execute.text(STATUS.EXECUTE)
+Line 85: this._complete.text(STATUS.COMPLETE)
+Line 88: this.updateVertex(this._create, "darkgray")
+Line 89: this.updateVertex(this._compile, "darkgray")
+Line 90: this.updateVertex(this._execute, "darkgray")
+Line 91: this.updateVertex(this._complete, "darkgray")
+Line 94: this._create.text(STATUS_ACTIVE.CREATE)
+Line 95: this.updateVertex(this._create, active ? "orange" : completeColor)
+Line 96: this.updateVertex(this._compile, "darkgray")
+Line 97: this.updateVertex(this._execute, "darkgray")
+Line 98: this.updateVertex(this._complete, "darkgray")
+Line 101: this._compile.text(STATUS_ACTIVE.COMPILE)
+Line 102: this.updateVertex(this._create, completeColor)
+Line 103: this.updateVertex(this._compile, active ? "orange" : completeColor)
+Line 104: this.updateVertex(this._execute, completeColor)
+Line 105: this.updateVertex(this._complete, "darkgray")
+Line 108: this._execute.text(STATUS_ACTIVE.EXECUTE)
+Line 109: this.updateVertex(this._create, completeColor)
+Line 110: this.updateVertex(this._compile, completeColor)
+Line 111: this.updateVertex(this._execute, active ? "orange" : completeColor)
+Line 112: this.updateVertex(this._complete, "darkgray")
+Line 115: this.updateVertex(this._create, completeColor)
+Line 116: this.updateVertex(this._compile, completeColor)
+Line 117: this.updateVertex(this._execute, completeColor)
+Line 118: this.updateVertex(this._complete, completeColor)
+Line 124: new Edge()
+            .sourceVertex(source)
+            .targetVertex(target)
+Line 132: {
+        super.enter(domNode, element);
+        this._create = this.createVertex("\uf11d");
+        this._compile = this.createVertex("\uf085");
+        this._execute = this.createVertex("\uf275");
+        this._complete = this.createVertex("\uf11e");
+        const e1 = this.createEdge(this._create, this._compile);
+        const e2 = this.createEdge(this._compile, this._execute);
+        const e3 = this.createEdge(this._execute, this._complete);
+        this.data({
+            vertices: [this._create, this._compile, this._execute, this._complete],
+            edges: [e1, e2, e3]
+        });
+    }
+Line 134: this.createVertex("\uf11d")
+Line 135: this.createVertex("\uf085")
+Line 136: this.createVertex("\uf275")
+Line 137: this.createVertex("\uf11e")
+Line 141: this.data({
+            vertices: [this._create, this._compile, this._execute, this._complete],
+            edges: [e1, e2, e3]
+        })
+Line 142: _tmp_34.vertices = [this._create, this._compile, this._execute, this._complete]
+Line 143: _tmp_34.edges = [e1, e2, e3]
+Line 193: super.exit(domNode, element)
+
+// File: src/WUTimeline.ts
+// ======================================================================
+Line 1: var Palette = require("@hpcc-js/common").Palette
+Line 2: var WsWorkunits = require("@hpcc-js/comms").WsWorkunits
+Line 3: var ReactTimelineSeries = require("@hpcc-js/timeline").ReactTimelineSeries
+Line 4: var RecursivePartial = require("@hpcc-js/util").RecursivePartial
+Line 6: var ../src/WUGraph.css = require("../src/WUGraph.css")
+Line 8: _tmp_0.push("series")
+Line 45: (_tmp_12 = u.fetchDetails(this.request()).then(scopes => {
+                return scopes.filter(scope => scope.Id && scope.attr("WhenStarted").RawValue).map((scope: Scope) => {
+                    const whenStarted = +scope.attr("WhenStarted").RawValue / 1000;
+                    const timeElapsed = +scope.attr("TimeElapsed").RawValue / 1000000;
+                    return [
+                        scope.Id,
+                        new Date(whenStarted).toISOString(),
+                        timeElapsed ? new Date(whenStarted + timeElapsed).toISOString() : undefined,
+                        null,
+                        this._palette(scope.ScopeType),
+                        scope.ScopeName.split("::").join(":").split(":").slice(0, 1),
+                        scope
+                    ];
+                });
+            }).)
+Line 50: _tmp_15.push(scope.d,)
+Line 51: _tmp_15.push(ew Date(whenStarted).toISOString(),)
+Line 52: _tmp_15.push(timeElapsed ? ew Date(whenStarted + timeElapsed).toISOString() : undefined)
+Line 53: _tmp_15.push(ull,)
+Line 54: _tmp_15.push(his._palette(scope.ScopeType),)
+Line 55: _tmp_15.push(cope.ScopeName.split("::").join(":").split(":").slice(0, 1),)
+Line 56: _tmp_15.push(scope)
+Line 97: _tmp_33.push("subgraph")
+Line 107: _tmp_36.push("TimeElapsed")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var __package__.ts = require("./__package__.ts")
+Line 2: var _ECLArchiveViewer.ts = require("./ECLArchiveViewer.ts")
+Line 3: var _WUGraph.ts = require("./WUGraph.ts")
+Line 4: var _WUResult.ts = require("./WUResult.ts")
+Line 5: var _WUScopeController.ts = require("./WUScopeController.ts")
+Line 6: var _WUStatus.ts = require("./WUStatus.ts")
+Line 7: var _WUTimeline.ts = require("./WUTimeline.ts")

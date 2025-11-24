@@ -1,0 +1,806 @@
+// File: eslint.config.js
+// ======================================================================
+Line 1: var pluginReactConfig = require("eslint-plugin-react/configs/recommended.js")
+Line 2: var globals = require("globals")
+Line 3: var tseslint = require("typescript-eslint")
+Line 6: _tmp_0.push({languageOptions: { globals: globals.browser }})
+Line 7: _tmp_0.push(...tseslint.configs.recommended)
+Line 8: _tmp_0.push(pluginReactConfig)
+
+// File: playground/react/main.tsx
+// ======================================================================
+Line 1: var React = require("react")
+Line 2: var createRoot = require("react-dom/client").createRoot
+Line 3: var SimpleParallax = require("../../src/react")
+Line 7: _tmp_0.push("image.png")
+Line 31: Array.from(Array(100).keys())
+
+// File: playground/vanilla/main.js
+// ======================================================================
+Line 1: var SimpleParallax = require("../../src/vanilla/")
+Line 4: document.addEventListener('DOMContentLoaded', function() {
+    // Select all elements with the class 'parallax'
+    const elements = document.querySelectorAll('img');
+    
+    for (let i = 0; i < elements.length; i++) {
+        new SimpleParallax(elements[i], {
+            // You can add plugin options here
+            delay: 0.6,
+            orientation: 'up',
+            scale: 1.2,
+            transition: 'cubic-bezier(0,0,0,1)',
+            customContainer: '',
+            customWrapper: '',
+          });
+    }
+})
+Line 6: document.querySelectorAll('img')
+
+// File: src/react/hooks/useGetImageHeight.ts
+// ======================================================================
+Line 1: var useCallback = require("react").useCallback
+Line 3: {
+	const [imageHeight, setImageHeight] = useState(0);
+	const [isLoaded, setIsLoaded] = useState(false);
+	const imageRef = useRef<HTMLImageElement | null>(null);
+
+	const updateImageHeight = useCallback(() => {
+		if (imageRef.current) {
+			setImageHeight(imageRef.current.height);
+		}
+	}, []);
+
+	useEffect(() => {
+		const handleImageLoad = () => {
+			setIsLoaded(true);
+			updateImageHeight();
+		};
+
+		const imgElement = imageRef.current;
+		if (imgElement) {
+			// If the image is already loaded (cached), directly get its height
+			if (imgElement.complete) {
+				handleImageLoad();
+			} else {
+				imgElement.addEventListener("load", handleImageLoad);
+			}
+		}
+
+		// Add resize event listener (SSR safe)
+		if (typeof window !== "undefined") {
+			window.addEventListener("resize", updateImageHeight);
+		}
+
+		// Cleanup event listeners
+		return () => {
+			if (imgElement) {
+				imgElement.removeEventListener("load", handleImageLoad);
+			}
+			if (typeof window !== "undefined") {
+				window.removeEve...
+Line 4: const [imageHeight, setImageHeight] = useState(0)
+Line 5: const [isLoaded, setIsLoaded] = useState(false)
+Line 26: imgElement.addEventListener("load", handleImageLoad)
+Line 32: window.addEventListener("resize", updateImageHeight)
+Line 44: _tmp_2.push(updateImageHeight)
+Line 46: _tmp_3.push(imageHeight)
+
+// File: src/react/hooks/useGetTransitionValue.ts
+// ======================================================================
+Line 1: var useEffect = require("react").useEffect
+Line 2: var SimpleParallaxProps = require("../types").SimpleParallaxProps
+Line 3: var convertPercentageToRange = require("../utils").convertPercentageToRange
+Line 9: var useWindowHeight = require("./useWindowHeight")
+Line 27: {
+	const [transitionValue, setTransitionValue] = useState("");
+
+	const lastValues = useRef({
+		rangeMax: 0,
+		lastImageHeight: 0,
+		lastScale: 0,
+		lastTranslateValue: -999999,
+		lastTransformString: "",
+	});
+
+	const windowHeight = useWindowHeight();
+
+	useEffect(() => {
+		if (!isLoaded || !boundingClientRect || !windowHeight) {
+			return;
+		}
+
+		const cache = lastValues.current;
+		if (cache.lastImageHeight !== imageHeight || cache.lastScale !== scale) {
+			cache.rangeMax = getRangeMax(imageHeight, scale);
+			cache.lastImageHeight = imageHeight;
+			cache.lastScale = scale;
+		}
+
+		let percentage = getPercentageVisible(boundingClientRect, windowHeight);
+
+		if (maxTransition) {
+			percentage = Math.min(percentage, 100 - maxTransition);
+		}
+
+		const translateValue = convertPercentageToRange(percentage, cache.rangeMax);
+		if (cache.lastTranslateValue !== translateValue) {
+			const transformString = getTranslateValue(translateValue, orientation);
+
+			if (transformString !== cache.lastTrans...
+Line 28: const [transitionValue, setTransitionValue] = useState("")
+Line 52: getPercentageVisible(boundingClientRect, windowHeight)
+Line 58: convertPercentageToRange(percentage, cache.rangeMax)
+Line 69: _tmp_2.push(isLoaded)
+Line 70: _tmp_2.push(imageHeight)
+Line 71: _tmp_2.push(scale)
+Line 72: _tmp_2.push(boundingClientRect)
+Line 73: _tmp_2.push(orientation)
+Line 74: _tmp_2.push(maxTransition)
+Line 75: _tmp_2.push(windowHeight)
+
+// File: src/react/hooks/useIntersectionObserver.ts
+// ======================================================================
+Line 1: var MutableRefObject = require("react").MutableRefObject
+Line 2: var IntersectionObserverManager = require("../manager/IntersectionObserverManager")
+Line 7: {
+	const [isVisible, setIsVisible] = useState(false);
+	const [isMounted, setIsMounted] = useState(false);
+	const elementRef = useRef<T | null>(null);
+	const callbackRef = useRef<(visible: boolean) => void>();
+
+	// SSR guard - only run on client after mount
+	useEffect(() => {
+		setIsMounted(true);
+	}, []);
+
+	useEffect(() => {
+		callbackRef.current = (visible: boolean) => {
+			setIsVisible(visible);
+		};
+	});
+
+	useEffect(() => {
+		if (!isMounted) return;
+
+		const element = elementRef.current;
+		if (!element || !callbackRef.current) return;
+
+		IntersectionObserverManager.observe(element, callbackRef.current);
+
+		return () => {
+			if (element) {
+				IntersectionObserverManager.unobserve(element);
+				IntersectionObserverManager.disconnect();
+			}
+		};
+	}, [isMounted]);
+
+	return [elementRef, isVisible];
+}
+Line 8: const [isVisible, setIsVisible] = useState(false)
+Line 9: const [isMounted, setIsMounted] = useState(false)
+Line 15: setIsMounted(true)
+Line 20: setIsVisible(visible)
+Line 38: _tmp_2.push(isMounted)
+Line 40: _tmp_3.push(elementRef)
+
+// File: src/react/hooks/useParallaxTransform.ts
+// ======================================================================
+Line 2: var useCallback = require("react").useCallback
+Line 3: var AnimationManager = require("../manager/AnimationManager")
+Line 4: var PassiveScrollManager = require("../manager/PassiveScrollManager")
+Line 5: var Orientation = require("../types").Orientation
+Line 6: var useGetTransitionValue = require("./useGetTransitionValue")
+Line 7: var useReducedMotion = require("./useReduceMotion")
+Line 33: {
+	const [isInit, setIsInit] = useState(false);
+	const [lastScrollY, setLastScrollY] = useState(0);
+	const [boundingClientRect, setBoundingClientRect] = useState<DOMRect | null>(
+		null
+	);
+	const [shouldApplyTransition, setShouldApplyTransition] = useState(false);
+
+	const prefersReducedMotion = useReducedMotion();
+
+	const updateParallax = useCallback(() => {
+		if (prefersReducedMotion || (isInit && !isVisible)) {
+			return;
+		}
+
+		const currentScrollY = PassiveScrollManager.getScrollY();
+
+		if (isInit && currentScrollY === lastScrollY) {
+			return;
+		}
+
+		const newBoundingClientRect = imageRef.current?.getBoundingClientRect();
+		if (newBoundingClientRect) {
+			setBoundingClientRect(newBoundingClientRect);
+		}
+
+		if (!isInit) {
+			setTimeout(() => {
+				setShouldApplyTransition(true);
+				setIsInit(true);
+			}, 50);
+		}
+
+		setLastScrollY(currentScrollY);
+	}, [prefersReducedMotion, isVisible, isInit, lastScrollY, imageRef]);
+
+	const transitionValue = useGetTransitionValue({
+		isLoade...
+Line 34: const [isInit, setIsInit] = useState(false)
+Line 35: const [lastScrollY, setLastScrollY] = useState(0)
+Line 36: const [boundingClientRect, setBoundingClientRect] = useState<DOMRect | null>(
+		null
+	)
+Line 39: const [shouldApplyTransition, setShouldApplyTransition] = useState(false)
+Line 41: useReducedMotion()
+Line 59: {
+			setTimeout(() => {
+				setShouldApplyTransition(true);
+				setIsInit(true);
+			}, 50);
+		}
+Line 60: setTimeout(() => {
+				setShouldApplyTransition(true);
+				setIsInit(true);
+			}, 50)
+Line 61: setShouldApplyTransition(true)
+Line 67: _tmp_4.push(prefersReducedMotion)
+Line 89: _tmp_6.push(prefersReducedMotion)
+Line 97: /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+Line 102: _tmp_8.push(prefersReducedMotion)
+Line 106: AnimationManager.register(updateParallax)
+Line 114: _tmp_9.push(prefersReducedMotion)
+Line 121: _tmp_10.push(prefersReducedMotion)
+Line 128: _tmp_11.push(transitionValue)
+Line 134: _tmp_12.push(prefersReducedMotion)
+Line 139: manageTransition()
+Line 140: _tmp_13.push(shouldApplyTransition)
+Line 147: _tmp_14.push(prefersReducedMotion)
+
+// File: src/react/hooks/useReduceMotion.ts
+// ======================================================================
+Line 1: var useEffect = require("react").useEffect
+Line 3: {
+	const [prefersReducedMotion, setPrefersReducedMotion] =
+		useState<boolean>(false);
+
+	useEffect(() => {
+		if (typeof window === "undefined") {
+			return;
+		}
+
+		const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+		setPrefersReducedMotion(mediaQuery.matches);
+
+		const handleMotionPreferenceChange = (event: MediaQueryListEvent) => {
+			setPrefersReducedMotion(event.matches);
+		};
+
+		mediaQuery.addEventListener("change", handleMotionPreferenceChange);
+
+		return () => {
+			mediaQuery.removeEventListener("change", handleMotionPreferenceChange);
+		};
+	}, []);
+
+	return prefersReducedMotion;
+}
+Line 4: const [prefersReducedMotion, setPrefersReducedMotion] =
+		useState<boolean>(false)
+Line 5: useState<boolean>(false)
+Line 19: mediaQuery.addEventListener("change", handleMotionPreferenceChange)
+
+// File: src/react/hooks/useWindowHeight.ts
+// ======================================================================
+Line 1: var useEffect = require("react").useEffect
+Line 3: {
+	const [windowHeight, setWindowHeight] = useState<number | null>(null);
+
+	useEffect(() => {
+		const handleResize = () => {
+			setWindowHeight(window.innerHeight);
+		};
+
+		if (typeof window !== "undefined") {
+			setWindowHeight(window.innerHeight);
+
+			window.addEventListener("resize", handleResize);
+
+			return () => {
+				window.removeEventListener("resize", handleResize);
+			};
+		}
+	}, []);
+
+	return windowHeight;
+}
+Line 4: const [windowHeight, setWindowHeight] = useState<number | null>(null)
+Line 14: window.addEventListener("resize", handleResize)
+
+// File: src/react/index.tsx
+// ======================================================================
+Line 1: var React = require("react")
+Line 2: var useGetImageHeight = require("./hooks/useGetImageHeight")
+Line 3: var useIntersectionObserver = require("./hooks/useIntersectionObserver")
+Line 4: var useParallaxTransform = require("./hooks/useParallaxTransform").useParallaxTransform
+Line 5: var SimpleParallaxProps = require("./types").SimpleParallaxProps
+Line 15: {
+	const orientation = orientationProp ?? "up";
+	const scale = scaleProp ?? 1.2;
+	const src = (children as React.ReactElement)?.props?.src;
+
+	const [imageRef, imageHeight, isLoaded] = useGetImageHeight(src);
+	const [elementRef, isVisible] = useIntersectionObserver<HTMLDivElement>();
+
+	useParallaxTransform({
+		scale,
+		overflow,
+		delay,
+		transition,
+		orientation,
+		maxTransition,
+		isVisible,
+		isLoaded,
+		imageHeight,
+		imageRef,
+	});
+
+	const clonedChild = React.isValidElement(children)
+		? React.cloneElement(children as React.ReactElement, {
+				ref: imageRef,
+			})
+		: null;
+
+	return (
+		<div
+			ref={elementRef}
+			style={{
+				overflow: overflow ? "visible" : "hidden",
+			}}
+		>
+			{clonedChild}
+		</div>
+	);
+}
+Line 20: const [imageRef, imageHeight, isLoaded] = useGetImageHeight(src)
+Line 21: const [elementRef, isVisible] = useIntersectionObserver<HTMLDivElement>()
+Line 23: useParallaxTransform({
+		scale,
+		overflow,
+		delay,
+		transition,
+		orientation,
+		maxTransition,
+		isVisible,
+		isLoaded,
+		imageHeight,
+		imageRef,
+	})
+Line 37: React.cloneElement(children as React.ReactElement, {
+				ref: imageRef,
+			})
+
+// File: src/react/manager/AnimationManager.ts
+// ======================================================================
+Line 1: var PassiveScrollManager = require("./PassiveScrollManager")
+Line 42: this.startRAF()
+Line 52: callback()
+Line 61: cancelAnimationFrame(this.animationFrameId)
+
+// File: src/react/manager/IntersectionObserverManager.ts
+// ======================================================================
+Line 25: callback(isVisible)
+
+// File: src/react/manager/PassiveScrollManager.ts
+// ======================================================================
+Line 10: window.addEventListener("scroll", this.handleScroll, { passive: true })
+Line 22: {
+		if (typeof window === "undefined") return;
+
+		this.currentScrollY = window.scrollY;
+
+		if (!this.isScrolling) {
+			this.isScrolling = true;
+			this.notifyScrollingState(true);
+		}
+
+		if (this.scrollTimeoutId !== null) {
+			clearTimeout(this.scrollTimeoutId);
+		}
+
+		this.scrollTimeoutId = window.setTimeout(() => {
+			this.isScrolling = false;
+			this.notifyScrollingState(false);
+		}, 100);
+	}
+Line 29: this.notifyScrollingState(true)
+Line 33: clearTimeout(this.scrollTimeoutId)
+Line 36: this.scrollTimeoutId = window.setTimeout(() => {
+			this.isScrolling = false;
+			this.notifyScrollingState(false);
+		}, 100)
+Line 38: this.notifyScrollingState(false)
+Line 50: listener(this.isScrolling)
+
+// File: src/react/utils/index.ts
+// ======================================================================
+Line 9: Math.ceil((percentage / 100) * rangeMax - rangeMax / 2)
+
+// File: src/vanilla/helpers/convertToArray.js
+// ======================================================================
+Line 8: Array.from(elements)
+Line 10: document.querySelectorAll(elements)
+Line 11: _tmp_2.push(elements)
+
+// File: src/vanilla/helpers/cssTransform.js
+// ======================================================================
+Line 7: {
+		transform =
+			document.createElement("div").style[prefixes[i]] !== undefined
+				? prefixes[i]
+				: undefined;
+		i += 1;
+	}
+Line 8: transform =
+			document.createElement("div").style[prefixes[i]] !== undefined
+				? prefixes[i]
+				: undefined
+Line 9: document.createElement("div").style[prefixes[i]] !== undefined ? prefixes[i] : undefined
+Line 10: prefixes[i]
+Line 17: cssTransform()
+
+// File: src/vanilla/index.js
+// ======================================================================
+Line 1: var convertToArray = require("./helpers/convertToArray")
+Line 2: var isSupportedBrowser = require("./helpers/isSupportedBrowser")
+Line 3: var viewport = require("./helpers/viewport").viewport
+Line 5: var ParallaxInstance = require("./instances/parallax")
+Line 28: this.handleReducedMotionChange.bind(this)
+Line 29: this.reducedMotionMediaQuery.addEventListener(
+			"change",
+			this.handleReducedMotionChange
+		)
+Line 57: this.resizeIsDone.bind(this)
+Line 58: this.refresh.bind(this)
+Line 60: this.proceedRequestAnimationFrame.bind(this)
+Line 62: this.init()
+Line 69: {
+			// If user now prefers reduced motion, remove all parallax effects
+			this.destroy();
+		}
+Line 71: this.destroy()
+Line 74: this.init()
+Line 85: _tmp_7.push(...this.elements.map(
+				(element) =>
+					new ParallaxInstance(
+						element,
+						this.settings,
+						this.prefersReducedMotion
+					)
+			))
+Line 93: _tmp_7.push(...instances)
+Line 99: this.proceedRequestAnimationFrame()
+Line 101: window.addEventListener("resize", this.resizeIsDone)
+Line 108: {
+		clearTimeout(resizeID);
+		resizeID = setTimeout(this.refresh, 200);
+	}
+Line 109: clearTimeout(resizeID)
+Line 110: resizeID = setTimeout(this.refresh, 200)
+Line 172: instance.getElementOffset()
+Line 182: {
+		// Remove reduced motion event listener
+		if (this.reducedMotionMediaQuery) {
+			this.reducedMotionMediaQuery.removeEventListener(
+				"change",
+				this.handleReducedMotionChange
+			);
+		}
+
+		const instancesToDestroy = [];
+
+		// remove all instances that need to be destroyed from the instances array
+		instances = instances.filter((instance) => {
+			if (this.elements && this.elements.includes(instance.element)) {
+				// push instance that need to be destroyed into instancesToDestroy
+				instancesToDestroy.push(instance);
+				return false;
+			}
+			return instance;
+		});
+
+		instancesToDestroy.forEach((instance) => {
+			// unset style
+			instance.unSetStyle();
+
+			if (this.settings && this.settings.overflow === false) {
+				// if overflow option is set to false
+				// unwrap the element from .simpleParallax wrapper container
+				instance.unWrapElement();
+			}
+		});
+
+		// if no instances left, remove the raf and resize event = simpleParallax fully destroyed
+		if (!instances.length) ...
+Line 191: const instancesToDestroy = []
+Line 195: this.elements.includes(instance.element)
+Line 197: instancesToDestroy.push(instance)
+Line 217: window.cancelAnimationFrame(frameID)
+
+// File: src/vanilla/instances/parallax.js
+// ======================================================================
+Line 1: var cssTransform = require("../helpers/cssTransform")
+Line 2: var isImageLoaded = require("../helpers/isImageLoaded")
+Line 3: var viewport = require("../helpers/viewport").viewport
+Line 16: this.init.bind(this)
+Line 29: this.init()
+Line 31: this.element.addEventListener("load", () => {
+				// timeout to ensure the image is fully loaded into the DOM
+				setTimeout(() => {
+					this.init(true);
+				}, 50);
+			})
+Line 33: setTimeout(() => {
+					this.init(true);
+				}, 50)
+Line 34: this.init(true)
+Line 66: this.getElementOffset()
+Line 69: this.intersectionObserver()
+Line 78: {
+			// apply a timeout to avoid buggy effect
+			setTimeout(() => {
+				// apply the transition style on the image
+				this.setTransitionCSS();
+
+				//add isInit class
+				this.elementContainer.classList.add("simple-parallax-initialized");
+			}, 10);
+		}
+Line 80: setTimeout(() => {
+				// apply the transition style on the image
+				this.setTransitionCSS();
+
+				//add isInit class
+				this.elementContainer.classList.add("simple-parallax-initialized");
+			}, 10)
+Line 82: this.setTransitionCSS()
+Line 111: {
+			elementToWrap.parentNode.insertBefore(wrapper, elementToWrap);
+			wrapper.appendChild(elementToWrap);
+		}
+Line 112: elementToWrap.parentNode.insertBefore(wrapper, elementToWrap)
+Line 113: wrapper.appendChild(elementToWrap)
+Line 134: {
+			// if overflow option is set to false
+			// add scale style so the image can be translated without getting out of its container
+			this.element.style[cssTransform] = `scale(${this.settings.scale})`;
+		}
+Line 137: this.element.style[cssTransform] = `scale(${this.settings.scale})`
+Line 151: {
+		// remove will change inline style
+		this.element.style.willChange = "";
+		this.element.style[cssTransform] = "";
+		this.element.style.transition = "";
+	}
+Line 154: this.element.style[cssTransform] = ""
+Line 179: {
+		const thresholds = [];
+		for (let i = 1.0; i <= this.elementHeight; i++) {
+			const ratio = i / this.elementHeight;
+			thresholds.push(ratio);
+		}
+		return thresholds;
+	}
+Line 180: const thresholds = []
+Line 183: thresholds.push(ratio)
+Line 195: this.intersectionObserverCallback.bind(this)
+Line 283: {
+		let translateValueY = 0;
+		let translateValueX = 0;
+		let inlineCss;
+
+		if (
+			this.settings.orientation.includes("left") ||
+			this.settings.orientation.includes("right")
+		) {
+			// if orientation option is left or right
+			// use horizontal axe - X axe
+			translateValueX = `${this.settings.orientation.includes("left") ? this.translateValue * -1 : this.translateValue}px`;
+		}
+
+		if (
+			this.settings.orientation.includes("up") ||
+			this.settings.orientation.includes("down")
+		) {
+			// if orientation option is up or down
+			// use vertical axe - Y axe
+			translateValueY = `${this.settings.orientation.includes("up") ? this.translateValue * -1 : this.translateValue}px`;
+		}
+
+		// set style to apply to the element
+		if (this.settings.overflow === false) {
+			// if overflow option is set to false
+			// add the scale style
+			inlineCss = `translate3d(${translateValueX}, ${translateValueY}, 0) scale(${this.settings.scale})`;
+		} else {
+			inlineCss = `translate3d(${translateValueX...
+Line 289: this.settings.orientation.includes("left")
+Line 290: this.settings.orientation.includes("right")
+Line 294: this.settings.orientation.includes("left")
+Line 298: this.settings.orientation.includes("up")
+Line 299: this.settings.orientation.includes("down")
+Line 303: this.settings.orientation.includes("up")
+Line 316: this.element.style[cssTransform] = inlineCss
+
+// File: vite.config.ts
+// ======================================================================
+Line 1: var react = require("@vitejs/plugin-react")
+Line 2: var path = require("path")
+Line 3: var defineConfig = require("vite").defineConfig
+Line 4: var dts = require("vite-plugin-dts")
+Line 6: defineConfig(({ command, mode }) => {
+  if (mode === "react") {
+    return {
+      plugins: [
+        react({
+          jsxRuntime: 'classic'
+        }
+          
+        ),
+        dts({
+          rollupTypes: true,
+          include: "src/react",
+        }),
+      ],
+      build: {
+        outDir: "dist/react",
+        lib: {
+          entry: path.resolve(__dirname, "src/react/index.tsx"),
+          name: "MyReactLibrary",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallax.${format}.js`,
+        },
+        rollupOptions: {
+          external: ["react", "react-dom"],
+          output: {
+            globals: {
+              react: "React",
+              "react-dom": "ReactDOM",
+            },
+          },
+        },
+      },
+      resolve: {
+        alias: {
+          "@": path.resolve(__dirname, "src"),
+        },
+      },
+    };
+  } else if (mode === "vanilla") {
+    return {
+      build: {
+        outDir: "dist/vanilla",
+        lib: {
+          ent...
+Line 8: {
+      plugins: [
+        react({
+          jsxRuntime: 'classic'
+        }
+          
+        ),
+        dts({
+          rollupTypes: true,
+          include: "src/react",
+        }),
+      ],
+      build: {
+        outDir: "dist/react",
+        lib: {
+          entry: path.resolve(__dirname, "src/react/index.tsx"),
+          name: "MyReactLibrary",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallax.${format}.js`,
+        },
+        rollupOptions: {
+          external: ["react", "react-dom"],
+          output: {
+            globals: {
+              react: "React",
+              "react-dom": "ReactDOM",
+            },
+          },
+        },
+      },
+      resolve: {
+        alias: {
+          "@": path.resolve(__dirname, "src"),
+        },
+      },
+    }
+Line 10: _tmp_1.push(react({
+          jsxRuntime: 'classic'
+        }
+          
+        ))
+Line 15: _tmp_1.push(dts({
+          rollupTypes: true,
+          include: "src/react",
+        }))
+Line 20: _tmp_0.build = {
+        outDir: "dist/react",
+        lib: {
+          entry: path.resolve(__dirname, "src/react/index.tsx"),
+          name: "MyReactLibrary",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallax.${format}.js`,
+        },
+        rollupOptions: {
+          external: ["react", "react-dom"],
+          output: {
+            globals: {
+              react: "React",
+              "react-dom": "ReactDOM",
+            },
+          },
+        },
+      }
+Line 22: _tmp_4.lib = {
+          entry: path.resolve(__dirname, "src/react/index.tsx"),
+          name: "MyReactLibrary",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallax.${format}.js`,
+        }
+Line 25: _tmp_5.formats = ["es", "umd"]
+Line 28: _tmp_4.rollupOptions = {
+          external: ["react", "react-dom"],
+          output: {
+            globals: {
+              react: "React",
+              "react-dom": "ReactDOM",
+            },
+          },
+        }
+Line 29: _tmp_7.external = ["react", "react-dom"]
+Line 45: {
+      build: {
+        outDir: "dist/vanilla",
+        lib: {
+          entry: path.resolve(__dirname, "src/vanilla/index.js"),
+          name: "SimpleParallax",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallaxVanilla.${format}.js`,
+        },
+        rollupOptions: {
+          // No external dependencies for vanilla JS plugin
+        },
+      },
+      resolve: {
+        alias: {
+          "@": path.resolve(__dirname, "src"),
+        },
+      },
+    }
+Line 46: _tmp_13.build = {
+        outDir: "dist/vanilla",
+        lib: {
+          entry: path.resolve(__dirname, "src/vanilla/index.js"),
+          name: "SimpleParallax",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallaxVanilla.${format}.js`,
+        },
+        rollupOptions: {
+          // No external dependencies for vanilla JS plugin
+        },
+      }
+Line 48: _tmp_14.lib = {
+          entry: path.resolve(__dirname, "src/vanilla/index.js"),
+          name: "SimpleParallax",
+          formats: ["es", "umd"],
+          fileName: (format) => `simpleParallaxVanilla.${format}.js`,
+        }
+Line 51: _tmp_15.formats = ["es", "umd"]

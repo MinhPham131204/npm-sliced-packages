@@ -1,0 +1,180 @@
+// File: index.js
+// ======================================================================
+Line 20: {
+        var settings = this._getSettings(options);
+
+
+        this.notFoundHandler = settings.page404;
+        this.mode = (!window.history || !window.history.pushState) ? "hash" : settings.mode;
+        this.root = settings.root === "/" ? "/" : "/" + this._trimSlashes(settings.root) + "/";
+        this.beforeHook = settings.hooks.before;
+        this.securityHook = settings.hooks.secure;
+
+        this.routes = [];
+        if (settings.routes && settings.routes.length > 0) {
+            var _this = this;
+            settings.routes.forEach(function (route) {
+                _this.add(route.rule, route.handler, route.options);
+            });
+        }
+
+        this._pageState = null;
+        this._currentPage = null;
+        this._skipCheck = false;
+        this._action = null;
+
+        if (this.mode === "hash") {
+            this._historyStack = [];
+            this._historyIdx = 0;
+            this._historyState = "add"
+        }
+
+        return this;
+    }
+Line 30: this.routes = []
+Line 43: {
+            this._historyStack = [];
+            this._historyIdx = 0;
+            this._historyState = "add"
+        }
+Line 44: this._historyStack = []
+Line 63: {
+        this.uri = uri || "";
+        this.query = query || {};
+        this.params = params || [];
+        this.state = state || null;
+        this.options = options || {};
+    }
+Line 66: this.params = params || []
+Line 78: {
+        var settings = {};
+        var defaults = {
+            routes: [],
+            mode: "history",
+            root: "/",
+            hooks: {
+                "before": function () {
+                },
+                "secure": function () {
+                    return true;
+                }
+            },
+            page404: function (page) {
+                console.error({
+                    page: page,
+                    message: "404. Page not found"
+                });
+            }
+        };
+
+        options = options || {};
+        ["routes", "mode", "root", "page404"].forEach(function (key) {
+            settings[key] = options[key] || defaults[key];
+        });
+
+        settings.hooks = Object.assign({}, defaults.hooks, options.hooks || {});
+
+        return settings;
+    }
+Line 100: ["routes", "mode", "root", "page404"].forEach(function (key) {
+            settings[key] = options[key] || defaults[key];
+        })
+Line 101: settings[key] = options[key] || defaults[key]
+Line 116: var fragment = decodeURI(window.location.pathname)
+Line 159: path.toString()
+Line 214: {
+                if (parts[1] === undefined) {
+                    parts[1] = true;
+                }
+                _query[decodeURIComponent(parts[0])] = parts[1];
+            }
+Line 215: {
+                    parts[1] = true;
+                }
+Line 216: parts[1] = true
+Line 218: _query[decodeURIComponent(parts[0])] = parts[1]
+Line 269: this.routes.push({
+            rule: this._parseRouteRule(rule),
+            handler: handler,
+            options: options
+        })
+Line 286: this._parseRouteRule(param).toString()
+Line 288: this.routes.some(function (route, i) {
+            if (route.handler === param || route.rule.toString() === param) {
+                _this.routes.splice(i, 1);
+                return true;
+            }
+            return false;
+        })
+Line 289: route.rule.toString()
+Line 304: {
+        this.routes = [];
+        this.mode = null;
+        this.root = "/";
+        this._pageState = {};
+        this.removeUriListener();
+
+        return this;
+    }
+Line 305: this.routes = []
+Line 328: this._historyStack.push({
+                    path: fragment,
+                    state: _this._pageState
+                })
+Line 353: this._currentPage.options.unloadCb(this._currentPage, asyncRequest)
+Line 373: this.routes.some(function (route) {
+            var match = fragment.match(route.rule);
+            if (match) {
+                match.shift();
+                var query = _this._getQuery();
+                var page = new Router.Page(fragment, query, match, _this._pageState, route.options);
+
+                if (!_this.securityHook(page)) {
+                    return false;
+                }
+
+                _this._currentPage = page;
+                if (_this._skipCheck) {
+                    _this._skipCheck = false;
+                    return true;
+                }
+                _this.beforeHook(page);
+                route.handler.apply(page, match);
+                _this._pageState = null;
+
+                window.onbeforeunload = function (ev) {
+                    if (_this._unloadCallback(false)) {
+                        return;
+                    }
+                    ev.returnValue = true;
+                    return true;
+                };
+
+                return true;...
+Line 380: _this.securityHook(page)
+Line 413: this._currentPage.options.unloadCb(this._currentPage, true)
+Line 418: result
+            .then(this._processUri.bind(this))
+Line 419: this._processUri.bind(this)
+Line 420: this._resetState.bind(this)
+Line 442: this._findRoute.call(this)
+Line 472: this.check.bind(this)
+Line 474: this.check.bind(this)
+Line 506: history.replaceState(state, null, this.root + this._trimSlashes(path))
+Line 558: window.history.back()
+Line 586: {
+        if (this.mode === "history") {
+            window.history.go(count);
+            return this;
+        }
+
+        var page = this._historyStack[count];
+        if (!page) {
+            return this;
+        }
+
+        this._historyIdx = count;
+        this._historyState = "hold";
+        return this.navigateTo(page.path, page.state);
+    }
+Line 592: var page = this._historyStack[count]

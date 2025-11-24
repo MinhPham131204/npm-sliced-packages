@@ -1,0 +1,535 @@
+// File: esm/index.js
+// ======================================================================
+Line 1: var hasEvaluatorMetadata = require("@linaria/utils").hasEvaluatorMetadata
+Line 2: var _shaker-plugin = require("./plugins/shaker-plugin")
+Line 4: getPluginKey(plugin)
+Line 5: list.some(i => pluginKey.includes(i))
+Line 19: {
+  const preShakePlugins = evalConfig.plugins?.filter(i => hasKeyInList(i, highPriorityPlugins)) ?? [];
+  const plugins = [...preShakePlugins, [require.resolve('./plugins/shaker-plugin'), config], ...(evalConfig.plugins ?? []).filter(i => !hasKeyInList(i, highPriorityPlugins))];
+  const hasCommonjsPlugin = evalConfig.plugins?.some(i => getPluginKey(i) === 'transform-modules-commonjs');
+  if (!hasCommonjsPlugin) {
+    plugins.push(require.resolve('@babel/plugin-transform-modules-commonjs'));
+  }
+  if (evalConfig.filename?.endsWith('.ts') || evalConfig.filename?.endsWith('.tsx')) {
+    const hasTypescriptPlugin = evalConfig.plugins?.some(i => getPluginKey(i) === 'transform-typescript');
+    if (!hasTypescriptPlugin) {
+      const preset = safeResolve('@babel/preset-typescript', [evalConfig.filename]);
+      const plugin = safeResolve('@babel/plugin-transform-typescript', [evalConfig.filename, preset]);
+      if (plugin) {
+        plugins.push(plugin);
+      }
+    }
+  }
+  const transf...
+Line 20: const preShakePlugins = evalConfig.plugins?.filter(i => hasKeyInList(i, highPriorityPlugins)) ?? []
+Line 21: const plugins = [...preShakePlugins, [require.resolve('./plugins/shaker-plugin'), config], ...(evalConfig.plugins ?? []).filter(i => !hasKeyInList(i, highPriorityPlugins))]
+Line 22: getPluginKey(i)
+Line 24: plugins.push(require.resolve('@babel/plugin-transform-modules-commonjs'))
+Line 27: getPluginKey(i)
+Line 28: {
+      const preset = safeResolve('@babel/preset-typescript', [evalConfig.filename]);
+      const plugin = safeResolve('@babel/plugin-transform-typescript', [evalConfig.filename, preset]);
+      if (plugin) {
+        plugins.push(plugin);
+      }
+    }
+Line 29: const preset = safeResolve('@babel/preset-typescript', [evalConfig.filename])
+Line 30: const plugin = safeResolve('@babel/plugin-transform-typescript', [evalConfig.filename, preset])
+Line 32: plugins.push(plugin)
+Line 43: babel.transformFromAstSync(ast, code, transformOptions)
+Line 44: hasEvaluatorMetadata(transformed.metadata)
+Line 47: _tmp_9.push(transformed.metadata.linariaEvaluator.imports)
+
+// File: esm/plugins/shaker-plugin.js
+// ======================================================================
+Line 1: var createCustomDebug = require("@linaria/logger").createCustomDebug
+Line 2: var invalidateTraversalCache = require("@linaria/utils").invalidateTraversalCache
+Line 3: var shouldKeepSideEffect = require("./utils/shouldKeepSideEffect")
+Line 5: exportPath.isIdentifier()
+Line 8: p.isVariableDeclarator()
+Line 11: id.isIdentifier()
+Line 17: left.isIdentifier()
+Line 36: {
+    if (refs.length <= 1) {
+      if (refs.length === 1) {
+        // Maybe exports is assigned to another variable?
+        const declarator = refs[0].findParent(p => p.isVariableDeclarator());
+        if (!declarator) {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+    const uid = rootScope.generateUid(name);
+    // Define variable in the beginning
+    const [declaration] = root.unshiftContainer('body', [t.variableDeclaration('var', [t.variableDeclarator(t.identifier(uid))])]);
+    rootScope.registerDeclaration(declaration);
+
+    // Replace every reference with defined variable
+    refs.forEach(ref => {
+      const [replaced] = ref.replaceWith(t.identifier(uid));
+      if (replaced.isBindingIdentifier()) {
+        rootScope.registerConstantViolation(replaced);
+        if (replaced.parentPath?.parentPath?.isVariableDeclarator()) {
+          // This is `const foo = exports.foo = "value"` case
+          reference(replaced, replaced, true);
+        }
+     ...
+Line 38: {
+        // Maybe exports is assigned to another variable?
+        const declarator = refs[0].findParent(p => p.isVariableDeclarator());
+        if (!declarator) {
+          return;
+        }
+      }
+Line 40: const declarator = refs[0].findParent(p => p.isVariableDeclarator())
+Line 50: const [declaration] = root.unshiftContainer('body', [t.variableDeclaration('var', [t.variableDeclarator(t.identifier(uid))])])
+Line 54: {
+      const [replaced] = ref.replaceWith(t.identifier(uid));
+      if (replaced.isBindingIdentifier()) {
+        rootScope.registerConstantViolation(replaced);
+        if (replaced.parentPath?.parentPath?.isVariableDeclarator()) {
+          // This is `const foo = exports.foo = "value"` case
+          reference(replaced, replaced, true);
+        }
+      } else {
+        reference(replaced);
+      }
+    }
+Line 55: const [replaced] = ref.replaceWith(t.identifier(uid))
+Line 68: const [pushed] = root.pushContainer('body', [t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier(name)), t.identifier(uid)))])
+Line 71: rearranged[name] = local
+Line 82: {
+      this.filename = file.opts.filename;
+      const log = createCustomDebug('shaker', getFileIdx(this.filename));
+      log('start', `${this.filename}, onlyExports: ${onlyExports.join(',')}`);
+      const onlyExportsSet = new Set(onlyExports);
+      const collected = collectExportsAndImports(file.path);
+      const sideEffectImports = collected.imports.filter(sideEffectImport);
+      log('import-and-exports', [`imports: ${collected.imports.length} (side-effects: ${sideEffectImports.length})`, `exports: ${Object.values(collected.exports).length}`, `reexports: ${collected.reexports.length}`].join(', '));
+
+      // We cannot just throw out exports if they are referred in the code
+      // Let's dome some replacements
+      const exports = rearrangeExports(babel, file.path, collected.exportRefs, collected.exports);
+      Object.values(exports).forEach(local => {
+        if (local.isAssignmentExpression()) {
+          const left = local.get('left');
+          if (left.isIdentifier())...
+Line 85: onlyExports.join(',')
+Line 87: collectExportsAndImports(file.path)
+Line 88: const sideEffectImports = collected.imports.filter(sideEffectImport)
+Line 89: log('import-and-exports', [`imports: ${collected.imports.length} (side-effects: ${sideEffectImports.length})`, `exports: ${Object.values(collected.exports).length}`, `reexports: ${collected.reexports.length}`].join(', '))
+Line 93: rearrangeExports(babel, file.path, collected.exportRefs, collected.exports)
+Line 97: left.isIdentifier()
+Line 111: {
+        // Fast-lane: if there are no exports to keep, we can just shake out the whole file
+        this.imports = [];
+        this.exports = {};
+        this.reexports = [];
+        this.deadExports = Object.keys(exports);
+        file.path.get('body').forEach(p => {
+          p.remove();
+        });
+        return;
+      }
+Line 113: this.imports = []
+Line 115: this.reexports = []
+Line 116: Object.keys(exports)
+Line 129: {
+        this.imports = collected.imports;
+        this.exports = exports;
+        this.reexports = collected.reexports;
+        this.deadExports = [];
+        return;
+      }
+Line 130: this.imports = collected.imports
+Line 133: this.deadExports = []
+Line 136: {
+        // __esModule should be kept alive
+        onlyExportsSet.add('__esModule');
+        const aliveExports = new Set();
+        const importNames = collected.imports.map(({
+          imported
+        }) => imported);
+        Object.entries(exports).forEach(([exported, local]) => {
+          if (onlyExportsSet.has(exported)) {
+            aliveExports.add(local);
+          } else if (importNames.includes(local.node.name || '')) {
+            aliveExports.add(local);
+          } else if ([...aliveExports].some(alive => alive === local)) {
+            // It's possible to export multiple values from a single variable initializer, e.g
+            // export const { foo, bar } = baz();
+            // We need to treat all of them as used if any of them are used, since otherwise
+            // we'll attempt to delete the baz() call
+            aliveExports.add(local);
+          }
+        });
+        collected.reexports.forEach(exp => {
+          if (onlyExportsSet.has(exp.exported)) {...
+Line 140: const importNames = collected.imports.map(({
+          imported
+        }) => imported)
+Line 141: imported = param1_2.imported
+Line 146: importNames.includes(local.node.name || '')
+Line 148: [...aliveExports].some(alive => alive === local)
+Line 168: const notFoundExports = [...onlyExportsSet].filter(exp => exp !== '__esModule' && !aliveExports.has(exportToPath.get(exp)))
+Line 173: onlyExports.join(',')
+Line 177: {
+              aliveExports.add(exports['*']);
+            }
+Line 178: aliveExports.add(exports['*'])
+Line 186: {
+            this.imports = collected.imports;
+            this.exports = exports;
+            this.reexports = collected.reexports;
+            this.deadExports = [];
+            return;
+          }
+Line 187: this.imports = collected.imports
+Line 190: this.deadExports = []
+Line 194: const forDeleting = [...Object.values(exports), ...collected.reexports.map(i => i.local)].filter(exp => !aliveExports.has(exp))
+Line 198: shouldKeepSideEffect(i.source)
+Line 199: forDeleting.push(i.local)
+Line 204: let dereferenced = []
+Line 206: {
+          changed = false;
+          // eslint-disable-next-line no-restricted-syntax
+          for (const path of forDeleting) {
+            if (deleted.has(path)) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+            const binding = getBindingForExport(path);
+            const action = findActionForNode(path);
+            const parent = action?.[1];
+            const outerReferences = (binding?.referencePaths || []).filter(ref => ref !== parent && !parent?.isAncestor(ref));
+            if (outerReferences.length > 0 && path.isIdentifier()) {
+              // Temporary deref it in order to simplify further checks.
+              dereference(path);
+              dereferenced.push(path);
+            }
+            if (!deleted.has(path) && (!binding || outerReferences.length === 0)) {
+              if (action) {
+                applyAction(action);
+              } else {
+                removeWithRelated([path]);
+              }
+   ...
+Line 209: for (const path of forDeleting) {
+            if (deleted.has(path)) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+            const binding = getBindingForExport(path);
+            const action = findActionForNode(path);
+            const parent = action?.[1];
+            const outerReferences = (binding?.referencePaths || []).filter(ref => ref !== parent && !parent?.isAncestor(ref));
+            if (outerReferences.length > 0 && path.isIdentifier()) {
+              // Temporary deref it in order to simplify further checks.
+              dereference(path);
+              dereferenced.push(path);
+            }
+            if (!deleted.has(path) && (!binding || outerReferences.length === 0)) {
+              if (action) {
+                applyAction(action);
+              } else {
+                removeWithRelated([path]);
+              }
+              deleted.add(path);
+              changed = true;
+            }
+          }
+Line 216: const parent = action?.[1]
+Line 217: const outerReferences = (binding?.referencePaths || []).filter(ref => ref !== parent && !parent?.isAncestor(ref))
+Line 218: path.isIdentifier()
+Line 221: dereferenced.push(path)
+Line 226: {
+                removeWithRelated([path]);
+              }
+Line 227: removeWithRelated([path])
+Line 239: dereferenced = []
+Line 242: this.imports = withoutRemoved(collected.imports)
+Line 244: this.deadExports = []
+Line 247: this.deadExports.push(exported)
+Line 248: {
+          this.exports[exported] = local;
+        }
+Line 249: this.exports[exported] = local
+Line 260: imported = param1_6.imported
+Line 266: {
+          imports.set(source, []);
+        }
+Line 267: imports.set(source, [])
+Line 270: imports.get(source).push(imported)
+Line 274: (_tmp_47 = this.imports)
+Line 279: file.metadata.linariaEvaluator = {
+        imports
+      }
+Line 280: _tmp_49.imports = imports
+Line 282: invalidateTraversalCache(file.path)
+
+// File: esm/plugins/utils/shouldKeepSideEffect.js
+// ======================================================================
+Line 2: _tmp_0.push(".mjs")
+Line 3: {
+  const [ext] = importPath.match(EXT_REGEX) || [''];
+  return ext === '' || ALLOWED_EXTENSIONS.includes(ext);
+}
+Line 4: const [ext] = importPath.match(EXT_REGEX) || ['']
+Line 5: ALLOWED_EXTENSIONS.includes(ext)
+
+// File: lib/index.js
+// ======================================================================
+Line 13: var _utils = require("@linaria/utils")
+Line 14: var _shakerPlugin = _interopRequireDefault(require("./plugins/shaker-plugin"))
+Line 18: list.some(i => pluginKey.includes(i))
+Line 32: {
+  var _evalConfig$plugins$f, _evalConfig$plugins, _evalConfig$plugins2, _evalConfig$plugins3, _evalConfig$filename, _evalConfig$filename2, _transformed$code;
+  const preShakePlugins = (_evalConfig$plugins$f = (_evalConfig$plugins = evalConfig.plugins) === null || _evalConfig$plugins === void 0 ? void 0 : _evalConfig$plugins.filter(i => hasKeyInList(i, highPriorityPlugins))) !== null && _evalConfig$plugins$f !== void 0 ? _evalConfig$plugins$f : [];
+  const plugins = [...preShakePlugins, [require.resolve('./plugins/shaker-plugin'), config], ...((_evalConfig$plugins2 = evalConfig.plugins) !== null && _evalConfig$plugins2 !== void 0 ? _evalConfig$plugins2 : []).filter(i => !hasKeyInList(i, highPriorityPlugins))];
+  const hasCommonjsPlugin = (_evalConfig$plugins3 = evalConfig.plugins) === null || _evalConfig$plugins3 === void 0 ? void 0 : _evalConfig$plugins3.some(i => (0, _utils.getPluginKey)(i) === 'transform-modules-commonjs');
+  if (!hasCommonjsPlugin) {
+    plugins.push(require.re...
+Line 34: const preShakePlugins = (_evalConfig$plugins$f = (_evalConfig$plugins = evalConfig.plugins) === null || _evalConfig$plugins === void 0 ? void 0 : _evalConfig$plugins.filter(i => hasKeyInList(i, highPriorityPlugins))) !== null && _evalConfig$plugins$f !== void 0 ? _evalConfig$plugins$f : []
+Line 35: const plugins = [...preShakePlugins, [require.resolve('./plugins/shaker-plugin'), config], ...((_evalConfig$plugins2 = evalConfig.plugins) !== null && _evalConfig$plugins2 !== void 0 ? _evalConfig$plugins2 : []).filter(i => !hasKeyInList(i, highPriorityPlugins))]
+Line 36: _evalConfig$plugins3.some(i => (0, _utils.getPluginKey)(i) === 'transform-modules-commonjs')
+Line 38: plugins.push(require.resolve('@babel/plugin-transform-modules-commonjs'))
+Line 40: _evalConfig$filename2.endsWith('.tsx')
+Line 42: _evalConfig$plugins4.some(i => (0, _utils.getPluginKey)(i) === 'transform-typescript')
+Line 43: {
+      const preset = safeResolve('@babel/preset-typescript', [evalConfig.filename]);
+      const plugin = safeResolve('@babel/plugin-transform-typescript', [evalConfig.filename, preset]);
+      if (plugin) {
+        plugins.push(plugin);
+      }
+    }
+Line 44: const preset = safeResolve('@babel/preset-typescript', [evalConfig.filename])
+Line 45: const plugin = safeResolve('@babel/plugin-transform-typescript', [evalConfig.filename, preset])
+Line 47: plugins.push(plugin)
+Line 58: babel.transformFromAstSync(ast, code, transformOptions)
+Line 62: _tmp_12.push((_transformed$code = transformed.code) !== null && _transformed$code !== void 0 ? _transformed$code : "")
+
+// File: lib/plugins/shaker-plugin.js
+// ======================================================================
+Line 7: var _logger = require("@linaria/logger")
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var _shouldKeepSideEffect = _interopRequireDefault(require("./utils/shouldKeepSideEffect"))
+Line 12: exportPath.isIdentifier()
+Line 15: p.isVariableDeclarator()
+Line 18: id.isIdentifier()
+Line 24: left.isIdentifier()
+Line 43: {
+    if (refs.length <= 1) {
+      if (refs.length === 1) {
+        // Maybe exports is assigned to another variable?
+        const declarator = refs[0].findParent(p => p.isVariableDeclarator());
+        if (!declarator) {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+    const uid = rootScope.generateUid(name);
+    // Define variable in the beginning
+    const [declaration] = root.unshiftContainer('body', [t.variableDeclaration('var', [t.variableDeclarator(t.identifier(uid))])]);
+    rootScope.registerDeclaration(declaration);
+
+    // Replace every reference with defined variable
+    refs.forEach(ref => {
+      const [replaced] = ref.replaceWith(t.identifier(uid));
+      if (replaced.isBindingIdentifier()) {
+        var _replaced$parentPath;
+        rootScope.registerConstantViolation(replaced);
+        if ((_replaced$parentPath = replaced.parentPath) !== null && _replaced$parentPath !== void 0 && (_replaced$parentPath = _replaced$parentPath.parentPath) ...
+Line 45: {
+        // Maybe exports is assigned to another variable?
+        const declarator = refs[0].findParent(p => p.isVariableDeclarator());
+        if (!declarator) {
+          return;
+        }
+      }
+Line 47: const declarator = refs[0].findParent(p => p.isVariableDeclarator())
+Line 57: const [declaration] = root.unshiftContainer('body', [t.variableDeclaration('var', [t.variableDeclarator(t.identifier(uid))])])
+Line 61: {
+      const [replaced] = ref.replaceWith(t.identifier(uid));
+      if (replaced.isBindingIdentifier()) {
+        var _replaced$parentPath;
+        rootScope.registerConstantViolation(replaced);
+        if ((_replaced$parentPath = replaced.parentPath) !== null && _replaced$parentPath !== void 0 && (_replaced$parentPath = _replaced$parentPath.parentPath) !== null && _replaced$parentPath !== void 0 && _replaced$parentPath.isVariableDeclarator()) {
+          // This is `const foo = exports.foo = "value"` case
+          (0, _utils.reference)(replaced, replaced, true);
+        }
+      } else {
+        (0, _utils.reference)(replaced);
+      }
+    }
+Line 62: const [replaced] = ref.replaceWith(t.identifier(uid))
+Line 66: _replaced$parentPath.isVariableDeclarator()
+Line 76: const [pushed] = root.pushContainer('body', [t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier(name)), t.identifier(uid)))])
+Line 79: rearranged[name] = local
+Line 90: {
+      this.filename = file.opts.filename;
+      const log = (0, _logger.createCustomDebug)('shaker', (0, _utils.getFileIdx)(this.filename));
+      log('start', `${this.filename}, onlyExports: ${onlyExports.join(',')}`);
+      const onlyExportsSet = new Set(onlyExports);
+      const collected = (0, _utils.collectExportsAndImports)(file.path);
+      const sideEffectImports = collected.imports.filter(_utils.sideEffectImport);
+      log('import-and-exports', [`imports: ${collected.imports.length} (side-effects: ${sideEffectImports.length})`, `exports: ${Object.values(collected.exports).length}`, `reexports: ${collected.reexports.length}`].join(', '));
+
+      // We cannot just throw out exports if they are referred in the code
+      // Let's dome some replacements
+      const exports = rearrangeExports(babel, file.path, collected.exportRefs, collected.exports);
+      Object.values(exports).forEach(local => {
+        if (local.isAssignmentExpression()) {
+          const left = local.get...
+Line 93: onlyExports.join(',')
+Line 96: const sideEffectImports = collected.imports.filter(_utils.sideEffectImport)
+Line 97: log('import-and-exports', [`imports: ${collected.imports.length} (side-effects: ${sideEffectImports.length})`, `exports: ${Object.values(collected.exports).length}`, `reexports: ${collected.reexports.length}`].join(', '))
+Line 101: rearrangeExports(babel, file.path, collected.exportRefs, collected.exports)
+Line 105: left.isIdentifier()
+Line 119: {
+        // Fast-lane: if there are no exports to keep, we can just shake out the whole file
+        this.imports = [];
+        this.exports = {};
+        this.reexports = [];
+        this.deadExports = Object.keys(exports);
+        file.path.get('body').forEach(p => {
+          p.remove();
+        });
+        return;
+      }
+Line 121: this.imports = []
+Line 123: this.reexports = []
+Line 124: Object.keys(exports)
+Line 137: {
+        this.imports = collected.imports;
+        this.exports = exports;
+        this.reexports = collected.reexports;
+        this.deadExports = [];
+        return;
+      }
+Line 138: this.imports = collected.imports
+Line 141: this.deadExports = []
+Line 144: {
+        // __esModule should be kept alive
+        onlyExportsSet.add('__esModule');
+        const aliveExports = new Set();
+        const importNames = collected.imports.map(({
+          imported
+        }) => imported);
+        Object.entries(exports).forEach(([exported, local]) => {
+          if (onlyExportsSet.has(exported)) {
+            aliveExports.add(local);
+          } else if (importNames.includes(local.node.name || '')) {
+            aliveExports.add(local);
+          } else if ([...aliveExports].some(alive => alive === local)) {
+            // It's possible to export multiple values from a single variable initializer, e.g
+            // export const { foo, bar } = baz();
+            // We need to treat all of them as used if any of them are used, since otherwise
+            // we'll attempt to delete the baz() call
+            aliveExports.add(local);
+          }
+        });
+        collected.reexports.forEach(exp => {
+          if (onlyExportsSet.has(exp.exported)) {...
+Line 148: const importNames = collected.imports.map(({
+          imported
+        }) => imported)
+Line 149: imported = param1_1.imported
+Line 154: importNames.includes(local.node.name || '')
+Line 156: [...aliveExports].some(alive => alive === local)
+Line 176: const notFoundExports = [...onlyExportsSet].filter(exp => exp !== '__esModule' && !aliveExports.has(exportToPath.get(exp)))
+Line 181: onlyExports.join(',')
+Line 185: {
+              aliveExports.add(exports['*']);
+            }
+Line 186: aliveExports.add(exports['*'])
+Line 194: {
+            this.imports = collected.imports;
+            this.exports = exports;
+            this.reexports = collected.reexports;
+            this.deadExports = [];
+            return;
+          }
+Line 195: this.imports = collected.imports
+Line 198: this.deadExports = []
+Line 202: const forDeleting = [...Object.values(exports), ...collected.reexports.map(i => i.local)].filter(exp => !aliveExports.has(exp))
+Line 207: forDeleting.push(i.local)
+Line 212: let dereferenced = []
+Line 214: {
+          changed = false;
+          // eslint-disable-next-line no-restricted-syntax
+          for (const path of forDeleting) {
+            if (deleted.has(path)) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+            const binding = getBindingForExport(path);
+            const action = (0, _utils.findActionForNode)(path);
+            const parent = action === null || action === void 0 ? void 0 : action[1];
+            const outerReferences = ((binding === null || binding === void 0 ? void 0 : binding.referencePaths) || []).filter(ref => ref !== parent && !(parent !== null && parent !== void 0 && parent.isAncestor(ref)));
+            if (outerReferences.length > 0 && path.isIdentifier()) {
+              // Temporary deref it in order to simplify further checks.
+              (0, _utils.dereference)(path);
+              dereferenced.push(path);
+            }
+            if (!deleted.has(path) && (!binding || outerReferences.lengt...
+Line 217: {
+            if (deleted.has(path)) {
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+            const binding = getBindingForExport(path);
+            const action = (0, _utils.findActionForNode)(path);
+            const parent = action === null || action === void 0 ? void 0 : action[1];
+            const outerReferences = ((binding === null || binding === void 0 ? void 0 : binding.referencePaths) || []).filter(ref => ref !== parent && !(parent !== null && parent !== void 0 && parent.isAncestor(ref)));
+            if (outerReferences.length > 0 && path.isIdentifier()) {
+              // Temporary deref it in order to simplify further checks.
+              (0, _utils.dereference)(path);
+              dereferenced.push(path);
+            }
+            if (!deleted.has(path) && (!binding || outerReferences.length === 0)) {
+              if (action) {
+                (0, _utils.applyAction)(action);
+              } else {
+                (0...
+Line 224: const parent = action === null || action === void 0 ? void 0 : action[1]
+Line 225: const outerReferences = ((binding === null || binding === void 0 ? void 0 : binding.referencePaths) || []).filter(ref => ref !== parent && !(parent !== null && parent !== void 0 && parent.isAncestor(ref)))
+Line 226: path.isIdentifier()
+Line 229: dereferenced.push(path)
+Line 234: {
+                (0, _utils.removeWithRelated)([path]);
+              }
+Line 235: (0, _utils.removeWithRelated)([path])
+Line 247: dereferenced = []
+Line 250: this.imports = withoutRemoved(collected.imports)
+Line 252: this.deadExports = []
+Line 255: this.deadExports.push(exported)
+Line 256: {
+          this.exports[exported] = local;
+        }
+Line 257: this.exports[exported] = local
+Line 268: imported = param1_5.imported
+Line 274: {
+          imports.set(source, []);
+        }
+Line 275: imports.set(source, [])
+Line 278: imports.get(source).push(imported)
+Line 282: (_tmp_48 = this.imports)
+Line 287: file.metadata.linariaEvaluator = {
+        imports
+      }
+Line 288: _tmp_50.imports = imports
+
+// File: lib/plugins/utils/shouldKeepSideEffect.js
+// ======================================================================
+Line 8: _tmp_3.push(".mjs")
+Line 9: {
+  const [ext] = importPath.match(EXT_REGEX) || [''];
+  return ext === '' || ALLOWED_EXTENSIONS.includes(ext);
+}
+Line 10: const [ext] = importPath.match(EXT_REGEX) || ['']
+Line 11: ALLOWED_EXTENSIONS.includes(ext)

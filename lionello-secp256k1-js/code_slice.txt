@@ -1,0 +1,153 @@
+// File: src/secp256k1.js
+// ======================================================================
+Line 3: BN = module.require('bn.js')
+Line 4: randomBytes = module.require('crypto').randomBytes
+Line 16: uint256(randomBytes(32)).umod(P)
+Line 30: {
+        let R = [_0,_0,_0]
+
+        //return (0,0) if d=0 or (x1,y1)=(0,0)
+        if (_d == 0 || ((_p[0] == 0) && (_p[1] == 0)) ) {
+            return R
+        }
+        let T = [
+            _p[0], //x-coordinate temp
+            _p[1], //y-coordinate temp
+            _p[2], //z-coordinate temp
+        ]
+
+        const d = _d.clone()
+        while (d != 0) {
+            if (d.testn(0)) {  //if last bit is 1 add T to result
+                R = ecadd(T,R)
+            }
+            T = ecdouble(T);    //double temporary coordinates
+            d.iushrn(1);      //"cut off" last bit
+        }
+
+        return R
+    }
+Line 31: let R = [_0,_0,_0]
+Line 37: let T = [
+            _p[0], //x-coordinate temp
+            _p[1], //y-coordinate temp
+            _p[2], //z-coordinate temp
+        ]
+Line 38: _tmp_3.push(_p[0])
+Line 39: _tmp_3.push(_p[1])
+Line 40: _tmp_3.push(_p[2])
+Line 48: ecdouble(T)
+Line 56: a.mul(b).umod(P)
+Line 60: a.add(b).umod(P)
+Line 64: a.invm(P)
+Line 68: AtoJ(GX, GY)
+Line 70: JtoA(PUBinJ)
+Line 82: {
+            const k = rnd(P)
+            const R = mulG(k)
+            if (R[0] == 0) continue
+            const s = mulmod(invmod(k, N), addmod(z, mulmod(R[0], d, N), N), N)
+            if (s == 0) continue
+            //FIXME: why do I need this
+            if (s.testn(255)) continue
+            return {r: toHex(R[0]), s: toHex(s), v: R[1].testn(0) ? 1 : 0}
+        }
+Line 84: mulG(k)
+Line 86: const s = mulmod(invmod(k, N), addmod(z, mulmod(R[0], d, N), N), N)
+Line 94: {
+        const zInv = invmod(p[2], P)
+        const zInv2 = mulmod(zInv, zInv, P)
+        return [mulmod(p[0], zInv2, P), mulmod(p[1], mulmod(zInv, zInv2, P), P)]
+    }
+Line 95: const zInv = invmod(p[2], P)
+Line 97: _tmp_8.push(mulmod(p[1], mulmod(zInv, zInv2, P), P))
+Line 102: {
+        if (_p[1] == 0) {
+            //return point at infinity
+            return [_1, _1, _0]
+        }
+
+        const z2 = mulmod(_p[2], _p[2], P)
+        const m = addmod(mulmod(A, mulmod(z2, z2, P), P), mulmod(uint256(3), mulmod(_p[0], _p[0], P), P), P)
+        const y2 = mulmod(_p[1], _p[1], P)
+        const s = mulmod(uint256(4), mulmod(_p[0], y2, P), P)
+
+        const x = addmod(mulmod(m, m, P), negmod(mulmod(s, uint256(2), P), P), P)
+        return [
+            x,
+            addmod(mulmod(m, addmod(s, negmod(x, P), P), P), negmod(mulmod(uint256(8), mulmod(y2, y2, P), P), P), P),
+            mulmod(uint256(2), mulmod(_p[1], _p[2], P), P)
+        ]
+    }
+Line 105: _tmp_9.push(_0)
+Line 108: const z2 = mulmod(_p[2], _p[2], P)
+Line 109: const m = addmod(mulmod(A, mulmod(z2, z2, P), P), mulmod(uint256(3), mulmod(_p[0], _p[0], P), P), P)
+Line 110: const y2 = mulmod(_p[1], _p[1], P)
+Line 111: const s = mulmod(uint256(4), mulmod(_p[0], y2, P), P)
+Line 114: [
+            x,
+            addmod(mulmod(m, addmod(s, negmod(x, P), P), P), negmod(mulmod(uint256(8), mulmod(y2, y2, P), P), P), P),
+            mulmod(uint256(2), mulmod(_p[1], _p[2], P), P)
+        ]
+Line 115: _tmp_10.push(x)
+Line 116: _tmp_10.push(addmod(mulmod(m, addmod(s, negmod(x, P), P), P), negmod(mulmod(uint256(8), mulmod(y2, y2, P), P), P), P))
+Line 117: _tmp_10.push(mulmod(uint256(2), mulmod(_p[1], _p[2], P), P))
+Line 127: {
+        if (_q[0] == 0 && _q[1] == 0 && _q[2] == 0) {
+            return _p
+        }
+
+        let z2 = mulmod(_q[2], _q[2], P)
+        const u1 = mulmod(_p[0], z2, P)
+        const s1 = mulmod(_p[1], mulmod(z2, _q[2], P), P)
+        z2 = mulmod(_p[2], _p[2], P)
+        let u2 = mulmod(_q[0], z2, P)
+        let s2 = mulmod(_q[1], mulmod(z2, _p[2], P), P)
+
+        if (u1.eq(u2)) {
+            if (!s1.eq(s2)) {
+                //return point at infinity
+                return [_1, _1, _0]
+            }
+            else {
+                return ecdouble(_p)
+            }
+        }
+
+        u2 = addmod(u2, negmod(u1, P), P)
+        z2 = mulmod(u2, u2, P)
+        const t2 = mulmod(u1, z2, P)
+        z2 = mulmod(u2, z2, P)
+        s2 = addmod(s2, negmod(s1, P), P)
+        const x = addmod(addmod(mulmod(s2, s2, P), negmod(z2, P), P), negmod(mulmod(uint256(2), t2, P), P), P)
+        return [
+            x,
+            addmod(mulmod(s2, addmod(t2, negmod(x, P), P), P), negmod(mulmod(s1, z2...
+Line 132: let z2 = mulmod(_q[2], _q[2], P)
+Line 133: const u1 = mulmod(_p[0], z2, P)
+Line 134: const s1 = mulmod(_p[1], mulmod(z2, _q[2], P), P)
+Line 135: z2 = mulmod(_p[2], _p[2], P)
+Line 136: let u2 = mulmod(_q[0], z2, P)
+Line 137: let s2 = mulmod(_q[1], mulmod(z2, _p[2], P), P)
+Line 142: _tmp_11.push(_0)
+Line 145: ecdouble(_p)
+Line 155: [
+            x,
+            addmod(mulmod(s2, addmod(t2, negmod(x, P), P), P), negmod(mulmod(s1, z2, P), P), P),
+            mulmod(u2, mulmod(_p[2], _q[2], P), P)
+        ]
+Line 156: _tmp_12.push(x)
+Line 157: _tmp_12.push(addmod(mulmod(s2, addmod(t2, negmod(x, P), P), P), negmod(mulmod(s1, z2, P), P), P))
+Line 158: _tmp_12.push(mulmod(u2, mulmod(_p[2], _q[2], P), P))
+Line 164: _tmp_13.push(uint256(x))
+Line 165: _tmp_13.push(uint256(y))
+Line 166: _tmp_13.push(_1)
+Line 176: bn.toString(16)
+Line 188: mulG(pk)
+Line 198: P.muln(recId >> 1)
+Line 233: AtoJ(x, y)
+Line 234: AtoJ(GX, GY)
+Line 236: JtoA(qinJ)
+Line 247: AtoJ(Qx, Qy)
+Line 248: AtoJ(GX, GY)
+Line 250: JtoA(RinJ)

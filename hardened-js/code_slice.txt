@@ -1,0 +1,794 @@
+// File: playwright.config.ts
+// ======================================================================
+Line 1: var defineConfig = require("@playwright/test").defineConfig
+Line 3: export default defineConfig({
+	testDir: 'test/e2e/playwright',
+	timeout: 30_000,
+	expect: {
+		timeout: 5000
+	},
+	fullyParallel: true,
+	reporter: [['list']],
+	use: {
+		headless: true,
+		viewport: { width: 1280, height: 720 },
+		actionTimeout: 5000,
+		trace: 'on-first-retry'
+	},
+	projects: [
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'] }
+		},
+		{
+			name: 'firefox',
+			use: { ...devices['Desktop Firefox'] }
+		},
+		{
+			name: 'webkit',
+			use: { ...devices['Desktop Safari'] }
+		}
+	]
+});
+Line 10: _tmp_0.reporter = [['list']]
+Line 17: _tmp_0.projects = [
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'] }
+		},
+		{
+			name: 'firefox',
+			use: { ...devices['Desktop Firefox'] }
+		},
+		{
+			name: 'webkit',
+			use: { ...devices['Desktop Safari'] }
+		}
+	]
+Line 18: _tmp_6.push({
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'] }
+		})
+Line 20: _tmp_7.use = { ...devices['Desktop Chrome'] }
+Line 22: _tmp_6.push({
+			name: 'firefox',
+			use: { ...devices['Desktop Firefox'] }
+		})
+Line 24: _tmp_9.use = { ...devices['Desktop Firefox'] }
+Line 26: _tmp_6.push({
+			name: 'webkit',
+			use: { ...devices['Desktop Safari'] }
+		})
+Line 28: _tmp_11.use = { ...devices['Desktop Safari'] }
+
+// File: src/entry.browser.ts
+// ======================================================================
+Line 1: var removeBrowser = require("./targets").removeBrowser
+Line 2: var enableIntegrityWorker = require("./integrity").enableIntegrityWorker
+Line 5: hardenJs()
+Line 10: removeJs(paths)
+
+// File: src/entry.node.ts
+// ======================================================================
+Line 1: var hardenNode = require("./targets").hardenNode
+Line 7: hardenJs()
+Line 11: removeJs(paths)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _entry.browser = require("./entry.browser")
+Line 2: var _entry.node = require("./entry.node")
+
+// File: src/integrity/fingerprint.ts
+// ======================================================================
+Line 1: var browserFrozenBuiltins = require("../targets/builtins").browserFrozenBuiltins
+Line 2: var GlobalLike = require("../utils/types").GlobalLike
+Line 3: var combineHash = require("./hash").combineHash
+Line 26: Object.getOwnPropertyDescriptor(obj, n)
+Line 33: funcMeta(d.value)
+Line 38: {
+		const names = Object.getOwnPropertyNames(obj).sort();
+		const syms = Object.getOwnPropertySymbols(obj).map(s => String(s)).sort();
+		const parts: string[] = [];
+		for (const n of names) {
+			parts.push(propPartsForName(obj, n));
+		}
+		for (const s of syms) {
+			parts.push(`SYM:${s}`);
+		}
+		const ext = (Object.isExtensible ? Object.isExtensible(obj) : true) ? 'ext' : 'noext';
+		const sealed = (Object.isSealed ? Object.isSealed(obj) : false) ? 'sealed' : 'notsealed';
+		const frozen = (Object.isFrozen ? Object.isFrozen(obj) : false) ? 'frozen' : 'notfrozen';
+		return parts.join('|') + `|${ext}|${sealed}|${frozen}`;
+	}
+Line 39: Object.getOwnPropertyNames(obj).sort()
+Line 40: Object.getOwnPropertySymbols(obj).map(s => String(s)).sort()
+Line 41: const parts: string[] = []
+Line 42: _iterator_0.next()
+Line 43: parts.push(propPartsForName(obj, n))
+Line 45: _iterator_1.next()
+Line 46: parts.push(`SYM:${s}`)
+Line 48: Object.isExtensible(obj)
+Line 49: Object.isSealed(obj)
+Line 50: Object.isFrozen(obj)
+Line 51: parts.join('|')
+Line 71: {
+	const targets = [...jsFrozenBuiltins as readonly string[], ...browserFrozenBuiltins as readonly string[], ...nodeFrozenBuiltins as readonly string[]];
+	const seen = new Set<string>();
+	const ordered: string[] = [];
+	for (const t of targets) {
+		if (!seen.has(t)) {
+			seen.add(t);
+			ordered.push(t);
+		}
+	}
+	if (extra) {
+		for (const [n] of extra) {
+			if (!seen.has(n)) {
+				seen.add(n);
+				ordered.push(n);
+			}
+		}
+	}
+	return ordered;
+}
+Line 72: const targets = [...jsFrozenBuiltins as readonly string[], ...browserFrozenBuiltins as readonly string[], ...nodeFrozenBuiltins as readonly string[]]
+Line 74: const ordered: string[] = []
+Line 75: _iterator_2.next()
+Line 78: ordered.push(t)
+Line 82: _iterator_3.next()
+Line 85: ordered.push(n)
+Line 92: {
+	const extra = (opts && opts.extraTargets) || [];
+	const ordered = gatherOrderedTargets(extra as Array<[string, any]>);
+
+	const nodes: IntegrityNode[] = [];
+	const G = typeof globalThis !== 'undefined' ? (globalThis as GlobalLike) : ({} as GlobalLike);
+	for (const name of ordered) {
+		let obj: AnyObject | undefined | null;
+		try {
+			obj = (G as AnyObject)[name as keyof AnyObject] as AnyObject | undefined | null;
+		} catch (e) {
+			obj = undefined;
+		}
+		const proto = obj && (obj as AnyObject).prototype ? (obj as AnyObject).prototype as AnyObject : undefined;
+		const protoNode = proto ? buildNode(name + '.prototype', proto, []) : undefined;
+		const node = buildNode(name, obj, protoNode ? [protoNode] : []);
+		nodes.push(node);
+	}
+
+	const merkleRoot = nodes.map(n => n.crcNode || n.crcLocal).sort((a, b) => a - b).reduce((a, b) => combineHash(a, b), 0);
+	return { nodes, merkleRoot };
+}
+Line 93: const extra = (opts && opts.extraTargets) || []
+Line 94: const ordered = gatherOrderedTargets(extra as Array<[string, any]>)
+Line 96: const nodes: IntegrityNode[] = []
+Line 98: for (const name of ordered) {
+		let obj: AnyObject | undefined | null;
+		try {
+			obj = (G as AnyObject)[name as keyof AnyObject] as AnyObject | undefined | null;
+		} catch (e) {
+			obj = undefined;
+		}
+		const proto = obj && (obj as AnyObject).prototype ? (obj as AnyObject).prototype as AnyObject : undefined;
+		const protoNode = proto ? buildNode(name + '.prototype', proto, []) : undefined;
+		const node = buildNode(name, obj, protoNode ? [protoNode] : []);
+		nodes.push(node);
+	}
+Line 100: {
+			obj = (G as AnyObject)[name as keyof AnyObject] as AnyObject | undefined | null;
+		}
+Line 101: obj = (G as AnyObject)[name as keyof AnyObject] as AnyObject | undefined | null
+Line 106: const protoNode = proto ? buildNode(name + '.prototype', proto, []) : undefined
+Line 107: const node = buildNode(name, obj, protoNode ? [protoNode] : [])
+Line 108: nodes.push(node)
+Line 111: nodes.map(n => n.crcNode || n.crcLocal).sort((a, b) => a - b)
+Line 115: {
+	const mapA = new Map<string, number>();
+	for (const n of a.nodes) {
+		mapA.set(n.name, n.crcNode || n.crcLocal);
+	}
+	const diffs: Array<{ path: string; kind: 'changed' | 'missing' | 'new' }> = [];
+	for (const n of b.nodes) {
+		if (!mapA.has(n.name)) {
+			diffs.push({ path: n.name, kind: 'new' });
+		} else if (mapA.get(n.name) !== (n.crcNode || n.crcLocal)) {
+			diffs.push({ path: n.name, kind: 'changed' });
+		}
+	}
+	for (const n of a.nodes) {
+		if (!b.nodes.find(x => x.name === n.name)) {
+			diffs.push({ path: n.name, kind: 'missing' });
+		}
+	}
+	return diffs;
+}
+Line 117: _iterator_5.next()
+Line 120: const diffs: Array<{ path: string; kind: 'changed' | 'missing' | 'new' }> = []
+Line 121: _iterator_6.next()
+Line 123: diffs.push({ path: n.name, kind: 'new' })
+Line 125: diffs.push({ path: n.name, kind: 'changed' })
+Line 128: _iterator_7.next()
+Line 129: b.nodes.find(x => x.name === n.name)
+Line 130: diffs.push({ path: n.name, kind: 'missing' })
+
+// File: src/integrity/index.ts
+// ======================================================================
+Line 1: var _hash = require("./hash")
+Line 2: var _hash = require("./hash")
+Line 3: var _hash = require("./hash")
+Line 4: var _fingerprint = require("./fingerprint")
+Line 5: var _integrityWorker = require("./integrityWorker")
+
+// File: src/integrity/integrityWorker.ts
+// ======================================================================
+Line 1: var snapshotTree = require("./fingerprint").snapshotTree
+Line 2: var chainFromSeed = require("./hash").chainFromSeed
+Line 12: {
+	const intervalMs = opts && opts.intervalMs ? opts.intervalMs : 10000;
+	const onTamper = opts && opts.onTamper;
+
+	let worker: Worker | null = null;
+	let timer = 0 as any;
+
+	const workerSrc = `
+self.onmessage = function (ev) {
+	try {
+		const data = ev.data;
+		if (data && data.cmd === 'init') {
+			const fn = ${snapshotTree.toString()};
+			const chainFn = ${chainFromSeed.toString()};
+			const interval = data.intervalMs;
+			const seed = Math.floor(Date.now() / interval);
+			const wTree = fn({ extraTargets: data.extraTargets });
+			const wChain = chainFn(seed, wTree.merkleRoot);
+			self.postMessage({ cmd: 'inited', seed: seed, merkleRoot: wTree.merkleRoot, chain: wChain });
+		}
+		if (data && data.cmd === 'verify') {
+			const fn = ${snapshotTree.toString()};
+			const chainFn = ${chainFromSeed.toString()};
+			const interval = data.intervalMs;
+			const seed = Math.floor(Date.now() / interval);
+			const wTree = fn({ extraTargets: data.extraTargets });
+			const wChain = chainFn(seed, wTree....
+Line 24: snapshotTree.toString()
+Line 25: chainFromSeed.toString()
+Line 33: snapshotTree.toString()
+Line 34: chainFromSeed.toString()
+Line 57: {
+		const blob = new Blob([workerSrc], { type: 'application/javascript' });
+		worker = new Worker(URL.createObjectURL(blob));
+	}
+Line 58: const blob = new Blob([workerSrc], { type: 'application/javascript' })
+Line 66: snapshotTree({ extraTargets: opts && opts.extraTargets })
+Line 76: {
+			const mainTree = snapshotTree({ extraTargets: opts && opts.extraTargets });
+			const diffs: Array<{ path: string; kind: string }> = [];
+			if (onTamper) {
+				onTamper({ reason: r.reason || 'mismatch', main: { seed: Math.floor(Date.now() / intervalMs), root: mainTree.merkleRoot, chain: chainFromSeed(Math.floor(Date.now() / intervalMs), mainTree.merkleRoot) }, worker: { seed: r.seedWorker, root: r.merkleWorker, chain: r.chainWorker }, diffs });
+			}
+			try {
+				if (worker) {
+					worker.postMessage({ cmd: 'notify', title: 'Integrity alert', body: 'Runtime integrity mismatch detected' });
+				}
+			} catch (e) { /* ignore */ }
+		}
+Line 77: snapshotTree({ extraTargets: opts && opts.extraTargets })
+Line 78: const diffs: Array<{ path: string; kind: string }> = []
+Line 80: onTamper({ reason: r.reason || 'mismatch', main: { seed: Math.floor(Date.now() / intervalMs), root: mainTree.merkleRoot, chain: chainFromSeed(Math.floor(Date.now() / intervalMs), mainTree.merkleRoot) }, worker: { seed: r.seedWorker, root: r.merkleWorker, chain: r.chainWorker }, diffs })
+Line 97: handleResult(d.report)
+Line 129: timer = setInterval(postVerify, intervalMs) as unknown as number
+
+// File: src/targets/browser.ts
+// ======================================================================
+Line 1: var removeIgnoreConstructorHandler = require("../utils").removeIgnoreConstructorHandler
+Line 2: var AuditFailures = require("../utils/freeze").AuditFailures
+Line 3: var removeFromRoot = require("../utils/remove").removeFromRoot
+Line 4: var browserFrozenBuiltins = require("./builtins").browserFrozenBuiltins
+Line 11: {
+	if (_hardened) { return; }
+	_hardened = true;
+	const auditFailures: AuditFailures = [];
+
+	const GLOBAL: GlobalLike = typeof window !== 'undefined' ? (window as unknown as GlobalLike) : (globalThis as GlobalLike);
+	const handler = opts && opts.ignoreReadonlyConstructorError ? setupIgnoreConstructorHandler() : undefined;
+
+	const seen = new WeakSet<any>();
+	for (const name of browserFrozenBuiltins) {
+		freezeBuiltin(GLOBAL, name, seen, auditFailures);
+	}
+
+	// Extra: freeze common prototypes when document exists
+	function freezeCommonPrototypes (): void {
+		try {
+			if (!GLOBAL.document) { return; }
+			if ((Document as any) && (Document as any).prototype) { freezeBuiltin(GLOBAL, 'Document', seen, auditFailures); }
+			if ((Element as any) && (Element as any).prototype) { freezeBuiltin(GLOBAL, 'Element', seen, auditFailures); }
+		} catch (e) { /* ignore */ }
+	}
+	freezeCommonPrototypes();
+
+	try { Object.defineProperty(GLOBAL, '__WEBAPI_FROZEN__', { value: true, configurable: false, writ...
+Line 14: const auditFailures: AuditFailures = []
+Line 20: _iterator_0.next()
+
+// File: src/targets/builtins.ts
+// ======================================================================
+Line 1: const nodeFrozenBuiltins = [
+	// ECMAScript builtins
+	'Object', 'Function', 'Boolean', 'Symbol', 'Error', 'RangeError', 'ReferenceError',
+	'SyntaxError', 'TypeError', 'URIError', 'Number', 'BigInt', 'Math', 'Date', 'String',
+	'RegExp', 'Array', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Promise', 'Reflect', 'JSON', 'Intl',
+	// Typed arrays
+	'ArrayBuffer', 'SharedArrayBuffer', 'DataView', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray',
+	'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array',
+	'BigInt64Array', 'BigUint64Array',
+	// Node & environment globals
+	'global', // will map to global object
+	'Buffer', 'console', 'process', 'require', 'module', 'exports',
+	'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate',
+	// URL / networking
+	'URL', 'URLSearchParams'
+] as const
+Line 3: _tmp_0.push("ReferenceError")
+Line 4: _tmp_0.push("SyntaxError")
+Line 5: _tmp_0.push("WeakMap")
+Line 7: _tmp_0.push("SharedArrayBuffer")
+Line 8: _tmp_0.push("Float32Array")
+Line 9: _tmp_0.push("BigUint64Array")
+Line 11: _tmp_0.push("global")
+Line 12: _tmp_0.push("exports")
+Line 13: _tmp_0.push("clearImmediate")
+Line 15: _tmp_0.push("URLSearchParams")
+Line 18: const jsFrozenBuiltins = [
+	'Object', 'Function', 'Array', 'Number', 'String', 'Boolean', 'Symbol', 'Error', 'TypeError', 'RangeError',
+	'Date', 'RegExp', 'Math', 'JSON', 'Promise', 'Reflect', 'Map', 'Set', 'WeakMap', 'WeakSet'
+] as const
+Line 19: _tmp_1.push("RangeError")
+Line 20: _tmp_1.push("Promise")
+Line 23: const browserFrozenBuiltins = [
+	'Window', 'Document', 'HTMLDocument', 'Element', 'Node', 'NodeList', 'Event', 'EventTarget',
+	'HTMLElement', 'HTMLDivElement', 'HTMLScriptElement', 'HTMLIFrameElement', 'MutationObserver',
+	'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'TouchEvent', 'NodeIterator',
+	'Range', 'Selection', 'FontFace', 'CSSStyleDeclaration',
+	'XMLHttpRequest', 'FormData', 'URL', 'URLSearchParams', 'History', 'Location', 'Storage',
+	'localStorage', 'sessionStorage', 'IndexedDB', 'Performance', 'navigator'
+] as const
+Line 24: _tmp_2.push("HTMLDocument")
+Line 25: _tmp_2.push("HTMLIFrameElement")
+Line 26: _tmp_2.push("KeyboardEvent")
+Line 27: _tmp_2.push("CSSStyleDeclaration")
+Line 28: _tmp_2.push("URLSearchParams")
+Line 29: _tmp_2.push("sessionStorage")
+Line 37: {
+	const s = new Set<string>();
+	const add = (arr: readonly string[]): void => {
+		for (const v of arr) {
+			s.add(v);
+			s.add(v.toLowerCase());
+			// also add a lower-first variant (e.g. 'Document' -> 'document')
+			if (v.length > 0) { s.add(v.charAt(0).toLowerCase() + v.slice(1)); }
+		}
+	};
+	add(nodeFrozenBuiltins as readonly string[]);
+	add(jsFrozenBuiltins as readonly string[]);
+	add(browserFrozenBuiltins as readonly string[]);
+	return s;
+}
+Line 40: _iterator_0.next()
+Line 47: add(nodeFrozenBuiltins as readonly string[])
+Line 48: add(jsFrozenBuiltins as readonly string[])
+Line 49: add(browserFrozenBuiltins as readonly string[])
+Line 59: _iterator_1.next()
+
+// File: src/targets/index.ts
+// ======================================================================
+Line 1: var _browser = require("./browser")
+Line 2: var _node = require("./node")
+Line 3: var _javascript = require("./javascript")
+
+// File: src/targets/javascript.ts
+// ======================================================================
+Line 1: var removeIgnoreConstructorHandler = require("../utils").removeIgnoreConstructorHandler
+Line 2: var AuditFailures = require("../utils/freeze").AuditFailures
+Line 3: var removeFromRoot = require("../utils/remove").removeFromRoot
+Line 4: var jsFrozenBuiltins = require("./builtins").jsFrozenBuiltins
+Line 10: {
+	if (_hardened) { return; }
+	_hardened = true;
+	const auditFailures: AuditFailures = [];
+
+	const globals: GlobalLike = typeof window !== 'undefined' ? window as any : (globalThis as GlobalLike);
+
+	const handler = opts && opts.ignoreReadonlyConstructorError ? setupIgnoreConstructorHandler() : undefined;
+
+	for (const name of jsFrozenBuiltins) {
+		freezeBuiltin(globals, name, new WeakSet<any>(), auditFailures);
+	}
+
+	// Mark that we've run (can be used as a checkpoint)
+	try { Object.defineProperty(globals, '__BUILTINS_FROZEN__', { value: true, configurable: false, writable: false }); } catch (e) { /* ignore */ }
+
+	// clean up temporary handler
+	removeIgnoreConstructorHandler(handler);
+}
+Line 13: const auditFailures: AuditFailures = []
+Line 19: _iterator_0.next()
+
+// File: src/targets/node.ts
+// ======================================================================
+Line 1: var removeFromRoot = require("../utils/remove").removeFromRoot
+Line 2: var nodeFrozenBuiltins = require("./builtins").nodeFrozenBuiltins
+Line 3: var removeIgnoreConstructorHandler = require("../utils").removeIgnoreConstructorHandler
+Line 4: var AuditFailures = require("../utils/freeze").AuditFailures
+Line 10: {
+	if (_hardened) { return; }
+	_hardened = true;
+	const auditFailures: AuditFailures = [];
+
+	const G: GlobalLike = typeof global !== 'undefined' ? (global as unknown as GlobalLike) : (globalThis as GlobalLike);
+	const seen = new WeakSet<any>();
+
+	const skipSet = new Set<string>((opts && opts.skip) || []);
+	const handler = opts && opts.ignoreReadonlyConstructorError ? setupIgnoreConstructorHandler(auditFailures) : undefined;
+
+	for (const name of nodeFrozenBuiltins) {
+		if (skipSet.has(name)) { continue; }
+		freezeBuiltin(G, name, seen, auditFailures);
+	}
+
+	// Mark that we've run
+	try {
+		Object.defineProperty(G, '__NODE_BUILTINS_FROZEN__', { value: true, configurable: false, writable: false });
+	} catch (e) {
+		auditFailures.push({ path: '__NODE_BUILTINS_FROZEN__', err: e && (e as Error).message ? (e as Error).message : String(e) });
+	}
+
+	function logAuditFailures (): void {
+		try {
+			if (auditFailures.length && typeof console !== 'undefined' && (console as any).warn) {
+				(console...
+Line 13: const auditFailures: AuditFailures = []
+Line 18: const skipSet = new Set<string>((opts && opts.skip) || [])
+Line 21: _iterator_0.next()
+Line 30: auditFailures.push({ path: '__NODE_BUILTINS_FROZEN__', err: e && (e as Error).message ? (e as Error).message : String(e) })
+Line 36: (console as any).warn('freeze-node-builtins: audit failures (first 50):', auditFailures.slice(0, 50))
+Line 41: logAuditFailures()
+
+// File: src/targets/remove.ts
+// ======================================================================
+Line 1: var isObjectLike = require("../utils").isObjectLike
+Line 2: var isValidRoot = require("./builtins").isValidRoot
+Line 10: {
+		let cur = root;
+		for (let i = 0; i + 1 < segments.length; i++) {
+			const seg = segments[i];
+			if (!isObjectLike(cur)) {
+				return null;
+			}
+			cur = (cur as any)[seg];
+			if (cur === undefined || cur === null) {
+				return null;
+			}
+		}
+		const prop = segments[segments.length - 1];
+		return { container: cur, prop };
+	}
+Line 12: {
+			const seg = segments[i];
+			if (!isObjectLike(cur)) {
+				return null;
+			}
+			cur = (cur as any)[seg];
+			if (cur === undefined || cur === null) {
+				return null;
+			}
+		}
+Line 13: const seg = segments[i]
+Line 14: isObjectLike(cur)
+Line 17: cur = (cur as any)[seg]
+Line 22: const prop = segments[segments.length - 1]
+Line 29: {
+	const segments = path.split('.').filter(Boolean);
+	if (segments.length === 0) {
+		return { ok: false, err: 'empty path' };
+	}
+	// Validate that the top-level root segment is a known builtin/root
+	const top = segments[0];
+	if (!isValidRoot(top)) {
+		return { ok: false, err: 'invalid root' };
+	}
+	function attemptRemoveProperty (target: any, name: string): { ok: boolean; err?: string } {
+		try {
+			const tgt = target as any;
+			try {
+				// try delete first
+				// eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+				const deleted = delete tgt[name];
+				if (deleted) {
+					return { ok: true };
+				}
+			} catch (e) {
+				// ignore delete error
+			}
+			try {
+				const desc = Object.getOwnPropertyDescriptor(tgt, name as any) as PropertyDescriptor | undefined;
+				if (!desc || desc.configurable === true) {
+					try {
+						tgt[name] = undefined;
+						return { ok: true };
+					} catch (e) {
+						return { ok: false, err: String(e) };
+					}
+				}
+				return { ok: false, err...
+Line 35: const top = segments[0]
+Line 42: {
+				// try delete first
+				// eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+				const deleted = delete tgt[name];
+				if (deleted) {
+					return { ok: true };
+				}
+			}
+Line 45: const deleted = delete tgt[name]
+Line 53: Object.getOwnPropertyDescriptor(tgt, name as any)
+Line 55: {
+						tgt[name] = undefined;
+						return { ok: true };
+					}
+Line 56: tgt[name] = undefined
+Line 71: {
+		const name = segments[0];
+		try {
+			if (name in root) {
+				return attemptRemoveProperty(root, name);
+			}
+			return { ok: false, err: 'not present' };
+		} catch (e) {
+			return { ok: false, err: String(e) };
+		}
+	}
+Line 72: const name = segments[0]
+Line 83: resolveContainer(root, segments)
+Line 88: isObjectLike(container)
+Line 92: Object.prototype.hasOwnProperty.call(container, prop)
+Line 101: {
+	const removed: string[] = [];
+	const failures: Array<{ path: string; err: string }> = [];
+	if (!paths || paths.length === 0) {
+		return { removed, failures };
+	}
+	for (const p of paths) {
+		try {
+			const r = tryRemoveFrom(root, p);
+			if (r.ok) {
+				removed.push(p);
+			} else {
+				failures.push({ path: p, err: r.err || 'unknown' });
+			}
+		} catch (e) {
+			failures.push({ path: p, err: e && (e as Error).message ? (e as Error).message : String(e) });
+		}
+	}
+	return { removed, failures };
+}
+Line 102: const removed: string[] = []
+Line 103: const failures: Array<{ path: string; err: string }> = []
+Line 107: _iterator_0.next()
+Line 111: removed.push(p)
+Line 113: failures.push({ path: p, err: r.err || 'unknown' })
+Line 116: failures.push({ path: p, err: e && (e as Error).message ? (e as Error).message : String(e) })
+
+// File: src/utils/freeze.ts
+// ======================================================================
+Line 1: var isObjectLike = require("./object").isObjectLike
+Line 5: isObjectLike(obj)
+Line 13: auditFailures.push({ path: path || '<unknown>', err: err && (err as Error).message ? (err as Error).message : String(err) })
+Line 38: auditFailures.push({ path, err: e && (e as Error).message ? (e as Error).message : String(e) })
+Line 46: {
+	const obj = args.obj;
+	const path = args.path ?? '<root>';
+	const seen = args.seen ?? new WeakSet<any>();
+	const auditFailures = args.auditFailures;
+	const options = args.options;
+
+	if (!isObjectLike(obj) || seen.has(obj)) { return; }
+	seen.add(obj);
+
+	// safe freeze
+	safeCall(
+		() => { safeFreeze(obj, path, auditFailures); },
+		auditFailures,
+		path + '.[[Call]]'
+	);
+
+	// prototype
+	const proto = safeCall(() => Object.getPrototypeOf(obj), undefined as any, path + '.[[Prototype]]');
+	if (proto && isObjectLike(proto)) {
+		freezeDeep({ obj: proto, path: path + '.[[Prototype]]', seen, auditFailures, options });
+	}
+
+	// keys
+	const names: (string | symbol)[] = safeCall(() => Object.getOwnPropertyNames(obj), auditFailures, path + '.<names>', []);
+	const symbols: (string | symbol)[] = safeCall(() => Object.getOwnPropertySymbols(obj), auditFailures, path + '.<symbols>', []);
+	const allKeys = names.concat(symbols) as Array<string | symbol>;
+
+	for (const key of allKeys) {
+		const isSkipp...
+Line 53: isObjectLike(obj)
+Line 57: safeCall(
+		() => { safeFreeze(obj, path, auditFailures); },
+		auditFailures,
+		path + '.[[Call]]'
+	)
+Line 60: path + '.[[Call]]'
+Line 64: const proto = safeCall(() => Object.getPrototypeOf(obj), undefined as any, path + '.[[Prototype]]')
+Line 65: {
+		freezeDeep({ obj: proto, path: path + '.[[Prototype]]', seen, auditFailures, options });
+	}
+Line 66: freezeDeep({ obj: proto, path: path + '.[[Prototype]]', seen, auditFailures, options })
+Line 70: const names: (string | symbol)[] = safeCall(() => Object.getOwnPropertyNames(obj), auditFailures, path + '.<names>', [])
+Line 71: const symbols: (string | symbol)[] = safeCall(() => Object.getOwnPropertySymbols(obj), auditFailures, path + '.<symbols>', [])
+Line 74: _iterator_0.next()
+Line 78: safeCall(() => Object.getOwnPropertyDescriptor(obj, key as any) as PropertyDescriptor | undefined, auditFailures, path + '.' + String(key))
+Line 82: safeCall(() => {
+			if ('value' in desc && isObjectLike((desc as any).value)) {
+				freezeDeep({ obj: (desc as any).value, path: path + '.' + String(key), seen, auditFailures, options });
+			}
+			return undefined;
+		}, auditFailures, path + '.' + String(key))
+Line 83: isObjectLike((desc as any).value)
+Line 90: safeCall(() => {
+			if (desc.get && typeof desc.get === 'function') {
+				freezeDeep({ obj: desc.get, path: path + '.<get ' + String(key) + '>', seen, auditFailures, options });
+			}
+			return undefined;
+		}, auditFailures, path + '.<get ' + String(key) + '>')
+Line 98: safeCall(() => {
+			if (desc.set && typeof desc.set === 'function') {
+				freezeDeep({ obj: desc.set, path: path + '.<set ' + String(key) + '>', seen, auditFailures, options });
+			}
+			return undefined;
+		}, auditFailures, path + '.<set ' + String(key) + '>')
+
+// File: src/utils/index.ts
+// ======================================================================
+Line 2: var _freeze = require("./freeze")
+Line 3: var _remove = require("./remove")
+Line 6: var _freeze = require("./freeze")
+Line 7: var _remove = require("./remove")
+Line 8: var _object = require("./object")
+Line 9: var _targetHelpers = require("./targetHelpers")
+Line 10: var _types = require("./types")
+
+// File: src/utils/remove.ts
+// ======================================================================
+Line 1: var isObjectLike = require("./").isObjectLike
+Line 2: var AnyObject = require("./types").AnyObject
+Line 10: {
+		let cur: AnyObject | undefined | null = root as AnyObject | undefined | null;
+		for (let i = 0; i + 1 < segments.length; i++) {
+			const seg = segments[i];
+			if (!isObjectLike(cur)) {
+				return null;
+			}
+			cur = (cur as AnyObject)[seg as keyof AnyObject] as AnyObject | undefined | null;
+			if (cur === undefined || cur === null) {
+				return null;
+			}
+		}
+		const prop = segments[segments.length - 1];
+		return { container: cur as AnyObject, prop };
+	}
+Line 12: {
+			const seg = segments[i];
+			if (!isObjectLike(cur)) {
+				return null;
+			}
+			cur = (cur as AnyObject)[seg as keyof AnyObject] as AnyObject | undefined | null;
+			if (cur === undefined || cur === null) {
+				return null;
+			}
+		}
+Line 13: const seg = segments[i]
+Line 14: isObjectLike(cur)
+Line 17: cur = (cur as AnyObject)[seg as keyof AnyObject] as AnyObject | undefined | null
+Line 22: const prop = segments[segments.length - 1]
+Line 32: {
+			// try delete first
+			// eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+			const deleted = delete tgt[name];
+			if (deleted) {
+				return { ok: true };
+			}
+		}
+Line 35: const deleted = delete tgt[name]
+Line 43: Object.getOwnPropertyDescriptor(tgt, name as any)
+Line 45: {
+					tgt[name] = undefined;
+					return { ok: true };
+				}
+Line 46: tgt[name] = undefined
+Line 67: {
+		const name = segments[0];
+		try {
+			if (root && name in (root as AnyObject)) {
+				return attemptRemoveProperty(root as AnyObject, name);
+			}
+			return { ok: false, err: 'not present' };
+		} catch (e) {
+			return { ok: false, err: String(e) };
+		}
+	}
+Line 68: const name = segments[0]
+Line 79: resolveContainer(root, segments)
+Line 84: isObjectLike(container)
+Line 88: Object.prototype.hasOwnProperty.call(container, prop)
+Line 97: {
+	const removed: string[] = [];
+	const failures: Array<{ path: string; err: string }> = [];
+	if (!paths || paths.length === 0) {
+		return { removed, failures };
+	}
+	for (const p of paths) {
+		try {
+			const r = tryRemoveFrom(root, p);
+			if (r.ok) {
+				removed.push(p);
+			} else {
+				failures.push({ path: p, err: r.err || 'unknown' });
+			}
+		} catch (e) {
+			failures.push({ path: p, err: e && (e as Error).message ? (e as Error).message : String(e) });
+		}
+	}
+	return { removed, failures };
+}
+Line 98: const removed: string[] = []
+Line 99: const failures: Array<{ path: string; err: string }> = []
+Line 103: _iterator_0.next()
+Line 107: removed.push(p)
+Line 109: failures.push({ path: p, err: r.err || 'unknown' })
+Line 112: failures.push({ path: p, err: e && (e as Error).message ? (e as Error).message : String(e) })
+
+// File: src/utils/targetHelpers.ts
+// ======================================================================
+Line 1: var isObjectLike = require("./object").isObjectLike
+Line 2: var AuditFailures = require("./freeze").AuditFailures
+Line 9: msg.includes("Cannot assign to read only property 'constructor'")
+Line 10: auditFailures.push({ path: '<internal>', err: msg })
+Line 33: {
+		let target: any;
+		if (name === 'global') { target = globals; } else { target = globals[name]; }
+		if (!isObjectLike(target)) { return; }
+		freezeDeep({ obj: target, path: name, seen: seen as any, auditFailures, options: { skipKeys: ['constructor'] } });
+		if (isObjectLike((target as any).prototype)) {
+			freezeDeep({ obj: (target as any).prototype, path: name + '.prototype', seen: seen as any, auditFailures, options: { skipKeys: ['constructor'] } });
+		}
+	}
+Line 36: isObjectLike(target)
+Line 37: freezeDeep({ obj: target, path: name, seen: seen as any, auditFailures, options: { skipKeys: ['constructor'] } })
+Line 38: {
+			freezeDeep({ obj: (target as any).prototype, path: name + '.prototype', seen: seen as any, auditFailures, options: { skipKeys: ['constructor'] } });
+		}
+Line 39: freezeDeep({ obj: (target as any).prototype, path: name + '.prototype', seen: seen as any, auditFailures, options: { skipKeys: ['constructor'] } })
+Line 42: auditFailures.push({ path: name, err: e && (e as Error).message ? (e as Error).message : String(e) })
+
+// File: vitest.config.ts
+// ======================================================================
+Line 1: var defineConfig = require("vitest/config").defineConfig
+Line 3: export default defineConfig({
+	test: {
+		include: ['test/**/*.test.*'],
+		exclude: ['test/e2e/**', 'playwright.config.ts', 'node_modules/**'],
+		environment: 'node'
+	}
+});
+Line 4: _tmp_0.test = {
+		include: ['test/**/*.test.*'],
+		exclude: ['test/e2e/**', 'playwright.config.ts', 'node_modules/**'],
+		environment: 'node'
+	}
+Line 5: _tmp_1.include = ['test/**/*.test.*']
+Line 6: _tmp_1.exclude = ['test/e2e/**', 'playwright.config.ts', 'node_modules/**']

@@ -1,0 +1,902 @@
+// File: esm/announcer.js
+// ======================================================================
+Line 1: var debounce = require("lodash/debounce")
+Line 7: e.setAttribute("role", "status")
+Line 8: e.setAttribute("aria-live", "polite")
+Line 9: e.setAttribute("aria-atomic", "true")
+Line 37: {
+    const container = document.createElement("div");
+    // Apply reset styles
+    setContainerFixStyle(container);
+    const a = update(document.createElement("div"), idA);
+    const b = update(document.createElement("div"), idB);
+    container.appendChild(a);
+    container.appendChild(b);
+    let A = true;
+    const announce = debounce((message) => {
+        const announcer = A ? a : b;
+        const backup = A ? b : a;
+        A = !A;
+        announcer.textContent = message;
+        backup.textContent = "";
+    }, 1500, {});
+    return { container, announce };
+}
+Line 40: setContainerFixStyle(container)
+Line 43: container.appendChild(a)
+Line 44: container.appendChild(b)
+Line 46: debounce((message) => {
+        const announcer = A ? a : b;
+        const backup = A ? b : a;
+        A = !A;
+        announcer.textContent = message;
+        backup.textContent = "";
+    }, 1500, {})
+
+// File: esm/cache.js
+// ======================================================================
+Line 1: var autocomplete = require("@ideal-postcodes/core-axios").autocomplete
+Line 17: {
+        this.cache[this.key(query)] = data;
+        return data;
+    }
+Line 18: this.cache[this.key(query)] = data
+Line 30: this.retrieve(query)
+Line 33: autocomplete
+            .list(this.client, {
+            query: {
+                query,
+                api_key: this.client.config.api_key,
+                ...options,
+            },
+        })
+            .then((response) => {
+            const suggestions = response.body.result.hits;
+            this.store(query, suggestions);
+            return suggestions;
+        })
+Line 55: autocomplete
+            .usa(this.client, suggestion.id, {
+            query: {
+                api_key: this.client.config.api_key,
+                ...options,
+            },
+        })
+            .then((response) => response.body.result)
+Line 65: autocomplete
+            .gbr(this.client, suggestion.id, {
+            query: {
+                api_key: this.client.config.api_key,
+                ...options,
+            },
+        })
+            .then((response) => response.body.result)
+
+// File: esm/contexts.js
+// ======================================================================
+Line 17: {
+    const result = [];
+    const codes = Object.keys(contexts);
+    for (const code of codes) {
+        if (restrictCountries.length > 0 &&
+            !restrictCountries.some((e) => e === code))
+            continue;
+        result.push(contexts[code]);
+    }
+    result.sort((b, a) => b.description.localeCompare(a.description));
+    return result;
+}
+Line 18: const result = []
+Line 19: Object.keys(contexts)
+Line 20: for (const code of codes) {
+        if (restrictCountries.length > 0 &&
+            !restrictCountries.some((e) => e === code))
+            continue;
+        result.push(contexts[code]);
+    }
+Line 22: restrictCountries.some((e) => e === code)
+Line 24: result.push(contexts[code])
+Line 26: result.sort((b, a) => b.description.localeCompare(a.description))
+Line 31: for (const context of contexts) {
+        result[context.iso_3] = context;
+    }
+Line 32: result[context.iso_3] = context
+
+// File: esm/controller.js
+// ======================================================================
+Line 5: var announcer = require("./announcer").announcer
+Line 6: var debounce = require("lodash/debounce")
+Line 7: var defaultContexts = require("./contexts").defaultContexts
+Line 8: var ApiCache = require("./cache").ApiCache
+Line 9: var computeOffset = require("./css").computeOffset
+Line 10: var checkKeyUsability = require("@ideal-postcodes/core-axios").checkKeyUsability
+Line 11: var InterpreterStatus = require("@xstate/fsm").InterpreterStatus
+Line 12: var create = require("./state").create
+Line 13: var populateAddress = require("@ideal-postcodes/jsutil").populateAddress
+Line 118: {
+        this.options = {
+            ...{ scope: window.document, document: window.document },
+            ...defaults,
+            ...options,
+        };
+        // Default inputField to line_1 if `inputField` not specified
+        if (!options.inputField)
+            this.options.inputField = this.options.outputFields.line_1 || "";
+        // To overcome config overload - idpcConfig global config object already
+        // defines autocomplete (boolean)
+        //@ts-ignore
+        if (this.options.autocomplete === true)
+            this.options.autocomplete = defaults.autocomplete;
+        // Scope the operations of this controller to a document or DOM subtree
+        this.scope = getScope(this.options.scope);
+        // Assign a parent Document for elem creation
+        this.document = getDocument(this.scope);
+        // Assign a document or DOM subtree to scope outputs. Defaults to controller scope
+        this.outputScope = findOrCreate(this.scope, this.options.outputScope, (...
+Line 133: getScope(this.options.scope)
+Line 137: findOrCreate(this.scope, this.options.outputScope, () => this.scope)
+Line 142: this.suggestions = []
+Line 143: this.contextSuggestions = []
+Line 147: debounce((event) => {
+            this.options.onInput.call(this, event);
+            const query = this.query();
+            if (query.trim().length === 0) {
+                this.setMessage(this.options.msgInitial);
+                return Promise.resolve(this);
+            }
+            return this.cache
+                .query(query, {
+                ...this.options.queryOptions,
+                context: this.context,
+            })
+                .then((suggestions) => {
+                this.options.onSuggestionsRetrieved.call(this, suggestions);
+                return this.setSuggestions(suggestions, query);
+            })
+                .catch((error) => {
+                if (this.query() === query)
+                    this.setMessage(this.options.msgFallback);
+                this.options.onSuggestionError.call(this, error);
+                return this;
+            });
+        }, 100, {
+            leading: true,
+            trailing: true,
+            maxWait: 100,
+        })
+Line 148: this.options.onInput.call(this, event)
+Line 149: const query = this.query()
+Line 150: query.trim()
+Line 154: this.cache
+                .query(query, {
+                ...this.options.queryOptions,
+                context: this.context,
+            })
+                .then((suggestions) => {
+                this.options.onSuggestionsRetrieved.call(this, suggestions);
+                return this.setSuggestions(suggestions, query);
+            })
+Line 160: this.options.onSuggestionsRetrieved.call(this, suggestions)
+Line 166: this.options.onSuggestionError.call(this, error)
+Line 179: this.container.setAttribute("aria-haspopup", "listbox")
+Line 187: this.countryToggle.addEventListener("mousedown", _onCountryToggle(this))
+Line 194: this.countryToggle.appendChild(this.countryMessage)
+Line 195: this.countryToggle.appendChild(this.countryIcon)
+Line 199: this.toolbar.appendChild(this.countryToggle)
+Line 201: hide(this.toolbar)
+Line 206: this.list.setAttribute("aria-label", this.options.msgList)
+Line 207: this.list.setAttribute("role", "listbox")
+Line 209: this.mainComponent.appendChild(this.list)
+Line 210: this.mainComponent.appendChild(this.toolbar)
+Line 212: hide(this.mainComponent)
+Line 214: this.unhideFields.bind(this)
+Line 215: this.createUnhide()
+Line 218: isString(this.options.inputField)
+Line 227: this.input.setAttribute("autocomplete", this.options.autocomplete)
+Line 228: this.input.setAttribute("aria-autocomplete", "list")
+Line 229: this.input.setAttribute("aria-controls", this.list.id)
+Line 230: this.input.setAttribute("aria-autocomplete", "list")
+Line 231: this.input.setAttribute("aria-activedescendant", "")
+Line 232: this.input.setAttribute("autocorrect", "off")
+Line 233: this.input.setAttribute("autocapitalize", "off")
+Line 234: this.input.setAttribute("spellcheck", "false")
+Line 240: this.ariaAnchor().setAttribute("role", "combobox")
+Line 241: this.ariaAnchor().setAttribute("aria-expanded", "false")
+Line 242: this.ariaAnchor().setAttribute("aria-owns", this.list.id)
+Line 257: setStyle(this.input, this.options.inputStyle)
+Line 258: setStyle(this.container, this.options.containerStyle)
+Line 259: setStyle(this.list, this.options.listStyle)
+Line 262: setStyle(this.mainComponent, {
+            ...offset,
+            ...this.options.mainStyle,
+        })
+Line 267: this.init()
+Line 289: {
+        const c = this.options.contexts[this.context];
+        if (c)
+            return c;
+        const first = Object.keys(this.options.contexts)[0];
+        return this.options.contexts[first];
+    }
+Line 290: const c = this.options.contexts[this.context]
+Line 293: const first = Object.keys(this.options.contexts)[0]
+Line 302: addStyle(this)
+Line 305: setPositionFixed(this.mainComponent, this.container, this.document)
+Line 307: this.options.onLoaded.call(this)
+Line 319: this.load()
+Line 323: checkKeyUsability({ client: this.client, api_key: this.options.apiKey })
+                .then((response) => {
+                if (!response.available)
+                    throw new Error("Key currently not usable");
+                this.updateContexts(
+                // TODO: Remove cast when openapi updated
+                toContextMap(response.contexts));
+                // Methods to apply context
+                // 1. If detect country enabled and match, if no match
+                // 2. Apply default context, if no match
+                // 3. Apply first item of context list
+                // If detect country enabled, set country to default
+                const details = this.options.contexts[response.context];
+                if (this.options.detectCountry && details) {
+                    this.applyContext(details, false);
+                }
+                else {
+                    this.applyContext(this.currentContext(), false);
+                }
+                this.l...
+Line 324: {
+                if (!response.available)
+                    throw new Error("Key currently not usable");
+                this.updateContexts(
+                // TODO: Remove cast when openapi updated
+                toContextMap(response.contexts));
+                // Methods to apply context
+                // 1. If detect country enabled and match, if no match
+                // 2. Apply default context, if no match
+                // 3. Apply first item of context list
+                // If detect country enabled, set country to default
+                const details = this.options.contexts[response.context];
+                if (this.options.detectCountry && details) {
+                    this.applyContext(details, false);
+                }
+                else {
+                    this.applyContext(this.currentContext(), false);
+                }
+                this.load();
+                resolve();
+            }
+Line 329: toContextMap(response.contexts)
+Line 335: const details = this.options.contexts[response.context]
+Line 337: this.applyContext(details, false)
+Line 340: this.applyContext(this.currentContext(), false)
+Line 342: this.load()
+Line 346: this.options.onFailedCheck.call(this, error)
+Line 356: {
+        const q = this.query();
+        if (q.trim().length === 0)
+            return this.contextSuggestions;
+        const f = q.toLowerCase().trim().replace(/\s+/g, " ");
+        const regexp = new RegExp("^" + f);
+        return this.contextSuggestions.filter((e) => {
+            if (regexp.test(e.description.toLowerCase()))
+                return true;
+            if (e.iso_2.toLowerCase() === f)
+                return true;
+            if (e.iso_3.toLowerCase() === f)
+                return true;
+            return false;
+        });
+    }
+Line 357: const q = this.query()
+Line 358: q.trim()
+Line 360: q.toLowerCase().trim()
+Line 363: regexp.test(e.description.toLowerCase())
+Line 377: {
+            const { description } = contextDetails;
+            const li = this.options.document.createElement("li");
+            li.textContent = description;
+            li.setAttribute("aria-selected", "false");
+            li.setAttribute("tabindex", "-1");
+            li.setAttribute("aria-posinset", `${i + 1}`);
+            li.setAttribute("aria-setsize", this.contextSuggestions.length.toString());
+            li.setAttribute("role", "option");
+            setStyle(li, this.options.liStyle);
+            li.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                this.options.onMouseDown.call(this, e);
+                this.fsm.send({ type: "SELECT_COUNTRY", contextDetails });
+            });
+            li.id = `${this.list.id}_${i}`;
+            this.list.appendChild(li);
+        }
+Line 381: li.setAttribute("aria-selected", "false")
+Line 382: li.setAttribute("tabindex", "-1")
+Line 383: li.setAttribute("aria-posinset", `${i + 1}`)
+Line 384: li.setAttribute("aria-setsize", this.contextSuggestions.length.toString())
+Line 385: li.setAttribute("role", "option")
+Line 386: setStyle(li, this.options.liStyle)
+Line 387: li.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                this.options.onMouseDown.call(this, e);
+                this.fsm.send({ type: "SELECT_COUNTRY", contextDetails });
+            })
+Line 389: this.options.onMouseDown.call(this, e)
+Line 390: this.fsm.send({ type: "SELECT_COUNTRY", contextDetails })
+Line 393: this.list.appendChild(li)
+Line 395: this.announce(`${this.contextSuggestions.length} countries available`)
+Line 403: {
+            const li = this.options.document.createElement("li");
+            li.textContent = suggestion.suggestion;
+            li.setAttribute("aria-selected", "false");
+            li.setAttribute("tabindex", "-1");
+            li.setAttribute("title", suggestion.suggestion);
+            li.setAttribute("aria-posinset", `${i + 1}`);
+            li.setAttribute("aria-setsize", s.length.toString());
+            li.setAttribute("role", "option");
+            setStyle(li, this.options.liStyle);
+            li.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                this.options.onMouseDown.call(this, e);
+                this.fsm.send({ type: "SELECT_ADDRESS", suggestion });
+            });
+            li.id = `${this.list.id}_${i}`;
+            this.list.appendChild(li);
+        }
+Line 406: li.setAttribute("aria-selected", "false")
+Line 407: li.setAttribute("tabindex", "-1")
+Line 408: li.setAttribute("title", suggestion.suggestion)
+Line 409: li.setAttribute("aria-posinset", `${i + 1}`)
+Line 410: li.setAttribute("aria-setsize", s.length.toString())
+Line 411: li.setAttribute("role", "option")
+Line 412: setStyle(li, this.options.liStyle)
+Line 413: li.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                this.options.onMouseDown.call(this, e);
+                this.fsm.send({ type: "SELECT_ADDRESS", suggestion });
+            })
+Line 415: this.options.onMouseDown.call(this, e)
+Line 416: this.fsm.send({ type: "SELECT_ADDRESS", suggestion })
+Line 419: this.list.appendChild(li)
+Line 421: this.announce(`${s.length} addresses available`)
+Line 428: this.input.setAttribute("aria-activedescendant", "")
+Line 430: {
+                this.input.setAttribute("aria-activedescendant", lis[i].id);
+                lis[i].setAttribute("aria-selected", "true");
+                this.goto(i);
+            }
+Line 431: this.input.setAttribute("aria-activedescendant", lis[i].id)
+Line 432: lis[i].setAttribute("aria-selected", "true")
+Line 433: this.goto(i)
+Line 435: {
+                lis[i].setAttribute("aria-selected", "false");
+            }
+Line 436: lis[i].setAttribute("aria-selected", "false")
+Line 444: this.ariaAnchor().setAttribute("aria-expanded", "true")
+Line 450: this.ariaAnchor().setAttribute("aria-expanded", "false")
+Line 456: this.options.onSelect.call(this, suggestion)
+Line 457: this.options.onAddressSelected.call(this, suggestion)
+Line 458: this.announce(`The address ${suggestion.suggestion} has been applied to this form`)
+Line 459: this.cache
+            .resolve(suggestion, this.options.format, this.options.resolveOptions)
+            .then((address) => {
+            if (address === null)
+                throw "Unable to retrieve address";
+            this.options.onAddressRetrieved.call(this, address);
+            this.populateAddress(address);
+            return this;
+        })
+Line 464: this.options.onAddressRetrieved.call(this, address)
+Line 469: this.open()
+Line 471: this.options.onSearchError.call(this, error)
+Line 479: this.unhideFields()
+Line 487: this.options.onAddressPopulated.call(this, address)
+Line 515: this.input.addEventListener("input", this.inputListener)
+Line 516: this.input.addEventListener("blur", this.blurListener)
+Line 517: this.input.addEventListener("focus", this.focusListener)
+Line 518: this.input.addEventListener("keydown", this.keydownListener)
+Line 520: this.countryInput.addEventListener("change", this.countryListener)
+Line 522: {
+            // Wrap input in a div and append suggestion list
+            parent.insertBefore(this.container, this.input);
+            this.container.appendChild(this.input);
+            this.container.appendChild(this.mainComponent);
+            this.container.appendChild(this.alerts);
+            if (this.options.hide.length > 0 && this.options.unhide == null)
+                this.container.appendChild(this.unhide);
+        }
+Line 524: parent.insertBefore(this.container, this.input)
+Line 525: this.container.appendChild(this.input)
+Line 526: this.container.appendChild(this.mainComponent)
+Line 527: this.container.appendChild(this.alerts)
+Line 532: this.options.onMounted.call(this)
+Line 556: {
+            parent.insertBefore(this.input, this.container);
+            parent.removeChild(this.container);
+        }
+Line 557: parent.insertBefore(this.input, this.container)
+Line 561: this.unhideFields()
+Line 562: this.fsm.stop()
+Line 563: restoreStyle(this.input, this.inputStyle)
+Line 564: this.options.onRemove.call(this)
+Line 565: this.unsetPlaceholder()
+Line 571: {
+        this.fsm.send({ type: "NOTIFY", notification });
+        return this;
+    }
+Line 572: this.fsm.send({ type: "NOTIFY", notification })
+Line 597: {
+        if (query !== this.query())
+            return this;
+        if (suggestions.length === 0)
+            return this.setMessage(this.options.msgNoMatch);
+        this.fsm.send({ type: "SUGGEST", suggestions });
+        return this;
+    }
+Line 602: this.fsm.send({ type: "SUGGEST", suggestions })
+Line 609: hide(this.mainComponent)
+Line 612: this.options.onClose.call(this, reason)
+Line 632: this.announce(`Country switched to ${details.description}`)
+Line 633: this.options.onContextChange.call(this, context)
+Line 639: {
+        this.list.innerHTML = "";
+        this.input.setAttribute("aria-activedescendant", "");
+        this.message.textContent = this.notification;
+        this.announce(this.notification);
+        this.list.appendChild(this.message);
+    }
+Line 641: this.input.setAttribute("aria-activedescendant", "")
+Line 643: this.announce(this.notification)
+Line 644: this.list.appendChild(this.message)
+Line 651: show(this.mainComponent)
+Line 652: this.options.onOpen.call(this)
+Line 702: {
+        const lis = this.list.children;
+        const suggestion = lis[i];
+        if (i > -1 && lis.length > 0) {
+            this.scrollToView(suggestion);
+        }
+        else {
+            this.scrollToView(lis[0]);
+        }
+        return this;
+    }
+Line 704: const suggestion = lis[i]
+Line 706: this.scrollToView(suggestion)
+Line 708: {
+            this.scrollToView(lis[0]);
+        }
+Line 709: this.scrollToView(lis[0])
+Line 729: findOrCreate(this.scope, this.options.unhide, () => {
+            const e = this.options.document.createElement("p");
+            e.innerText = this.options.msgUnhide;
+            e.setAttribute("role", "button");
+            e.setAttribute("tabindex", "0");
+            if (this.options.unhideClass)
+                e.className = this.options.unhideClass;
+            return e;
+        })
+Line 732: e.setAttribute("role", "button")
+Line 733: e.setAttribute("tabindex", "0")
+Line 738: e.addEventListener("click", this.unhideEvent)
+Line 752: isString(e)
+Line 762: this.hiddenFields()
+Line 768: this.hiddenFields()
+Line 769: this.options.onUnhide.call(this)
+Line 776: {
+    c.options.onBlur.call(c);
+    c.fsm.send({ type: "CLOSE", reason: "blur" });
+}
+Line 777: c.options.onBlur.call(c)
+Line 778: c.fsm.send({ type: "CLOSE", reason: "blur" })
+Line 784: {
+    c.options.onFocus.call(c);
+    c.fsm.send("AWAKE");
+}
+Line 785: c.options.onFocus.call(c)
+Line 786: c.fsm.send("AWAKE")
+Line 792: {
+    if (c.query().toLowerCase() === ":c") {
+        update(c.input, "");
+        return c.fsm.send({ type: "CHANGE_COUNTRY" });
+    }
+    c.fsm.send({ type: "INPUT", event });
+}
+Line 795: c.fsm.send({ type: "CHANGE_COUNTRY" })
+Line 797: c.fsm.send({ type: "INPUT", event })
+Line 806: {
+    e.preventDefault();
+    c.fsm.send({ type: "CHANGE_COUNTRY" });
+}
+Line 808: c.fsm.send({ type: "CHANGE_COUNTRY" })
+Line 819: c.options.onKeyDown.call(c, event)
+Line 821: c.fsm.send("AWAKE")
+Line 824: {
+            const contextDetails = c.filteredContexts()[c.current];
+            if (contextDetails)
+                c.fsm.send({ type: "SELECT_COUNTRY", contextDetails });
+        }
+Line 825: const contextDetails = c.filteredContexts()[c.current]
+Line 827: c.fsm.send({ type: "SELECT_COUNTRY", contextDetails })
+Line 830: c.fsm.send({ type: "INPUT", event })
+Line 831: {
+            event.preventDefault();
+            c.fsm.send("PREVIOUS");
+        }
+Line 833: c.fsm.send("PREVIOUS")
+Line 835: {
+            event.preventDefault();
+            c.fsm.send("NEXT");
+        }
+Line 837: c.fsm.send("NEXT")
+Line 842: {
+            const suggestion = c.suggestions[c.current];
+            if (suggestion)
+                c.fsm.send({ type: "SELECT_ADDRESS", suggestion });
+        }
+Line 843: const suggestion = c.suggestions[c.current]
+Line 845: c.fsm.send({ type: "SELECT_ADDRESS", suggestion })
+Line 848: c.fsm.send({ type: "INPUT", event })
+Line 849: {
+            event.preventDefault();
+            c.fsm.send("PREVIOUS");
+        }
+Line 851: c.fsm.send("PREVIOUS")
+Line 853: {
+            event.preventDefault();
+            c.fsm.send("NEXT");
+        }
+Line 855: c.fsm.send("NEXT")
+Line 859: c.fsm.send({ type: "CLOSE", reason: "esc" })
+Line 861: c.fsm.send({ type: "RESET" })
+Line 863: c.fsm.send({ type: "RESET" })
+Line 866: {
+    if (event.target === null)
+        return;
+    const target = event.target;
+    if (!target)
+        return;
+    let contextDetails = findMatchingContext(target.value, c.options.contexts);
+    c.fsm.send({ type: "COUNTRY_CHANGE_EVENT", contextDetails });
+}
+Line 873: c.fsm.send({ type: "COUNTRY_CHANGE_EVENT", contextDetails })
+Line 883: isString(q)
+Line 901: document.defaultView.addEventListener("resize", () => {
+            setMinWith(parent, mainComponent);
+        })
+Line 907: _iterator_0.next()
+
+// File: esm/css.js
+// ======================================================================
+Line 1: var injectStyle = require("@ideal-postcodes/jsutil").injectStyle
+Line 7: const d = `.idpc_af.hidden{display:none}div.idpc_autocomplete{position:relative;margin:0!important;padding:0;border:0;color:#28282b;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}div.idpc_autocomplete>input{display:block}div.idpc_af{position:absolute;left:0;z-index:2000;min-width:100%;box-sizing:border-box;border-radius:3px;background:#fff;border:1px solid rgba(0,0,0,.3);box-shadow:.05em .2em .6em rgba(0,0,0,.2);text-shadow:none;padding:0;margin-top:2px}div.idpc_af>ul{list-style:none;padding:0;max-height:250px;overflow-y:scroll;margin:0!important}div.idpc_af>ul>li{position:relative;padding:.2em .5em;cursor:pointer;margin:0!important}div.idpc_toolbar{padding:.3em .5em;border-top:1px solid rgba(0,0,0,.3);text-align:right}div.idpc_af>ul>li:hover{background-color:#e5e4e2}div.idpc_af>ul>li.idpc_error{padding:.5em;text-align:center;cursor:default!important}div.idpc_af>ul>li.idpc_error:hover{background:#fff;cursor:default!important}div.idpc...
+Line 22: {
+        g.afstyle[style] = true;
+        const link = loadStyle(style, c.document);
+        c.document.head.appendChild(link);
+        return link;
+    }
+Line 23: g.afstyle[style] = true
+Line 25: c.document.head.appendChild(link)
+Line 28: {
+        g.afstyle[""] = true;
+        return injectStyle(d, c.document);
+    }
+Line 29: g.afstyle[""] = true
+Line 47: w.getComputedStyle(input)
+Line 54: parseInt(offset.replace("px", ""), 10)
+
+// File: esm/index.js
+// ======================================================================
+Line 4: var controllers = require("./setup").controllers
+Line 5: var watch = require("./watch").watch
+Line 6: var Controller = require("./controller").Controller
+
+// File: esm/setup.js
+// ======================================================================
+Line 1: var Controller = require("./controller").Controller
+Line 9: controllers.push(c)
+Line 18: (d || document).addEventListener("DOMContentLoaded", (_) => {
+        const c = setup(config);
+        return resolve(c);
+    })
+
+// File: esm/state.js
+// ======================================================================
+Line 1: var createMachine = require("@xstate/fsm").createMachine
+Line 4: {
+        initial: "closed",
+        states: {
+            closed: {
+                entry: ["close"],
+                exit: ["open"],
+                on: {
+                    COUNTRY_CHANGE_EVENT: {
+                        actions: ["updateContextWithCountry"],
+                    },
+                    AWAKE: [
+                        {
+                            target: "suggesting",
+                            cond: () => c.suggestions.length > 0,
+                        },
+                        {
+                            target: "notifying",
+                        },
+                    ],
+                },
+            },
+            notifying: {
+                entry: ["renderNotice"],
+                exit: ["clearAnnouncement"],
+                on: {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+               ...
+Line 6: _tmp_0.states = {
+            closed: {
+                entry: ["close"],
+                exit: ["open"],
+                on: {
+                    COUNTRY_CHANGE_EVENT: {
+                        actions: ["updateContextWithCountry"],
+                    },
+                    AWAKE: [
+                        {
+                            target: "suggesting",
+                            cond: () => c.suggestions.length > 0,
+                        },
+                        {
+                            target: "notifying",
+                        },
+                    ],
+                },
+            },
+            notifying: {
+                entry: ["renderNotice"],
+                exit: ["clearAnnouncement"],
+                on: {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    INPUT: { actions: "input" },
+           ...
+Line 7: _tmp_1.closed = {
+                entry: ["close"],
+                exit: ["open"],
+                on: {
+                    COUNTRY_CHANGE_EVENT: {
+                        actions: ["updateContextWithCountry"],
+                    },
+                    AWAKE: [
+                        {
+                            target: "suggesting",
+                            cond: () => c.suggestions.length > 0,
+                        },
+                        {
+                            target: "notifying",
+                        },
+                    ],
+                },
+            }
+Line 8: _tmp_2.entry = ["close"]
+Line 9: _tmp_2.exit = ["open"]
+Line 10: _tmp_2.on = {
+                    COUNTRY_CHANGE_EVENT: {
+                        actions: ["updateContextWithCountry"],
+                    },
+                    AWAKE: [
+                        {
+                            target: "suggesting",
+                            cond: () => c.suggestions.length > 0,
+                        },
+                        {
+                            target: "notifying",
+                        },
+                    ],
+                }
+Line 11: _tmp_5.COUNTRY_CHANGE_EVENT = {
+                        actions: ["updateContextWithCountry"],
+                    }
+Line 12: _tmp_6.actions = ["updateContextWithCountry"]
+Line 15: _tmp_8.push({
+                            target: "suggesting",
+                            cond: () => c.suggestions.length > 0,
+                        })
+Line 19: _tmp_8.push({
+                            target: "notifying",
+                        })
+Line 25: _tmp_1.notifying = {
+                entry: ["renderNotice"],
+                exit: ["clearAnnouncement"],
+                on: {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    INPUT: { actions: "input" },
+                    CHANGE_COUNTRY: { target: "suggesting_country" },
+                },
+            }
+Line 26: _tmp_11.entry = ["renderNotice"]
+Line 27: _tmp_11.exit = ["clearAnnouncement"]
+Line 28: _tmp_11.on = {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    INPUT: { actions: "input" },
+                    CHANGE_COUNTRY: { target: "suggesting_country" },
+                }
+Line 30: _tmp_14.SUGGEST = { target: "suggesting", actions: ["updateSuggestions"] }
+Line 31: _tmp_14.NOTIFY = { target: "notifying", actions: ["updateMessage"] }
+Line 36: _tmp_1.suggesting_country = {
+                entry: [
+                    "clearInput",
+                    "renderContexts",
+                    "gotoCurrent",
+                    "expand",
+                    "addCountryHint",
+                ],
+                exit: [
+                    "resetCurrent",
+                    "gotoCurrent",
+                    "contract",
+                    "clearHint",
+                    "clearInput",
+                ],
+                on: {
+                    CLOSE: "closed",
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    NEXT: { actions: ["next", "gotoCurrent"] },
+                    PREVIOUS: { actions: ["previous", "gotoCurrent"] },
+                    RESET: { actions: ["resetCurrent", "gotoCurrent"] },
+                    INPUT: {
+                        actions: ["countryInput"],
+                    },
+                    SELECT_COUNTRY: {
+                        target: "notifying",
+                        acti...
+Line 38: _tmp_22.push("clearInput")
+Line 39: _tmp_22.push("renderContexts")
+Line 40: _tmp_22.push("gotoCurrent")
+Line 41: _tmp_22.push("expand")
+Line 42: _tmp_22.push("addCountryHint")
+Line 45: _tmp_23.push("resetCurrent")
+Line 46: _tmp_23.push("gotoCurrent")
+Line 47: _tmp_23.push("contract")
+Line 48: _tmp_23.push("clearHint")
+Line 49: _tmp_23.push("clearInput")
+Line 51: _tmp_21.on = {
+                    CLOSE: "closed",
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    NEXT: { actions: ["next", "gotoCurrent"] },
+                    PREVIOUS: { actions: ["previous", "gotoCurrent"] },
+                    RESET: { actions: ["resetCurrent", "gotoCurrent"] },
+                    INPUT: {
+                        actions: ["countryInput"],
+                    },
+                    SELECT_COUNTRY: {
+                        target: "notifying",
+                        actions: ["selectCountry"],
+                    },
+                }
+Line 53: _tmp_24.NOTIFY = { target: "notifying", actions: ["updateMessage"] }
+Line 54: _tmp_24.NEXT = { actions: ["next", "gotoCurrent"] }
+Line 55: _tmp_24.PREVIOUS = { actions: ["previous", "gotoCurrent"] }
+Line 56: _tmp_24.RESET = { actions: ["resetCurrent", "gotoCurrent"] }
+Line 57: _tmp_24.INPUT = {
+                        actions: ["countryInput"],
+                    }
+Line 58: _tmp_33.actions = ["countryInput"]
+Line 60: _tmp_24.SELECT_COUNTRY = {
+                        target: "notifying",
+                        actions: ["selectCountry"],
+                    }
+Line 62: _tmp_35.actions = ["selectCountry"]
+Line 66: _tmp_1.suggesting = {
+                entry: ["renderSuggestions", "gotoCurrent", "expand", "addHint"],
+                exit: ["resetCurrent", "gotoCurrent", "contract", "clearHint"],
+                on: {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    INPUT: { actions: "input" },
+                    CHANGE_COUNTRY: { target: "suggesting_country" },
+                    NEXT: { actions: ["next", "gotoCurrent"] },
+                    PREVIOUS: { actions: ["previous", "gotoCurrent"] },
+                    RESET: { actions: ["resetCurrent", "gotoCurrent"] },
+                    SELECT_ADDRESS: { target: "closed", actions: ["selectAddress"] },
+                },
+            }
+Line 67: _tmp_37.entry = ["renderSuggestions", "gotoCurrent", "expand", "addHint"]
+Line 68: _tmp_37.exit = ["resetCurrent", "gotoCurrent", "contract", "clearHint"]
+Line 69: _tmp_37.on = {
+                    CLOSE: "closed",
+                    SUGGEST: { target: "suggesting", actions: ["updateSuggestions"] },
+                    NOTIFY: { target: "notifying", actions: ["updateMessage"] },
+                    INPUT: { actions: "input" },
+                    CHANGE_COUNTRY: { target: "suggesting_country" },
+                    NEXT: { actions: ["next", "gotoCurrent"] },
+                    PREVIOUS: { actions: ["previous", "gotoCurrent"] },
+                    RESET: { actions: ["resetCurrent", "gotoCurrent"] },
+                    SELECT_ADDRESS: { target: "closed", actions: ["selectAddress"] },
+                }
+Line 71: _tmp_40.SUGGEST = { target: "suggesting", actions: ["updateSuggestions"] }
+Line 72: _tmp_40.NOTIFY = { target: "notifying", actions: ["updateMessage"] }
+Line 75: _tmp_40.NEXT = { actions: ["next", "gotoCurrent"] }
+Line 76: _tmp_40.PREVIOUS = { actions: ["previous", "gotoCurrent"] }
+Line 77: _tmp_40.RESET = { actions: ["resetCurrent", "gotoCurrent"] }
+Line 78: _tmp_40.SELECT_ADDRESS = { target: "closed", actions: ["selectAddress"] }
+Line 85: {
+                if (e.type !== "COUNTRY_CHANGE_EVENT")
+                    return;
+                if (!e.contextDetails)
+                    return;
+                c.applyContext(e.contextDetails);
+                c.suggestions = [];
+                c.cache.clear();
+            }
+Line 90: c.applyContext(e.contextDetails)
+Line 91: c.suggestions = []
+Line 101: c.unsetPlaceholder()
+Line 137: c.announce("")
+Line 175: c.open()
+Line 187: c.ariaContract()
+Line 201: c.renderNotice()
+Line 207: c.next()
+Line 213: c.previous()
+Line 224: c.applyContext(co)
+
+// File: esm/watch.js
+// ======================================================================
+Line 1: var checkKeyUsability = require("@ideal-postcodes/core-axios").checkKeyUsability
+Line 2: var defaults = require("./controller").defaults
+Line 3: var toContextMap = require("./contexts").toContextMap
+Line 4: var generateTimer = require("@ideal-postcodes/jsutil").generateTimer
+Line 5: var setup = require("./setup").setup
+Line 8: getScope(config.scope || null)
+Line 9: scope.querySelectorAll(config.anchor ||
+        config.inputField ||
+        (config.outputFields || {}).line_1)
+Line 28: pageTest()
+Line 30: checkKeyUsability({ client })
+        .then((key) => {
+        if (!key.available)
+            return null;
+        const { getScope = formScope, interval = DEFAULT_INTERVAL, anchor, onBind = NOOP, onAnchorFound = NOOP, onBindAttempt = NOOP, immediate = true, marker = "idpc", } = options;
+        const bind = () => {
+            onBindAttempt({ config, options });
+            getAnchors({ anchor, ...config }, marker).forEach((anchor) => {
+                const scope = getScope(anchor);
+                if (!scope)
+                    return;
+                const contexts = toContextMap(key.contexts);
+                const newConfig = { scope, ...config, checkKey: false, contexts };
+                onAnchorFound({ anchor, scope, config: newConfig });
+                const c = setup(newConfig);
+                const details = c.options.contexts[key.context];
+                if (c.options.detectCountry && details) {
+                    c.applyContext(details, false);
+                }
+...
+Line 37: {
+                const scope = getScope(anchor);
+                if (!scope)
+                    return;
+                const contexts = toContextMap(key.contexts);
+                const newConfig = { scope, ...config, checkKey: false, contexts };
+                onAnchorFound({ anchor, scope, config: newConfig });
+                const c = setup(newConfig);
+                const details = c.options.contexts[key.context];
+                if (c.options.detectCountry && details) {
+                    c.applyContext(details, false);
+                }
+                else {
+                    c.applyContext(c.currentContext(), false);
+                }
+                markLoaded(anchor, marker);
+                onBind(c);
+            }
+Line 38: getScope(anchor)
+Line 41: toContextMap(key.contexts)
+Line 45: const details = c.options.contexts[key.context]
+Line 47: c.applyContext(details, false)
+Line 50: c.applyContext(c.currentContext(), false)

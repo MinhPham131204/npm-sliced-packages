@@ -1,0 +1,205 @@
+// File: index.js
+// ======================================================================
+Line 1: var loader = require('./lib/retrieve_package.js')
+Line 2: var sym = require('./lib/symlink.js')
+Line 3: var path = require('path')
+Line 4: var reader = require('./lib/file_handler.js')
+Line 5: var d3 = require('d3-queue')
+Line 15: callback(err)
+Line 16: path.join(process.cwd(), '/mason_packages/.link')
+Line 18: callback(err)
+Line 19: callback(null, result)
+Line 31: callback(err)
+Line 39: q.awaitAll(function(err, result) {
+    if (err) return callback(err);
+    return callback(null);
+  })
+Line 40: callback(err)
+Line 41: callback(null)
+
+// File: lib/file_handler.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 2: var path = require('path')
+Line 4: var os = require('os')
+Line 5: os.platform()
+Line 6: var MASON_BUCKET = 'https://s3.amazonaws.com/mason-binaries/'
+Line 8: var url = require('url')
+Line 27: path.join(p.os, p.name, p.version + '.tar.gz')
+Line 30: path.join(appDir, 'mason_packages', p.awsPath)
+Line 32: path.join('headers', p.name, p.version + '.tar.gz')
+Line 37: path.join(appDir, 'mason_packages', p.awsPath)
+Line 44: {
+  var singlePackage = p.split('=');
+
+  if (singlePackage.length !== 2){
+    throw new Error('Invalid package syntax');
+  }
+
+  var packageObject = {
+    'name': singlePackage[0],
+    'version': singlePackage[1]
+  };
+  return packageObject;
+}
+Line 51: var packageObject = {
+    'name': singlePackage[0],
+    'version': singlePackage[1]
+  }
+Line 52: _tmp_8.name = singlePackage[0]
+Line 53: _tmp_8.version = singlePackage[1]
+Line 58: {
+  var libraries = [];
+  var packageType;
+
+  if (fileContents.toString().split('\n')[0] !== '[headers]') {
+    var err = new Error();
+    err.message = 'Headers must be declared before compiled packages.';
+    return callback(err);
+  }
+
+  fileContents.toString().split('\n').forEach(function(line) {
+    var p;
+
+    if (line.indexOf('=') > -1) {
+      p = generatePackageObject(line);
+    }else if (line === '[compiled]'){
+      packageType = 'compiled';
+    }else if (line === '[headers]'){
+      packageType = 'header';
+    }
+
+    var packageObject = buildParams(p, packageType);
+
+    if (packageObject){
+      libraries.push(packageObject);
+    }
+  });
+  return callback(null, libraries);
+}
+Line 59: var libraries = []
+Line 62: fileContents.toString()
+Line 65: callback(err)
+Line 68: fileContents.toString()
+Line 82: libraries.push(packageObject)
+Line 85: callback(null, libraries)
+Line 89: fs.readFile(path, function(err, fileContents) {
+    if (err) return callback(err);
+    parseLibraries(fileContents, function(err, libraries) {
+      if (err) return callback(err);
+      return callback(null, libraries);
+    });
+  })
+Line 90: callback(err)
+Line 92: callback(err)
+Line 93: callback(null, libraries)
+Line 101: fs.readFile(src, 'utf8', function(err, data) {
+    if (err) {
+      return callback(err);
+    }
+
+    if (data.indexOf(package) > -1){
+      return callback(new Error('Package could not be saved, already exists in mason-versions.ini.'));
+    }
+
+    if(!data.includes(type)){
+      if (type === 'header'){
+        data = '[headers]\n' + data;
+      }else if (type == 'compiled'){
+        data = data + '[compiled]\n';
+      }
+      result = type === 'header' ? data.replace(/s]/g, 's]' + '\n' + package) : data.replace(/d]/g, 'd]' + '\n' + package);
+    }else{
+      result = type === 'header' ? data.replace(/s]/g, 's]' + '\n' + package) : data.replace(/d]/g, 'd]' + '\n' + package);
+    }
+
+
+    fs.writeFile(src, result, 'utf8', function (err) {
+      if (err) return callback(err);
+      return callback(null, true);
+    });
+  })
+Line 103: callback(err)
+Line 107: callback(new Error('Package could not be saved, already exists in mason-versions.ini.'))
+Line 110: data.includes(type)
+Line 111: {
+        data = '[headers]\n' + data;
+      }
+Line 112: data = '[headers]\n' + data
+Line 113: {
+        data = data + '[compiled]\n';
+      }
+Line 114: data = data + '[compiled]\n'
+Line 123: callback(err)
+Line 124: callback(null, true)
+
+// File: lib/retrieve_package.js
+// ======================================================================
+Line 1: var needle = require('needle')
+Line 2: var log = require('npmlog')
+Line 3: var fse = require('fs-extra')
+Line 4: var fs = require('fs')
+Line 11: var tar = require('tar')
+Line 14: callback(err)
+Line 15: callback(new Error('bad download'))
+Line 17: callback(new Error('There was a fatal problem while downloading/extracting the tarball'))
+Line 19: log.info('tarball', `done parsing tarball for ${options.name}`)
+Line 20: callback()
+Line 29: callback(err)
+Line 34: callback(new Error('Connection closed while downloading tarball file'))
+Line 43: callback(err)
+Line 47: req.pipe(tar.extract({
+    cwd: options.dst,
+    strip: 1,
+    onentry: filter_func
+  }).on('close', afterTarball).on('error', callback))
+Line 55: (_tmp_7 = fs.statSync(path))
+Line 65: callback(e)
+Line 75: callback(null, false)
+Line 76: {
+      log.info('[' + options.dst + ']', 'Success: ' + options.name + ' already installed');
+      return callback(null, true);
+    }
+Line 77: log.info('[' + options.dst + ']', 'Success: ' + options.name + ' already installed')
+Line 78: callback(null, true)
+Line 82: log.info('check', 'checked for ' + options.name + ' (not found locally)')
+Line 84: callback(null, false)
+Line 86: callback(e)
+
+// File: lib/symlink.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 2: var fse = require('fs-extra')
+Line 3: var log = require('npmlog')
+Line 9: var srcStat = fs.lstatSync(src)
+Line 23: {
+  var paths = [];
+
+  libraries.forEach(function(l) {
+    paths.push([l.dst, symlinkPath]);
+  });
+  return paths;
+}
+Line 24: var paths = []
+Line 26: {
+    paths.push([l.dst, symlinkPath]);
+  }
+Line 27: paths.push([l.dst, symlinkPath])
+Line 34: {
+      var lsync = fs.lstatSync(p[0]);
+
+      if (lsync.isDirectory() || lsync.isSymbolicLink()){
+        fse.copySync(p[0], p[1], {overwrite:true, filter: filterFunc});
+        log.info('Symlinked: ', p[0], 'to ', p[1]);
+      }
+
+    }
+Line 35: var lsync = fs.lstatSync(p[0])
+Line 37: {
+        fse.copySync(p[0], p[1], {overwrite:true, filter: filterFunc});
+        log.info('Symlinked: ', p[0], 'to ', p[1]);
+      }
+Line 38: fse.copySync(p[0], p[1], {overwrite:true, filter: filterFunc})
+Line 39: log.info('Symlinked: ', p[0], 'to ', p[1])
+Line 43: callback(null, true)
+Line 45: callback(e)

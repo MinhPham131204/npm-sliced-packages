@@ -1,0 +1,510 @@
+// File: lib/index.js
+// ======================================================================
+Line 7: Object.prototype.hasOwnProperty.call(source, key)
+Line 11: defineProperties(Constructor.prototype, protoProps)
+Line 13: var _react = require('react')
+Line 17: var _reactLibAdler = require('react-lib-adler32')
+Line 43: (Style.__proto__ || Object.getPrototypeOf(Style)).call(this, props)
+Line 51: {
+          throw new Error('Multiple style objects as direct descedents of a ' + 'Style component are not supported (' + styleString.length + ' style objects detected): \n\n' + styleString[0]);
+        }
+Line 52: throw new Error('Multiple style objects as direct descedents of a ' + 'Style component are not supported (' + styleString.length + ' style objects detected): \n\n' + styleString[0]);
+Line 88: {
+      var rootSelectors = [];
+
+      // Handle id
+      if (rootElement.props.id) {
+        rootSelectors.push('#' + rootElement.props.id);
+      }
+
+      // Handle classes
+      if (rootElement.props.className) {
+        rootElement.props.className.trim().split(/\s+/g).forEach(function (className) {
+          return rootSelectors.push(className);
+        });
+      }
+
+      // Handle no root selector by using type
+      if (!rootSelectors.length && typeof rootElement.type !== 'function') {
+        rootSelectors.push(rootElement.type);
+      }
+
+      return rootSelectors;
+    }
+Line 89: var rootSelectors = []
+Line 93: rootSelectors.push('#' + rootElement.props.id)
+Line 98: rootElement.props.className.trim()
+Line 99: rootSelectors.push(className)
+Line 105: rootSelectors.push(rootElement.type)
+Line 120: styleString.replace(/\s*\/\/(?![^(]*\)).*|\s*\/\*.*\*\//g, '') // Strip javascript style comments
+      .replace(/\s\s+/g, ' ') // Convert multiple to single whitespace
+      .split('}') // Start breaking down statements
+      .map(function (fragment) {
+        var isDeclarationBodyPattern = /.*:.*;/g;
+        var isLastItemDeclarationBodyPattern = /.*:.*(;|$|\s+)/g;
+        var isAtRulePattern = /\s*@/g;
+        var isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g;
+
+        // Split fragment into selector and declarationBody; escape declaration body
+        return fragment.split('{').map(function (statement, i, arr) {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          var isDeclarationBodyItemWithOptionalSemicolon =
+          // Only for the last property-value in a
+          // CSS declaration body is a semicolon optional
+          arr.length - 1 === i && statement.match(isLastIte...
+Line 123: {
+        var isDeclarationBodyPattern = /.*:.*;/g;
+        var isLastItemDeclarationBodyPattern = /.*:.*(;|$|\s+)/g;
+        var isAtRulePattern = /\s*@/g;
+        var isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g;
+
+        // Split fragment into selector and declarationBody; escape declaration body
+        return fragment.split('{').map(function (statement, i, arr) {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          var isDeclarationBodyItemWithOptionalSemicolon =
+          // Only for the last property-value in a
+          // CSS declaration body is a semicolon optional
+          arr.length - 1 === i && statement.match(isLastItemDeclarationBodyPattern);
+          // Skip escaping selectors statements since that would break them;
+          // note in docs that selector statements are not escaped and should
+          // not be generated from user provided strings
+          if (...
+Line 127: var isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g
+Line 130: fragment.split('{').map(function (statement, i, arr) {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          var isDeclarationBodyItemWithOptionalSemicolon =
+          // Only for the last property-value in a
+          // CSS declaration body is a semicolon optional
+          arr.length - 1 === i && statement.match(isLastItemDeclarationBodyPattern);
+          // Skip escaping selectors statements since that would break them;
+          // note in docs that selector statements are not escaped and should
+          // not be generated from user provided strings
+          if (statement.match(isDeclarationBodyPattern) || isDeclarationBodyItemWithOptionalSemicolon) {
+            return _this.escapeTextContentForBrowser(statement);
+          } else {
+            // Statement is a selector
+            var selector = statement;
+
+            if (scopeClassName && !/:target/gi.test(selector)) {
+              // Prefix th...
+Line 132: statement.trim()
+Line 149: /:target/gi.test(selector)
+Line 177: {
+      var ESCAPE_REGEX = /[><]/g;
+      return ('' + text).replace(ESCAPE_REGEX, _this.escaper);
+    }
+Line 178: var ESCAPE_REGEX = /[><]/g
+Line 182: {
+      var scopedSelector = [];
+
+      // Matches comma-delimiters in multi-selectors (".fooClass, .barClass {...}" => "," );
+      // ignores commas-delimiters inside of brackets and parenthesis ([attr=value], :not()..)
+      var groupOfSelectorsPattern = /,(?![^(|[]*\)|\])/g;
+
+      var selectors = selector.split(groupOfSelectorsPattern);
+
+      for (var i = 0; i < selectors.length; i++) {
+        var containsSelector = void 0; // [data-scoped="54321"] .someClass
+        var unionSelector = void 0; // [data-scoped="54321"].someClass (account for root)
+
+        if (rootSelectors.length && rootSelectors.some(function (rootSelector) {
+          return selector.match(rootSelector);
+        })) {
+          unionSelector = selectors[i];
+
+          // Can't just add them together because of selector combinator complexity
+          // like '.rootClassName.someClass.otherClass > *' or :not('.rootClassName'),
+          // replace must be used
+
+          // Escape valid CSS special characte...
+Line 183: var scopedSelector = []
+Line 187: var groupOfSelectorsPattern = /,(?![^(|[]*\)|\])/g
+Line 195: rootSelectors.some(function (rootSelector) {
+          return selector.match(rootSelector);
+        })
+Line 197: {
+          unionSelector = selectors[i];
+
+          // Can't just add them together because of selector combinator complexity
+          // like '.rootClassName.someClass.otherClass > *' or :not('.rootClassName'),
+          // replace must be used
+
+          // Escape valid CSS special characters that are also RegExp special characters
+          var escapedRootSelectors = rootSelectors.map(function (rootSelector) {
+            return rootSelector.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+          });
+
+          unionSelector = unionSelector.replace(new RegExp('(' + // Start capture group
+          escapedRootSelectors.join('|') + // Match any one root selector
+          ')' // End capture group
+          ), '$1' + scopeClassName // Replace any one root selector match with a union
+          ); // of the root selector and scoping class (e.g., .rootSelector._scoped-1). Order matters here because of type-class union support like div._scoped-1
+
+          // Do both union and contains se...
+Line 198: unionSelector = selectors[i]
+Line 210: escapedRootSelectors.join('|')
+Line 217: containsSelector = scopeClassName + ' ' + selectors[i]
+Line 218: scopedSelector.push(unionSelector, containsSelector)
+Line 219: {
+          containsSelector = scopeClassName + ' ' + selectors[i];
+          scopedSelector.push(containsSelector);
+        }
+Line 220: containsSelector = scopeClassName + ' ' + selectors[i]
+Line 221: scopedSelector.push(containsSelector)
+Line 225: scopedSelector.join(', ')
+Line 240: {
+      var depth = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0;
+
+      // Max depth is equal to max depth of JSON.stringify
+      // Max length of 10,000 is arbitrary
+      if (depth > 32 || _this.pepper.length > 10000) return;
+
+      for (var prop in obj) {
+        // Avoid internal props that are unreliable
+        var isPropReactInternal = /^[_$]|type|ref|^value$/.test(prop);
+        if (!!obj[prop] && _typeof(obj[prop]) === 'object' && !isPropReactInternal) {
+          _this.traverseObjectToGeneratePepper(obj[prop], depth + 1);
+        } else if (!!obj[prop] && !isPropReactInternal && typeof obj[prop] !== 'function') {
+          _this.pepper += obj[prop];
+        }
+      }
+    }
+Line 241: var depth = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0
+Line 247: for (var prop in obj) {
+        // Avoid internal props that are unreliable
+        var isPropReactInternal = /^[_$]|type|ref|^value$/.test(prop);
+        if (!!obj[prop] && _typeof(obj[prop]) === 'object' && !isPropReactInternal) {
+          _this.traverseObjectToGeneratePepper(obj[prop], depth + 1);
+        } else if (!!obj[prop] && !isPropReactInternal && typeof obj[prop] !== 'function') {
+          _this.pepper += obj[prop];
+        }
+      }
+Line 249: var isPropReactInternal = /^[_$]|type|ref|^value$/.test(prop)
+Line 250: {
+          _this.traverseObjectToGeneratePepper(obj[prop], depth + 1);
+        }
+Line 251: _this.traverseObjectToGeneratePepper(obj[prop], depth + 1)
+Line 252: {
+          _this.pepper += obj[prop];
+        }
+Line 253: _this.pepper += obj[prop]
+Line 259: ['area', 'base', 'br', 'col', 'command', 'embed', 'hr', 'img', 'input', 'keygen', 'link', 'meta', 'param', 'source', 'track', 'wbr'].some(function (voidType) {
+        return type === voidType;
+      })
+Line 270: window._reactiveStyle.cssTextHashesAddedToHead.some(function (hash) {
+          return hash === cssTextHash;
+        })
+Line 274: window._reactiveStyle.cssTextHashesAddedToHead.push(cssTextHash)
+Line 289: _tmp_36.push(_this.createStyleElement(cssText, scopeClassName))
+Line 297: _tmp_39.push({
+    key: 'render',
+    value: function render() {
+      if (!this.props.children) {
+        return this.createStyleElement();
+      }
+
+      var styleString = this.getStyleString();
+      var rootElement = this.getRootElement();
+
+      if (!styleString && rootElement) {
+        // Passthrough; no style actions
+        return rootElement.props.children;
+      } else if (styleString && !rootElement) {
+        // Global styling with no scoping
+        return this.createStyleElement(this.processCSSText(styleString), this.getScopeClassName(styleString, rootElement));
+      } else {
+        // Style tree of elements
+        var rootElementClassNames = rootElement.props.className ? rootElement.props.className + ' ' : '';
+        var rootElementId = rootElement.props.id ? rootElement.props.id : '';
+
+        // If styleString has already been calculated before and CSS text is unchanged;
+        // use the cached version. No need to recalculate.
+        var scopeClassName = void 0;
+        ...)
+Line 328: {
+          // Use cached scope and scoped CSS Text
+          scopeClassName = this.scopeClassNameCache[scopeClassNameAddress];
+          scopedCSSText = this.scopedCSSTextCache[scopeClassName];
+        }
+Line 330: scopeClassName = this.scopeClassNameCache[scopeClassNameAddress]
+Line 331: scopedCSSText = this.scopedCSSTextCache[scopeClassName]
+Line 332: {
+          // Calculate scope and scoped CSS Text
+          scopeClassName = this.getScopeClassName(styleString, rootElement);
+          scopedCSSText = this.processCSSText(styleString, '.' + scopeClassName, this.getRootSelectors(rootElement));
+
+          // Cache for future use
+          this.scopeClassNameCache[scopeClassNameAddress] = scopeClassName;
+          this.scopedCSSTextCache[scopeClassName] = scopedCSSText;
+        }
+Line 335: this.getRootSelectors(rootElement)
+Line 338: this.scopeClassNameCache[scopeClassNameAddress] = scopeClassName
+Line 339: this.scopedCSSTextCache[scopeClassName] = scopedCSSText
+
+// File: src/index.js
+// ======================================================================
+Line 9: var isValidElement = require("react").isValidElement
+Line 11: var adler32 = require("react-lib-adler32")
+Line 51: {
+        // Use cached scope and scoped CSS Text
+        scopeClassName = this.scopeClassNameCache[scopeClassNameAddress];
+        scopedCSSText = this.scopedCSSTextCache[scopeClassName];
+      }
+Line 53: scopeClassName = this.scopeClassNameCache[scopeClassNameAddress]
+Line 54: scopedCSSText = this.scopedCSSTextCache[scopeClassName]
+Line 55: {
+        // Calculate scope and scoped CSS Text
+        scopeClassName = this.getScopeClassName(styleString, rootElement);
+        scopedCSSText = this.processCSSText(styleString, `.${scopeClassName}`, this.getRootSelectors(rootElement));
+
+        // Cache for future use
+        this.scopeClassNameCache[scopeClassNameAddress] = scopeClassName;
+        this.scopedCSSTextCache[scopeClassName] = scopedCSSText;
+      }
+Line 58: this.getRootSelectors(rootElement)
+Line 61: this.scopeClassNameCache[scopeClassNameAddress] = scopeClassName
+Line 62: this.scopedCSSTextCache[scopeClassName] = scopedCSSText
+Line 65: cloneElement(
+        rootElement,
+        {
+          ...rootElement.props,
+          className: `${rootElementClassNames}${scopeClassName}`
+        },
+        this.getNewChildrenForCloneElement(
+          scopedCSSText,
+          rootElement,
+          scopeClassName
+        )
+      )
+Line 95: new Error(
+          'Multiple style objects as direct descedents of a ' +
+          'Style component are not supported (' + styleString.length +
+          ' style objects detected): \n\n' + styleString[0]
+        )
+Line 96: 'Multiple style objects as direct descedents of a ' +
+          'Style component are not supported (' + styleString.length +
+          ' style objects detected): \n\n' + styleString[0]
+Line 98: styleString[0]
+Line 160: {
+    const rootSelectors = [];
+
+    // Handle id
+    if (rootElement.props.id) {
+      rootSelectors.push('#' + rootElement.props.id);
+    }
+
+    // Handle classes
+    if (rootElement.props.className) {
+      rootElement.props.className.trim().split(/\s+/g).forEach((className) =>
+        (rootSelectors.push(className))
+      );
+    }
+
+    // Handle no root selector by using type
+    if (!rootSelectors.length && typeof rootElement.type !== 'function') {
+      rootSelectors.push(rootElement.type);
+    }
+
+    return rootSelectors;
+  }
+Line 161: const rootSelectors = []
+Line 165: rootSelectors.push('#' + rootElement.props.id)
+Line 170: rootElement.props.className.trim()
+Line 171: rootSelectors.push(className)
+Line 177: rootSelectors.push(rootElement.type)
+Line 204: styleString
+      .replace(/\s*\/\/(?![^(]*\)).*|\s*\/\*.*\*\//g, '') // Strip javascript style comments
+      .replace(/\s\s+/g, ' ') // Convert multiple to single whitespace
+      .split('}') // Start breaking down statements
+      .map((fragment) => {
+        const isDeclarationBodyPattern = /.*:.*;/g;
+        const isLastItemDeclarationBodyPattern = /.*:.*(;|$|\s+)/g;
+        const isAtRulePattern = /\s*@/g;
+        const isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g;
+
+        // Split fragment into selector and declarationBody; escape declaration body
+        return fragment.split('{').map((statement, i, arr) => {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          const isDeclarationBodyItemWithOptionalSemicolon = (
+            // Only for the last property-value in a
+            // CSS declaration body is a semicolon optional
+            (arr.length - 1) === i &&
+          ...
+Line 208: {
+        const isDeclarationBodyPattern = /.*:.*;/g;
+        const isLastItemDeclarationBodyPattern = /.*:.*(;|$|\s+)/g;
+        const isAtRulePattern = /\s*@/g;
+        const isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g;
+
+        // Split fragment into selector and declarationBody; escape declaration body
+        return fragment.split('{').map((statement, i, arr) => {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          const isDeclarationBodyItemWithOptionalSemicolon = (
+            // Only for the last property-value in a
+            // CSS declaration body is a semicolon optional
+            (arr.length - 1) === i &&
+            statement.match(isLastItemDeclarationBodyPattern)
+          );
+          // Skip escaping selectors statements since that would break them;
+          // note in docs that selector statements are not escaped and should
+          // not be generated fro...
+Line 212: const isKeyframeOffsetPattern = /\s*(([0-9][0-9]?|100)\s*%)|\s*(to|from)\s*$/g
+Line 215: fragment.split('{').map((statement, i, arr) => {
+          // Avoid processing whitespace
+          if (!statement.trim().length) {
+            return '';
+          }
+
+          const isDeclarationBodyItemWithOptionalSemicolon = (
+            // Only for the last property-value in a
+            // CSS declaration body is a semicolon optional
+            (arr.length - 1) === i &&
+            statement.match(isLastItemDeclarationBodyPattern)
+          );
+          // Skip escaping selectors statements since that would break them;
+          // note in docs that selector statements are not escaped and should
+          // not be generated from user provided strings
+          if (statement.match(isDeclarationBodyPattern) || isDeclarationBodyItemWithOptionalSemicolon) {
+            return this.escapeTextContentForBrowser(statement);
+          } else { // Statement is a selector
+            const selector = statement;
+
+            if (scopeClassName && !/:target/gi.test(selector)) {
+       ...
+Line 217: statement.trim()
+Line 235: /:target/gi.test(selector)
+Line 274: {
+    const ESCAPE_REGEX = /[><]/g;
+    return ('' + text).replace(ESCAPE_REGEX, this.escaper);
+  }
+Line 275: const ESCAPE_REGEX = /[><]/g
+Line 290: {
+    let scopedSelector = [];
+
+    // Matches comma-delimiters in multi-selectors (".fooClass, .barClass {...}" => "," );
+    // ignores commas-delimiters inside of brackets and parenthesis ([attr=value], :not()..)
+    const groupOfSelectorsPattern = /,(?![^(|[]*\)|\])/g;
+
+    const selectors = selector.split(groupOfSelectorsPattern);
+
+    for (let i = 0; i < selectors.length; i++) {
+      let containsSelector; // [data-scoped="54321"] .someClass
+      let unionSelector; // [data-scoped="54321"].someClass (account for root)
+
+      if (rootSelectors.length && rootSelectors.some((rootSelector)=>(selector.match(rootSelector)))) {
+        unionSelector = selectors[i];
+
+        // Can't just add them together because of selector combinator complexity
+        // like '.rootClassName.someClass.otherClass > *' or :not('.rootClassName'),
+        // replace must be used
+
+        // Escape valid CSS special characters that are also RegExp special characters
+        const escapedRootSelectors ...
+Line 291: let scopedSelector = []
+Line 295: const groupOfSelectorsPattern = /,(?![^(|[]*\)|\])/g
+Line 303: {
+        unionSelector = selectors[i];
+
+        // Can't just add them together because of selector combinator complexity
+        // like '.rootClassName.someClass.otherClass > *' or :not('.rootClassName'),
+        // replace must be used
+
+        // Escape valid CSS special characters that are also RegExp special characters
+        const escapedRootSelectors = rootSelectors.map(rootSelector => (
+          rootSelector.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
+        ));
+
+        unionSelector = unionSelector.replace(new RegExp(
+            '(' +                             // Start capture group
+            escapedRootSelectors.join('|') +  // Match any one root selector
+            ')'                               // End capture group
+          )
+        ,
+          '$1' + scopeClassName              // Replace any one root selector match with a union
+        );                                    // of the root selector and scoping class (e.g., .rootSelector._scoped-1). Order ma...
+Line 304: unionSelector = selectors[i]
+Line 317: escapedRootSelectors.join('|')
+Line 326: containsSelector = scopeClassName + ' ' + selectors[i]
+Line 327: scopedSelector.push(unionSelector, containsSelector)
+Line 328: {
+        containsSelector = scopeClassName + ' ' + selectors[i];
+        scopedSelector.push(containsSelector);
+      }
+Line 329: containsSelector = scopeClassName + ' ' + selectors[i]
+Line 330: scopedSelector.push(containsSelector)
+Line 334: scopedSelector.join(', ')
+Line 371: for (let prop in obj) {
+      // Avoid internal props that are unreliable
+      const isPropReactInternal = /^[_$]|type|ref|^value$/.test(prop);
+      if (!!obj[prop] && typeof(obj[prop]) === 'object' && !isPropReactInternal) {
+        this.traverseObjectToGeneratePepper(obj[prop], depth+1);
+      } else if (!!obj[prop] && !isPropReactInternal && typeof(obj[prop]) !== 'function') {
+        this.pepper += obj[prop];
+      }
+    }
+Line 373: const isPropReactInternal = /^[_$]|type|ref|^value$/.test(prop)
+Line 374: {
+        this.traverseObjectToGeneratePepper(obj[prop], depth+1);
+      }
+Line 375: this.traverseObjectToGeneratePepper(obj[prop], depth+1)
+Line 376: {
+        this.pepper += obj[prop];
+      }
+Line 377: this.pepper += obj[prop]
+Line 392: [
+      'area',
+      'base',
+      'br',
+      'col',
+      'command',
+      'embed',
+      'hr',
+      'img',
+      'input',
+      'keygen',
+      'link',
+      'meta',
+      'param',
+      'source',
+      'track',
+      'wbr'
+    ].some((voidType) => (type === voidType))
+Line 393: _tmp_20.push("area")
+Line 394: _tmp_20.push("base")
+Line 395: _tmp_20.push("br")
+Line 396: _tmp_20.push("col")
+Line 397: _tmp_20.push("command")
+Line 398: _tmp_20.push("embed")
+Line 399: _tmp_20.push("hr")
+Line 400: _tmp_20.push("img")
+Line 401: _tmp_20.push("input")
+Line 402: _tmp_20.push("keygen")
+Line 403: _tmp_20.push("link")
+Line 404: _tmp_20.push("meta")
+Line 405: _tmp_20.push("param")
+Line 406: _tmp_20.push("source")
+Line 407: _tmp_20.push("track")
+Line 408: _tmp_20.push("wbr")
+Line 426: window._reactiveStyle.cssTextHashesAddedToHead.some((hash) => (hash === cssTextHash))
+Line 428: window._reactiveStyle.cssTextHashesAddedToHead.push(cssTextHash)
+Line 461: _tmp_25.push(this.createStyleElement(cssText, scopeClassName))

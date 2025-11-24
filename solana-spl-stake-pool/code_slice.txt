@@ -1,0 +1,1585 @@
+// File: src/codecs.ts
+// ======================================================================
+Line 1: var LayoutCls = require("buffer-layout").Layout
+Line 2: var PublicKey = require("@solana/web3.js").PublicKey
+Line 3: var BN = require("bn.js")
+Line 24: blob(span)
+Line 31: num.fromTwos(this.span * 8)
+Line 80: blob(32)
+Line 82: key.toBuffer()
+Line 150: _tmp_22.push(length)
+Line 151: _tmp_22.push(seq(elementLayout, offset(length, -length.span), 'values'))
+
+// File: src/constants.ts
+// ======================================================================
+Line 1: var Buffer = require("buffer").Buffer
+Line 2: var LAMPORTS_PER_SOL = require("@solana/web3.js").LAMPORTS_PER_SOL
+Line 17: Buffer.from('ephemeral')
+Line 20: Buffer.from('transient')
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var StakeAuthorizationLayout = require("@solana/web3.js").StakeAuthorizationLayout
+Line 12: var createAssociatedTokenAccountIdempotentInstruction = require("@solana/spl-token").createAssociatedTokenAccountIdempotentInstruction
+Line 18: var findWithdrawAuthorityProgramAddress = require("./utils").findWithdrawAuthorityProgramAddress
+Line 33: var StakePoolInstruction = require("./instructions").StakePoolInstruction
+Line 34: var ValidatorListLayout = require("./layouts").ValidatorListLayout
+Line 42: var MAX_VALIDATORS_TO_UPDATE = require("./constants").MAX_VALIDATORS_TO_UPDATE
+Line 43: var create = require("superstruct").create
+Line 44: var BN = require("bn.js")
+Line 46: var _layouts = require("./layouts")
+Line 47: var _constants = require("./constants")
+Line 48: var _instructions = require("./instructions")
+Line 49: var _layouts = require("./layouts")
+Line 95: _tmp_2.executable = account.executable
+Line 111: connection.getParsedAccountInfo(stakeAccount)
+Line 144: _tmp_8.executable = a.account.executable
+Line 155: _tmp_11.executable = a.account.executable
+Line 184: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const validatorStake = await findStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorVote,
+    stakePoolAddress,
+  );
+
+  const instructions: TransactionInstruction[] = [];
+  const signers: Signer[] = [];
+
+  const poolMint = stakePool.account.data.poolMint;
+
+  // Create token account if not specified
+  if (!poolTokenReceiverAccount) {
+    const associatedAddress = getAssociatedTokenAddressSync(poolMint, authorizedPubkey);
+    instructions.push(
+      createAssociatedTokenAccountIdempotentInstruction(
+        authorizedPubkey,
+        associatedAddress,
+        authorizedPubkey,
+        poolMint,
+      ),
+    );
+    poolTokenReceiverAccount = associatedAddress;
+  }
+
+  instructions.push(
+    ...StakeProgram.authorize({
+      stakePubkey: depositStake,
+      authorizedPubke...
+Line 198: const instructions: TransactionInstruction[] = []
+Line 199: const signers: Signer[] = []
+Line 206: instructions.push(
+      createAssociatedTokenAccountIdempotentInstruction(
+        authorizedPubkey,
+        associatedAddress,
+        authorizedPubkey,
+        poolMint,
+      ),
+    )
+Line 217: instructions.push(
+    ...StakeProgram.authorize({
+      stakePubkey: depositStake,
+      authorizedPubkey,
+      newAuthorizedPubkey: stakePool.account.data.stakeDepositAuthority,
+      stakeAuthorizationType: StakeAuthorizationLayout.Staker,
+    }).instructions,
+  )
+Line 226: instructions.push(
+    ...StakeProgram.authorize({
+      stakePubkey: depositStake,
+      authorizedPubkey,
+      newAuthorizedPubkey: stakePool.account.data.stakeDepositAuthority,
+      stakeAuthorizationType: StakeAuthorizationLayout.Withdrawer,
+    }).instructions,
+  )
+Line 235: instructions.push(
+    StakePoolInstruction.depositStake({
+      stakePool: stakePoolAddress,
+      validatorList: stakePool.account.data.validatorList,
+      depositAuthority: stakePool.account.data.stakeDepositAuthority,
+      reserveStake: stakePool.account.data.reserveStake,
+      managerFeeAccount: stakePool.account.data.managerFeeAccount,
+      referralPoolAccount: poolTokenReceiverAccount,
+      destinationPoolAccount: poolTokenReceiverAccount,
+      withdrawAuthority,
+      depositStake,
+      validatorStake,
+      poolMint,
+    }),
+  )
+Line 236: StakePoolInstruction.depositStake({
+      stakePool: stakePoolAddress,
+      validatorList: stakePool.account.data.validatorList,
+      depositAuthority: stakePool.account.data.stakeDepositAuthority,
+      reserveStake: stakePool.account.data.reserveStake,
+      managerFeeAccount: stakePool.account.data.managerFeeAccount,
+      referralPoolAccount: poolTokenReceiverAccount,
+      destinationPoolAccount: poolTokenReceiverAccount,
+      withdrawAuthority,
+      depositStake,
+      validatorStake,
+      poolMint,
+    })
+Line 268: {
+  const fromBalance = await connection.getBalance(from, 'confirmed');
+  if (fromBalance < lamports) {
+    throw new Error(
+      `Not enough SOL to deposit into pool. Maximum deposit amount is ${lamportsToSol(
+        fromBalance,
+      )} SOL.`,
+    );
+  }
+
+  const stakePoolAccount = await getStakePoolAccount(connection, stakePoolAddress);
+  const stakePool = stakePoolAccount.account.data;
+
+  // Ephemeral SOL account just to do the transfer
+  const userSolTransfer = new Keypair();
+  const signers: Signer[] = [userSolTransfer];
+  const instructions: TransactionInstruction[] = [];
+
+  // Create the ephemeral SOL account
+  instructions.push(
+    SystemProgram.transfer({
+      fromPubkey: from,
+      toPubkey: userSolTransfer.publicKey,
+      lamports,
+    }),
+  );
+
+  // Create token account if not specified
+  if (!destinationTokenAccount) {
+    const associatedAddress = getAssociatedTokenAddressSync(stakePool.poolMint, from);
+    instructions.push(
+      createAssociatedTokenAccountI...
+Line 283: const signers: Signer[] = [userSolTransfer]
+Line 284: const instructions: TransactionInstruction[] = []
+Line 287: instructions.push(
+    SystemProgram.transfer({
+      fromPubkey: from,
+      toPubkey: userSolTransfer.publicKey,
+      lamports,
+    }),
+  )
+Line 288: SystemProgram.transfer({
+      fromPubkey: from,
+      toPubkey: userSolTransfer.publicKey,
+      lamports,
+    })
+Line 298: instructions.push(
+      createAssociatedTokenAccountIdempotentInstruction(
+        from,
+        associatedAddress,
+        from,
+        stakePool.poolMint,
+      ),
+    )
+Line 314: instructions.push(
+    StakePoolInstruction.depositSol({
+      stakePool: stakePoolAddress,
+      reserveStake: stakePool.reserveStake,
+      fundingAccount: userSolTransfer.publicKey,
+      destinationPoolAccount: destinationTokenAccount,
+      managerFeeAccount: stakePool.managerFeeAccount,
+      referralPoolAccount: referrerTokenAccount ?? destinationTokenAccount,
+      poolMint: stakePool.poolMint,
+      lamports,
+      withdrawAuthority,
+      depositAuthority,
+    }),
+  )
+Line 348: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+  const poolAmount = new BN(solToLamports(amount));
+
+  if (!poolTokenAccount) {
+    poolTokenAccount = getAssociatedTokenAddressSync(stakePool.account.data.poolMint, tokenOwner);
+  }
+
+  const tokenAccount = await getAccount(connection, poolTokenAccount);
+
+  // Check withdrawFrom balance
+  if (tokenAccount.amount < poolAmount.toNumber()) {
+    throw new Error(
+      `Not enough token balance to withdraw ${lamportsToSol(poolAmount)} pool tokens.
+        Maximum withdraw amount is ${lamportsToSol(tokenAccount.amount)} pool tokens.`,
+    );
+  }
+
+  const stakeAccountRentExemption = await connection.getMinimumBalanceForRentExemption(
+    StakeProgram.space,
+  );
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  let stakeReceiverAccount = null;
+  if (stakeReceiver) {
+    stakeReceiverAccount = await getStakeAccount(connection, stakeRe...
+Line 359: poolAmount.toNumber()
+Line 380: const withdrawAccounts: WithdrawAccount[] = []
+Line 383: withdrawAccounts.push({
+      stakeAddress: stakePool.account.data.reserveStake,
+      voteAddress: undefined,
+      poolAmount,
+    })
+Line 388: {
+    const voteAccount = stakeReceiverAccount.info?.stake?.delegation.voter;
+    if (!voteAccount) throw new Error(`Invalid stake receiver ${stakeReceiver} delegation`);
+    const validatorListAccount = await connection.getAccountInfo(
+      stakePool.account.data.validatorList,
+    );
+    const validatorList = ValidatorListLayout.decode(validatorListAccount?.data) as ValidatorList;
+    const isValidVoter = validatorList.validators.find((val) =>
+      val.voteAccountAddress.equals(voteAccount),
+    );
+    if (voteAccountAddress && voteAccountAddress !== voteAccount) {
+      throw new Error(`Provided withdrawal vote account ${voteAccountAddress} does not match delegation on stake receiver account ${voteAccount},
+      remove this flag or provide a different stake account delegated to ${voteAccountAddress}`);
+    }
+    if (isValidVoter) {
+      const stakeAccountAddress = await findStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        voteAccount,
+        stakePoolAddress,
+    ...
+Line 395: const isValidVoter = validatorList.validators.find((val) =>
+      val.voteAccountAddress.equals(voteAccount),
+    )
+Line 425: withdrawAccounts.push({
+        stakeAddress: stakeAccountAddress,
+        voteAddress: voteAccount,
+        poolAmount,
+      })
+Line 464: withdrawAccounts.push({
+      stakeAddress: stakeAccountAddress,
+      voteAddress: voteAccountAddress,
+      poolAmount,
+    })
+Line 471: withdrawAccounts.push(
+      ...(await prepareWithdrawAccounts(
+        connection,
+        stakePool.account.data,
+        stakePoolAddress,
+        poolAmount,
+        validatorComparator,
+        poolTokenAccount.equals(stakePool.account.data.managerFeeAccount),
+      )),
+    )
+Line 484: const instructions: TransactionInstruction[] = []
+Line 485: Keypair.generate()
+Line 487: const signers: Signer[] = [userTransferAuthority]
+Line 489: instructions.push(
+    createApproveInstruction(
+      poolTokenAccount,
+      userTransferAuthority.publicKey,
+      tokenOwner,
+      poolAmount.toNumber(),
+    ),
+  )
+Line 490: createApproveInstruction(
+      poolTokenAccount,
+      userTransferAuthority.publicKey,
+      tokenOwner,
+      poolAmount.toNumber(),
+    )
+Line 494: poolAmount.toNumber()
+Line 505: _iterator_0.next()
+Line 522: console.info(infoMsg)
+Line 527: signers.push(stakeKeypair)
+Line 534: instructions.push(
+      StakePoolInstruction.withdrawStake({
+        stakePool: stakePoolAddress,
+        validatorList: stakePool.account.data.validatorList,
+        validatorStake: withdrawAccount.stakeAddress,
+        destinationStake: stakeToReceive,
+        destinationStakeAuthority: tokenOwner,
+        sourceTransferAuthority: userTransferAuthority.publicKey,
+        sourcePoolAccount: poolTokenAccount,
+        managerFeeAccount: stakePool.account.data.managerFeeAccount,
+        poolMint: stakePool.account.data.poolMint,
+        poolTokens: withdrawAccount.poolAmount.toNumber(),
+        withdrawAuthority,
+      }),
+    )
+Line 545: withdrawAccount.poolAmount.toNumber()
+Line 581: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+  const poolAmount = solToLamports(amount);
+
+  const poolTokenAccount = getAssociatedTokenAddressSync(
+    stakePool.account.data.poolMint,
+    tokenOwner,
+  );
+
+  const tokenAccount = await getAccount(connection, poolTokenAccount);
+
+  // Check withdrawFrom balance
+  if (tokenAccount.amount < poolAmount) {
+    throw new Error(
+      `Not enough token balance to withdraw ${lamportsToSol(poolAmount)} pool tokens.
+          Maximum withdraw amount is ${lamportsToSol(tokenAccount.amount)} pool tokens.`,
+    );
+  }
+
+  // Construct transaction to withdraw from withdrawAccounts account list
+  const instructions: TransactionInstruction[] = [];
+  const userTransferAuthority = Keypair.generate();
+  const signers: Signer[] = [userTransferAuthority];
+
+  instructions.push(
+    createApproveInstruction(
+      poolTokenAccount,
+      userTransferAuthority.publicKey,
+      tokenOwner,
+      poolAmount,
+    ),
+  );
+
+  con...
+Line 601: const instructions: TransactionInstruction[] = []
+Line 602: Keypair.generate()
+Line 603: const signers: Signer[] = [userTransferAuthority]
+Line 605: instructions.push(
+    createApproveInstruction(
+      poolTokenAccount,
+      userTransferAuthority.publicKey,
+      tokenOwner,
+      poolAmount,
+    ),
+  )
+Line 606: createApproveInstruction(
+      poolTokenAccount,
+      userTransferAuthority.publicKey,
+      tokenOwner,
+      poolAmount,
+    )
+Line 624: expectedSolWithdrawAuthority.toBase58()
+Line 626: expectedSolWithdrawAuthority.toBase58()
+Line 644: instructions.push(withdrawTransaction)
+Line 657: {
+  const stakePoolAccount = await getStakePoolAccount(connection, stakePoolAddress);
+  const stakePool = stakePoolAccount.account.data;
+  const { reserveStake, staker, validatorList } = stakePool;
+
+  const validatorListAccount = await getValidatorListAccount(connection, validatorList);
+
+  const validatorInfo = validatorListAccount.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  );
+
+  if (validatorInfo) {
+    throw new Error('Vote account is already in validator list');
+  }
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const validatorStake = await findStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorVote,
+    stakePoolAddress,
+    seed,
+  );
+
+  const instructions: TransactionInstruction[] = [
+    StakePoolInstruction.addValidatorToPool({
+      stakePool: stakePoolAddress,
+      staker: staker,
+      reserveStake: reserveStake,
+      w...
+Line 664: const validatorInfo = validatorListAccount.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  )
+Line 665: v.voteAccountAddress.toBase58()
+Line 685: _tmp_56.push(StakePoolInstruction.addValidatorToPool({
+      stakePool: stakePoolAddress,
+      staker: staker,
+      reserveStake: reserveStake,
+      withdrawAuthority: withdrawAuthority,
+      validatorList: validatorList,
+      validatorStake: validatorStake,
+      validatorVote: validatorVote,
+    }))
+Line 706: {
+  const stakePoolAccount = await getStakePoolAccount(connection, stakePoolAddress);
+  const stakePool = stakePoolAccount.account.data;
+  const { staker, validatorList } = stakePool;
+
+  const validatorListAccount = await getValidatorListAccount(connection, validatorList);
+
+  const validatorInfo = validatorListAccount.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  );
+
+  if (!validatorInfo) {
+    throw new Error('Vote account is not already in validator list');
+  }
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const validatorStake = await findStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorVote,
+    stakePoolAddress,
+    seed,
+  );
+
+  const transientStakeSeed = validatorInfo.transientSeedSuffixStart;
+
+  const transientStake = await findTransientStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    ...
+Line 713: const validatorInfo = validatorListAccount.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  )
+Line 714: v.voteAccountAddress.toBase58()
+Line 735: findTransientStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    stakePoolAddress,
+    transientStakeSeed,
+  )
+Line 743: _tmp_63.push(StakePoolInstruction.removeValidatorFromPool({
+      stakePool: stakePoolAddress,
+      staker: staker,
+      withdrawAuthority,
+      validatorList,
+      validatorStake,
+      transientStake,
+    }))
+Line 767: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+
+  const validatorList = await getValidatorListAccount(
+    connection,
+    stakePool.account.data.validatorList,
+  );
+
+  const validatorInfo = validatorList.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  );
+
+  if (!validatorInfo) {
+    throw new Error('Vote account not found in validator list');
+  }
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  // Bump transient seed suffix by one to avoid reuse when not using the increaseAdditionalStake instruction
+  const transientStakeSeed =
+    ephemeralStakeSeed == undefined
+      ? validatorInfo.transientSeedSuffixStart.addn(1)
+      : validatorInfo.transientSeedSuffixStart;
+
+  const transientStake = await findTransientStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    stakePoolAddress,
+  ...
+Line 775: const validatorInfo = validatorList.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  )
+Line 776: v.voteAccountAddress.toBase58()
+Line 791: validatorInfo.transientSeedSuffixStart.addn(1)
+Line 794: findTransientStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    stakePoolAddress,
+    transientStakeSeed,
+  )
+Line 807: const instructions: TransactionInstruction[] = []
+Line 810: findEphemeralStakeProgramAddress(
+      STAKE_POOL_PROGRAM_ID,
+      stakePoolAddress,
+      new BN(ephemeralStakeSeed),
+    )
+Line 815: instructions.push(
+      StakePoolInstruction.increaseAdditionalValidatorStake({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        transientStake,
+        validatorStake,
+        validatorVote,
+        lamports,
+        ephemeralStake,
+        ephemeralStakeSeed,
+      }),
+    )
+Line 816: StakePoolInstruction.increaseAdditionalValidatorStake({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        transientStake,
+        validatorStake,
+        validatorVote,
+        lamports,
+        ephemeralStake,
+        ephemeralStakeSeed,
+      })
+Line 821: transientStakeSeed.toNumber()
+Line 832: instructions.push(
+      StakePoolInstruction.increaseValidatorStake({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        transientStake,
+        validatorStake,
+        validatorVote,
+        lamports,
+      }),
+    )
+Line 838: transientStakeSeed.toNumber()
+Line 862: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+  const validatorList = await getValidatorListAccount(
+    connection,
+    stakePool.account.data.validatorList,
+  );
+
+  const validatorInfo = validatorList.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  );
+
+  if (!validatorInfo) {
+    throw new Error('Vote account not found in validator list');
+  }
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const validatorStake = await findStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    stakePoolAddress,
+  );
+
+  // Bump transient seed suffix by one to avoid reuse when not using the decreaseAdditionalStake instruction
+  const transientStakeSeed =
+    ephemeralStakeSeed == undefined
+      ? validatorInfo.transientSeedSuffixStart.addn(1)
+      : validatorInfo.transientSeedSuffixStart;
+
+  cons...
+Line 869: const validatorInfo = validatorList.account.data.validators.find(
+    (v) => v.voteAccountAddress.toBase58() == validatorVote.toBase58(),
+  )
+Line 870: v.voteAccountAddress.toBase58()
+Line 891: validatorInfo.transientSeedSuffixStart.addn(1)
+Line 894: findTransientStakeProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    validatorInfo.voteAccountAddress,
+    stakePoolAddress,
+    transientStakeSeed,
+  )
+Line 901: const instructions: TransactionInstruction[] = []
+Line 904: findEphemeralStakeProgramAddress(
+      STAKE_POOL_PROGRAM_ID,
+      stakePoolAddress,
+      new BN(ephemeralStakeSeed),
+    )
+Line 909: instructions.push(
+      StakePoolInstruction.decreaseAdditionalValidatorStake({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        validatorStake,
+        transientStake,
+        lamports,
+        ephemeralStake,
+        ephemeralStakeSeed,
+      }),
+    )
+Line 910: StakePoolInstruction.decreaseAdditionalValidatorStake({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        validatorStake,
+        transientStake,
+        lamports,
+        ephemeralStake,
+        ephemeralStakeSeed,
+      })
+Line 915: transientStakeSeed.toNumber()
+Line 925: instructions.push(
+      StakePoolInstruction.decreaseValidatorStakeWithReserve({
+        stakePool: stakePoolAddress,
+        staker: stakePool.account.data.staker,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        transientStakeSeed: transientStakeSeed.toNumber(),
+        withdrawAuthority,
+        validatorStake,
+        transientStake,
+        lamports,
+      }),
+    )
+Line 931: transientStakeSeed.toNumber()
+Line 952: {
+  const stakePoolAddress = stakePool.pubkey;
+
+  const validatorList = await getValidatorListAccount(
+    connection,
+    stakePool.account.data.validatorList,
+  );
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const updateListInstructions: TransactionInstruction[] = [];
+  const instructions: TransactionInstruction[] = [];
+
+  let startIndex = 0;
+  const validatorChunks: Array<ValidatorStakeInfo[]> = arrayChunk(
+    validatorList.account.data.validators,
+    MAX_VALIDATORS_TO_UPDATE,
+  );
+
+  for (const validatorChunk of validatorChunks) {
+    const validatorAndTransientStakePairs: PublicKey[] = [];
+
+    for (const validator of validatorChunk) {
+      const validatorStake = await findStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+      );
+      validatorAndTransientStakePairs.push(validatorStake);
+
+      const transientStake = await f...
+Line 965: const updateListInstructions: TransactionInstruction[] = []
+Line 966: const instructions: TransactionInstruction[] = []
+Line 974: {
+    const validatorAndTransientStakePairs: PublicKey[] = [];
+
+    for (const validator of validatorChunk) {
+      const validatorStake = await findStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+      );
+      validatorAndTransientStakePairs.push(validatorStake);
+
+      const transientStake = await findTransientStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+        validator.transientSeedSuffixStart,
+      );
+      validatorAndTransientStakePairs.push(transientStake);
+    }
+
+    updateListInstructions.push(
+      StakePoolInstruction.updateValidatorListBalance({
+        stakePool: stakePoolAddress,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        validatorAndTransientStakePairs,
+        withdrawAuthority,
+        startIndex,
+        noMerge,
+      }),
+    );
+    startI...
+Line 975: const validatorAndTransientStakePairs: PublicKey[] = []
+Line 977: _iterator_2.next()
+Line 983: validatorAndTransientStakePairs.push(validatorStake)
+Line 985: findTransientStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+        validator.transientSeedSuffixStart,
+      )
+Line 991: validatorAndTransientStakePairs.push(transientStake)
+Line 994: updateListInstructions.push(
+      StakePoolInstruction.updateValidatorListBalance({
+        stakePool: stakePoolAddress,
+        validatorList: stakePool.account.data.validatorList,
+        reserveStake: stakePool.account.data.reserveStake,
+        validatorAndTransientStakePairs,
+        withdrawAuthority,
+        startIndex,
+        noMerge,
+      }),
+    )
+Line 1008: instructions.push(
+    StakePoolInstruction.updateStakePoolBalance({
+      stakePool: stakePoolAddress,
+      validatorList: stakePool.account.data.validatorList,
+      reserveStake: stakePool.account.data.reserveStake,
+      managerFeeAccount: stakePool.account.data.managerFeeAccount,
+      poolMint: stakePool.account.data.poolMint,
+      withdrawAuthority,
+    }),
+  )
+Line 1019: instructions.push(
+    StakePoolInstruction.cleanupRemovedValidatorEntries({
+      stakePool: stakePoolAddress,
+      validatorList: stakePool.account.data.validatorList,
+    }),
+  )
+Line 1049: connection.getEpochInfo()
+Line 1067: findTransientStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+        validator.transientSeedSuffixStart,
+      )
+Line 1075: validator.voteAccountAddress.toBase58()
+Line 1076: stakeAccountAddress.toBase58()
+Line 1077: validator.activeStakeLamports.toString()
+Line 1078: validator.lastUpdateEpoch.toString()
+Line 1079: validator.activeStakeLamports
+          .add(validator.transientStakeLamports)
+          .toString()
+Line 1082: transientStakeAccountAddress.toBase58()
+Line 1083: validator.transientStakeLamports.toString()
+Line 1093: stakePoolAddress.toBase58()
+Line 1094: withdrawAuthority.toBase58()
+Line 1095: stakePool.account.data.manager.toBase58()
+Line 1096: stakePool.account.data.staker.toBase58()
+Line 1097: stakePool.account.data.stakeDepositAuthority.toBase58()
+Line 1102: validator.activeStakeLamports.toString()
+Line 1103: validator.transientStakeLamports.toString()
+Line 1104: validator.lastUpdateEpoch.toString()
+Line 1105: validator.transientSeedSuffixStart.toString()
+Line 1106: validator.transientSeedSuffixEnd.toString()
+Line 1107: validator.status.toString()
+Line 1108: validator.voteAccountAddress.toString()
+Line 1111: stakePool.account.data.validatorList.toBase58()
+Line 1112: stakePool.account.data.reserveStake.toBase58()
+Line 1113: stakePool.account.data.poolMint.toBase58()
+Line 1114: stakePool.account.data.managerFeeAccount.toBase58()
+Line 1115: stakePool.account.data.tokenProgramId.toBase58()
+Line 1116: stakePool.account.data.totalLamports.toString()
+Line 1117: stakePool.account.data.poolTokenSupply.toString()
+Line 1118: stakePool.account.data.lastUpdateEpoch.toString()
+Line 1137: stakePool.account.data.lastEpochPoolTokenSupply.toString()
+Line 1138: stakePool.account.data.lastEpochTotalLamports.toString()
+Line 1141: reserveAccountStakeAddress.toBase58()
+Line 1163: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+  const tokenMetadata = findMetadataAddress(stakePool.account.data.poolMint);
+  const manager = stakePool.account.data.manager;
+
+  const instructions: TransactionInstruction[] = [];
+  instructions.push(
+    StakePoolInstruction.createTokenMetadata({
+      stakePool: stakePoolAddress,
+      poolMint: stakePool.account.data.poolMint,
+      payer,
+      manager,
+      tokenMetadata,
+      withdrawAuthority,
+      name,
+      symbol,
+      uri,
+    }),
+  );
+
+  return {
+    instructions,
+  };
+}
+Line 1173: const instructions: TransactionInstruction[] = []
+Line 1174: instructions.push(
+    StakePoolInstruction.createTokenMetadata({
+      stakePool: stakePoolAddress,
+      poolMint: stakePool.account.data.poolMint,
+      payer,
+      manager,
+      tokenMetadata,
+      withdrawAuthority,
+      name,
+      symbol,
+      uri,
+    }),
+  )
+Line 1202: {
+  const stakePool = await getStakePoolAccount(connection, stakePoolAddress);
+
+  const withdrawAuthority = await findWithdrawAuthorityProgramAddress(
+    STAKE_POOL_PROGRAM_ID,
+    stakePoolAddress,
+  );
+
+  const tokenMetadata = findMetadataAddress(stakePool.account.data.poolMint);
+
+  const instructions: TransactionInstruction[] = [];
+  instructions.push(
+    StakePoolInstruction.updateTokenMetadata({
+      stakePool: stakePoolAddress,
+      manager: stakePool.account.data.manager,
+      tokenMetadata,
+      withdrawAuthority,
+      name,
+      symbol,
+      uri,
+    }),
+  );
+
+  return {
+    instructions,
+  };
+}
+Line 1212: const instructions: TransactionInstruction[] = []
+Line 1213: instructions.push(
+    StakePoolInstruction.updateTokenMetadata({
+      stakePool: stakePoolAddress,
+      manager: stakePool.account.data.manager,
+      tokenMetadata,
+      withdrawAuthority,
+      name,
+      symbol,
+      uri,
+    }),
+  )
+
+// File: src/instructions.ts
+// ======================================================================
+Line 1: var SYSVAR_STAKE_HISTORY_PUBKEY = require("@solana/web3.js").SYSVAR_STAKE_HISTORY_PUBKEY
+Line 11: var BufferLayout = require("@solana/buffer-layout")
+Line 12: var TOKEN_PROGRAM_ID = require("@solana/spl-token").TOKEN_PROGRAM_ID
+Line 13: var InstructionType = require("./utils").InstructionType
+Line 14: var METADATA_MAX_SYMBOL_LENGTH = require("./constants").METADATA_MAX_SYMBOL_LENGTH
+Line 45: _tmp_0.push(BufferLayout.u8('instruction'))
+Line 46: _tmp_0.push(BufferLayout.ns64('lamports'))
+Line 47: _tmp_0.push(BufferLayout.ns64('transientStakeSeed'))
+Line 51: _tmp_1.push(BufferLayout.u8('instruction'))
+Line 52: _tmp_1.push(BufferLayout.u32('startIndex'))
+Line 53: _tmp_1.push(BufferLayout.u8('noMerge'))
+Line 77: _tmp_3.push(BufferLayout.u8('instruction'))
+Line 78: _tmp_3.push(BufferLayout.u32('nameLen'))
+Line 79: _tmp_3.push(BufferLayout.blob(nameLength, 'name'))
+Line 80: _tmp_3.push(BufferLayout.u32('symbolLen'))
+Line 81: _tmp_3.push(BufferLayout.blob(symbolLength, 'symbol'))
+Line 82: _tmp_3.push(BufferLayout.u32('uriLen'))
+Line 83: _tmp_3.push(BufferLayout.blob(uriLength, 'uri'))
+Line 95: {
+  AddValidatorToPool: {
+    index: 1,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction'), BufferLayout.u32('seed')]),
+  },
+  RemoveValidatorFromPool: {
+    index: 2,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  },
+  DecreaseValidatorStake: {
+    index: 3,
+    layout: MOVE_STAKE_LAYOUT,
+  },
+  IncreaseValidatorStake: {
+    index: 4,
+    layout: MOVE_STAKE_LAYOUT,
+  },
+  UpdateValidatorListBalance: {
+    index: 6,
+    layout: UPDATE_VALIDATOR_LIST_BALANCE_LAYOUT,
+  },
+  UpdateStakePoolBalance: {
+    index: 7,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  },
+  CleanupRemovedValidatorEntries: {
+    index: 8,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  },
+  DepositStake: {
+    index: 9,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  },
+  /// Withdraw the token from the pool at the current ratio.
+  WithdrawStake: {
+    index: 10,
+    layout: BufferLayout.st...
+Line 96: _tmp_4.AddValidatorToPool = {
+    index: 1,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction'), BufferLayout.u32('seed')]),
+  }
+Line 98: _tmp_5.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction'), BufferLayout.u32('seed')])
+Line 100: _tmp_4.RemoveValidatorFromPool = {
+    index: 2,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  }
+Line 102: _tmp_7.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction')])
+Line 116: _tmp_4.UpdateStakePoolBalance = {
+    index: 7,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  }
+Line 118: _tmp_12.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction')])
+Line 120: _tmp_4.CleanupRemovedValidatorEntries = {
+    index: 8,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  }
+Line 122: _tmp_14.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction')])
+Line 124: _tmp_4.DepositStake = {
+    index: 9,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  }
+Line 126: _tmp_16.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction')])
+Line 132: _tmp_19.push(BufferLayout.u8('instruction'))
+Line 133: _tmp_19.push(BufferLayout.ns64('poolTokens'))
+Line 141: _tmp_21.push(BufferLayout.u8('instruction'))
+Line 142: _tmp_21.push(BufferLayout.ns64('lamports'))
+Line 150: _tmp_23.push(BufferLayout.u8('instruction'))
+Line 151: _tmp_23.push(BufferLayout.ns64('poolTokens'))
+Line 157: _tmp_25.push(BufferLayout.u8('instruction'))
+Line 158: _tmp_25.push(BufferLayout.ns64('lamports'))
+Line 159: _tmp_25.push(BufferLayout.ns64('transientStakeSeed'))
+Line 160: _tmp_25.push(BufferLayout.ns64('ephemeralStakeSeed'))
+Line 166: _tmp_27.push(BufferLayout.u8('instruction'))
+Line 167: _tmp_27.push(BufferLayout.ns64('lamports'))
+Line 168: _tmp_27.push(BufferLayout.ns64('transientStakeSeed'))
+Line 169: _tmp_27.push(BufferLayout.ns64('ephemeralStakeSeed'))
+Line 176: _tmp_4.Redelegate = {
+    index: 22,
+    layout: BufferLayout.struct<any>([BufferLayout.u8('instruction')]),
+  }
+Line 178: _tmp_29.layout = BufferLayout.struct<any>([BufferLayout.u8('instruction')])
+Line 395: _tmp_33.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 396: _tmp_33.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 397: _tmp_33.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 398: _tmp_33.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 399: _tmp_33.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 400: _tmp_33.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 401: _tmp_33.push({ pubkey: validatorVote, isSigner: false, isWritable: false })
+Line 402: _tmp_33.push({ pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false })
+Line 403: _tmp_33.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 404: _tmp_33.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 405: _tmp_33.push({ pubkey: STAKE_CONFIG_ID, isSigner: false, isWritable: false })
+Line 406: _tmp_33.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 407: _tmp_33.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 427: _tmp_50.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 428: _tmp_50.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 429: _tmp_50.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 430: _tmp_50.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 431: _tmp_50.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 432: _tmp_50.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 433: _tmp_50.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 434: _tmp_50.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 464: _tmp_63.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 465: _tmp_63.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 466: _tmp_63.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 467: _tmp_63.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 468: _tmp_63.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 469: _tmp_63.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 470: _tmp_63.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 471: _tmp_63.push(...validatorAndTransientStakePairs.map((pubkey) => ({
+        pubkey,
+        isSigner: false,
+        isWritable: true,
+      })))
+Line 502: _tmp_75.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 503: _tmp_75.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 504: _tmp_75.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 505: _tmp_75.push({ pubkey: reserveStake, isSigner: false, isWritable: false })
+Line 506: _tmp_75.push({ pubkey: managerFeeAccount, isSigner: false, isWritable: true })
+Line 507: _tmp_75.push({ pubkey: poolMint, isSigner: false, isWritable: true })
+Line 508: _tmp_75.push({ pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 530: _tmp_86.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 531: _tmp_86.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 563: _tmp_93.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 564: _tmp_93.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 565: _tmp_93.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 566: _tmp_93.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 567: _tmp_93.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 568: _tmp_93.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 569: _tmp_93.push({ pubkey: validatorStake, isSigner: false, isWritable: false })
+Line 570: _tmp_93.push({ pubkey: validatorVote, isSigner: false, isWritable: false })
+Line 571: _tmp_93.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 572: _tmp_93.push({ pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false })
+Line 573: _tmp_93.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 574: _tmp_93.push({ pubkey: STAKE_CONFIG_ID, isSigner: false, isWritable: false })
+Line 575: _tmp_93.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 576: _tmp_93.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 612: _tmp_112.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 613: _tmp_112.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 614: _tmp_112.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 615: _tmp_112.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 616: _tmp_112.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 617: _tmp_112.push({ pubkey: ephemeralStake, isSigner: false, isWritable: true })
+Line 618: _tmp_112.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 619: _tmp_112.push({ pubkey: validatorStake, isSigner: false, isWritable: false })
+Line 620: _tmp_112.push({ pubkey: validatorVote, isSigner: false, isWritable: false })
+Line 621: _tmp_112.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 622: _tmp_112.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 623: _tmp_112.push({ pubkey: STAKE_CONFIG_ID, isSigner: false, isWritable: false })
+Line 624: _tmp_112.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 625: _tmp_112.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 655: _tmp_131.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 656: _tmp_131.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 657: _tmp_131.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 658: _tmp_131.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 659: _tmp_131.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 660: _tmp_131.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 661: _tmp_131.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 662: _tmp_131.push({ pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false })
+Line 663: _tmp_131.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 664: _tmp_131.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 697: _tmp_146.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 698: _tmp_146.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 699: _tmp_146.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 700: _tmp_146.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 701: _tmp_146.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 702: _tmp_146.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 703: _tmp_146.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 704: _tmp_146.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 705: _tmp_146.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 706: _tmp_146.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 707: _tmp_146.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 742: _tmp_162.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 743: _tmp_162.push({ pubkey: staker, isSigner: true, isWritable: false })
+Line 744: _tmp_162.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 745: _tmp_162.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 746: _tmp_162.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 747: _tmp_162.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 748: _tmp_162.push({ pubkey: ephemeralStake, isSigner: false, isWritable: true })
+Line 749: _tmp_162.push({ pubkey: transientStake, isSigner: false, isWritable: true })
+Line 750: _tmp_162.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 751: _tmp_162.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 752: _tmp_162.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 753: _tmp_162.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 785: _tmp_178.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 786: _tmp_178.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 787: _tmp_178.push({ pubkey: depositAuthority, isSigner: false, isWritable: false })
+Line 788: _tmp_178.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 789: _tmp_178.push({ pubkey: depositStake, isSigner: false, isWritable: true })
+Line 790: _tmp_178.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 791: _tmp_178.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 792: _tmp_178.push({ pubkey: destinationPoolAccount, isSigner: false, isWritable: true })
+Line 793: _tmp_178.push({ pubkey: managerFeeAccount, isSigner: false, isWritable: true })
+Line 794: _tmp_178.push({ pubkey: referralPoolAccount, isSigner: false, isWritable: true })
+Line 795: _tmp_178.push({ pubkey: poolMint, isSigner: false, isWritable: true })
+Line 796: _tmp_178.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 797: _tmp_178.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 798: _tmp_178.push({ pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 799: _tmp_178.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 830: _tmp_198.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 831: _tmp_198.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 832: _tmp_198.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 833: _tmp_198.push({ pubkey: fundingAccount, isSigner: true, isWritable: true })
+Line 834: _tmp_198.push({ pubkey: destinationPoolAccount, isSigner: false, isWritable: true })
+Line 835: _tmp_198.push({ pubkey: managerFeeAccount, isSigner: false, isWritable: true })
+Line 836: _tmp_198.push({ pubkey: referralPoolAccount, isSigner: false, isWritable: true })
+Line 837: _tmp_198.push({ pubkey: poolMint, isSigner: false, isWritable: true })
+Line 838: _tmp_198.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 839: _tmp_198.push({ pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 843: keys.push({
+        pubkey: depositAuthority,
+        isSigner: true,
+        isWritable: false,
+      })
+Line 879: _tmp_214.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 880: _tmp_214.push({ pubkey: validatorList, isSigner: false, isWritable: true })
+Line 881: _tmp_214.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 882: _tmp_214.push({ pubkey: validatorStake, isSigner: false, isWritable: true })
+Line 883: _tmp_214.push({ pubkey: destinationStake, isSigner: false, isWritable: true })
+Line 884: _tmp_214.push({ pubkey: destinationStakeAuthority, isSigner: false, isWritable: false })
+Line 885: _tmp_214.push({ pubkey: sourceTransferAuthority, isSigner: true, isWritable: false })
+Line 886: _tmp_214.push({ pubkey: sourcePoolAccount, isSigner: false, isWritable: true })
+Line 887: _tmp_214.push({ pubkey: managerFeeAccount, isSigner: false, isWritable: true })
+Line 888: _tmp_214.push({ pubkey: poolMint, isSigner: false, isWritable: true })
+Line 889: _tmp_214.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 890: _tmp_214.push({ pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 891: _tmp_214.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 922: _tmp_232.push({ pubkey: stakePool, isSigner: false, isWritable: true })
+Line 923: _tmp_232.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 924: _tmp_232.push({ pubkey: sourceTransferAuthority, isSigner: true, isWritable: false })
+Line 925: _tmp_232.push({ pubkey: sourcePoolAccount, isSigner: false, isWritable: true })
+Line 926: _tmp_232.push({ pubkey: reserveStake, isSigner: false, isWritable: true })
+Line 927: _tmp_232.push({ pubkey: destinationSystemAccount, isSigner: false, isWritable: true })
+Line 928: _tmp_232.push({ pubkey: managerFeeAccount, isSigner: false, isWritable: true })
+Line 929: _tmp_232.push({ pubkey: poolMint, isSigner: false, isWritable: true })
+Line 930: _tmp_232.push({ pubkey: SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false })
+Line 931: _tmp_232.push({ pubkey: SYSVAR_STAKE_HISTORY_PUBKEY, isSigner: false, isWritable: false })
+Line 932: _tmp_232.push({ pubkey: StakeProgram.programId, isSigner: false, isWritable: false })
+Line 933: _tmp_232.push({ pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 937: keys.push({
+        pubkey: solWithdrawAuthority,
+        isSigner: true,
+        isWritable: false,
+      })
+Line 969: _tmp_249.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 970: _tmp_249.push({ pubkey: manager, isSigner: true, isWritable: false })
+Line 971: _tmp_249.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 972: _tmp_249.push({ pubkey: poolMint, isSigner: false, isWritable: false })
+Line 973: _tmp_249.push({ pubkey: payer, isSigner: true, isWritable: true })
+Line 974: _tmp_249.push({ pubkey: tokenMetadata, isSigner: false, isWritable: true })
+Line 975: _tmp_249.push({ pubkey: METADATA_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 976: _tmp_249.push({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false })
+Line 977: _tmp_249.push({ pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false })
+Line 983: Buffer.from(name)
+Line 985: Buffer.from(symbol)
+Line 987: Buffer.from(uri)
+Line 1005: _tmp_263.push({ pubkey: stakePool, isSigner: false, isWritable: false })
+Line 1006: _tmp_263.push({ pubkey: manager, isSigner: true, isWritable: false })
+Line 1007: _tmp_263.push({ pubkey: withdrawAuthority, isSigner: false, isWritable: false })
+Line 1008: _tmp_263.push({ pubkey: tokenMetadata, isSigner: false, isWritable: true })
+Line 1009: _tmp_263.push({ pubkey: METADATA_PROGRAM_ID, isSigner: false, isWritable: false })
+Line 1015: Buffer.from(name)
+Line 1017: Buffer.from(symbol)
+Line 1019: Buffer.from(uri)
+Line 1038: {
+      stakePool: instruction.keys[0].pubkey,
+      validatorList: instruction.keys[1].pubkey,
+      depositAuthority: instruction.keys[2].pubkey,
+      withdrawAuthority: instruction.keys[3].pubkey,
+      depositStake: instruction.keys[4].pubkey,
+      validatorStake: instruction.keys[5].pubkey,
+      reserveStake: instruction.keys[6].pubkey,
+      destinationPoolAccount: instruction.keys[7].pubkey,
+      managerFeeAccount: instruction.keys[8].pubkey,
+      referralPoolAccount: instruction.keys[9].pubkey,
+      poolMint: instruction.keys[10].pubkey,
+    }
+Line 1039: _tmp_272.stakePool = instruction.keys[0].pubkey
+Line 1040: _tmp_272.validatorList = instruction.keys[1].pubkey
+Line 1041: _tmp_272.depositAuthority = instruction.keys[2].pubkey
+Line 1042: _tmp_272.withdrawAuthority = instruction.keys[3].pubkey
+Line 1043: _tmp_272.depositStake = instruction.keys[4].pubkey
+Line 1044: _tmp_272.validatorStake = instruction.keys[5].pubkey
+Line 1045: _tmp_272.reserveStake = instruction.keys[6].pubkey
+Line 1046: _tmp_272.destinationPoolAccount = instruction.keys[7].pubkey
+Line 1047: _tmp_272.managerFeeAccount = instruction.keys[8].pubkey
+Line 1048: _tmp_272.referralPoolAccount = instruction.keys[9].pubkey
+Line 1049: _tmp_272.poolMint = instruction.keys[10].pubkey
+Line 1062: {
+      stakePool: instruction.keys[0].pubkey,
+      depositAuthority: instruction.keys[1].pubkey,
+      withdrawAuthority: instruction.keys[2].pubkey,
+      reserveStake: instruction.keys[3].pubkey,
+      fundingAccount: instruction.keys[4].pubkey,
+      destinationPoolAccount: instruction.keys[5].pubkey,
+      managerFeeAccount: instruction.keys[6].pubkey,
+      referralPoolAccount: instruction.keys[7].pubkey,
+      poolMint: instruction.keys[8].pubkey,
+      lamports: amount,
+    }
+Line 1063: _tmp_274.stakePool = instruction.keys[0].pubkey
+Line 1064: _tmp_274.depositAuthority = instruction.keys[1].pubkey
+Line 1065: _tmp_274.withdrawAuthority = instruction.keys[2].pubkey
+Line 1066: _tmp_274.reserveStake = instruction.keys[3].pubkey
+Line 1067: _tmp_274.fundingAccount = instruction.keys[4].pubkey
+Line 1068: _tmp_274.destinationPoolAccount = instruction.keys[5].pubkey
+Line 1069: _tmp_274.managerFeeAccount = instruction.keys[6].pubkey
+Line 1070: _tmp_274.referralPoolAccount = instruction.keys[7].pubkey
+Line 1071: _tmp_274.poolMint = instruction.keys[8].pubkey
+
+// File: src/layouts.ts
+// ======================================================================
+Line 1: var publicKey = require("./codecs").publicKey
+Line 2: var LayoutCls = require("buffer-layout").Layout
+Line 3: var PublicKey = require("@solana/web3.js").PublicKey
+Line 4: var BN = require("bn.js")
+Line 5: var nullable = require("superstruct").nullable
+Line 22: _tmp_0.push(u64('denominator'))
+Line 30: instance(BN)
+Line 36: instance(PublicKey)
+Line 86: _tmp_14.push("uninitialized")
+Line 89: type({
+  rentExemptReserve: BigNumFromString,
+  authorized: type({
+    staker: PublicKeyFromString,
+    withdrawer: PublicKeyFromString,
+  }),
+  lockup: type({
+    unixTimestamp: number(),
+    epoch: number(),
+    custodian: PublicKeyFromString,
+  }),
+})
+Line 91: type({
+    staker: PublicKeyFromString,
+    withdrawer: PublicKeyFromString,
+  })
+Line 95: type({
+    unixTimestamp: number(),
+    epoch: number(),
+    custodian: PublicKeyFromString,
+  })
+Line 103: type({
+  meta: StakeMeta,
+  stake: nullable(
+    type({
+      delegation: type({
+        voter: PublicKeyFromString,
+        stake: BigNumFromString,
+        activationEpoch: BigNumFromString,
+        deactivationEpoch: BigNumFromString,
+        warmupCooldownRate: number(),
+      }),
+      creditsObserved: number(),
+    }),
+  ),
+})
+Line 105: nullable(
+    type({
+      delegation: type({
+        voter: PublicKeyFromString,
+        stake: BigNumFromString,
+        activationEpoch: BigNumFromString,
+        deactivationEpoch: BigNumFromString,
+        warmupCooldownRate: number(),
+      }),
+      creditsObserved: number(),
+    }),
+  )
+Line 106: type({
+      delegation: type({
+        voter: PublicKeyFromString,
+        stake: BigNumFromString,
+        activationEpoch: BigNumFromString,
+        deactivationEpoch: BigNumFromString,
+        warmupCooldownRate: number(),
+      }),
+      creditsObserved: number(),
+    })
+Line 107: type({
+        voter: PublicKeyFromString,
+        stake: BigNumFromString,
+        activationEpoch: BigNumFromString,
+        deactivationEpoch: BigNumFromString,
+        warmupCooldownRate: number(),
+      })
+Line 120: type({
+  type: StakeAccountType,
+  info: optional(StakeAccountInfo),
+})
+Line 122: optional(StakeAccountInfo)
+Line 163: [
+  u8('accountType'),
+  publicKey('manager'),
+  publicKey('staker'),
+  publicKey('stakeDepositAuthority'),
+  u8('stakeWithdrawBumpSeed'),
+  publicKey('validatorList'),
+  publicKey('reserveStake'),
+  publicKey('poolMint'),
+  publicKey('managerFeeAccount'),
+  publicKey('tokenProgramId'),
+  u64('totalLamports'),
+  u64('poolTokenSupply'),
+  u64('lastUpdateEpoch'),
+  struct([u64('unixTimestamp'), u64('epoch'), publicKey('custodian')], 'lockup'),
+  struct(feeFields, 'epochFee'),
+  futureEpoch(struct(feeFields), 'nextEpochFee'),
+  option(publicKey(), 'preferredDepositValidatorVoteAddress'),
+  option(publicKey(), 'preferredWithdrawValidatorVoteAddress'),
+  struct(feeFields, 'stakeDepositFee'),
+  struct(feeFields, 'stakeWithdrawalFee'),
+  futureEpoch(struct(feeFields), 'nextStakeWithdrawalFee'),
+  u8('stakeReferralFee'),
+  option(publicKey(), 'solDepositAuthority'),
+  struct(feeFields, 'solDepositFee'),
+  u8('solReferralFee'),
+  option(publicKey(), 'solWithdrawAuthority'),
+  struct(feeField...
+Line 164: _tmp_22.push(u8('accountType'))
+Line 165: _tmp_22.push(publicKey('manager'))
+Line 166: _tmp_22.push(publicKey('staker'))
+Line 167: _tmp_22.push(publicKey('stakeDepositAuthority'))
+Line 168: _tmp_22.push(u8('stakeWithdrawBumpSeed'))
+Line 169: _tmp_22.push(publicKey('validatorList'))
+Line 170: _tmp_22.push(publicKey('reserveStake'))
+Line 171: _tmp_22.push(publicKey('poolMint'))
+Line 172: _tmp_22.push(publicKey('managerFeeAccount'))
+Line 173: _tmp_22.push(publicKey('tokenProgramId'))
+Line 174: _tmp_22.push(u64('totalLamports'))
+Line 175: _tmp_22.push(u64('poolTokenSupply'))
+Line 176: _tmp_22.push(u64('lastUpdateEpoch'))
+Line 177: _tmp_22.push(struct([u64('unixTimestamp'), u64('epoch'), publicKey('custodian')], 'lockup'))
+Line 178: _tmp_22.push(struct(feeFields, 'epochFee'))
+Line 179: _tmp_22.push(futureEpoch(struct(feeFields), 'nextEpochFee'))
+Line 180: _tmp_22.push(option(publicKey(), 'preferredDepositValidatorVoteAddress'))
+Line 181: _tmp_22.push(option(publicKey(), 'preferredWithdrawValidatorVoteAddress'))
+Line 182: _tmp_22.push(struct(feeFields, 'stakeDepositFee'))
+Line 183: _tmp_22.push(struct(feeFields, 'stakeWithdrawalFee'))
+Line 184: _tmp_22.push(futureEpoch(struct(feeFields), 'nextStakeWithdrawalFee'))
+Line 185: _tmp_22.push(u8('stakeReferralFee'))
+Line 186: _tmp_22.push(option(publicKey(), 'solDepositAuthority'))
+Line 187: _tmp_22.push(struct(feeFields, 'solDepositFee'))
+Line 188: _tmp_22.push(u8('solReferralFee'))
+Line 189: _tmp_22.push(option(publicKey(), 'solWithdrawAuthority'))
+Line 190: _tmp_22.push(struct(feeFields, 'solWithdrawalFee'))
+Line 191: _tmp_22.push(futureEpoch(struct(feeFields), 'nextSolWithdrawalFee'))
+Line 192: _tmp_22.push(u64('lastEpochPoolTokenSupply'))
+Line 193: _tmp_22.push(u64('lastEpochTotalLamports'))
+Line 216: _tmp_24.push(u64('activeStakeLamports'))
+Line 220: _tmp_24.push(u64('transientStakeLamports'))
+Line 222: _tmp_24.push(u64('lastUpdateEpoch'))
+Line 224: _tmp_24.push(u64('transientSeedSuffixStart'))
+Line 226: _tmp_24.push(u64('transientSeedSuffixEnd'))
+Line 228: _tmp_24.push(u8('status'))
+Line 230: _tmp_24.push(publicKey('voteAccountAddress'))
+Line 243: _tmp_25.push(u8('accountType'))
+Line 244: _tmp_25.push(u32('maxValidators'))
+Line 245: _tmp_25.push(vec(ValidatorStakeInfoLayout, 'validators'))
+
+// File: src/utils/index.ts
+// ======================================================================
+Line 1: var _math = require("./math")
+Line 2: var _program-address = require("./program-address")
+Line 3: var _stake = require("./stake")
+Line 4: var _instruction = require("./instruction")
+Line 6: {
+  const result = [];
+  for (let i = 0; i < array.length; i += size) {
+    result.push(array.slice(i, i + size));
+  }
+  return result;
+}
+Line 7: const result = []
+Line 9: result.push(array.slice(i, i + size))
+
+// File: src/utils/instruction.ts
+// ======================================================================
+Line 1: var BufferLayout = require("@solana/buffer-layout")
+Line 2: var Buffer = require("buffer").Buffer
+
+// File: src/utils/math.ts
+// ======================================================================
+Line 1: var BN = require("bn.js")
+Line 2: var LAMPORTS_PER_SOL = require("@solana/web3.js").LAMPORTS_PER_SOL
+Line 23: absLamports.toString(10).padStart(10, '0')
+
+// File: src/utils/program-address.ts
+// ======================================================================
+Line 1: var PublicKey = require("@solana/web3.js").PublicKey
+Line 2: var BN = require("bn.js")
+Line 3: var Buffer = require("buffer").Buffer
+Line 4: var TRANSIENT_STAKE_SEED_PREFIX = require("../constants").TRANSIENT_STAKE_SEED_PREFIX
+Line 16: {
+  const [publicKey] = await PublicKey.findProgramAddress(
+    [stakePoolAddress.toBuffer(), Buffer.from('withdraw')],
+    programId,
+  );
+  return publicKey;
+}
+Line 17: const [publicKey] = await PublicKey.findProgramAddress(
+    [stakePoolAddress.toBuffer(), Buffer.from('withdraw')],
+    programId,
+  )
+Line 18: _tmp_0.push(stakePoolAddress.toBuffer())
+Line 32: {
+  const [publicKey] = await PublicKey.findProgramAddress(
+    [
+      voteAccountAddress.toBuffer(),
+      stakePoolAddress.toBuffer(),
+      seed ? new BN(seed).toArrayLike(Buffer, 'le', 4) : Buffer.alloc(0),
+    ],
+    programId,
+  );
+  return publicKey;
+}
+Line 33: const [publicKey] = await PublicKey.findProgramAddress(
+    [
+      voteAccountAddress.toBuffer(),
+      stakePoolAddress.toBuffer(),
+      seed ? new BN(seed).toArrayLike(Buffer, 'le', 4) : Buffer.alloc(0),
+    ],
+    programId,
+  )
+Line 35: _tmp_2.push(voteAccountAddress.toBuffer())
+Line 36: _tmp_2.push(stakePoolAddress.toBuffer())
+Line 37: _tmp_2.push(seed ? new BN(seed).toArrayLike(Buffer, 'le', 4) : Buffer.alloc(0))
+Line 52: {
+  const [publicKey] = await PublicKey.findProgramAddress(
+    [
+      TRANSIENT_STAKE_SEED_PREFIX,
+      voteAccountAddress.toBuffer(),
+      stakePoolAddress.toBuffer(),
+      seed.toArrayLike(Buffer, 'le', 8),
+    ],
+    programId,
+  );
+  return publicKey;
+}
+Line 53: const [publicKey] = await PublicKey.findProgramAddress(
+    [
+      TRANSIENT_STAKE_SEED_PREFIX,
+      voteAccountAddress.toBuffer(),
+      stakePoolAddress.toBuffer(),
+      seed.toArrayLike(Buffer, 'le', 8),
+    ],
+    programId,
+  )
+Line 55: _tmp_6.push(TRANSIENT_STAKE_SEED_PREFIX)
+Line 56: _tmp_6.push(voteAccountAddress.toBuffer())
+Line 57: _tmp_6.push(stakePoolAddress.toBuffer())
+Line 58: _tmp_6.push(seed.toArrayLike(Buffer, 'le', 8))
+Line 72: {
+  const [publicKey] = await PublicKey.findProgramAddress(
+    [EPHEMERAL_STAKE_SEED_PREFIX, stakePoolAddress.toBuffer(), seed.toArrayLike(Buffer, 'le', 8)],
+    programId,
+  );
+  return publicKey;
+}
+Line 73: const [publicKey] = await PublicKey.findProgramAddress(
+    [EPHEMERAL_STAKE_SEED_PREFIX, stakePoolAddress.toBuffer(), seed.toArrayLike(Buffer, 'le', 8)],
+    programId,
+  )
+Line 74: _tmp_8.push(seed.toArrayLike(Buffer, 'le', 8))
+Line 83: {
+  const [publicKey] = PublicKey.findProgramAddressSync(
+    [Buffer.from('metadata'), METADATA_PROGRAM_ID.toBuffer(), stakePoolMintAddress.toBuffer()],
+    METADATA_PROGRAM_ID,
+  );
+  return publicKey;
+}
+Line 84: const [publicKey] = PublicKey.findProgramAddressSync(
+    [Buffer.from('metadata'), METADATA_PROGRAM_ID.toBuffer(), stakePoolMintAddress.toBuffer()],
+    METADATA_PROGRAM_ID,
+  )
+Line 85: _tmp_10.push(stakePoolMintAddress.toBuffer())
+
+// File: src/utils/stake.ts
+// ======================================================================
+Line 1: var TransactionInstruction = require("@solana/web3.js").TransactionInstruction
+Line 9: var findTransientStakeProgramAddress = require("./program-address").findTransientStakeProgramAddress
+Line 10: var BN = require("bn.js")
+Line 12: var lamportsToSol = require("./math").lamportsToSol
+Line 13: var WithdrawAccount = require("../index").WithdrawAccount
+Line 14: var ValidatorStakeInfoStatus = require("../layouts").ValidatorStakeInfoStatus
+Line 21: var STAKE_POOL_PROGRAM_ID = require("../constants").STAKE_POOL_PROGRAM_ID
+Line 33: _tmp_2.executable = account.executable
+Line 54: {
+  const validatorListAcc = await connection.getAccountInfo(stakePool.validatorList);
+  const validatorList = ValidatorListLayout.decode(validatorListAcc?.data) as ValidatorList;
+
+  if (!validatorList?.validators || validatorList?.validators.length == 0) {
+    throw new Error('No accounts found');
+  }
+
+  const minBalanceForRentExemption = await connection.getMinimumBalanceForRentExemption(
+    StakeProgram.space,
+  );
+  const minBalance = new BN(minBalanceForRentExemption + MINIMUM_ACTIVE_STAKE);
+
+  let accounts = [] as Array<{
+    type: 'preferred' | 'active' | 'transient' | 'reserve';
+    voteAddress?: PublicKey | undefined;
+    stakeAddress: PublicKey;
+    lamports: BN;
+  }>;
+
+  // Prepare accounts
+  for (const validator of validatorList.validators) {
+    if (validator.status !== ValidatorStakeInfoStatus.Active) {
+      continue;
+    }
+
+    const stakeAccountAddress = await findStakeProgramAddress(
+      STAKE_POOL_PROGRAM_ID,
+      validator.voteAccountAddress,
+      stakePoolA...
+Line 75: _iterator_0.next()
+Line 90: accounts.push({
+        type: isPreferred ? 'preferred' : 'active',
+        voteAddress: validator.voteAccountAddress,
+        stakeAddress: stakeAccountAddress,
+        lamports: validator.activeStakeLamports,
+      })
+Line 100: findTransientStakeProgramAddress(
+        STAKE_POOL_PROGRAM_ID,
+        validator.voteAccountAddress,
+        stakePoolAddress,
+        validator.transientSeedSuffixStart,
+      )
+Line 106: accounts.push({
+        type: 'transient',
+        voteAddress: validator.voteAccountAddress,
+        stakeAddress: transientStakeAccountAddress,
+        lamports: transientStakeLamports,
+      })
+Line 116: accounts.sort(compareFn ? compareFn : (a, b) => b.lamports.sub(a.lamports).toNumber())
+Line 121: accounts.push({
+      type: 'reserve',
+      stakeAddress: stakePool.reserveStake,
+      lamports: reserveStakeBalance,
+    })
+Line 129: const withdrawFrom: WithdrawAccount[] = []
+Line 138: for (const type of ['preferred', 'active', 'transient', 'reserve']) {
+    const filteredAccounts = accounts.filter((a) => a.type == type);
+
+    for (const { stakeAddress, voteAddress, lamports } of filteredAccounts) {
+      if (lamports.lte(minBalance) && type == 'transient') {
+        continue;
+      }
+
+      let availableForWithdrawal = calcPoolTokensForDeposit(stakePool, lamports);
+
+      if (!skipFee && !inverseFee.numerator.isZero()) {
+        availableForWithdrawal = availableForWithdrawal
+          .mul(inverseFee.denominator)
+          .div(inverseFee.numerator);
+      }
+
+      const poolAmount = BN.min(availableForWithdrawal, remainingAmount);
+      if (poolAmount.lte(new BN(0))) {
+        continue;
+      }
+
+      // Those accounts will be withdrawn completely with `claim` instruction
+      withdrawFrom.push({ stakeAddress, voteAddress, poolAmount });
+      remainingAmount = remainingAmount.sub(poolAmount);
+
+      if (remainingAmount.isZero()) {
+        break;
+      }
+    }...
+Line 141: _iterator_2.next()
+Line 146: calcPoolTokensForDeposit(stakePool, lamports)
+Line 160: withdrawFrom.push({ stakeAddress, voteAddress, poolAmount })
+Line 214: Keypair.generate()
+Line 217: instructions.push(
+    // Creating new account
+    SystemProgram.createAccount({
+      fromPubkey: feePayer,
+      newAccountPubkey: stakeReceiverKeypair.publicKey,
+      lamports,
+      space: StakeProgram.space,
+      programId: StakeProgram.programId,
+    }),
+  )

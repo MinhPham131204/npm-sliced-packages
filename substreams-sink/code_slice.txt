@@ -1,0 +1,234 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var _sink.js = require("./sink.js")
+Line 8: var _stream.js = require("./stream.js")
+Line 16: var _metrics.js = require("./metrics.js")
+
+// File: src/metrics.ts
+// ======================================================================
+Line 1: var Metric = require("effect").Metric
+
+// File: src/sink.ts
+// ======================================================================
+Line 1: var toPlainMessage = require("@bufbuild/protobuf").toPlainMessage
+Line 2: var BlockUndoSignal = require("@substreams/core/proto").BlockUndoSignal
+Line 3: var Effect = require("effect").Effect
+Line 30: handleBlockScopedData(message).pipe(
+          Effect.catchAll((cause) =>
+            Effect.fail(
+              new SinkError({
+                cause: new BlockScopedDataSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            ),
+          ),
+        )
+Line 31: Effect.catchAll((cause) =>
+            Effect.fail(
+              new SinkError({
+                cause: new BlockScopedDataSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            ),
+          )
+Line 32: Effect.fail(
+              new SinkError({
+                cause: new BlockScopedDataSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            )
+Line 45: handleBlockUndoSignal(message).pipe(
+          Effect.catchAll((cause) =>
+            Effect.fail(
+              new SinkError({
+                cause: new BlockUndoSignalSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            ),
+          ),
+        )
+Line 46: Effect.catchAll((cause) =>
+            Effect.fail(
+              new SinkError({
+                cause: new BlockUndoSignalSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            ),
+          )
+Line 47: Effect.fail(
+              new SinkError({
+                cause: new BlockUndoSignalSinkError({
+                  cause,
+                  message: toPlainMessage(message),
+                }),
+              }),
+            )
+
+// File: src/stream.ts
+// ======================================================================
+Line 1: var createPromiseClient = require("@connectrpc/connect").createPromiseClient
+Line 2: var createRequest = require("@substreams/core").createRequest
+Line 3: var StreamService = require("@substreams/core/proto").Stream
+Line 4: var Predicate = require("effect").Predicate
+Line 6: var Metrics = require("./metrics.js")
+Line 83: Ref.make(BigInt(0))
+Line 84: Ref.make(startCursor ? Option.some<string>(startCursor) : Option.none<string>())
+Line 88: response.toBinary()
+Line 93: switch (kind) {
+          case "blockScopedData": {
+            yield* _(Metric.increment(Metrics.DataMessageCount));
+            yield* _(Metric.incrementBy(Metrics.DataMessageSizeBytes, size));
+
+            // TODO: Add support for bigint metrics to effect-ts.
+            const block = Number(message.clock?.number ?? 0);
+            const timestamp = Number(message.clock?.timestamp?.seconds ?? 0);
+            const now = Date.now() / 1000;
+
+            yield* _(Metric.set(Metrics.HeadBlockNumber, block));
+            yield* _(Metric.set(Metrics.HeadBlockTime, timestamp));
+            yield* _(Metric.set(Metrics.HeadBlockTimeDrift, now - timestamp));
+            return;
+          }
+
+          case "blockUndoSignal": {
+            yield* _(Metric.increment(Metrics.UndoMessageCount));
+            yield* _(Metric.incrementBy(Metrics.UndoMessageSizeBytes, size));
+            return;
+          }
+
+          case "progress": {
+            yield* _(Metric.increment(Metrics.ProgressMessageC...
+Line 115: {
+            yield* _(Metric.increment(Metrics.ProgressMessageCount));
+            yield* _(Metric.incrementBy(Metrics.ProgressMessageSizeBytes, size));
+
+            let totalProcessedBlocks = BigInt(0);
+            const latestEndBlockPerStage = new Map<number, bigint>();
+            const jobsPerStage = new Map<number, bigint>();
+
+            for (const job of message.runningJobs) {
+              totalProcessedBlocks += job.processedBlocks;
+
+              const jobEndBlock = job.startBlock + job.processedBlocks;
+              const prevEndBlock = latestEndBlockPerStage.get(job.stage) ?? BigInt(0);
+              if (jobEndBlock > prevEndBlock) {
+                latestEndBlockPerStage.set(job.stage, jobEndBlock);
+              }
+
+              jobsPerStage.set(job.stage, (jobsPerStage.get(job.stage) ?? BigInt(0)) + BigInt(1n));
+            }
+
+            for (const [i, block] of latestEndBlockPerStage) {
+              // TODO: Add support for bigint metrics to effect-ts.
+          ...
+Line 123: _iterator_0.next()
+Line 135: _iterator_1.next()
+Line 141: _iterator_2.next()
+Line 148: const stagesModules = new Map<number, string[]>()
+Line 149: _iterator_3.next()
+Line 152: _iterator_4.next()
+Line 194: Effect.fail(
+                new FatalStreamError({
+                  message: "Received fatal error message from the backend",
+                  cause: message,
+                }),
+              )
+Line 214: Ref.get(currentCursor).pipe(
+      Effect.map((startCursor) => Option.getOrUndefined(startCursor)),
+      Effect.map((startCursor) => {
+        const client = createPromiseClient(StreamService, connectTransport);
+        const request = createRequest({
+          substreamPackage,
+          productionMode,
+          outputModule,
+          startBlockNum,
+          stopBlockNum,
+          startCursor,
+        });
+
+        const controller = new AbortController();
+        const stream = Stream.fromAsyncIterable(client.blocks(request, { signal: controller.signal }), (cause) => {
+          if (cause instanceof ConnectError) {
+            // TODO: Cover all possible connect protocol error code cases.
+            if (
+              cause.code === Code.Unauthenticated ||
+              cause.code === Code.Canceled ||
+              cause.code === Code.InvalidArgument
+            ) {
+              return new FatalStreamError({
+                message: `Stream failed with unretryable error (cod...
+Line 253: Stream.acquireRelease(aquire, (scope, exit) => Effect.sync(() => scope.controller.abort(exit))).pipe(
+      Stream.flatMap((scope) => scope.stream),
+      Stream.tapSink(metrics),
+      Stream.tap((response) => {
+        if (response.message.case === "blockScopedData") {
+          return Ref.set(currentCursor, Option.some(response.message.value.cursor));
+        }
+
+        if (response.message.case === "blockUndoSignal") {
+          return Ref.set(currentCursor, Option.some(response.message.value.lastValidCursor));
+        }
+
+        return Effect.void;
+      }),
+      Stream.tapError((error) =>
+        Effect.all([
+          Metric.increment(Metrics.SubstreamsErrorCount),
+          Effect.logWarning(`Encountered an error while streaming: ${String(error)}}`),
+        ]),
+      ),
+    )
+Line 258: Option.some(response.message.value.cursor)
+Line 262: Option.some(response.message.value.lastValidCursor)
+Line 267: Stream.tapError((error) =>
+        Effect.all([
+          Metric.increment(Metrics.SubstreamsErrorCount),
+          Effect.logWarning(`Encountered an error while streaming: ${String(error)}}`),
+        ]),
+      )
+Line 269: _tmp_20.push(Metric.increment(Metrics.SubstreamsErrorCount))
+Line 270: _tmp_20.push(Effect.logWarning(`Encountered an error while streaming: ${String(error)}}`))
+Line 275: stream.pipe(
+      Stream.retry(
+        Schedule.exponential(Duration.millis(100), 2).pipe(
+          // Retry with jittered exponential backoff.
+          Schedule.jittered,
+          // With a maximum delay of 10 seconds between retry.
+          Schedule.either(Schedule.spaced(Duration.seconds(10))),
+          // Retry for up to 3 minutes.
+          Schedule.compose(Schedule.elapsed),
+          // Retry for the specified maximum duration.
+          Schedule.whileOutput(Duration.lessThanOrEqualTo(Duration.seconds(maxRetrySeconds ?? 300))),
+          // Retry only on retryable errors.
+          Schedule.whileInput(Predicate.isTagged("RetryableStreamError")),
+          // TODO: There seems to be a bug with type inference here for the `Schedule` input.
+          Schedule.tapInput(() => Effect.logWarning("Retrying after retryable stream error")),
+        ),
+      ),
+    )
+Line 277: Schedule.exponential(Duration.millis(100), 2).pipe(
+          // Retry with jittered exponential backoff.
+          Schedule.jittered,
+          // With a maximum delay of 10 seconds between retry.
+          Schedule.either(Schedule.spaced(Duration.seconds(10))),
+          // Retry for up to 3 minutes.
+          Schedule.compose(Schedule.elapsed),
+          // Retry for the specified maximum duration.
+          Schedule.whileOutput(Duration.lessThanOrEqualTo(Duration.seconds(maxRetrySeconds ?? 300))),
+          // Retry only on retryable errors.
+          Schedule.whileInput(Predicate.isTagged("RetryableStreamError")),
+          // TODO: There seems to be a bug with type inference here for the `Schedule` input.
+          Schedule.tapInput(() => Effect.logWarning("Retrying after retryable stream error")),
+        )
+Line 287: Predicate.isTagged("RetryableStreamError")
+Line 289: Schedule.tapInput(() => Effect.logWarning("Retrying after retryable stream error"))

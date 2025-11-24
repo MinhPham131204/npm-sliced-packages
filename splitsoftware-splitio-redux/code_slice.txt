@@ -1,0 +1,1144 @@
+// File: cjs/actions.js
+// ======================================================================
+Line 8: var constants_1 = require("./constants")
+Line 9: var utils_1 = require("./utils")
+
+// File: cjs/asyncActions.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var splitio_1 = require("@splitsoftware/splitio")
+Line 6: var client_1 = require("@splitsoftware/splitio/client")
+Line 7: var actions_1 = require("./actions")
+Line 8: var constants_1 = require("./constants")
+Line 9: var utils_1 = require("./utils")
+Line 35: modules.settings.version.includes('nodejs')
+Line 42: defaultClient.once(defaultClient.Event.SDK_READY, params.onReady)
+Line 44: defaultClient.once(defaultClient.Event.SDK_READY_FROM_CACHE, params.onReadyFromCache)
+Line 46: defaultClient.once(defaultClient.Event.SDK_READY_TIMED_OUT, params.onTimedout)
+Line 53: dispatch((0, actions_1.splitTimedout)(status.lastUpdate))
+Line 55: dispatch((0, actions_1.splitReady)(status.lastUpdate))
+Line 57: dispatch((0, actions_1.splitDestroy)(status.lastUpdate))
+Line 64: dispatch((0, actions_1.splitReadyFromCache)(status.lastUpdate))
+Line 105: {
+                client_2.evalOnUpdate["flag::" + featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, params), { splitNames: [featureFlagName] });
+            }
+Line 106: client_2.evalOnUpdate["flag::" + featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, params), { splitNames: [featureFlagName] })
+Line 108: {
+                client_2.evalOnUpdate["set::" + flagSetName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, params), { flagSets: [flagSetName] });
+            }
+Line 109: client_2.evalOnUpdate["set::" + flagSetName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, params), { flagSets: [flagSetName] })
+Line 113: {
+                delete client_2.evalOnUpdate["flag::" + featureFlagName];
+            }
+Line 114: delete client_2.evalOnUpdate["flag::" + featureFlagName]
+Line 116: {
+                delete client_2.evalOnUpdate["set::" + flagSetName];
+            }
+Line 117: delete client_2.evalOnUpdate["set::" + flagSetName]
+Line 123: client_2.evalOnReady.push(params)
+Line 128: client_2.evalOnReadyFromCache.push(params)
+Line 130: {
+            // If the SDK is operational (i.e., it is ready or ready from cache), it evaluates and adds treatments to the store
+            var treatments = __getTreatments(client_2, [params]);
+            // Shared clients might be ready from cache immediately, so we need to dispatch a single action that updates treatments and `isReadyFromCache` status atomically
+            // @TODO handle this corner case by refactoring actions into a single action that includes both the client status and optional evaluation/s, to minimize state changes and avoid edge cases
+            return status_1.isReadyFromCache && !status_1.isReady && !(0, utils_1.isMainClient)(params.key) ?
+                (0, actions_1.splitReadyFromCacheWithEvaluations)(params.key, treatments, status_1.lastUpdate, true) :
+                (0, actions_1.addTreatments)(params.key || exports.splitSdk.config.core.key, treatments);
+        }
+Line 132: var treatments = __getTreatments(client_2, [params])
+Line 163: {
+    var stringKey = (0, utils_1.matching)(key);
+    // we cannot simply use `stringKey` to get the client, since the main one could have been created with a bucketing key and/or a traffic type.
+    var client = ((0, utils_1.isMainClient)(key) ? splitSdk.factory.client() : splitSdk.factory.client(stringKey));
+    if (client._trackingStatus)
+        return client;
+    if (!(0, utils_1.isMainClient)(key))
+        splitSdk.sharedClients[stringKey] = client;
+    client._trackingStatus = true;
+    client.evalOnUpdate = {}; // getTreatment actions stored to execute on SDK update
+    client.evalOnReady = []; // getTreatment actions stored to execute when the SDK is ready
+    client.evalOnReadyFromCache = []; // getTreatment actions stored to execute when the SDK is ready from cache
+    // we can use event listeners, since all clients are created via the `getClient` function:
+    // On SDK ready, evaluate the registered `getTreatments` actions and dispatch `splitReady` action
+    client.on...
+Line 173: client.evalOnReady = []
+Line 174: client.evalOnReadyFromCache = []
+Line 177: client.once(client.Event.SDK_READY, function onReady() {
+        if (!splitSdk.dispatch)
+            return;
+        var lastUpdate = (0, utils_1.__getStatus)(client).lastUpdate;
+        if (client.evalOnReady.length) {
+            var treatments = __getTreatments(client, client.evalOnReady);
+            splitSdk.dispatch((0, actions_1.splitReadyWithEvaluations)(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false));
+        }
+        else {
+            splitSdk.dispatch((0, actions_1.splitReady)(lastUpdate, key));
+        }
+    })
+Line 183: splitSdk.dispatch((0, actions_1.splitReadyWithEvaluations)(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 186: splitSdk.dispatch((0, actions_1.splitReady)(lastUpdate, key))
+Line 190: client.once(client.Event.SDK_READY_TIMED_OUT, function onTimedout() {
+        if (splitSdk.dispatch)
+            splitSdk.dispatch((0, actions_1.splitTimedout)((0, utils_1.__getStatus)(client).lastUpdate, key));
+    })
+Line 192: splitSdk.dispatch((0, actions_1.splitTimedout)((0, utils_1.__getStatus)(client).lastUpdate, key))
+Line 195: client.once(client.Event.SDK_READY_FROM_CACHE, function onReadyFromCache() {
+        if (!splitSdk.dispatch)
+            return;
+        var lastUpdate = (0, utils_1.__getStatus)(client).lastUpdate;
+        if (client.evalOnReadyFromCache.length) {
+            var treatments = __getTreatments(client, client.evalOnReadyFromCache);
+            splitSdk.dispatch((0, actions_1.splitReadyFromCacheWithEvaluations)(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false));
+        }
+        else {
+            splitSdk.dispatch((0, actions_1.splitReadyFromCache)(lastUpdate, key));
+        }
+    })
+Line 201: splitSdk.dispatch((0, actions_1.splitReadyFromCacheWithEvaluations)(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 204: splitSdk.dispatch((0, actions_1.splitReadyFromCache)(lastUpdate, key))
+Line 215: splitSdk.dispatch((0, actions_1.splitUpdateWithEvaluations)(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 218: splitSdk.dispatch((0, actions_1.splitUpdate)(lastUpdate, key))
+Line 229: {
+    if (params === void 0) { params = {}; }
+    // Log error message if the SDK was not initiated with a `initSplitSdk` action
+    if (!exports.splitSdk.factory) {
+        console.error(constants_1.ERROR_DESTROY_NO_INITSPLITSDK);
+        return function () { return Promise.resolve(); };
+    }
+    // Destroy the client(s) outside the thunk action, since on server-side the action is not dispatched
+    // because stores have a life-span per session/request and there may not be one when server shuts down.
+    var mainClient = exports.splitSdk.factory.client();
+    var destroyPromise = exports.splitSdk.factory.destroy();
+    // Add onDestroy callback listener. It is important for server-side, where the thunk action is not dispatched
+    // and so the user cannot access the promise as follows: `store.dispatch(destroySplitSdk()).then(...)`
+    var dispatched = false;
+    if (params.onDestroy)
+        destroyPromise.then(function () {
+            // condition to avoid calling the callback...
+Line 239: var destroyPromise = exports.splitSdk.factory.destroy()
+Line 244: destroyPromise.then(function () {
+            // condition to avoid calling the callback twice, since it should be called preferably after the action has been dispatched
+            if (!dispatched)
+                params.onDestroy();
+        })
+Line 252: destroyPromise.then(function () {
+            dispatch((0, actions_1.splitDestroy)((0, utils_1.__getStatus)(mainClient).lastUpdate));
+            if (params.onDestroy)
+                params.onDestroy();
+        })
+Line 253: dispatch((0, actions_1.splitDestroy)((0, utils_1.__getStatus)(mainClient).lastUpdate))
+
+// File: cjs/helpers.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var asyncActions_1 = require("./asyncActions")
+Line 6: var constants_1 = require("./constants")
+Line 7: var utils_1 = require("./utils")
+Line 8: var reducer_1 = require("./reducer")
+Line 95: {
+        var stringKey = (0, utils_1.matching)(key);
+        var client = (0, utils_1.isMainClient)(key) ? asyncActions_1.splitSdk.factory.client() : asyncActions_1.splitSdk.sharedClients[stringKey];
+        if (client)
+            return (0, utils_1.__getStatus)(client);
+    }
+Line 97: var client = (0, utils_1.isMainClient)(key) ? asyncActions_1.splitSdk.factory.client() : asyncActions_1.splitSdk.sharedClients[stringKey]
+
+// File: cjs/index.js
+// ======================================================================
+Line 7: var reducer_1 = require("./reducer")
+Line 9: var asyncActions_1 = require("./asyncActions")
+Line 14: var helpers_1 = require("./helpers")
+Line 20: var selectors_1 = require("./selectors")
+Line 27: var connectSplit_1 = require("./react-redux/connectSplit")
+Line 29: var connectToggler_1 = require("./react-redux/connectToggler")
+
+// File: cjs/react-redux/connectSplit.js
+// ======================================================================
+Line 4: var react_redux_1 = require("react-redux")
+Line 5: var asyncActions_1 = require("../asyncActions")
+Line 6: var selectors_1 = require("../selectors")
+
+// File: cjs/react-redux/connectToggler.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var react_redux_1 = require("react-redux")
+Line 6: var react_1 = require("react")
+Line 7: var selectors_1 = require("../selectors")
+Line 8: var constants_1 = require("../constants")
+Line 21: {
+        var isFeatureOn = _a.isFeatureOn, props = (0, tslib_1.__rest)(_a, ["isFeatureOn"]);
+        return isFeatureOn ? ((0, react_1.createElement)(ComponentOn, props)) : ((0, react_1.createElement)(ComponentDefault, props));
+    }
+Line 22: var isFeatureOn = _a.isFeatureOn, props = (0, tslib_1.__rest)(_a, ["isFeatureOn"]);
+
+// File: cjs/reducer.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var constants_1 = require("./constants")
+Line 54: {
+        var _b, _c;
+        var featureFlagName = _a[0], treatment = _a[1];
+        if (result.treatments[featureFlagName]) {
+            var splitTreatments = result.treatments[featureFlagName];
+            if (!splitTreatments[key] || splitTreatments[key].treatment !== treatment.treatment || splitTreatments[key].config !== treatment.config) {
+                result.treatments[featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+        }
+        else {
+            result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c);
+        }
+    }
+Line 56: var featureFlagName = _a[0], treatment = _a[1];
+Line 57: {
+            var splitTreatments = result.treatments[featureFlagName];
+            if (!splitTreatments[key] || splitTreatments[key].treatment !== treatment.treatment || splitTreatments[key].config !== treatment.config) {
+                result.treatments[featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+        }
+Line 58: var splitTreatments = result.treatments[featureFlagName]
+Line 59: {
+                result.treatments[featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+Line 60: result.treatments[featureFlagName] = (0, tslib_1.__assign)((0, tslib_1.__assign)({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b))
+Line 63: {
+            result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c);
+        }
+Line 64: result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c)
+Line 77: setReady(state, action)
+Line 85: setDestroyed(state, action)
+Line 88: assignTreatments(result, action)
+Line 91: setReady(state, action)
+Line 92: assignTreatments(result, action)
+Line 96: assignTreatments(result, action)
+Line 100: assignTreatments(result, action)
+
+// File: cjs/selectors.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var constants_1 = require("./constants")
+Line 6: var utils_1 = require("./utils")
+Line 7: var reducer_1 = require("./reducer")
+Line 36: {
+    if (defaultValue === void 0) { defaultValue = constants_1.CONTROL_WITH_CONFIG; }
+    var splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(constants_1.ERROR_SELECTOR_NO_SPLITSTATE);
+    var treatment = splitTreatments ?
+        key ?
+            splitTreatments[(0, utils_1.matching)(key)] :
+            Object.values(splitTreatments)[0] :
+        undefined;
+    return treatment ? treatment : defaultValue;
+}
+Line 38: var splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(constants_1.ERROR_SELECTOR_NO_SPLITSTATE)
+Line 39: var treatment = splitTreatments ?
+        key ?
+            splitTreatments[(0, utils_1.matching)(key)] :
+            Object.values(splitTreatments)[0] :
+        undefined
+Line 40: key ? splitTreatments[(0, utils_1.matching)(key)] : Object.values(splitTreatments)[0]
+Line 41: splitTreatments[(0, utils_1.matching)(key)]
+Line 42: Object.values(splitTreatments)[0]
+Line 77: selectStatus(splitState, key)
+Line 92: {
+    var status = splitState ?
+        (0, utils_1.isMainClient)(key) ?
+            splitState :
+            splitState.status && splitState.status[(0, utils_1.matching)(key)] :
+        console.error(constants_1.ERROR_SELECTOR_NO_SPLITSTATE);
+    return status ?
+        { isReady: status.isReady, isReadyFromCache: status.isReadyFromCache, isTimedout: status.isTimedout, hasTimedout: status.hasTimedout, isDestroyed: status.isDestroyed, lastUpdate: status.lastUpdate } : (0, tslib_1.__assign)({}, reducer_1.initialStatus);
+}
+Line 93: var status = splitState ?
+        (0, utils_1.isMainClient)(key) ?
+            splitState :
+            splitState.status && splitState.status[(0, utils_1.matching)(key)] :
+        console.error(constants_1.ERROR_SELECTOR_NO_SPLITSTATE)
+Line 94: (0, utils_1.isMainClient)(key) ? splitState : splitState.status && splitState.status[(0, utils_1.matching)(key)]
+Line 96: splitState.status && splitState.status[(0, utils_1.matching)(key)]
+
+// File: cjs/utils.js
+// ======================================================================
+Line 4: var tslib_1 = require("tslib")
+Line 5: var asyncActions_1 = require("./asyncActions")
+Line 6: var constants_1 = require("./constants")
+Line 26: Object.prototype.hasOwnProperty.call(seen, item)
+Line 33: isObject(key)
+Line 37: matching(key)
+Line 38: matching(asyncActions_1.splitSdk.config && asyncActions_1.splitSdk.config.core.key)
+Line 52: isObject(params)
+Line 57: {
+        // Feature flag names are sanitized because they are passed to the getControlTreatmentsWithConfig function.
+        splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames);
+        if (!splitNames) {
+            console.log(constants_1.ERROR_GETT_NO_PARAM_OBJECT);
+            return false;
+        }
+        // Ignore flagSets if splitNames are provided
+        if (flagSets)
+            console.log(constants_1.WARN_FEATUREFLAGS_AND_FLAGSETS);
+        flagSets = undefined;
+    }
+Line 59: splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames)
+Line 69: {
+        // Flag set names are not sanitized, because they are not used by Redux SDK directly. We just make sure it is an array.
+        flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets;
+        if (!Array.isArray(flagSets)) {
+            console.log(constants_1.ERROR_GETT_NO_PARAM_OBJECT);
+            return false;
+        }
+    }
+Line 71: flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets
+Line 81: {
+    if (listName === void 0) { listName = 'feature flag names'; }
+    if (Array.isArray(maybeFeatureFlags) && maybeFeatureFlags.length > 0) {
+        var validatedArray_1 = [];
+        // Remove invalid values
+        maybeFeatureFlags.forEach(function (maybeFeatureFlag) {
+            var featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+            if (featureFlagName)
+                validatedArray_1.push(featureFlagName);
+        });
+        // Strip off duplicated values if we have valid feature flag names then return
+        if (validatedArray_1.length)
+            return uniq(validatedArray_1);
+    }
+    console.log("[ERROR] " + listName + " must be a non-empty array.");
+    return false;
+}
+Line 83: {
+        var validatedArray_1 = [];
+        // Remove invalid values
+        maybeFeatureFlags.forEach(function (maybeFeatureFlag) {
+            var featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+            if (featureFlagName)
+                validatedArray_1.push(featureFlagName);
+        });
+        // Strip off duplicated values if we have valid feature flag names then return
+        if (validatedArray_1.length)
+            return uniq(validatedArray_1);
+    }
+Line 84: var validatedArray_1 = []
+Line 89: validatedArray_1.push(featureFlagName)
+Line 93: uniq(validatedArray_1)
+Line 95: console.log("[ERROR] " + listName + " must be a non-empty array.")
+Line 101: {
+        console.log("[ERROR] you passed a null or undefined " + item + ", " + item + " must be a non-empty string.");
+    }
+Line 102: console.log("[ERROR] you passed a null or undefined " + item + ", " + item + " must be a non-empty string.")
+Line 104: {
+        console.log("[ERROR] you passed an invalid " + item + ", " + item + " must be a non-empty string.");
+    }
+Line 105: console.log("[ERROR] you passed an invalid " + item + ", " + item + " must be a non-empty string.")
+Line 108: {
+            console.log("[WARN] " + item + " \"" + maybeFeatureFlag + "\" has extra whitespace, trimming.");
+            maybeFeatureFlag = maybeFeatureFlag.trim();
+        }
+Line 109: console.log("[WARN] " + item + " \"" + maybeFeatureFlag + "\" has extra whitespace, trimming.")
+Line 110: maybeFeatureFlag.trim()
+Line 115: {
+            console.log("[ERROR] you passed an empty " + item + ", " + item + " must be a non-empty string.");
+        }
+Line 116: console.log("[ERROR] you passed an empty " + item + ", " + item + " must be a non-empty string.")
+
+// File: esm/actions.js
+// ======================================================================
+Line 5: var SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS = require("./constants").SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS
+Line 6: var matching = require("./utils").matching
+Line 12: matching(key)
+Line 21: matching(key)
+Line 32: matching(key)
+Line 41: matching(key)
+Line 52: matching(key)
+Line 61: matching(key)
+Line 72: matching(key)
+Line 81: matching(key)
+Line 89: matching(key)
+
+// File: esm/asyncActions.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var SplitFactory = require("@splitsoftware/splitio").SplitFactory
+Line 3: var SplitFactoryForLocalhost = require("@splitsoftware/splitio/client").SplitFactory
+Line 4: var splitReadyFromCacheWithEvaluations = require("./actions").splitReadyFromCacheWithEvaluations
+Line 5: var ERROR_DESTROY_NO_INITSPLITSDK = require("./constants").ERROR_DESTROY_NO_INITSPLITSDK
+Line 6: var validateGetTreatmentsParams = require("./utils").validateGetTreatmentsParams
+Line 32: modules.settings.version.includes('nodejs')
+Line 39: defaultClient.once(defaultClient.Event.SDK_READY, params.onReady)
+Line 41: defaultClient.once(defaultClient.Event.SDK_READY_FROM_CACHE, params.onReadyFromCache)
+Line 43: defaultClient.once(defaultClient.Event.SDK_READY_TIMED_OUT, params.onTimedout)
+Line 50: dispatch(splitTimedout(status.lastUpdate))
+Line 52: dispatch(splitReady(status.lastUpdate))
+Line 54: dispatch(splitDestroy(status.lastUpdate))
+Line 61: dispatch(splitReadyFromCache(status.lastUpdate))
+Line 101: {
+                client_1.evalOnUpdate["flag::" + featureFlagName] = __assign(__assign({}, params), { splitNames: [featureFlagName] });
+            }
+Line 102: client_1.evalOnUpdate["flag::" + featureFlagName] = __assign(__assign({}, params), { splitNames: [featureFlagName] })
+Line 104: {
+                client_1.evalOnUpdate["set::" + flagSetName] = __assign(__assign({}, params), { flagSets: [flagSetName] });
+            }
+Line 105: client_1.evalOnUpdate["set::" + flagSetName] = __assign(__assign({}, params), { flagSets: [flagSetName] })
+Line 109: {
+                delete client_1.evalOnUpdate["flag::" + featureFlagName];
+            }
+Line 110: delete client_1.evalOnUpdate["flag::" + featureFlagName]
+Line 112: {
+                delete client_1.evalOnUpdate["set::" + flagSetName];
+            }
+Line 113: delete client_1.evalOnUpdate["set::" + flagSetName]
+Line 119: client_1.evalOnReady.push(params)
+Line 124: client_1.evalOnReadyFromCache.push(params)
+Line 126: {
+            // If the SDK is operational (i.e., it is ready or ready from cache), it evaluates and adds treatments to the store
+            var treatments = __getTreatments(client_1, [params]);
+            // Shared clients might be ready from cache immediately, so we need to dispatch a single action that updates treatments and `isReadyFromCache` status atomically
+            // @TODO handle this corner case by refactoring actions into a single action that includes both the client status and optional evaluation/s, to minimize state changes and avoid edge cases
+            return status_1.isReadyFromCache && !status_1.isReady && !isMainClient(params.key) ?
+                splitReadyFromCacheWithEvaluations(params.key, treatments, status_1.lastUpdate, true) :
+                addTreatments(params.key || splitSdk.config.core.key, treatments);
+        }
+Line 128: var treatments = __getTreatments(client_1, [params])
+Line 131: isMainClient(params.key)
+Line 158: {
+    var stringKey = matching(key);
+    // we cannot simply use `stringKey` to get the client, since the main one could have been created with a bucketing key and/or a traffic type.
+    var client = (isMainClient(key) ? splitSdk.factory.client() : splitSdk.factory.client(stringKey));
+    if (client._trackingStatus)
+        return client;
+    if (!isMainClient(key))
+        splitSdk.sharedClients[stringKey] = client;
+    client._trackingStatus = true;
+    client.evalOnUpdate = {}; // getTreatment actions stored to execute on SDK update
+    client.evalOnReady = []; // getTreatment actions stored to execute when the SDK is ready
+    client.evalOnReadyFromCache = []; // getTreatment actions stored to execute when the SDK is ready from cache
+    // we can use event listeners, since all clients are created via the `getClient` function:
+    // On SDK ready, evaluate the registered `getTreatments` actions and dispatch `splitReady` action
+    client.once(client.Event.SDK_READY, function onR...
+Line 159: matching(key)
+Line 161: isMainClient(key)
+Line 164: isMainClient(key)
+Line 168: client.evalOnReady = []
+Line 169: client.evalOnReadyFromCache = []
+Line 172: client.once(client.Event.SDK_READY, function onReady() {
+        if (!splitSdk.dispatch)
+            return;
+        var lastUpdate = __getStatus(client).lastUpdate;
+        if (client.evalOnReady.length) {
+            var treatments = __getTreatments(client, client.evalOnReady);
+            splitSdk.dispatch(splitReadyWithEvaluations(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false));
+        }
+        else {
+            splitSdk.dispatch(splitReady(lastUpdate, key));
+        }
+    })
+Line 178: splitSdk.dispatch(splitReadyWithEvaluations(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 181: splitSdk.dispatch(splitReady(lastUpdate, key))
+Line 185: client.once(client.Event.SDK_READY_TIMED_OUT, function onTimedout() {
+        if (splitSdk.dispatch)
+            splitSdk.dispatch(splitTimedout(__getStatus(client).lastUpdate, key));
+    })
+Line 187: splitSdk.dispatch(splitTimedout(__getStatus(client).lastUpdate, key))
+Line 190: client.once(client.Event.SDK_READY_FROM_CACHE, function onReadyFromCache() {
+        if (!splitSdk.dispatch)
+            return;
+        var lastUpdate = __getStatus(client).lastUpdate;
+        if (client.evalOnReadyFromCache.length) {
+            var treatments = __getTreatments(client, client.evalOnReadyFromCache);
+            splitSdk.dispatch(splitReadyFromCacheWithEvaluations(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false));
+        }
+        else {
+            splitSdk.dispatch(splitReadyFromCache(lastUpdate, key));
+        }
+    })
+Line 196: splitSdk.dispatch(splitReadyFromCacheWithEvaluations(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 199: splitSdk.dispatch(splitReadyFromCache(lastUpdate, key))
+Line 210: splitSdk.dispatch(splitUpdateWithEvaluations(key || splitSdk.config.core.key, treatments, lastUpdate, key ? true : false))
+Line 213: splitSdk.dispatch(splitUpdate(lastUpdate, key))
+Line 223: {
+    if (params === void 0) { params = {}; }
+    // Log error message if the SDK was not initiated with a `initSplitSdk` action
+    if (!splitSdk.factory) {
+        console.error(ERROR_DESTROY_NO_INITSPLITSDK);
+        return function () { return Promise.resolve(); };
+    }
+    // Destroy the client(s) outside the thunk action, since on server-side the action is not dispatched
+    // because stores have a life-span per session/request and there may not be one when server shuts down.
+    var mainClient = splitSdk.factory.client();
+    var destroyPromise = splitSdk.factory.destroy();
+    // Add onDestroy callback listener. It is important for server-side, where the thunk action is not dispatched
+    // and so the user cannot access the promise as follows: `store.dispatch(destroySplitSdk()).then(...)`
+    var dispatched = false;
+    if (params.onDestroy)
+        destroyPromise.then(function () {
+            // condition to avoid calling the callback twice, since it should be called pr...
+Line 233: var destroyPromise = splitSdk.factory.destroy()
+Line 238: destroyPromise.then(function () {
+            // condition to avoid calling the callback twice, since it should be called preferably after the action has been dispatched
+            if (!dispatched)
+                params.onDestroy();
+        })
+Line 246: destroyPromise.then(function () {
+            dispatch(splitDestroy(__getStatus(mainClient).lastUpdate));
+            if (params.onDestroy)
+                params.onDestroy();
+        })
+Line 247: dispatch(splitDestroy(__getStatus(mainClient).lastUpdate))
+
+// File: esm/helpers.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var getClient = require("./asyncActions").getClient
+Line 3: var ERROR_MANAGER_NO_INITSPLITSDK = require("./constants").ERROR_MANAGER_NO_INITSPLITSDK
+Line 4: var isMainClient = require("./utils").isMainClient
+Line 5: var initialStatus = require("./reducer").initialStatus
+Line 88: {
+        var stringKey = matching(key);
+        var client = isMainClient(key) ? splitSdk.factory.client() : splitSdk.sharedClients[stringKey];
+        if (client)
+            return __getStatus(client);
+    }
+Line 89: matching(key)
+Line 90: var client = isMainClient(key) ? splitSdk.factory.client() : splitSdk.sharedClients[stringKey]
+
+// File: esm/index.js
+// ======================================================================
+Line 2: var @splitsoftware/splitio = require("@splitsoftware/splitio")
+Line 4: var _reducer = require("./reducer")
+Line 5: var _asyncActions = require("./asyncActions")
+Line 6: var _helpers = require("./helpers")
+Line 7: var _selectors = require("./selectors")
+Line 9: var _connectSplit = require("./react-redux/connectSplit")
+Line 10: var _connectToggler = require("./react-redux/connectToggler")
+
+// File: esm/react-redux/connectSplit.js
+// ======================================================================
+Line 1: var connect = require("react-redux").connect
+Line 2: var getTreatments = require("../asyncActions").getTreatments
+Line 3: var defaultGetSplitState = require("../selectors").defaultGetSplitState
+
+// File: esm/react-redux/connectToggler.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var connect = require("react-redux").connect
+Line 3: var createElement = require("react").createElement
+Line 4: var defaultGetSplitState = require("../selectors").defaultGetSplitState
+Line 5: var ON = require("../constants").ON
+Line 18: {
+        var isFeatureOn = _a.isFeatureOn, props = __rest(_a, ["isFeatureOn"]);
+        return isFeatureOn ? (createElement(ComponentOn, props)) : (createElement(ComponentDefault, props));
+    }
+Line 19: var isFeatureOn = _a.isFeatureOn, props = __rest(_a, ["isFeatureOn"]);
+Line 36: selectTreatmentValue(splitState, featureFlagName, key)
+Line 53: selectTreatmentValue(splitState, featureFlagName, key)
+
+// File: esm/reducer.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS = require("./constants").SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS
+Line 51: {
+        var _b, _c;
+        var featureFlagName = _a[0], treatment = _a[1];
+        if (result.treatments[featureFlagName]) {
+            var splitTreatments = result.treatments[featureFlagName];
+            if (!splitTreatments[key] || splitTreatments[key].treatment !== treatment.treatment || splitTreatments[key].config !== treatment.config) {
+                result.treatments[featureFlagName] = __assign(__assign({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+        }
+        else {
+            result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c);
+        }
+    }
+Line 53: var featureFlagName = _a[0], treatment = _a[1];
+Line 54: {
+            var splitTreatments = result.treatments[featureFlagName];
+            if (!splitTreatments[key] || splitTreatments[key].treatment !== treatment.treatment || splitTreatments[key].config !== treatment.config) {
+                result.treatments[featureFlagName] = __assign(__assign({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+        }
+Line 55: var splitTreatments = result.treatments[featureFlagName]
+Line 56: {
+                result.treatments[featureFlagName] = __assign(__assign({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b));
+            }
+Line 57: result.treatments[featureFlagName] = __assign(__assign({}, (result.treatments[featureFlagName])), (_b = {}, _b[key] = treatment, _b))
+Line 60: {
+            result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c);
+        }
+Line 61: result.treatments[featureFlagName] = (_c = {}, _c[key] = treatment, _c)
+Line 74: setReady(state, action)
+Line 82: setDestroyed(state, action)
+Line 85: assignTreatments(result, action)
+Line 88: setReady(state, action)
+Line 89: assignTreatments(result, action)
+Line 93: assignTreatments(result, action)
+Line 97: assignTreatments(result, action)
+
+// File: esm/selectors.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var ERROR_SELECTOR_NO_SPLITSTATE = require("./constants").ERROR_SELECTOR_NO_SPLITSTATE
+Line 3: var isMainClient = require("./utils").isMainClient
+Line 4: var initialStatus = require("./reducer").initialStatus
+Line 31: {
+    if (defaultValue === void 0) { defaultValue = CONTROL_WITH_CONFIG; }
+    var splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(ERROR_SELECTOR_NO_SPLITSTATE);
+    var treatment = splitTreatments ?
+        key ?
+            splitTreatments[matching(key)] :
+            Object.values(splitTreatments)[0] :
+        undefined;
+    return treatment ? treatment : defaultValue;
+}
+Line 33: var splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(ERROR_SELECTOR_NO_SPLITSTATE)
+Line 34: var treatment = splitTreatments ?
+        key ?
+            splitTreatments[matching(key)] :
+            Object.values(splitTreatments)[0] :
+        undefined
+Line 35: key ? splitTreatments[matching(key)] : Object.values(splitTreatments)[0]
+Line 36: splitTreatments[matching(key)]
+Line 37: Object.values(splitTreatments)[0]
+Line 70: selectStatus(splitState, key)
+Line 84: {
+    var status = splitState ?
+        isMainClient(key) ?
+            splitState :
+            splitState.status && splitState.status[matching(key)] :
+        console.error(ERROR_SELECTOR_NO_SPLITSTATE);
+    return status ?
+        { isReady: status.isReady, isReadyFromCache: status.isReadyFromCache, isTimedout: status.isTimedout, hasTimedout: status.hasTimedout, isDestroyed: status.isDestroyed, lastUpdate: status.lastUpdate } : __assign({}, initialStatus);
+}
+Line 85: var status = splitState ?
+        isMainClient(key) ?
+            splitState :
+            splitState.status && splitState.status[matching(key)] :
+        console.error(ERROR_SELECTOR_NO_SPLITSTATE)
+Line 86: isMainClient(key) ? splitState : splitState.status && splitState.status[matching(key)]
+Line 88: splitState.status && splitState.status[matching(key)]
+
+// File: esm/utils.js
+// ======================================================================
+Line 1: var __assign = require("tslib").__assign
+Line 2: var splitSdk = require("./asyncActions").splitSdk
+Line 3: var WARN_FEATUREFLAGS_AND_FLAGSETS = require("./constants").WARN_FEATUREFLAGS_AND_FLAGSETS
+Line 22: Object.prototype.hasOwnProperty.call(seen, item)
+Line 29: isObject(key)
+Line 32: matching(key)
+Line 33: matching(splitSdk.config && splitSdk.config.core.key)
+Line 45: isObject(params)
+Line 50: {
+        // Feature flag names are sanitized because they are passed to the getControlTreatmentsWithConfig function.
+        splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames);
+        if (!splitNames) {
+            console.log(ERROR_GETT_NO_PARAM_OBJECT);
+            return false;
+        }
+        // Ignore flagSets if splitNames are provided
+        if (flagSets)
+            console.log(WARN_FEATUREFLAGS_AND_FLAGSETS);
+        flagSets = undefined;
+    }
+Line 52: splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames)
+Line 62: {
+        // Flag set names are not sanitized, because they are not used by Redux SDK directly. We just make sure it is an array.
+        flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets;
+        if (!Array.isArray(flagSets)) {
+            console.log(ERROR_GETT_NO_PARAM_OBJECT);
+            return false;
+        }
+    }
+Line 64: flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets
+Line 73: {
+    if (listName === void 0) { listName = 'feature flag names'; }
+    if (Array.isArray(maybeFeatureFlags) && maybeFeatureFlags.length > 0) {
+        var validatedArray_1 = [];
+        // Remove invalid values
+        maybeFeatureFlags.forEach(function (maybeFeatureFlag) {
+            var featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+            if (featureFlagName)
+                validatedArray_1.push(featureFlagName);
+        });
+        // Strip off duplicated values if we have valid feature flag names then return
+        if (validatedArray_1.length)
+            return uniq(validatedArray_1);
+    }
+    console.log("[ERROR] " + listName + " must be a non-empty array.");
+    return false;
+}
+Line 75: {
+        var validatedArray_1 = [];
+        // Remove invalid values
+        maybeFeatureFlags.forEach(function (maybeFeatureFlag) {
+            var featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+            if (featureFlagName)
+                validatedArray_1.push(featureFlagName);
+        });
+        // Strip off duplicated values if we have valid feature flag names then return
+        if (validatedArray_1.length)
+            return uniq(validatedArray_1);
+    }
+Line 76: var validatedArray_1 = []
+Line 81: validatedArray_1.push(featureFlagName)
+Line 85: uniq(validatedArray_1)
+Line 87: console.log("[ERROR] " + listName + " must be a non-empty array.")
+Line 93: {
+        console.log("[ERROR] you passed a null or undefined " + item + ", " + item + " must be a non-empty string.");
+    }
+Line 94: console.log("[ERROR] you passed a null or undefined " + item + ", " + item + " must be a non-empty string.")
+Line 96: {
+        console.log("[ERROR] you passed an invalid " + item + ", " + item + " must be a non-empty string.");
+    }
+Line 97: console.log("[ERROR] you passed an invalid " + item + ", " + item + " must be a non-empty string.")
+Line 100: {
+            console.log("[WARN] " + item + " \"" + maybeFeatureFlag + "\" has extra whitespace, trimming.");
+            maybeFeatureFlag = maybeFeatureFlag.trim();
+        }
+Line 101: console.log("[WARN] " + item + " \"" + maybeFeatureFlag + "\" has extra whitespace, trimming.")
+Line 102: maybeFeatureFlag.trim()
+Line 107: {
+            console.log("[ERROR] you passed an empty " + item + ", " + item + " must be a non-empty string.");
+        }
+Line 108: console.log("[ERROR] you passed an empty " + item + ", " + item + " must be a non-empty string.")
+
+// File: src/actions.ts
+// ======================================================================
+Line 5: var SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS = require("./constants").SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS
+Line 9: var matching = require("./utils").matching
+Line 16: matching(key)
+Line 26: matching(key)
+Line 38: matching(key)
+Line 48: matching(key)
+Line 60: matching(key)
+Line 70: matching(key)
+Line 82: matching(key)
+Line 92: matching(key)
+Line 101: matching(key)
+
+// File: src/asyncActions.ts
+// ======================================================================
+Line 1: var SplitFactory = require("@splitsoftware/splitio").SplitFactory
+Line 2: var SplitFactoryForLocalhost = require("@splitsoftware/splitio/client").SplitFactory
+Line 3: var Dispatch = require("redux").Dispatch
+Line 4: var IDestroySplitSdkParams = require("./types").IDestroySplitSdkParams
+Line 5: var splitReadyFromCacheWithEvaluations = require("./actions").splitReadyFromCacheWithEvaluations
+Line 6: var ERROR_DESTROY_NO_INITSPLITSDK = require("./constants").ERROR_DESTROY_NO_INITSPLITSDK
+Line 7: var validateGetTreatmentsParams = require("./utils").validateGetTreatmentsParams
+Line 51: modules.settings.version.includes('nodejs')
+Line 59: defaultClient.once(defaultClient.Event.SDK_READY, params.onReady)
+Line 60: defaultClient.once(defaultClient.Event.SDK_READY_FROM_CACHE, params.onReadyFromCache)
+Line 61: defaultClient.once(defaultClient.Event.SDK_READY_TIMED_OUT, params.onTimedout)
+Line 69: dispatch(splitTimedout(status.lastUpdate))
+Line 70: dispatch(splitReady(status.lastUpdate))
+Line 71: dispatch(splitDestroy(status.lastUpdate))
+Line 78: dispatch(splitReadyFromCache(status.lastUpdate))
+Line 95: {
+      ...acc,
+      ...(params.splitNames ?
+        client.getTreatmentsWithConfig(params.splitNames as string[], params.attributes, evaluationOptions) :
+        client.getTreatmentsWithConfigByFlagSets(params.flagSets as string[], params.attributes, evaluationOptions)
+      )
+    }
+Line 97: ...(params.splitNames ?
+        client.getTreatmentsWithConfig(params.splitNames as string[], params.attributes, evaluationOptions) :
+        client.getTreatmentsWithConfigByFlagSets(params.flagSets as string[], params.attributes, evaluationOptions)
+      )
+Line 98: client.getTreatmentsWithConfig(params.splitNames as string[], params.attributes, evaluationOptions)
+Line 99: client.getTreatmentsWithConfigByFlagSets(params.flagSets as string[], params.attributes, evaluationOptions)
+Line 110: {
+
+  // Log error message if the SDK was not initiated with a `initSplitSdk` action
+  if (!splitSdk.factory) {
+    console.error(ERROR_GETT_NO_INITSPLITSDK);
+    return () => { };
+  }
+
+  params = validateGetTreatmentsParams(params) as IGetTreatmentsParams;
+  if (!params) return () => { };
+
+  const splitNames = params.splitNames as string[];
+  const flagSets = params.flagSets as string[];
+
+  if (!splitSdk.isDetached) { // Split SDK running in Browser
+
+    const client = getClient(splitSdk, params.key);
+
+    // Register or unregister the current `getTreatments` action from being re-executed on SDK_UPDATE.
+    if (params.evalOnUpdate) {
+      splitNames && splitNames.forEach((featureFlagName) => {
+        client.evalOnUpdate[`flag::${featureFlagName}`] = { ...params, splitNames: [featureFlagName] } as IGetTreatmentsParams;
+      });
+      flagSets && flagSets.forEach((flagSetName) => {
+        client.evalOnUpdate[`set::${flagSetName}`] = { ...params, flagSets: [flagSetName] } as IGetTr...
+Line 121: const splitNames = params.splitNames as string[]
+Line 122: const flagSets = params.flagSets as string[]
+Line 130: {
+        client.evalOnUpdate[`flag::${featureFlagName}`] = { ...params, splitNames: [featureFlagName] } as IGetTreatmentsParams;
+      }
+Line 131: client.evalOnUpdate[`flag::${featureFlagName}`] = { ...params, splitNames: [featureFlagName] } as IGetTreatmentsParams
+Line 133: {
+        client.evalOnUpdate[`set::${flagSetName}`] = { ...params, flagSets: [flagSetName] } as IGetTreatmentsParams;
+      }
+Line 134: client.evalOnUpdate[`set::${flagSetName}`] = { ...params, flagSets: [flagSetName] } as IGetTreatmentsParams
+Line 137: {
+        delete client.evalOnUpdate[`flag::${featureFlagName}`];
+      }
+Line 138: delete client.evalOnUpdate[`flag::${featureFlagName}`]
+Line 140: {
+        delete client.evalOnUpdate[`set::${flagSetName}`];
+      }
+Line 141: delete client.evalOnUpdate[`set::${flagSetName}`]
+Line 149: client.evalOnReady.push(params)
+Line 155: client.evalOnReadyFromCache.push(params)
+Line 158: {
+      // If the SDK is operational (i.e., it is ready or ready from cache), it evaluates and adds treatments to the store
+      const treatments = __getTreatments(client, [params]);
+
+      // Shared clients might be ready from cache immediately, so we need to dispatch a single action that updates treatments and `isReadyFromCache` status atomically
+      // @TODO handle this corner case by refactoring actions into a single action that includes both the client status and optional evaluation/s, to minimize state changes and avoid edge cases
+      return status.isReadyFromCache && !status.isReady && !isMainClient(params.key) ?
+        splitReadyFromCacheWithEvaluations(params.key, treatments, status.lastUpdate, true) :
+        addTreatments(params.key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments);
+    }
+Line 160: const treatments = __getTreatments(client, [params])
+Line 164: isMainClient(params.key)
+Line 214: {
+
+  const stringKey = matching(key);
+  // we cannot simply use `stringKey` to get the client, since the main one could have been created with a bucketing key and/or a traffic type.
+  const client = (isMainClient(key) ? splitSdk.factory.client() : splitSdk.factory.client(stringKey)) as IClientNotDetached;
+
+  if (client._trackingStatus) return client;
+
+  if (!isMainClient(key)) splitSdk.sharedClients[stringKey] = client;
+  client._trackingStatus = true;
+  client.evalOnUpdate = {}; // getTreatment actions stored to execute on SDK update
+  client.evalOnReady = []; // getTreatment actions stored to execute when the SDK is ready
+  client.evalOnReadyFromCache = []; // getTreatment actions stored to execute when the SDK is ready from cache
+
+  // we can use event listeners, since all clients are created via the `getClient` function:
+
+  // On SDK ready, evaluate the registered `getTreatments` actions and dispatch `splitReady` action
+  client.once(client.Event.SDK_READY, function onReady() {
+...
+Line 216: matching(key)
+Line 218: isMainClient(key)
+Line 222: isMainClient(key)
+Line 225: client.evalOnReady = []
+Line 226: client.evalOnReadyFromCache = []
+Line 231: client.once(client.Event.SDK_READY, function onReady() {
+    if (!splitSdk.dispatch) return;
+
+    const lastUpdate = __getStatus(client).lastUpdate;
+    if (client.evalOnReady.length) {
+      const treatments = __getTreatments(client, client.evalOnReady);
+
+      splitSdk.dispatch(splitReadyWithEvaluations(key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments, lastUpdate, key ? true : false));
+    } else {
+      splitSdk.dispatch(splitReady(lastUpdate, key));
+    }
+  })
+Line 238: splitSdk.dispatch(splitReadyWithEvaluations(key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments, lastUpdate, key ? true : false))
+Line 240: splitSdk.dispatch(splitReady(lastUpdate, key))
+Line 245: client.once(client.Event.SDK_READY_TIMED_OUT, function onTimedout() {
+    if (splitSdk.dispatch) splitSdk.dispatch(splitTimedout(__getStatus(client).lastUpdate, key));
+  })
+Line 246: splitSdk.dispatch(splitTimedout(__getStatus(client).lastUpdate, key))
+Line 250: client.once(client.Event.SDK_READY_FROM_CACHE, function onReadyFromCache() {
+    if (!splitSdk.dispatch) return;
+
+    const lastUpdate = __getStatus(client).lastUpdate;
+    if (client.evalOnReadyFromCache.length) {
+      const treatments = __getTreatments(client, client.evalOnReadyFromCache);
+
+      splitSdk.dispatch(splitReadyFromCacheWithEvaluations(key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments, lastUpdate, key ? true : false));
+    } else {
+      splitSdk.dispatch(splitReadyFromCache(lastUpdate, key));
+    }
+  })
+Line 257: splitSdk.dispatch(splitReadyFromCacheWithEvaluations(key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments, lastUpdate, key ? true : false))
+Line 259: splitSdk.dispatch(splitReadyFromCache(lastUpdate, key))
+Line 272: splitSdk.dispatch(splitUpdateWithEvaluations(key || (splitSdk.config as SplitIO.IBrowserSettings).core.key, treatments, lastUpdate, key ? true : false))
+Line 274: splitSdk.dispatch(splitUpdate(lastUpdate, key))
+Line 286: {
+  // Log error message if the SDK was not initiated with a `initSplitSdk` action
+  if (!splitSdk.factory) {
+    console.error(ERROR_DESTROY_NO_INITSPLITSDK);
+    return () => Promise.resolve();
+  }
+
+  // Destroy the client(s) outside the thunk action, since on server-side the action is not dispatched
+  // because stores have a life-span per session/request and there may not be one when server shuts down.
+  const mainClient = splitSdk.factory.client();
+  const destroyPromise = splitSdk.factory.destroy();
+
+  // Add onDestroy callback listener. It is important for server-side, where the thunk action is not dispatched
+  // and so the user cannot access the promise as follows: `store.dispatch(destroySplitSdk()).then(...)`
+  let dispatched = false;
+  if (params.onDestroy) destroyPromise.then(() => {
+    // condition to avoid calling the callback twice, since it should be called preferably after the action has been dispatched
+    if (!dispatched) params.onDestroy();
+  });
+
+  // Return Th...
+Line 296: const destroyPromise = splitSdk.factory.destroy()
+Line 301: destroyPromise.then(() => {
+    // condition to avoid calling the callback twice, since it should be called preferably after the action has been dispatched
+    if (!dispatched) params.onDestroy();
+  })
+Line 309: destroyPromise.then(function () {
+      dispatch(splitDestroy(__getStatus(mainClient).lastUpdate));
+      if (params.onDestroy) params.onDestroy();
+    })
+Line 310: dispatch(splitDestroy(__getStatus(mainClient).lastUpdate))
+
+// File: src/helpers.ts
+// ======================================================================
+Line 1: var getClient = require("./asyncActions").getClient
+Line 2: var ITrackParams = require("./types").ITrackParams
+Line 3: var ERROR_MANAGER_NO_INITSPLITSDK = require("./constants").ERROR_MANAGER_NO_INITSPLITSDK
+Line 4: var isMainClient = require("./utils").isMainClient
+Line 5: var initialStatus = require("./reducer").initialStatus
+Line 99: {
+    const stringKey = matching(key);
+    const client = isMainClient(key) ? splitSdk.factory.client() : splitSdk.sharedClients[stringKey];
+
+    if (client) return __getStatus(client);
+  }
+Line 100: matching(key)
+Line 101: const client = isMainClient(key) ? splitSdk.factory.client() : splitSdk.sharedClients[stringKey]
+
+// File: src/index.ts
+// ======================================================================
+Line 2: var @splitsoftware/splitio = require("@splitsoftware/splitio")
+Line 5: var _reducer = require("./reducer")
+Line 6: var _asyncActions = require("./asyncActions")
+Line 7: var _helpers = require("./helpers")
+Line 8: var _selectors = require("./selectors")
+Line 11: var _connectSplit = require("./react-redux/connectSplit")
+Line 12: var _connectToggler = require("./react-redux/connectToggler")
+Line 15: var _types = require("./types")
+
+// File: src/react-redux/connectSplit.ts
+// ======================================================================
+Line 1: var connect = require("react-redux").connect
+Line 2: var getTreatments = require("../asyncActions").getTreatments
+Line 3: var IGetSplitState = require("../types").IGetSplitState
+Line 4: var defaultGetSplitState = require("../selectors").defaultGetSplitState
+
+// File: src/react-redux/connectToggler.ts
+// ======================================================================
+Line 1: var connect = require("react-redux").connect
+Line 2: var createElement = require("react").createElement
+Line 3: var IGetSplitState = require("../types").IGetSplitState
+Line 4: var defaultGetSplitState = require("../selectors").defaultGetSplitState
+Line 5: var ON = require("../constants").ON
+Line 38: selectTreatmentValue(splitState, featureFlagName, key)
+Line 55: selectTreatmentValue(splitState, featureFlagName, key)
+
+// File: src/reducer.ts
+// ======================================================================
+Line 1: var Reducer = require("redux").Reducer
+Line 2: var ISplitAction = require("./types").ISplitAction
+Line 3: var SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS = require("./constants").SPLIT_READY_FROM_CACHE_WITH_EVALUATIONS
+Line 28: nonDefaultKey || (nonDefaultKey === undefined && key) ? {
+    ...state,
+    status: {
+      ...state.status,
+      [key]: state.status && state.status[key] ? {
+        ...state.status[key],
+        ...patch,
+        lastUpdate: timestamp,
+      } : {
+        ...initialStatus,
+        ...patch,
+        lastUpdate: timestamp,
+      }
+    },
+  } : {
+    ...state,
+    ...patch,
+    lastUpdate: timestamp,
+  }
+Line 30: _tmp_1.status = {
+      ...state.status,
+      [key]: state.status && state.status[key] ? {
+        ...state.status[key],
+        ...patch,
+        lastUpdate: timestamp,
+      } : {
+        ...initialStatus,
+        ...patch,
+        lastUpdate: timestamp,
+      }
+    }
+Line 32: _tmp_2.key = state.status && state.status[key] ? {
+        ...state.status[key],
+        ...patch,
+        lastUpdate: timestamp,
+      } : {
+        ...initialStatus,
+        ...patch,
+        lastUpdate: timestamp,
+      }
+Line 33: ...state.status[key]
+Line 87: {
+      const splitTreatments = result.treatments[featureFlagName];
+      if (!splitTreatments[key] || splitTreatments[key].treatment !== treatment.treatment || splitTreatments[key].config !== treatment.config) {
+        result.treatments[featureFlagName] = {
+          ...(result.treatments[featureFlagName]),
+          [key]: treatment,
+        };
+      }
+    }
+Line 88: const splitTreatments = result.treatments[featureFlagName]
+Line 89: {
+        result.treatments[featureFlagName] = {
+          ...(result.treatments[featureFlagName]),
+          [key]: treatment,
+        };
+      }
+Line 90: result.treatments[featureFlagName] = {
+          ...(result.treatments[featureFlagName]),
+          [key]: treatment,
+        }
+Line 91: ...(result.treatments[featureFlagName])
+Line 95: {
+      result.treatments[featureFlagName] = { [key]: treatment };
+    }
+Line 96: result.treatments[featureFlagName] = { [key]: treatment }
+Line 113: setReady(state, action as ISplitAction)
+Line 125: setDestroyed(state, action as ISplitAction)
+Line 129: assignTreatments(result, action as ISplitAction)
+Line 133: setReady(state, action as ISplitAction)
+Line 134: assignTreatments(result, action as ISplitAction)
+Line 139: assignTreatments(result, action as ISplitAction)
+Line 144: assignTreatments(result, action as ISplitAction)
+
+// File: src/selectors.ts
+// ======================================================================
+Line 1: var ISplitState = require("./types").ISplitState
+Line 2: var ERROR_SELECTOR_NO_SPLITSTATE = require("./constants").ERROR_SELECTOR_NO_SPLITSTATE
+Line 3: var isMainClient = require("./utils").isMainClient
+Line 4: var initialStatus = require("./reducer").initialStatus
+Line 34: {
+  const splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(ERROR_SELECTOR_NO_SPLITSTATE);
+  const treatment =
+    splitTreatments ?
+      key ?
+        splitTreatments[matching(key)] :
+        Object.values(splitTreatments)[0] :
+      undefined;
+
+  return treatment ? treatment : defaultValue;
+}
+Line 35: const splitTreatments = splitState && splitState.treatments ? splitState.treatments[featureFlagName] : console.error(ERROR_SELECTOR_NO_SPLITSTATE)
+Line 36: const treatment =
+    splitTreatments ?
+      key ?
+        splitTreatments[matching(key)] :
+        Object.values(splitTreatments)[0] :
+      undefined
+Line 37: splitTreatments ? key ? splitTreatments[matching(key)] : Object.values(splitTreatments)[0] : undefined
+Line 38: key ? splitTreatments[matching(key)] : Object.values(splitTreatments)[0]
+Line 39: splitTreatments[matching(key)]
+Line 40: Object.values(splitTreatments)[0]
+Line 79: selectStatus(splitState, key)
+Line 98: {
+  const status = splitState ?
+    isMainClient(key) ?
+      splitState :
+      splitState.status && splitState.status[matching(key)] :
+    console.error(ERROR_SELECTOR_NO_SPLITSTATE);
+
+  return status ?
+    { isReady: status.isReady, isReadyFromCache: status.isReadyFromCache, isTimedout: status.isTimedout, hasTimedout: status.hasTimedout, isDestroyed: status.isDestroyed, lastUpdate: status.lastUpdate } :
+    { ...initialStatus };
+}
+Line 99: const status = splitState ?
+    isMainClient(key) ?
+      splitState :
+      splitState.status && splitState.status[matching(key)] :
+    console.error(ERROR_SELECTOR_NO_SPLITSTATE)
+Line 100: isMainClient(key) ? splitState : splitState.status && splitState.status[matching(key)]
+Line 102: splitState.status && splitState.status[matching(key)]
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var splitSdk = require("./asyncActions").splitSdk
+Line 2: var WARN_FEATUREFLAGS_AND_FLAGSETS = require("./constants").WARN_FEATUREFLAGS_AND_FLAGSETS
+Line 3: var IGetTreatmentsParams = require("./types").IGetTreatmentsParams
+Line 25: Object.prototype.hasOwnProperty.call(seen, item)
+Line 33: isObject(key)
+Line 37: matching(key)
+Line 38: matching(splitSdk.config && (splitSdk.config as SplitIO.IBrowserSettings).core.key)
+Line 65: isObject(params)
+Line 72: {
+    // Feature flag names are sanitized because they are passed to the getControlTreatmentsWithConfig function.
+    splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames);
+    if (!splitNames) {
+      console.log(ERROR_GETT_NO_PARAM_OBJECT);
+      return false;
+    }
+
+    // Ignore flagSets if splitNames are provided
+    if (flagSets) console.log(WARN_FEATUREFLAGS_AND_FLAGSETS);
+    flagSets = undefined;
+  }
+Line 74: splitNames = validateFeatureFlags(typeof splitNames === 'string' ? [splitNames] : splitNames)
+Line 83: {
+    // Flag set names are not sanitized, because they are not used by Redux SDK directly. We just make sure it is an array.
+    flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets;
+    if (!Array.isArray(flagSets)) {
+      console.log(ERROR_GETT_NO_PARAM_OBJECT);
+      return false;
+    }
+  }
+Line 85: flagSets = typeof flagSets === 'string' ? [flagSets] : flagSets
+Line 101: {
+  if (Array.isArray(maybeFeatureFlags) && maybeFeatureFlags.length > 0) {
+    const validatedArray: string[] = [];
+    // Remove invalid values
+    maybeFeatureFlags.forEach((maybeFeatureFlag) => {
+      const featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+      if (featureFlagName) validatedArray.push(featureFlagName);
+    });
+
+    // Strip off duplicated values if we have valid feature flag names then return
+    if (validatedArray.length) return uniq(validatedArray);
+  }
+
+  console.log(`[ERROR] ${listName} must be a non-empty array.`);
+  return false;
+}
+Line 102: {
+    const validatedArray: string[] = [];
+    // Remove invalid values
+    maybeFeatureFlags.forEach((maybeFeatureFlag) => {
+      const featureFlagName = validateFeatureFlag(maybeFeatureFlag);
+      if (featureFlagName) validatedArray.push(featureFlagName);
+    });
+
+    // Strip off duplicated values if we have valid feature flag names then return
+    if (validatedArray.length) return uniq(validatedArray);
+  }
+Line 103: const validatedArray: string[] = []
+Line 107: validatedArray.push(featureFlagName)
+Line 111: uniq(validatedArray)
+Line 114: console.log(`[ERROR] ${listName} must be a non-empty array.`)
+Line 121: {
+    console.log(`[ERROR] you passed a null or undefined ${item}, ${item} must be a non-empty string.`);
+  }
+Line 122: console.log(`[ERROR] you passed a null or undefined ${item}, ${item} must be a non-empty string.`)
+Line 123: {
+    console.log(`[ERROR] you passed an invalid ${item}, ${item} must be a non-empty string.`);
+  }
+Line 124: console.log(`[ERROR] you passed an invalid ${item}, ${item} must be a non-empty string.`)
+Line 126: {
+      console.log(`[WARN] ${item} "${maybeFeatureFlag}" has extra whitespace, trimming.`);
+      maybeFeatureFlag = maybeFeatureFlag.trim();
+    }
+Line 127: console.log(`[WARN] ${item} "${maybeFeatureFlag}" has extra whitespace, trimming.`)
+Line 128: maybeFeatureFlag.trim()
+Line 133: {
+      console.log(`[ERROR] you passed an empty ${item}, ${item} must be a non-empty string.`);
+    }
+Line 134: console.log(`[ERROR] you passed an empty ${item}, ${item} must be a non-empty string.`)

@@ -1,0 +1,132 @@
+// File: index.js
+// ======================================================================
+Line 1: const Tracktor = require('./src/core/Tracktor')
+
+// File: src/core/IframeManager.js
+// ======================================================================
+Line 6: {
+        this.iframe = document.createElement('iframe');
+        this.iframe.width = "1";
+        this.iframe.height = "1";
+        this.iframe.style.border = "0";
+        this.iframe.onload = () => {
+            onLoadCallback();
+        };
+        this.iframe.onerror = () => {
+            throw new Error("Tracktor Iframe failed to load");
+        };
+        this.iframe.src = url;
+        document.body.appendChild(this.iframe);
+    }
+Line 18: document.body.appendChild(this.iframe)
+
+// File: src/core/QueueManager.js
+// ======================================================================
+Line 2: {
+        this.queue = [];
+        this.lock = false;
+        this.processing = false;
+        this.initBuffer = [];
+    }
+Line 3: this.queue = []
+Line 6: this.initBuffer = []
+Line 29: this.initBuffer.push(event)
+Line 32: this.queue.push(event)
+Line 34: this.processQueue()
+Line 38: {
+        for (const event of this.initBuffer) {
+            await this.enqueue(event, true);
+        }
+        this.initBuffer = [];
+    }
+Line 39: _iterator_0.next()
+Line 42: this.initBuffer = []
+
+// File: src/core/Tracktor.js
+// ======================================================================
+Line 1: _tmp_0 = require('../utils/validators')
+Line 2: _tmp_1 = require('../utils/domain')
+Line 3: const QueueManager = require('./QueueManager')
+Line 4: const IframeManager = require('./IframeManager')
+Line 7: {
+        this.url = url || getFirstPartyTrackingDomain();
+        this.initialized = false;
+        this.queueManager = new QueueManager();
+        this.iframeManager = new IframeManager();
+        this.customEventsBuffer = [];
+        this.pageViewCompleted = false;
+
+        this.setupRecordedEventListener();
+    }
+Line 12: this.customEventsBuffer = []
+Line 19: window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'client:recorded') {
+                this.pageViewCompleted = true;
+
+                if (this.customEventsBuffer.length > 0) {
+                    const customEvents = [...this.customEventsBuffer];
+                    this.customEventsBuffer = [];
+
+                    customEvents.forEach(event => {
+                        this.enqueue(event);
+                    });
+                }
+            }
+        })
+Line 23: {
+                    const customEvents = [...this.customEventsBuffer];
+                    this.customEventsBuffer = [];
+
+                    customEvents.forEach(event => {
+                        this.enqueue(event);
+                    });
+                }
+Line 24: const customEvents = [...this.customEventsBuffer]
+Line 25: this.customEventsBuffer = []
+Line 56: {
+                    setTimeout(checkQueue, 10);
+                }
+Line 57: setTimeout(checkQueue, 10)
+Line 65: validateUUID(uuid)
+Line 113: this.customEventsBuffer.push(eventFunction)
+
+// File: src/utils/domain.js
+// ======================================================================
+Line 1: {
+    const hostname = window.location.hostname;
+    const parts = hostname.split('.');
+
+    const knownTwoDotTlds = new Set(['.co.uk', '.com.au', '.co.jp', '.co.in', '.com.br', '.com.mx']);
+
+    for (let i = 0; i < parts.length - 1; i++) {
+        const potentialTld = '.' + parts.slice(i).join('.');
+        if (knownTwoDotTlds.has(potentialTld)) {
+            return parts.slice(i - 1).join('.');
+        }
+    }
+
+    return parts.slice(-2).join('.');
+}
+Line 5: const knownTwoDotTlds = new Set(['.co.uk', '.com.au', '.co.jp', '.co.in', '.com.br', '.com.mx'])
+Line 8: parts.slice(i).join('.')
+Line 10: parts.slice(i - 1).join('.')
+Line 14: parts.slice(-2).join('.')
+
+// File: src/utils/validators.js
+// ======================================================================
+Line 1: {
+    const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return validateRegex(regex, uuid);
+}
+Line 2: const regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+Line 6: {
+    const regex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/;
+    return validateRegex(regex, email);
+}
+Line 7: const regex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/
+Line 11: {
+    const regex = /^\+?[0-9]{1,4}?[-.\s]?(?:\([0-9]{1,4}\)|[0-9]{1,4})[-.\s]?[0-9]{1,4}[-.\s]?[0-9]{1,9}$/;
+    return validateRegex(regex, phoneNumber);
+}
+Line 12: const regex = /^\+?[0-9]{1,4}?[-.\s]?(?:\([0-9]{1,4}\)|[0-9]{1,4})[-.\s]?[0-9]{1,4}[-.\s]?[0-9]{1,9}$/
+Line 18: regex.test(value.trim())

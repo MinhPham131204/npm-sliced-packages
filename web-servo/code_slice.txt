@@ -1,0 +1,657 @@
+// File: example/server.js
+// ======================================================================
+Line 7: (_tmp_0 = require('../lib/web-servo')
+	
+	// set server dir to the script dir "/example/"
+	.setDir(__dirname)
+
+	// Load the config from default file "config.json"
+	.config() 
+
+	// Change config var to show access in console
+	.setConfigVar('log.access.console', true))
+
+// File: example/server_https.js
+// ======================================================================
+Line 7: (_tmp_0 = require('../lib/web-servo')
+	
+	// set server dir to the script dir "/example/"
+	.setDir(__dirname)
+
+	// Load the config from default file "config.json"
+	.config('config_https.json'))
+
+// File: helper.js
+// ======================================================================
+Line 5: {
+
+	this.run(process.argv.slice(2));
+}
+Line 7: this.run(process.argv.slice(2))
+
+// File: lib/web-servo.js
+// ======================================================================
+Line 29: this.modules.fs = require('fs')
+Line 30: this.modules.os = require('os')
+Line 31: this.modules.sd = require('node-screwdriver')
+Line 32: this.modules.url = require('url')
+Line 33: this.modules.http = require('http')
+Line 34: this.modules.mime = require('mime')
+Line 35: this.modules.path = require('path')
+Line 36: this.modules.https = require('https')
+Line 37: this.modules.busboy = require('busboy')
+Line 38: this.modules.colors = require('colors')
+Line 39: this.modules.child_process = require('child_process')
+Line 85: process.exit()
+Line 110: callback(ws)
+Line 152: ws.configData.methods.allowed.join(',')
+Line 159: var parameters = ws.modules.url.parse(request.url, true)
+Line 166: {
+						// save file
+					    var saveTo = ws.modules.path.join(ws.modules.os.tmpDir(), ws.modules.path.basename(fieldname)+'_'+Math.floor(Math.random() * 10000000000)+'_'+filename);
+						var item = {
+							fieldname: fieldname,
+							filename: filename,
+							encoding: encoding,
+							mimetype: mimetype,
+							tmpFile: saveTo,
+							fileObject: file
+						};
+						file.pipe(ws.modules.fs.createWriteStream(saveTo));
+					    parameters[fieldname] = item;
+					    return true;
+					}
+Line 168: ws.modules.path.join(ws.modules.os.tmpDir(), ws.modules.path.basename(fieldname)+'_'+Math.floor(Math.random() * 10000000000)+'_'+filename)
+Line 177: file.pipe(ws.modules.fs.createWriteStream(saveTo))
+Line 178: parameters[fieldname] = item
+Line 187: {
+				    	parameters[fieldname] = val;
+				    }
+Line 188: parameters[fieldname] = val
+Line 194: request.pipe(busboy)
+Line 208: var options = {
+			  	key: this.modules.fs.readFileSync(file_key),
+				cert: this.modules.fs.readFileSync(file_cert)
+			}
+Line 209: _tmp_19.key = this.modules.fs.readFileSync(file_key)
+Line 210: _tmp_19.cert = this.modules.fs.readFileSync(file_cert)
+Line 212: this.modules.https.createServer(options, handleRequest)
+Line 221: this.modules.http.createServer(handleRequest)
+Line 234: callback(ws)
+Line 285: config = require(file)
+Line 312: _tmp_39.push("OPTIONS")
+Line 322: {
+	var changedDir = false;
+	var previousDir = this.dir.www;
+
+	// set configData at the beginning, so the log functions can access their parameters
+	this.configData = config;
+
+	// check every error page in config
+	var pages = ['401', '403', '404', '405', '500'];
+	for (var t=0; t<pages.length; t++) {
+		try {
+			if (config.page.error && config.page.error[pages[t]]) {
+				var file = this.modules.path.resolve(this.dir.base+'/'+config.page.error[pages[t]]);
+				var error = this.modules.fs.appendFileSync(file, '');
+			} else {
+				config.page.error[pages[t]] = false;
+			}
+		} catch (e) {
+			this.warning('Cannot find error file "'+file+'"');
+			config.page.error[pages[t]] = false;
+		}
+	}
+
+	// check if www root directory exists
+	if (!this.dir.www) {
+		changedDir = true;
+	}
+	this.dir.www = this.modules.path.resolve(this.dir.base+'/'+this.configData.server.dir+'/');
+	if (previousDir != this.dir.www) {
+		changedDir = true;
+	}
+
+	try {
+	    var stats = this.module...
+Line 330: var pages = ['401', '403', '404', '405', '500']
+Line 333: {
+				var file = this.modules.path.resolve(this.dir.base+'/'+config.page.error[pages[t]]);
+				var error = this.modules.fs.appendFileSync(file, '');
+			}
+Line 334: var file = this.modules.path.resolve(this.dir.base+'/'+config.page.error[pages[t]])
+Line 336: {
+				config.page.error[pages[t]] = false;
+			}
+Line 337: config.page.error[pages[t]] = false
+Line 339: catch (e) {
+			this.warning('Cannot find error file "'+file+'"');
+			config.page.error[pages[t]] = false;
+		}
+Line 341: config.page.error[pages[t]] = false
+Line 355: var stats = this.modules.fs.lstatSync(this.dir.www)
+Line 404: var read = this.modules.fs.readFileSync(file)
+Line 420: var read = this.modules.fs.readFileSync(file)
+Line 445: {
+
+	if (this.isRunning) {
+		this.warning('Cannot change config variable while server is running');
+		return this;
+	}
+
+	if (!this.isInitiated) {
+		this.warning('setConfigVar: server is not initiated ['+name+' = '+value+']');
+		this.config();
+	}
+	var list = name.split('.');
+
+	if (list.length == 0) {
+		this.warning('setConfigVar: empty name ['+name+' = '+value+']');
+		return this;
+	}
+
+	var config = this.configData;
+	var name = list[0];
+
+	for (var i = 0; i < list.length-1; i++) {
+        if (!config[list[i]]) {
+			this.warning('setConfigVar: variable does not exist ['+name+' = '+value+']');
+        	return this;
+        }
+        config = config[list[i]];
+	}
+	config[list[i]] = value;
+
+	this.checkConfig(this.configData);
+	return this;
+}
+Line 452: {
+		this.warning('setConfigVar: server is not initiated ['+name+' = '+value+']');
+		this.config();
+	}
+Line 453: this.warning('setConfigVar: server is not initiated ['+name+' = '+value+']')
+Line 458: {
+		this.warning('setConfigVar: empty name ['+name+' = '+value+']');
+		return this;
+	}
+Line 459: this.warning('setConfigVar: empty name ['+name+' = '+value+']')
+Line 464: var name = list[0]
+Line 466: {
+        if (!config[list[i]]) {
+			this.warning('setConfigVar: variable does not exist ['+name+' = '+value+']');
+        	return this;
+        }
+        config = config[list[i]];
+	}
+Line 467: {
+			this.warning('setConfigVar: variable does not exist ['+name+' = '+value+']');
+        	return this;
+        }
+Line 468: this.warning('setConfigVar: variable does not exist ['+name+' = '+value+']')
+Line 471: config = config[list[i]]
+Line 473: config[list[i]] = value
+Line 495: date.getHours()
+Line 502: date.getMonth()
+Line 538: process.exit()
+Line 547: String.fromCharCode(13)
+Line 572: {
+	var ws = this;
+
+	// callback to show the result
+	function puts(error, stdout, stderr) { 
+
+		// split the lines
+		var lines = (stderr+'').split(String.fromCharCode(13));
+
+		// show each line
+		for (var t=0; t<lines.length; t++) {
+			// hide if line empty
+			if (ws.trim(lines[t]) != '') {
+				ws.log(('Debug: '+lines[t]).replace(String.fromCharCode(13), '').replace(String.fromCharCode(10), '').green);
+			}
+		}
+	}
+
+	// execute "node -c file" to get the error details
+	this.modules.child_process.exec("node -c "+file, puts);
+}
+Line 579: var lines = (stderr+'').split(String.fromCharCode(13))
+Line 584: {
+				ws.log(('Debug: '+lines[t]).replace(String.fromCharCode(13), '').replace(String.fromCharCode(10), '').green);
+			}
+Line 585: ws.log(('Debug: '+lines[t]).replace(String.fromCharCode(13), '').replace(String.fromCharCode(10), '').green)
+Line 591: this.modules.child_process.exec("node -c "+file, puts)
+Line 630: String.fromCharCode(13)
+Line 654: {
+		response.write(this.cache.error500);
+		response.end();
+		return true;
+	}
+Line 655: response.write(this.cache.error500)
+Line 656: response.end()
+Line 660: {
+		this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['500'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['500'] = false;
+				response.write("500 Server error");
+				response.end();
+			} else {
+				ws.cache.error500 = data;
+				response.write(data);
+				response.end();
+			}
+		});
+	}
+Line 661: this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['500'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['500'] = false;
+				response.write("500 Server error");
+				response.end();
+			} else {
+				ws.cache.error500 = data;
+				response.write(data);
+				response.end();
+			}
+		})
+Line 662: {
+				ws.configData.page.error['500'] = false;
+				response.write("500 Server error");
+				response.end();
+			}
+Line 663: ws.configData.page.error['500'] = false
+Line 664: response.write("500 Server error")
+Line 665: response.end()
+Line 666: {
+				ws.cache.error500 = data;
+				response.write(data);
+				response.end();
+			}
+Line 668: response.write(data)
+Line 669: response.end()
+Line 672: {
+		response.write("500 Server error");
+		response.end();
+	}
+Line 673: response.write("500 Server error")
+Line 674: response.end()
+Line 700: {
+		response.write(this.cache.error403);
+		response.end();
+		return true;
+	}
+Line 701: response.write(this.cache.error403)
+Line 702: response.end()
+Line 706: {
+		this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['403'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['403'] = false;
+				response.write("403 Forbidden");
+				response.end();
+			} else {
+				ws.cache.error403 = data;
+				response.write(data);
+				response.end();
+			}
+		});
+	}
+Line 707: this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['403'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['403'] = false;
+				response.write("403 Forbidden");
+				response.end();
+			} else {
+				ws.cache.error403 = data;
+				response.write(data);
+				response.end();
+			}
+		})
+Line 708: {
+				ws.configData.page.error['403'] = false;
+				response.write("403 Forbidden");
+				response.end();
+			}
+Line 709: ws.configData.page.error['403'] = false
+Line 710: response.write("403 Forbidden")
+Line 711: response.end()
+Line 712: {
+				ws.cache.error403 = data;
+				response.write(data);
+				response.end();
+			}
+Line 714: response.write(data)
+Line 715: response.end()
+Line 718: {
+		response.write("403 Forbidden");
+		response.end();
+	}
+Line 719: response.write("403 Forbidden")
+Line 720: response.end()
+Line 746: {
+		response.write(this.cache.error404);
+		response.end();
+		return true;
+	}
+Line 747: response.write(this.cache.error404)
+Line 748: response.end()
+Line 752: {
+		this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['404'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['404'] = false;
+				response.write("404 Not found");
+				response.end();
+			} else {
+				ws.cache.error404 = data;
+				response.write(data);
+				response.end();
+			}
+		});
+	}
+Line 753: this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['404'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['404'] = false;
+				response.write("404 Not found");
+				response.end();
+			} else {
+				ws.cache.error404 = data;
+				response.write(data);
+				response.end();
+			}
+		})
+Line 754: {
+				ws.configData.page.error['404'] = false;
+				response.write("404 Not found");
+				response.end();
+			}
+Line 755: ws.configData.page.error['404'] = false
+Line 756: response.write("404 Not found")
+Line 757: response.end()
+Line 758: {
+				ws.cache.error404 = data;
+				response.write(data);
+				response.end();
+			}
+Line 760: response.write(data)
+Line 761: response.end()
+Line 764: {
+		response.write("404 Not found");
+		response.end();
+	}
+Line 765: response.write("404 Not found")
+Line 766: response.end()
+Line 792: {
+		response.write(this.cache.error405);
+		response.end();
+		return true;
+	}
+Line 793: response.write(this.cache.error405)
+Line 794: response.end()
+Line 798: {
+		this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['405'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['405'] = false;
+				response.write("405 Method Not Allowed");
+				response.end();
+			} else {
+				ws.cache.error405 = data;
+				response.write(data);
+				response.end();
+			}
+		});
+	}
+Line 799: this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['405'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['405'] = false;
+				response.write("405 Method Not Allowed");
+				response.end();
+			} else {
+				ws.cache.error405 = data;
+				response.write(data);
+				response.end();
+			}
+		})
+Line 800: {
+				ws.configData.page.error['405'] = false;
+				response.write("405 Method Not Allowed");
+				response.end();
+			}
+Line 801: ws.configData.page.error['405'] = false
+Line 802: response.write("405 Method Not Allowed")
+Line 803: response.end()
+Line 804: {
+				ws.cache.error405 = data;
+				response.write(data);
+				response.end();
+			}
+Line 806: response.write(data)
+Line 807: response.end()
+Line 810: {
+		response.write("405 Method Not Allowed");
+		response.end();
+	}
+Line 811: response.write("405 Method Not Allowed")
+Line 812: response.end()
+Line 842: {
+		response.write(this.cache.error401);
+		response.end();
+		return true;
+	}
+Line 843: response.write(this.cache.error401)
+Line 844: response.end()
+Line 848: {
+		this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['401'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['401'] = false;
+				response.write("401 Not found");
+				response.end();
+			} else {
+				ws.cache.error401 = data;
+				response.write(data);
+				response.end();
+			}
+		});
+	}
+Line 849: this.modules.fs.readFile(this.dir.base+'/'+this.configData.page.error['401'], 'utf8', function (err, data) {
+			if (err) {
+				ws.configData.page.error['401'] = false;
+				response.write("401 Not found");
+				response.end();
+			} else {
+				ws.cache.error401 = data;
+				response.write(data);
+				response.end();
+			}
+		})
+Line 850: {
+				ws.configData.page.error['401'] = false;
+				response.write("401 Not found");
+				response.end();
+			}
+Line 851: ws.configData.page.error['401'] = false
+Line 852: response.write("401 Not found")
+Line 853: response.end()
+Line 854: {
+				ws.cache.error401 = data;
+				response.write(data);
+				response.end();
+			}
+Line 856: response.write(data)
+Line 857: response.end()
+Line 860: {
+		response.write("401 Not found");
+		response.end();
+	}
+Line 861: response.write("401 Not found")
+Line 862: response.end()
+Line 873: {
+	// output to client
+	if (response._headers && !response._headers['content-type']) {
+		response.setHeader('Content-Type', 'text/html');
+	}
+
+	// log the access
+	this.access(request, response, response.statusCode);
+
+	response.write(body);
+	response.end();
+	return true;
+}
+Line 882: response.write(body)
+Line 883: response.end()
+Line 892: this.modules.sd.endsWith(file, this.configData.page.script)
+Line 925: {
+			if (count > this.aliasRecursion) {
+				this.error('Max alias recursion reach for \"'+originalUrl+'\"');
+				break;
+			}
+			file = this.getUrlFile(this.configData.url[url].alias);
+			count++;
+		}
+Line 930: file = this.getUrlFile(this.configData.url[url].alias)
+Line 933: _iterator_0.next()
+Line 934: {
+					if (!this.configData.url[term].regex) {
+						this.configData.url[term].regex = this.stringToRegex(term);
+					}
+					var match = this.configData.url[term].regex.exec(url);
+					if (match) {
+
+						if (this.configData.url[term].alias) {
+							file = this.getUrlFile(this.configData.url[term].alias);
+							if (match.length > 1) {
+								for (var t=1; t<match.length; t++) {
+									file = file.replace('*', match[t]);
+								}
+							}
+						}
+					}
+				}
+Line 935: {
+						this.configData.url[term].regex = this.stringToRegex(term);
+					}
+Line 936: this.configData.url[term].regex = this.stringToRegex(term)
+Line 938: var match = this.configData.url[term].regex.exec(url)
+Line 941: {
+							file = this.getUrlFile(this.configData.url[term].alias);
+							if (match.length > 1) {
+								for (var t=1; t<match.length; t++) {
+									file = file.replace('*', match[t]);
+								}
+							}
+						}
+Line 942: file = this.getUrlFile(this.configData.url[term].alias)
+Line 944: {
+									file = file.replace('*', match[t]);
+								}
+Line 945: file = file.replace('*', match[t])
+Line 974: {
+				var string = (new Buffer(list[1], 'base64'))+'';
+				var values = string.split(':', 2);
+				
+				// wrong login
+				if (authentication.login != values[0]) {
+					return false;
+				}
+
+				// wrong password
+				if (authentication.password != values[1]) {
+					return false;
+				}
+
+				// everything is awesome
+				return true;
+
+			}
+Line 975: var string = (new Buffer(list[1], 'base64'))+''
+Line 1015: this.verifyAuthentication(request, this.configData.url[url].authentication)
+Line 1020: _iterator_1.next()
+Line 1021: {
+			if (!this.configData.url[term].regex) {
+				this.configData.url[term].regex = this.stringToRegex(term);
+			}
+			var match = this.configData.url[term].regex.exec(url);
+			if (match) {
+
+				if (this.configData.url[term] && this.configData.url[term].authentication) {
+					if (!this.verifyAuthentication(request, this.configData.url[term].authentication)) {
+						return false;
+					}
+				}
+			}
+		}
+Line 1022: {
+				this.configData.url[term].regex = this.stringToRegex(term);
+			}
+Line 1023: this.configData.url[term].regex = this.stringToRegex(term)
+Line 1025: var match = this.configData.url[term].regex.exec(url)
+Line 1029: this.verifyAuthentication(request, this.configData.url[term].authentication)
+Line 1050: this.getAlias(pathAbsolute)
+Line 1066: this.isScript(file)
+Line 1082: {
+    	// absolute path of the file
+    	var pathAbsolute = this.modules.path.resolve(file);
+
+    	// get the function to call / execute the JS
+    	var fct = require(pathAbsolute);
+
+    	var getType = {};
+    	var result = false;
+
+    	// if result if a function, execute it here and get result
+    	if (fct && getType.toString.call(fct) == '[object Function]') {
+    		result = fct(request, response, parameters, this);
+    	}
+
+    	// delete cache so the file is also executed next time
+    	require.cache[pathAbsolute] = null;
+    }
+Line 1087: var fct = require(pathAbsolute)
+Line 1093: getType.toString.call(fct)
+Line 1098: require.cache[pathAbsolute] = null
+Line 1099: catch(e) {
+    	// absolute path of the file
+    	var pathAbsolute = this.modules.path.resolve(file);
+
+    	// delete cache  so the file is also executed next time
+    	require.cache[pathAbsolute] = null;
+
+    	// try to show the debug of the error
+    	if (this.configData.log.error.debug) {
+    		this.debug(file);
+    	}
+
+    	// return the error 500 page
+		return this.status500(request, response, ''+e+' in "'+file+'"');
+    }
+Line 1104: require.cache[pathAbsolute] = null
+Line 1135: {
+    	var content = this.modules.fs.readFileSync(file);
+
+		if (this.onAfterRequest) {
+			this.onAfterRequest(request, response, file, parameters, content);
+		}
+
+		response.writeHead(200, {"Content-Type": this.modules.mime.lookup(file)});
+		response.write(content);
+		response.end();
+
+		// log the access
+		this.access(request, response, 200);
+	}
+Line 1136: var content = this.modules.fs.readFileSync(file)
+Line 1143: response.write(content)
+Line 1144: response.end()
+Line 1156: {
+	
+	// build the path of the file
+	var file = [this.dir.www, this.modules.url.parse(url).pathname].join('/').replace('//', '/');
+	var filename = this.modules.path.basename(file);
+
+	// set default file if needed
+	if (file.slice(-1) == '/' || filename == '') {
+		file += '/'+this.configData.page.default;
+	}
+
+	return this.modules.path.resolve(file);
+}
+Line 1159: var file = [this.dir.www, this.modules.url.parse(url).pathname].join('/').replace('//', '/')
+Line 1160: this.modules.path.basename(file)

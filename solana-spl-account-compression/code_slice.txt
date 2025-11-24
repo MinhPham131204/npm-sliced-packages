@@ -1,0 +1,1547 @@
+// File: src/accounts/ConcurrentMerkleTreeAccount.ts
+// ======================================================================
+Line 1: var GetAccountInfoConfig = require("@solana/web3.js").GetAccountInfoConfig
+Line 2: var BN = require("bn.js").BN
+Line 4: var concurrentMerkleTreeHeaderDataV1Beet = require("../generated").concurrentMerkleTreeHeaderDataV1Beet
+Line 5: var concurrentMerkleTreeHeaderBeet = require("../generated/types/ConcurrentMerkleTreeHeader").concurrentMerkleTreeHeaderBeet
+Line 9: var concurrentMerkleTreeBeetFactory = require("../types").concurrentMerkleTreeBeetFactory
+Line 67: new BN.BN(this.tree.bufferSize).toNumber()
+Line 75: this.tree.changeLogs[this.getCurrentBufferIndex()].root.toBuffer()
+Line 86: new BN.BN(this.tree.activeIndex).toNumber()
+Line 145: Math.log2(canopyByteLength / 32 + 2)
+Line 148: {
+    let offset = 0;
+    const [versionedHeader, offsetIncr] = concurrentMerkleTreeHeaderBeet.deserialize(buffer);
+    offset = offsetIncr;
+
+    // Only 1 version available
+    if (versionedHeader.header.__kind !== 'V1') {
+        throw Error(`Header has unsupported version: ${versionedHeader.header.__kind}`);
+    }
+    const header = versionedHeader.header.fields[0];
+    const [tree, offsetIncr2] = concurrentMerkleTreeBeetFactory(header.maxDepth, header.maxBufferSize).deserialize(
+        buffer,
+        offset,
+    );
+    offset = offsetIncr2;
+
+    const canopyDepth = getCanopyDepth(buffer.byteLength - offset);
+    let canopy: Canopy = {
+        canopyBytes: [],
+    };
+    if (canopyDepth !== 0) {
+        const [deserializedCanopy, offsetIncr3] = canopyBeetFactory(canopyDepth).deserialize(buffer, offset);
+        canopy = deserializedCanopy;
+        offset = offsetIncr3;
+    }
+
+    if (buffer.byteLength !== offset) {
+        throw new Error('Failed to process whole buffer when de...
+Line 150: const [versionedHeader, offsetIncr] = concurrentMerkleTreeHeaderBeet.deserialize(buffer)
+Line 157: const header = versionedHeader.header.fields[0]
+Line 158: const [tree, offsetIncr2] = concurrentMerkleTreeBeetFactory(header.maxDepth, header.maxBufferSize).deserialize(
+        buffer,
+        offset,
+    )
+Line 168: {
+        const [deserializedCanopy, offsetIncr3] = canopyBeetFactory(canopyDepth).deserialize(buffer, offset);
+        canopy = deserializedCanopy;
+        offset = offsetIncr3;
+    }
+Line 169: const [deserializedCanopy, offsetIncr3] = canopyBeetFactory(canopyDepth).deserialize(buffer, offset)
+
+// File: src/accounts/index.ts
+// ======================================================================
+Line 1: var _ConcurrentMerkleTreeAccount = require("./ConcurrentMerkleTreeAccount")
+
+// File: src/constants/index.ts
+// ======================================================================
+Line 1: var PublicKey = require("@solana/web3.js").PublicKey
+Line 16: const allPairs: number[][] = [
+    [3, 8],
+    [5, 8],
+    [6, 16],
+    [7, 16],
+    [8, 16],
+    [9, 16],
+    [10, 32],
+    [11, 32],
+    [12, 32],
+    [13, 32],
+    [14, 64],
+    [14, 256],
+    [14, 1024],
+    [14, 2048],
+    [15, 64],
+    [16, 64],
+    [17, 64],
+    [18, 64],
+    [19, 64],
+    [20, 64],
+    [20, 256],
+    [20, 1024],
+    [20, 2048],
+    [24, 64],
+    [24, 256],
+    [24, 512],
+    [24, 1024],
+    [24, 2048],
+    [26, 512],
+    [26, 1024],
+    [26, 2048],
+    [30, 512],
+    [30, 1024],
+    [30, 2048],
+]
+Line 17: _tmp_1.push([3, 8])
+Line 18: _tmp_1.push([5, 8])
+Line 19: _tmp_1.push([6, 16])
+Line 20: _tmp_1.push([7, 16])
+Line 21: _tmp_1.push([8, 16])
+Line 22: _tmp_1.push([9, 16])
+Line 23: _tmp_1.push([10, 32])
+Line 24: _tmp_1.push([11, 32])
+Line 25: _tmp_1.push([12, 32])
+Line 26: _tmp_1.push([13, 32])
+Line 27: _tmp_1.push([14, 64])
+Line 28: _tmp_1.push([14, 256])
+Line 29: _tmp_1.push([14, 1024])
+Line 30: _tmp_1.push([14, 2048])
+Line 31: _tmp_1.push([15, 64])
+Line 32: _tmp_1.push([16, 64])
+Line 33: _tmp_1.push([17, 64])
+Line 34: _tmp_1.push([18, 64])
+Line 35: _tmp_1.push([19, 64])
+Line 36: _tmp_1.push([20, 64])
+Line 37: _tmp_1.push([20, 256])
+Line 38: _tmp_1.push([20, 1024])
+Line 39: _tmp_1.push([20, 2048])
+Line 40: _tmp_1.push([24, 64])
+Line 41: _tmp_1.push([24, 256])
+Line 42: _tmp_1.push([24, 512])
+Line 43: _tmp_1.push([24, 1024])
+Line 44: _tmp_1.push([24, 2048])
+Line 45: _tmp_1.push([26, 512])
+Line 46: _tmp_1.push([26, 1024])
+Line 47: _tmp_1.push([26, 2048])
+Line 48: _tmp_1.push([30, 512])
+Line 49: _tmp_1.push([30, 1024])
+Line 50: _tmp_1.push([30, 2048])
+Line 57: {
+        maxBufferSize: pair[1],
+        maxDepth: pair[0],
+    } as ValidDepthSizePair
+Line 58: _tmp_36.maxBufferSize = pair[1]
+Line 59: _tmp_36.maxDepth = pair[0]
+
+// File: src/events/index.ts
+// ======================================================================
+Line 1: var BN = require("bn.js")
+Line 3: var ApplicationDataEvent = require("../generated").ApplicationDataEvent
+Line 4: var accountCompressionEventBeet = require("../generated/types/AccountCompressionEvent").accountCompressionEventBeet
+Line 5: var ChangeLogEventV1 = require("../types").ChangeLogEventV1
+Line 13: accountCompressionEventBeet.toFixedFromData(data, 0).read(data, 0)
+Line 15: {
+        const changeLogV1: CLV1 = event.fields[0].fields[0];
+        return {
+            index: changeLogV1.index,
+            path: changeLogV1.path,
+            seq: new BN.BN(changeLogV1.seq),
+            treeId: changeLogV1.id,
+        };
+    }
+Line 16: const changeLogV1: CLV1 = event.fields[0].fields[0]
+Line 34: accountCompressionEventBeet.toFixedFromData(data, 0).read(data, 0)
+
+// File: src/generated/index.ts
+// ======================================================================
+Line 1: var PublicKey = require("@solana/web3.js").PublicKey
+Line 2: var _errors = require("./errors")
+Line 3: var _instructions = require("./instructions")
+Line 4: var _types = require("./types")
+
+// File: src/generated/instructions/append.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 24: new beet.BeetArgsStruct<
+    AppendInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+    ],
+    'AppendInstructionArgs',
+)
+Line 29: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+    ]
+Line 30: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 31: _tmp_1.push(['leaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 52: _tmp_4.push(222)
+Line 68: {
+    const [data] = appendStruct.serialize({
+        instructionDiscriminator: appendInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 69: const [data] = appendStruct.serialize({
+        instructionDiscriminator: appendInstructionDiscriminator,
+        ...args,
+    })
+Line 74: _tmp_8.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 79: _tmp_8.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 84: _tmp_8.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 92: _iterator_0.next()
+Line 93: keys.push(acc)
+
+// File: src/generated/instructions/appendCanopyNodes.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 25: new beet.FixableBeetArgsStruct<
+    AppendCanopyNodesInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['startIndex', beet.u32],
+        ['canopyNodes', beet.array(beet.uniformFixedSizeArray(beet.u8, 32))],
+    ],
+    'AppendCanopyNodesInstructionArgs',
+)
+Line 30: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['startIndex', beet.u32],
+        ['canopyNodes', beet.array(beet.uniformFixedSizeArray(beet.u8, 32))],
+    ]
+Line 31: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 32: _tmp_1.push(['startIndex', beet.u32])
+Line 33: _tmp_1.push(['canopyNodes', beet.array(beet.uniformFixedSizeArray(beet.u8, 32))])
+Line 54: _tmp_5.push(167)
+Line 70: {
+    const [data] = appendCanopyNodesStruct.serialize({
+        instructionDiscriminator: appendCanopyNodesInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 71: const [data] = appendCanopyNodesStruct.serialize({
+        instructionDiscriminator: appendCanopyNodesInstructionDiscriminator,
+        ...args,
+    })
+Line 76: _tmp_9.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 81: _tmp_9.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 86: _tmp_9.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 94: _iterator_0.next()
+Line 95: keys.push(acc)
+
+// File: src/generated/instructions/closeEmptyTree.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 18: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 36: _tmp_3.push(107)
+Line 49: {
+    const [data] = closeEmptyTreeStruct.serialize({
+        instructionDiscriminator: closeEmptyTreeInstructionDiscriminator,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.recipient,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 50: const [data] = closeEmptyTreeStruct.serialize({
+        instructionDiscriminator: closeEmptyTreeInstructionDiscriminator,
+    })
+Line 54: _tmp_7.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 59: _tmp_7.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 64: _tmp_7.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.recipient,
+        })
+Line 72: _iterator_0.next()
+Line 73: keys.push(acc)
+
+// File: src/generated/instructions/index.ts
+// ======================================================================
+Line 1: var _append = require("./append")
+Line 2: var _appendCanopyNodes = require("./appendCanopyNodes")
+Line 3: var _closeEmptyTree = require("./closeEmptyTree")
+Line 4: var _initEmptyMerkleTree = require("./initEmptyMerkleTree")
+Line 5: var _initPreparedTreeWithRoot = require("./initPreparedTreeWithRoot")
+Line 6: var _insertOrAppend = require("./insertOrAppend")
+Line 7: var _prepareBatchMerkleTree = require("./prepareBatchMerkleTree")
+Line 8: var _replaceLeaf = require("./replaceLeaf")
+Line 9: var _transferAuthority = require("./transferAuthority")
+Line 10: var _verifyLeaf = require("./verifyLeaf")
+
+// File: src/generated/instructions/initEmptyMerkleTree.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 25: new beet.BeetArgsStruct<
+    InitEmptyMerkleTreeInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['maxDepth', beet.u32],
+        ['maxBufferSize', beet.u32],
+    ],
+    'InitEmptyMerkleTreeInstructionArgs',
+)
+Line 30: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['maxDepth', beet.u32],
+        ['maxBufferSize', beet.u32],
+    ]
+Line 31: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 32: _tmp_1.push(['maxDepth', beet.u32])
+Line 33: _tmp_1.push(['maxBufferSize', beet.u32])
+Line 54: _tmp_5.push(191)
+Line 70: {
+    const [data] = initEmptyMerkleTreeStruct.serialize({
+        instructionDiscriminator: initEmptyMerkleTreeInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 71: const [data] = initEmptyMerkleTreeStruct.serialize({
+        instructionDiscriminator: initEmptyMerkleTreeInstructionDiscriminator,
+        ...args,
+    })
+Line 76: _tmp_9.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 81: _tmp_9.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 86: _tmp_9.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 94: _iterator_0.next()
+Line 95: keys.push(acc)
+
+// File: src/generated/instructions/initPreparedTreeWithRoot.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 26: new beet.BeetArgsStruct<
+    InitPreparedTreeWithRootInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['rightmostLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['rightmostIndex', beet.u32],
+    ],
+    'InitPreparedTreeWithRootInstructionArgs',
+)
+Line 31: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['rightmostLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['rightmostIndex', beet.u32],
+    ]
+Line 32: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 33: _tmp_1.push(['root', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 34: _tmp_1.push(['rightmostLeaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 35: _tmp_1.push(['rightmostIndex', beet.u32])
+Line 56: _tmp_6.push(192)
+Line 72: {
+    const [data] = initPreparedTreeWithRootStruct.serialize({
+        instructionDiscriminator: initPreparedTreeWithRootInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 73: const [data] = initPreparedTreeWithRootStruct.serialize({
+        instructionDiscriminator: initPreparedTreeWithRootInstructionDiscriminator,
+        ...args,
+    })
+Line 78: _tmp_10.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 83: _tmp_10.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 88: _tmp_10.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 96: _iterator_0.next()
+Line 97: keys.push(acc)
+
+// File: src/generated/instructions/insertOrAppend.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 26: new beet.BeetArgsStruct<
+    InsertOrAppendInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ],
+    'InsertOrAppendInstructionArgs',
+)
+Line 31: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ]
+Line 32: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 33: _tmp_1.push(['root', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 34: _tmp_1.push(['leaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 35: _tmp_1.push(['index', beet.u32])
+Line 56: _tmp_6.push(178)
+Line 72: {
+    const [data] = insertOrAppendStruct.serialize({
+        instructionDiscriminator: insertOrAppendInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 73: const [data] = insertOrAppendStruct.serialize({
+        instructionDiscriminator: insertOrAppendInstructionDiscriminator,
+        ...args,
+    })
+Line 78: _tmp_10.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 83: _tmp_10.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 88: _tmp_10.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 96: _iterator_0.next()
+Line 97: keys.push(acc)
+
+// File: src/generated/instructions/prepareBatchMerkleTree.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 25: new beet.BeetArgsStruct<
+    PrepareBatchMerkleTreeInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['maxDepth', beet.u32],
+        ['maxBufferSize', beet.u32],
+    ],
+    'PrepareBatchMerkleTreeInstructionArgs',
+)
+Line 30: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['maxDepth', beet.u32],
+        ['maxBufferSize', beet.u32],
+    ]
+Line 31: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 32: _tmp_1.push(['maxDepth', beet.u32])
+Line 33: _tmp_1.push(['maxBufferSize', beet.u32])
+Line 54: _tmp_5.push(230)
+Line 70: {
+    const [data] = prepareBatchMerkleTreeStruct.serialize({
+        instructionDiscriminator: prepareBatchMerkleTreeInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 71: const [data] = prepareBatchMerkleTreeStruct.serialize({
+        instructionDiscriminator: prepareBatchMerkleTreeInstructionDiscriminator,
+        ...args,
+    })
+Line 76: _tmp_9.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 81: _tmp_9.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 86: _tmp_9.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 94: _iterator_0.next()
+Line 95: keys.push(acc)
+
+// File: src/generated/instructions/replaceLeaf.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 27: new beet.BeetArgsStruct<
+    ReplaceLeafInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['previousLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['newLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ],
+    'ReplaceLeafInstructionArgs',
+)
+Line 32: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['previousLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['newLeaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ]
+Line 33: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 34: _tmp_1.push(['root', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 35: _tmp_1.push(['previousLeaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 36: _tmp_1.push(['newLeaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 37: _tmp_1.push(['index', beet.u32])
+Line 58: _tmp_7.push(165)
+Line 74: {
+    const [data] = replaceLeafStruct.serialize({
+        instructionDiscriminator: replaceLeafInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 75: const [data] = replaceLeafStruct.serialize({
+        instructionDiscriminator: replaceLeafInstructionDiscriminator,
+        ...args,
+    })
+Line 80: _tmp_11.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 85: _tmp_11.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 90: _tmp_11.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.noop,
+        })
+Line 98: _iterator_0.next()
+Line 99: keys.push(acc)
+
+// File: src/generated/instructions/transferAuthority.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var beetSolana = require("@metaplex-foundation/beet-solana")
+Line 10: var web3 = require("@solana/web3.js")
+Line 25: new beet.BeetArgsStruct<
+    TransferAuthorityInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['newAuthority', beetSolana.publicKey],
+    ],
+    'TransferAuthorityInstructionArgs',
+)
+Line 30: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['newAuthority', beetSolana.publicKey],
+    ]
+Line 31: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 32: _tmp_1.push(['newAuthority', beetSolana.publicKey])
+Line 51: _tmp_4.push(169)
+Line 67: {
+    const [data] = transferAuthorityStruct.serialize({
+        instructionDiscriminator: transferAuthorityInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        },
+        {
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 68: const [data] = transferAuthorityStruct.serialize({
+        instructionDiscriminator: transferAuthorityInstructionDiscriminator,
+        ...args,
+    })
+Line 73: _tmp_8.push({
+            isSigner: false,
+            isWritable: true,
+            pubkey: accounts.merkleTree,
+        })
+Line 78: _tmp_8.push({
+            isSigner: true,
+            isWritable: false,
+            pubkey: accounts.authority,
+        })
+Line 86: _iterator_0.next()
+Line 87: keys.push(acc)
+
+// File: src/generated/instructions/verifyLeaf.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var web3 = require("@solana/web3.js")
+Line 26: new beet.BeetArgsStruct<
+    VerifyLeafInstructionArgs & {
+        instructionDiscriminator: number[] /* size: 8 */;
+    }
+>(
+    [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ],
+    'VerifyLeafInstructionArgs',
+)
+Line 31: [
+        ['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)],
+        ['root', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['leaf', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ]
+Line 32: _tmp_1.push(['instructionDiscriminator', beet.uniformFixedSizeArray(beet.u8, 8)])
+Line 33: _tmp_1.push(['root', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 34: _tmp_1.push(['leaf', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 35: _tmp_1.push(['index', beet.u32])
+Line 52: _tmp_6.push(223)
+Line 68: {
+    const [data] = verifyLeafStruct.serialize({
+        instructionDiscriminator: verifyLeafInstructionDiscriminator,
+        ...args,
+    });
+    const keys: web3.AccountMeta[] = [
+        {
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.merkleTree,
+        },
+    ];
+
+    if (accounts.anchorRemainingAccounts != null) {
+        for (const acc of accounts.anchorRemainingAccounts) {
+            keys.push(acc);
+        }
+    }
+
+    const ix = new web3.TransactionInstruction({
+        data,
+        keys,
+        programId,
+    });
+    return ix;
+}
+Line 69: const [data] = verifyLeafStruct.serialize({
+        instructionDiscriminator: verifyLeafInstructionDiscriminator,
+        ...args,
+    })
+Line 74: _tmp_10.push({
+            isSigner: false,
+            isWritable: false,
+            pubkey: accounts.merkleTree,
+        })
+Line 82: _iterator_0.next()
+Line 83: keys.push(acc)
+
+// File: src/generated/types/AccountCompressionEvent.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 10: var applicationDataEventBeet = require("./ApplicationDataEvent").applicationDataEventBeet
+Line 11: var changeLogEventBeet = require("./ChangeLogEvent").changeLogEventBeet
+Line 50: beet.dataEnum<AccountCompressionEventRecord>([
+    [
+        'ChangeLog',
+        new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ChangeLog']>(
+            [['fields', beet.tuple([changeLogEventBeet])]],
+            'AccountCompressionEventRecord["ChangeLog"]',
+        ),
+    ],
+    [
+        'ApplicationData',
+        new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ApplicationData']>(
+            [['fields', beet.tuple([applicationDataEventBeet])]],
+            'AccountCompressionEventRecord["ApplicationData"]',
+        ),
+    ],
+])
+Line 51: _tmp_0.push([
+        'ChangeLog',
+        new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ChangeLog']>(
+            [['fields', beet.tuple([changeLogEventBeet])]],
+            'AccountCompressionEventRecord["ChangeLog"]',
+        ),
+    ])
+Line 52: _tmp_1.push("ChangeLog")
+Line 53: _tmp_1.push(new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ChangeLog']>(
+            [['fields', beet.tuple([changeLogEventBeet])]],
+            'AccountCompressionEventRecord["ChangeLog"]',
+        ))
+Line 54: _tmp_3.push(['fields', beet.tuple([changeLogEventBeet])])
+Line 58: _tmp_0.push([
+        'ApplicationData',
+        new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ApplicationData']>(
+            [['fields', beet.tuple([applicationDataEventBeet])]],
+            'AccountCompressionEventRecord["ApplicationData"]',
+        ),
+    ])
+Line 59: _tmp_6.push("ApplicationData")
+Line 60: _tmp_6.push(new beet.FixableBeetArgsStruct<AccountCompressionEventRecord['ApplicationData']>(
+            [['fields', beet.tuple([applicationDataEventBeet])]],
+            'AccountCompressionEventRecord["ApplicationData"]',
+        ))
+Line 61: _tmp_8.push(['fields', beet.tuple([applicationDataEventBeet])])
+
+// File: src/generated/types/ApplicationDataEvent.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 10: var applicationDataEventV1Beet = require("./ApplicationDataEventV1").applicationDataEventV1Beet
+Line 44: beet.dataEnum<ApplicationDataEventRecord>([
+    [
+        'V1',
+        new beet.FixableBeetArgsStruct<ApplicationDataEventRecord['V1']>(
+            [['fields', beet.tuple([applicationDataEventV1Beet])]],
+            'ApplicationDataEventRecord["V1"]',
+        ),
+    ],
+])
+Line 45: _tmp_0.push([
+        'V1',
+        new beet.FixableBeetArgsStruct<ApplicationDataEventRecord['V1']>(
+            [['fields', beet.tuple([applicationDataEventV1Beet])]],
+            'ApplicationDataEventRecord["V1"]',
+        ),
+    ])
+Line 46: _tmp_1.push("V1")
+Line 47: _tmp_1.push(new beet.FixableBeetArgsStruct<ApplicationDataEventRecord['V1']>(
+            [['fields', beet.tuple([applicationDataEventV1Beet])]],
+            'ApplicationDataEventRecord["V1"]',
+        ))
+Line 48: _tmp_3.push(['fields', beet.tuple([applicationDataEventV1Beet])])
+
+// File: src/generated/types/ApplicationDataEventV1.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 18: _tmp_1.push(['applicationData', beet.bytes])
+
+// File: src/generated/types/ChangeLogEvent.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 10: var changeLogEventV1Beet = require("./ChangeLogEventV1").changeLogEventV1Beet
+Line 43: beet.dataEnum<ChangeLogEventRecord>([
+    [
+        'V1',
+        new beet.FixableBeetArgsStruct<ChangeLogEventRecord['V1']>(
+            [['fields', beet.tuple([changeLogEventV1Beet])]],
+            'ChangeLogEventRecord["V1"]',
+        ),
+    ],
+])
+Line 44: _tmp_0.push([
+        'V1',
+        new beet.FixableBeetArgsStruct<ChangeLogEventRecord['V1']>(
+            [['fields', beet.tuple([changeLogEventV1Beet])]],
+            'ChangeLogEventRecord["V1"]',
+        ),
+    ])
+Line 45: _tmp_1.push("V1")
+Line 46: _tmp_1.push(new beet.FixableBeetArgsStruct<ChangeLogEventRecord['V1']>(
+            [['fields', beet.tuple([changeLogEventV1Beet])]],
+            'ChangeLogEventRecord["V1"]',
+        ))
+Line 47: _tmp_3.push(['fields', beet.tuple([changeLogEventV1Beet])])
+
+// File: src/generated/types/ChangeLogEventV1.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var beetSolana = require("@metaplex-foundation/beet-solana")
+Line 10: var web3 = require("@solana/web3.js")
+Line 12: var pathNodeBeet = require("./PathNode").pathNodeBeet
+Line 24: new beet.FixableBeetArgsStruct<ChangeLogEventV1>(
+    [
+        ['id', beetSolana.publicKey],
+        ['path', beet.array(pathNodeBeet)],
+        ['seq', beet.u64],
+        ['index', beet.u32],
+    ],
+    'ChangeLogEventV1',
+)
+Line 25: [
+        ['id', beetSolana.publicKey],
+        ['path', beet.array(pathNodeBeet)],
+        ['seq', beet.u64],
+        ['index', beet.u32],
+    ]
+Line 26: _tmp_1.push(['id', beetSolana.publicKey])
+Line 27: _tmp_1.push(['path', beet.array(pathNodeBeet)])
+Line 28: _tmp_1.push(['seq', beet.u64])
+Line 29: _tmp_1.push(['index', beet.u32])
+
+// File: src/generated/types/CompressionAccountType.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+
+// File: src/generated/types/ConcurrentMerkleTreeHeader.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 10: var compressionAccountTypeBeet = require("./CompressionAccountType").compressionAccountTypeBeet
+Line 11: var concurrentMerkleTreeHeaderDataBeet = require("./ConcurrentMerkleTreeHeaderData").concurrentMerkleTreeHeaderDataBeet
+Line 21: new beet.FixableBeetArgsStruct<ConcurrentMerkleTreeHeader>(
+    [
+        ['accountType', compressionAccountTypeBeet],
+        ['header', concurrentMerkleTreeHeaderDataBeet],
+    ],
+    'ConcurrentMerkleTreeHeader',
+)
+Line 22: [
+        ['accountType', compressionAccountTypeBeet],
+        ['header', concurrentMerkleTreeHeaderDataBeet],
+    ]
+Line 23: _tmp_1.push(['accountType', compressionAccountTypeBeet])
+Line 24: _tmp_1.push(['header', concurrentMerkleTreeHeaderDataBeet])
+
+// File: src/generated/types/ConcurrentMerkleTreeHeaderData.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 10: var concurrentMerkleTreeHeaderDataV1Beet = require("./ConcurrentMerkleTreeHeaderDataV1").concurrentMerkleTreeHeaderDataV1Beet
+Line 48: beet.dataEnum<ConcurrentMerkleTreeHeaderDataRecord>([
+    [
+        'V1',
+        new beet.BeetArgsStruct<ConcurrentMerkleTreeHeaderDataRecord['V1']>(
+            [['fields', beet.fixedSizeTuple([concurrentMerkleTreeHeaderDataV1Beet])]],
+            'ConcurrentMerkleTreeHeaderDataRecord["V1"]',
+        ),
+    ],
+])
+Line 49: _tmp_0.push([
+        'V1',
+        new beet.BeetArgsStruct<ConcurrentMerkleTreeHeaderDataRecord['V1']>(
+            [['fields', beet.fixedSizeTuple([concurrentMerkleTreeHeaderDataV1Beet])]],
+            'ConcurrentMerkleTreeHeaderDataRecord["V1"]',
+        ),
+    ])
+Line 50: _tmp_1.push("V1")
+Line 51: _tmp_1.push(new beet.BeetArgsStruct<ConcurrentMerkleTreeHeaderDataRecord['V1']>(
+            [['fields', beet.fixedSizeTuple([concurrentMerkleTreeHeaderDataV1Beet])]],
+            'ConcurrentMerkleTreeHeaderDataRecord["V1"]',
+        ))
+Line 52: _tmp_3.push(['fields', beet.fixedSizeTuple([concurrentMerkleTreeHeaderDataV1Beet])])
+
+// File: src/generated/types/ConcurrentMerkleTreeHeaderDataV1.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 9: var beetSolana = require("@metaplex-foundation/beet-solana")
+Line 10: var web3 = require("@solana/web3.js")
+Line 24: new beet.BeetArgsStruct<ConcurrentMerkleTreeHeaderDataV1>(
+    [
+        ['maxBufferSize', beet.u32],
+        ['maxDepth', beet.u32],
+        ['authority', beetSolana.publicKey],
+        ['creationSlot', beet.u64],
+        ['isBatchInitialized', beet.bool],
+        ['padding', beet.uniformFixedSizeArray(beet.u8, 5)],
+    ],
+    'ConcurrentMerkleTreeHeaderDataV1',
+)
+Line 25: [
+        ['maxBufferSize', beet.u32],
+        ['maxDepth', beet.u32],
+        ['authority', beetSolana.publicKey],
+        ['creationSlot', beet.u64],
+        ['isBatchInitialized', beet.bool],
+        ['padding', beet.uniformFixedSizeArray(beet.u8, 5)],
+    ]
+Line 26: _tmp_1.push(['maxBufferSize', beet.u32])
+Line 27: _tmp_1.push(['maxDepth', beet.u32])
+Line 28: _tmp_1.push(['authority', beetSolana.publicKey])
+Line 29: _tmp_1.push(['creationSlot', beet.u64])
+Line 30: _tmp_1.push(['isBatchInitialized', beet.bool])
+Line 31: _tmp_1.push(['padding', beet.uniformFixedSizeArray(beet.u8, 5)])
+
+// File: src/generated/types/PathNode.ts
+// ======================================================================
+Line 8: var beet = require("@metaplex-foundation/beet")
+Line 18: new beet.BeetArgsStruct<PathNode>(
+    [
+        ['node', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ],
+    'PathNode',
+)
+Line 19: [
+        ['node', beet.uniformFixedSizeArray(beet.u8, 32)],
+        ['index', beet.u32],
+    ]
+Line 20: _tmp_1.push(['node', beet.uniformFixedSizeArray(beet.u8, 32)])
+Line 21: _tmp_1.push(['index', beet.u32])
+
+// File: src/generated/types/index.ts
+// ======================================================================
+Line 1: var _AccountCompressionEvent = require("./AccountCompressionEvent")
+Line 2: var _ApplicationDataEvent = require("./ApplicationDataEvent")
+Line 3: var _ApplicationDataEventV1 = require("./ApplicationDataEventV1")
+Line 4: var _ChangeLogEvent = require("./ChangeLogEvent")
+Line 5: var _ChangeLogEventV1 = require("./ChangeLogEventV1")
+Line 6: var _CompressionAccountType = require("./CompressionAccountType")
+Line 7: var _ConcurrentMerkleTreeHeader = require("./ConcurrentMerkleTreeHeader")
+Line 8: var _ConcurrentMerkleTreeHeaderData = require("./ConcurrentMerkleTreeHeaderData")
+Line 9: var _ConcurrentMerkleTreeHeaderDataV1 = require("./ConcurrentMerkleTreeHeaderDataV1")
+Line 10: var _PathNode = require("./PathNode")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _generated = require("./generated")
+Line 2: var _generated = require("./generated")
+Line 6: var _instructions = require("./instructions")
+Line 7: var _accounts = require("./accounts")
+Line 8: var _events = require("./events")
+Line 9: var _constants = require("./constants")
+Line 10: var _types = require("./types")
+Line 11: var _merkle-tree = require("./merkle-tree")
+Line 12: var _types = require("./types")
+
+// File: src/instructions/index.ts
+// ======================================================================
+Line 1: var TransactionInstruction = require("@solana/web3.js").TransactionInstruction
+Line 3: var getConcurrentMerkleTreeAccountSize = require("../accounts").getConcurrentMerkleTreeAccountSize
+Line 4: var SPL_NOOP_PROGRAM_ID = require("../constants").SPL_NOOP_PROGRAM_ID
+Line 5: var createInitPreparedTreeWithRootInstruction = require("../generated").createInitPreparedTreeWithRootInstruction
+Line 17: var MerkleTreeProof = require("../merkle-tree").MerkleTreeProof
+Line 49: createInitEmptyMerkleTreeInstruction(
+        {
+            authority: authority,
+            merkleTree,
+            noop: SPL_NOOP_PROGRAM_ID,
+        },
+        depthSizePair,
+    )
+Line 102: Array.from(node)
+Line 141: Array.from(rightmostLeaf)
+Line 142: Array.from(root)
+Line 161: addProof(
+        createReplaceLeafInstruction(
+            {
+                authority: authority,
+                merkleTree,
+                noop: SPL_NOOP_PROGRAM_ID,
+            },
+            {
+                index: proof.leafIndex,
+                newLeaf: Array.from(newLeaf),
+                previousLeaf: Array.from(proof.leaf),
+                root: Array.from(proof.root),
+            },
+        ),
+        proof.proof,
+    )
+Line 162: createReplaceLeafInstruction(
+            {
+                authority: authority,
+                merkleTree,
+                noop: SPL_NOOP_PROGRAM_ID,
+            },
+            {
+                index: proof.leafIndex,
+                newLeaf: Array.from(newLeaf),
+                previousLeaf: Array.from(proof.leaf),
+                root: Array.from(proof.root),
+            },
+        )
+Line 170: Array.from(newLeaf)
+Line 171: Array.from(proof.leaf)
+Line 172: Array.from(proof.root)
+Line 198: Array.from(newLeaf)
+Line 233: addProof(
+        createVerifyLeafInstruction(
+            {
+                merkleTree,
+            },
+            {
+                index: proof.leafIndex,
+                leaf: Array.from(proof.leaf),
+                root: Array.from(proof.root),
+            },
+        ),
+        proof.proof,
+    )
+Line 240: Array.from(proof.leaf)
+Line 241: Array.from(proof.root)
+Line 274: _tmp_19.lamports = await connection.getMinimumBalanceForRentExemption(requiredSpace)
+Line 277: _tmp_19.space = requiredSpace
+
+// File: src/merkle-tree/index.ts
+// ======================================================================
+Line 1: var PublicKey = require("@solana/web3.js").PublicKey
+Line 2: var pkg = require("js-sha3")
+Line 3: var Collections = require("typescript-collections")
+Line 27: {
+        const [nodes, finalLeaves] = buildLeaves(leaves);
+        let seqNum = leaves.length;
+
+        while (nodes.size() > 1) {
+            const left = nodes.dequeue()!;
+            const level = left.level;
+
+            let right: TreeNode;
+            if (level != nodes.peek()!.level) {
+                right = emptyTreeNode(level, seqNum);
+                seqNum++;
+            } else {
+                right = nodes.dequeue()!;
+            }
+
+            const parent: TreeNode = {
+                id: seqNum,
+                left: left,
+                level: level + 1,
+                node: hash(left.node, right.node),
+                parent: undefined,
+                right: right,
+            };
+            left.parent = parent;
+            right.parent = parent;
+            nodes.enqueue(parent);
+            seqNum++;
+        }
+
+        this.leaves = finalLeaves;
+        this.root = nodes.peek()!.node;
+        this.depth = nodes.peek()!.level + 1;
+    }
+Line 28: const [nodes, finalLeaves] = buildLeaves(leaves)
+Line 31: nodes.size()
+Line 36: nodes.peek()
+Line 38: seqNum++
+Line 47: hash(left.node, right.node)
+Line 54: seqNum++
+Line 58: nodes.peek()
+Line 59: nodes.peek()
+Line 71: {
+        const _leaves: Buffer[] = [];
+        for (let i = 0; i < 2 ** depth; i++) {
+            if (i < leaves.length) {
+                _leaves.push(leaves[i]);
+            } else {
+                _leaves.push(Buffer.alloc(32));
+            }
+        }
+        return new MerkleTree(_leaves);
+    }
+Line 72: const _leaves: Buffer[] = []
+Line 74: {
+                _leaves.push(leaves[i]);
+            }
+Line 75: _leaves.push(leaves[i])
+Line 77: _leaves.push(Buffer.alloc(32))
+Line 87: {
+        const proof: TreeNode[] = [];
+
+        let node = this.leaves[leafIndex];
+
+        let height = 0;
+        while (typeof node.parent !== 'undefined') {
+            if (minimizeProofHeight && height >= treeHeight) {
+                break;
+            }
+            if (verbose) {
+                console.log(`${node.level}: ${Uint8Array.from(node.node)}`);
+            }
+            const parent = node.parent;
+            if (parent.left!.id === node.id) {
+                proof.push(parent.right!);
+
+                const hashed = hash(node.node, parent.right!.node);
+                if (!hashed.equals(parent.node)) {
+                    console.log(hashed);
+                    console.log(parent.node);
+                    throw new Error('Invariant broken when hashing left node');
+                }
+            } else {
+                proof.push(parent.left!);
+
+                const hashed = hash(parent.left!.node, node.node);
+                if (!hashed.equals(parent.node)) {
+...
+Line 88: const proof: TreeNode[] = []
+Line 90: let node = this.leaves[leafIndex]
+Line 98: Uint8Array.from(node.node)
+Line 102: proof.push(parent.right!)
+Line 104: hash(node.node, parent.right!.node)
+Line 111: proof.push(parent.left!)
+Line 113: hash(parent.left!.node, node.node)
+Line 121: height++
+Line 124: {
+            leaf: this.leaves[leafIndex].node,
+            leafIndex,
+            proof: proof.map(treeNode => treeNode.node),
+            root: this.getRoot(),
+        }
+Line 125: _tmp_11.leaf = this.leaves[leafIndex].node
+Line 132: {
+        const leaf = this.leaves[leafIndex];
+        leaf.node = newLeaf;
+        let node = leaf;
+
+        let i = 0;
+        while (typeof node.parent !== 'undefined') {
+            if (verbose) {
+                console.log(`${i}: ${Uint8Array.from(node.node)}`);
+            }
+            node = node.parent;
+            node.node = hash(node.left!.node, node.right!.node);
+            i++;
+        }
+        if (verbose) {
+            console.log(`${i}: ${Uint8Array.from(node.node)}`);
+        }
+        this.root = node.node;
+    }
+Line 133: const leaf = this.leaves[leafIndex]
+Line 140: Uint8Array.from(node.node)
+Line 143: hash(node.left!.node, node.right!.node)
+Line 147: Uint8Array.from(node.node)
+Line 155: new PublicKey(leaf).toBuffer()
+Line 157: {
+                node = hash(node, new PublicKey(proof[i]).toBuffer());
+            }
+Line 158: node = hash(node, new PublicKey(proof[i]).toBuffer())
+Line 159: {
+                node = hash(new PublicKey(proof[i]).toBuffer(), node);
+            }
+Line 160: node = hash(new PublicKey(proof[i]).toBuffer(), node)
+Line 162: new PublicKey(node).toString()
+Line 176: new PublicKey(node).toString()
+Line 177: new PublicKey(root).toString()
+Line 200: Buffer.from(keccak_256.digest(Buffer.concat([left, right])))
+Line 242: hash(emptyNode(level - 1), emptyNode(level - 1))
+Line 269: {
+    const nodes = new Collections.Queue<TreeNode>();
+    const finalLeaves: TreeNode[] = [];
+    leaves.forEach((buffer, index) => {
+        if (buffer.length != LEAF_BUFFER_LENGTH) {
+            throw Error(
+                `Provided leaf has length: ${buffer.length}, but we need all leaves to be length ${LEAF_BUFFER_LENGTH}`,
+            );
+        }
+
+        const treeNode = {
+            id: index,
+            left: undefined,
+            level: 0,
+            node: buffer,
+            parent: undefined,
+            right: undefined,
+        };
+        nodes.enqueue(treeNode);
+        finalLeaves.push(treeNode);
+    });
+    return [nodes, finalLeaves];
+}
+Line 271: const finalLeaves: TreeNode[] = []
+Line 288: finalLeaves.push(treeNode)
+Line 290: _tmp_3.push(finalLeaves)
+
+// File: src/types/Canopy.ts
+// ======================================================================
+Line 1: var beet = require("@metaplex-foundation/beet")
+Line 28: _tmp_1.push(['canopyBytes', beet.uniformFixedSizeArray(beet.u8, Math.max(((1 << (canopyDepth + 1)) - 2) * 32, 0))])
+
+// File: src/types/ConcurrentMerkleTree.ts
+// ======================================================================
+Line 1: var beet = require("@metaplex-foundation/beet")
+Line 2: var beetSolana = require("@metaplex-foundation/beet-solana")
+Line 3: var PublicKey = require("@solana/web3.js").PublicKey
+Line 5: var pathBeetFactory = require("./Path").pathBeetFactory
+Line 20: new beet.BeetArgsStruct<ChangeLogInternal>(
+        [
+            ['root', beetSolana.publicKey],
+            ['pathNodes', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)],
+            ['index', beet.u32],
+            ['_padding', beet.u32],
+        ],
+        'ChangeLog',
+    )
+Line 21: [
+            ['root', beetSolana.publicKey],
+            ['pathNodes', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)],
+            ['index', beet.u32],
+            ['_padding', beet.u32],
+        ]
+Line 22: _tmp_1.push(['root', beetSolana.publicKey])
+Line 23: _tmp_1.push(['pathNodes', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)])
+Line 24: _tmp_1.push(['index', beet.u32])
+Line 25: _tmp_1.push(['_padding', beet.u32])
+Line 54: new beet.BeetArgsStruct<ConcurrentMerkleTree>(
+        [
+            ['sequenceNumber', beet.u64],
+            ['activeIndex', beet.u64],
+            ['bufferSize', beet.u64],
+            ['changeLogs', beet.uniformFixedSizeArray(changeLogBeetFactory(maxDepth), maxBufferSize)],
+            ['rightMostPath', pathBeetFactory(maxDepth)],
+        ],
+        'ConcurrentMerkleTree',
+    )
+Line 55: [
+            ['sequenceNumber', beet.u64],
+            ['activeIndex', beet.u64],
+            ['bufferSize', beet.u64],
+            ['changeLogs', beet.uniformFixedSizeArray(changeLogBeetFactory(maxDepth), maxBufferSize)],
+            ['rightMostPath', pathBeetFactory(maxDepth)],
+        ]
+Line 56: _tmp_7.push(['sequenceNumber', beet.u64])
+Line 57: _tmp_7.push(['activeIndex', beet.u64])
+Line 58: _tmp_7.push(['bufferSize', beet.u64])
+Line 59: _tmp_7.push(['changeLogs', beet.uniformFixedSizeArray(changeLogBeetFactory(maxDepth), maxBufferSize)])
+Line 60: _tmp_7.push(['rightMostPath', pathBeetFactory(maxDepth)])
+
+// File: src/types/Path.ts
+// ======================================================================
+Line 1: var beet = require("@metaplex-foundation/beet")
+Line 2: var beetSolana = require("@metaplex-foundation/beet-solana")
+Line 3: var PublicKey = require("@solana/web3.js").PublicKey
+Line 25: new beet.BeetArgsStruct<Path>(
+        [
+            ['proof', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)],
+            ['leaf', beetSolana.publicKey],
+            ['index', beet.u32],
+            ['_padding', beet.u32],
+        ],
+        'Path',
+    )
+Line 26: [
+            ['proof', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)],
+            ['leaf', beetSolana.publicKey],
+            ['index', beet.u32],
+            ['_padding', beet.u32],
+        ]
+Line 27: _tmp_1.push(['proof', beet.uniformFixedSizeArray(beetSolana.publicKey, maxDepth)])
+Line 28: _tmp_1.push(['leaf', beetSolana.publicKey])
+Line 29: _tmp_1.push(['index', beet.u32])
+Line 30: _tmp_1.push(['_padding', beet.u32])
+
+// File: src/types/index.ts
+// ======================================================================
+Line 1: var PublicKey = require("@solana/web3.js").PublicKey
+Line 2: var BN = require("bn.js")
+Line 4: var PathNode = require("../generated").PathNode
+Line 5: var _Path = require("./Path")
+Line 6: var _Canopy = require("./Canopy")
+Line 7: var _ConcurrentMerkleTree = require("./ConcurrentMerkleTree")

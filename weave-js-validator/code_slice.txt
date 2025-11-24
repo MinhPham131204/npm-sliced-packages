@@ -1,0 +1,1062 @@
+// File: lib/messages.js
+// ======================================================================
+Line 1: module.exports = {
+  required: 'The Field "{param}" is required.',
+  string: 'The parameter "{param}" have to be a string.',
+  stringMinLength: 'The parameter "{param}" must be at least {expected} characters long.',
+  stringMaxLength: 'The parameter "{param}" must be less than or equal to {expected} characters long.',
+  stringEqual: 'The parameter "{param}" must not be equal to {expected}.',
+  stringContain: 'The parameter "{param}" have to contain {expected}.',
+  stringBase64: 'The parameter "{param}" must be a base64 string.',
+  boolean: 'The parameter "{param}" have to be a boolean value.',
+  array: 'The parameter "{param}" have to be an array.',
+  date: 'The parameter "{param}" is not a valid date.',
+  email: 'The value of parameter "{param}" is not a valid email address.',
+  forbidden: 'The parameter "{param}" is forbidden.',
+  number: 'The parameter "{param}" have to be a number.',
+  numberMin: 'The value of parameter "{param}" must be at least {expected}.',
+  numberMax: 'The ...
+Line 2: _tmp_0.required = "The Field "{param}" is required."
+
+// File: lib/rules/array.js
+// ======================================================================
+Line 1: {
+  const code = [];
+
+  code.push(`
+    if (!Array.isArray(value)) {
+      ${this.makeErrorCode({ type: 'array', actual: 'value', messages })}
+      return value
+    }
+
+    const length = value.length
+  `);
+
+  if (schema.minLength) {
+    code.push(`
+      if (length < ${schema.minLength}) {
+          ${this.makeErrorCode({ type: 'arrayMinLength', passed: 'value', expected: schema.minLength, messages })}
+      }
+    `);
+  }
+
+  if (schema.maxLength) {
+    code.push(`
+      if (length > ${schema.maxLength}) {
+        ${this.makeErrorCode({ type: 'arrayMaxLength', passed: 'value', expected: schema.maxLength, messages })}
+      }
+    `);
+  }
+
+  if (schema.length) {
+    code.push(`
+      if (length !== ${schema.length}) {
+        ${this.makeErrorCode({ type: 'arrayLength', passed: 'value', expected: schema.length, messages })}
+      }
+    `);
+  }
+
+  if (schema.contains) {
+    code.push(`
+      if (value.indexOf(${JSON.stringify(schema.contains)}) === -1) {
+        ${this.makeErrorCode({ t...
+Line 2: const code = []
+Line 4: code.push(`
+    if (!Array.isArray(value)) {
+      ${this.makeErrorCode({ type: 'array', actual: 'value', messages })}
+      return value
+    }
+
+    const length = value.length
+  `)
+Line 14: code.push(`
+      if (length < ${schema.minLength}) {
+          ${this.makeErrorCode({ type: 'arrayMinLength', passed: 'value', expected: schema.minLength, messages })}
+      }
+    `)
+Line 22: code.push(`
+      if (length > ${schema.maxLength}) {
+        ${this.makeErrorCode({ type: 'arrayMaxLength', passed: 'value', expected: schema.maxLength, messages })}
+      }
+    `)
+Line 30: code.push(`
+      if (length !== ${schema.length}) {
+        ${this.makeErrorCode({ type: 'arrayLength', passed: 'value', expected: schema.length, messages })}
+      }
+    `)
+Line 38: code.push(`
+      if (value.indexOf(${JSON.stringify(schema.contains)}) === -1) {
+        ${this.makeErrorCode({ type: 'arrayContains', passed: 'value', expected: JSON.stringify(schema.contains), messages })}
+      }
+    `)
+Line 45: {
+    code.push(`
+      const array = value
+      const parentField = field
+      for (let i = 0; i < array.length; i++) {
+    `);
+
+    const rule = this.getRuleFromSchema(schema.itemType);
+    code.push(this.compileRule(rule, context, path, 'array[i] = context.func[##INDEX##](array[i], (parentField ? parentField : "") + "[" + i + "]", parent, errors, context)', 'array[i]'));
+    code.push(`
+      }
+    `);
+  }
+Line 46: code.push(`
+      const array = value
+      const parentField = field
+      for (let i = 0; i < array.length; i++) {
+    `)
+Line 53: code.push(this.compileRule(rule, context, path, 'array[i] = context.func[##INDEX##](array[i], (parentField ? parentField : "") + "[" + i + "]", parent, errors, context)', 'array[i]'))
+Line 54: code.push(`
+      }
+    `)
+Line 59: code.push(`
+    return value
+  `)
+Line 64: code.join('\n')
+
+// File: lib/rules/boolean.js
+// ======================================================================
+Line 1: {
+  const code = [];
+  let sanitized = false;
+
+  if (schema.convert) {
+    sanitized = true;
+    code.push(`
+      if (typeof value !== 'boolean') {
+        if (value === 1 || value === 'true') {
+          value = true
+        } else if (value === 0 || value === 'false') {
+          value = false
+        }
+      }
+    `);
+  }
+
+  code.push(`
+    if (typeof value !== 'boolean') {
+      ${this.makeErrorCode({ type: 'boolean', passed: 'value', messages })}
+      return value
+    }
+  `);
+
+  code.push(`
+    return value
+  `);
+
+  return {
+    sanitized,
+    code: code.join('\n')
+  };
+}
+Line 2: const code = []
+Line 7: code.push(`
+      if (typeof value !== 'boolean') {
+        if (value === 1 || value === 'true') {
+          value = true
+        } else if (value === 0 || value === 'false') {
+          value = false
+        }
+      }
+    `)
+Line 18: code.push(`
+    if (typeof value !== 'boolean') {
+      ${this.makeErrorCode({ type: 'boolean', passed: 'value', messages })}
+      return value
+    }
+  `)
+Line 25: code.push(`
+    return value
+  `)
+Line 31: code.join('\n')
+
+// File: lib/rules/date.js
+// ======================================================================
+Line 1: {
+  const code = [];
+  let isSanitized = false;
+
+  code.push(`
+    const initialValue = value
+  `);
+
+  if (schema.convert) {
+    isSanitized = true;
+    code.push(`
+        if (!(value instanceof Date)) {
+            value = new Date(value)
+        }
+    `);
+  }
+
+  code.push(`
+    if (!(value instanceof Date) || isNaN(value.getTime())) {
+        ${this.makeErrorCode({ type: 'date', passed: 'initialValue', messages })}
+        return value
+    }
+  `);
+
+  code.push(`
+    return value
+  `);
+
+  return {
+    isSanitized,
+    code: code.join('\n')
+  };
+}
+Line 2: const code = []
+Line 5: code.push(`
+    const initialValue = value
+  `)
+Line 11: code.push(`
+        if (!(value instanceof Date)) {
+            value = new Date(value)
+        }
+    `)
+Line 18: code.push(`
+    if (!(value instanceof Date) || isNaN(value.getTime())) {
+        ${this.makeErrorCode({ type: 'date', passed: 'initialValue', messages })}
+        return value
+    }
+  `)
+Line 25: code.push(`
+    return value
+  `)
+Line 31: code.join('\n')
+
+// File: lib/rules/email.js
+// ======================================================================
+Line 2: _tmp_0 = require('../patterns')
+Line 4: {
+  const code = [];
+  const pattern = schema.mode === 'precise' ? EMAIL_PRECISE_PATTERN : EMAIL_BASIC_PATTERN;
+  let isSanitized;
+
+  code.push(`
+        if (typeof value !== 'string') {
+          ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+          return value
+        }
+    `);
+
+  if (schema.normalize) {
+    isSanitized = true;
+    code.push(`
+        value = value.trim().toLowerCase()
+    `);
+  }
+
+  code.push(`
+        if (!${pattern.toString()}.test(value)) {
+          ${this.makeErrorCode({ type: 'email', passed: 'value', messages })}
+          return value
+        }
+    `);
+
+  code.push(`
+    return value
+  `);
+
+  return {
+    isSanitized,
+    code: code.join('\n')
+  };
+}
+Line 5: const code = []
+Line 9: code.push(`
+        if (typeof value !== 'string') {
+          ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+          return value
+        }
+    `)
+Line 18: code.push(`
+        value = value.trim().toLowerCase()
+    `)
+Line 23: code.push(`
+        if (!${pattern.toString()}.test(value)) {
+          ${this.makeErrorCode({ type: 'email', passed: 'value', messages })}
+          return value
+        }
+    `)
+Line 24: pattern.toString()
+Line 30: code.push(`
+    return value
+  `)
+Line 36: code.join('\n')
+
+// File: lib/rules/enum.js
+// ======================================================================
+Line 1: {
+  const enumString = JSON.stringify(schema.values || []);
+
+  return {
+    code: `
+      if (${enumString}.indexOf(value) === -1) {
+        ${this.makeErrorCode({ type: 'enumValues', passed: 'value', messages })}
+      }
+      return value
+    `
+  };
+}
+Line 2: const enumString = JSON.stringify(schema.values || [])
+
+// File: lib/rules/forbidden.js
+// ======================================================================
+Line 3: {
+  const code = [];
+
+  code.push(`
+    if (value !== null && value !== undefined) {
+  `);
+
+  // Handle property remove
+  if (schema.remove) {
+    code.push(`
+      return undefined
+    `);
+  } else {
+    code.push(`
+      ${this.makeErrorCode({ type: 'forbidden', passed: 'value', messages })}
+    `);
+  }
+
+  code.push(`
+      return value
+    }
+  `);
+
+  return {
+    code: code.join('\n')
+  };
+}
+Line 4: const code = []
+Line 6: code.push(`
+    if (value !== null && value !== undefined) {
+  `)
+Line 12: code.push(`
+      return undefined
+    `)
+Line 16: code.push(`
+      ${this.makeErrorCode({ type: 'forbidden', passed: 'value', messages })}
+    `)
+Line 21: code.push(`
+      return value
+    }
+  `)
+Line 27: code.join('\n')
+
+// File: lib/rules/multi.js
+// ======================================================================
+Line 3: {
+  const code = [];
+
+  code.push(`
+		let previousErrorLength = errors.length
+		let errorBefore = 0
+		let hasValid = false
+    let newValue = value
+	`);
+
+  for (let i = 0; i < schema.rules.length; i++) {
+    code.push(`
+      if (!hasValid) {
+        errorBefore = errors.length
+    `);
+
+    const rule = this.getRuleFromSchema(schema.rules[i]);
+    code.push(this.compileRule(rule, context, path, 'var tempValue = context.func[##INDEX##](value, field, parent, errors, context)', 'tempValue'));
+
+    code.push(`
+        if (errors.length === errorBefore) {
+          hasValid = true
+          newValue = tempValue
+        }
+      }
+    `);
+  }
+
+  code.push(`
+    if (hasValid) {
+      errors.length = previousErrorLength
+    }
+    return newValue
+  `);
+
+  return {
+    code: code.join('\n')
+  };
+}
+Line 4: const code = []
+Line 6: code.push(`
+		let previousErrorLength = errors.length
+		let errorBefore = 0
+		let hasValid = false
+    let newValue = value
+	`)
+Line 13: {
+    code.push(`
+      if (!hasValid) {
+        errorBefore = errors.length
+    `);
+
+    const rule = this.getRuleFromSchema(schema.rules[i]);
+    code.push(this.compileRule(rule, context, path, 'var tempValue = context.func[##INDEX##](value, field, parent, errors, context)', 'tempValue'));
+
+    code.push(`
+        if (errors.length === errorBefore) {
+          hasValid = true
+          newValue = tempValue
+        }
+      }
+    `);
+  }
+Line 14: code.push(`
+      if (!hasValid) {
+        errorBefore = errors.length
+    `)
+Line 19: const rule = this.getRuleFromSchema(schema.rules[i])
+Line 20: code.push(this.compileRule(rule, context, path, 'var tempValue = context.func[##INDEX##](value, field, parent, errors, context)', 'tempValue'))
+Line 22: code.push(`
+        if (errors.length === errorBefore) {
+          hasValid = true
+          newValue = tempValue
+        }
+      }
+    `)
+Line 31: code.push(`
+    if (hasValid) {
+      errors.length = previousErrorLength
+    }
+    return newValue
+  `)
+Line 39: code.join('\n')
+
+// File: lib/rules/number.js
+// ======================================================================
+Line 1: {
+  const code = [];
+  let sanitized = false;
+
+  if (schema.convert) {
+    sanitized = true;
+
+    code.push(`
+      if (typeof value !== 'number') {
+        value = Number(value)
+      }
+    `);
+  }
+
+  code.push(`
+    if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) {
+      ${this.makeErrorCode({ type: 'number', passed: 'value', messages })}
+    }
+  `);
+
+  if (schema.min) {
+    code.push(`
+      if (value < ${schema.min}) {
+        ${this.makeErrorCode({ type: 'numberMin', passed: 'value', expected: schema.min, messages })}
+      }
+    `);
+  }
+
+  if (schema.max) {
+    code.push(`
+      if (value > ${schema.max}) {
+        ${this.makeErrorCode({ type: 'numberMax', passed: 'value', expected: schema.max, messages })}
+      }
+    `);
+  }
+
+  if (schema.equal) {
+    code.push(`
+      if (value !== ${schema.equal}) {
+        ${this.makeErrorCode({ type: 'numberEqual', passed: 'value', expected: schema.equal, messages })}
+      }
+    `);
+  }
+
+  if (schema.notEqual) {
+    c...
+Line 2: const code = []
+Line 8: code.push(`
+      if (typeof value !== 'number') {
+        value = Number(value)
+      }
+    `)
+Line 15: code.push(`
+    if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) {
+      ${this.makeErrorCode({ type: 'number', passed: 'value', messages })}
+    }
+  `)
+Line 22: code.push(`
+      if (value < ${schema.min}) {
+        ${this.makeErrorCode({ type: 'numberMin', passed: 'value', expected: schema.min, messages })}
+      }
+    `)
+Line 30: code.push(`
+      if (value > ${schema.max}) {
+        ${this.makeErrorCode({ type: 'numberMax', passed: 'value', expected: schema.max, messages })}
+      }
+    `)
+Line 38: code.push(`
+      if (value !== ${schema.equal}) {
+        ${this.makeErrorCode({ type: 'numberEqual', passed: 'value', expected: schema.equal, messages })}
+      }
+    `)
+Line 46: code.push(`
+      if (value === ${schema.notEqual}) {
+        ${this.makeErrorCode({ type: 'numberNotEqual', passed: 'value', expected: schema.notEqual, messages })}
+      }
+    `)
+Line 54: code.push(`
+      if (value % 1 !== 0) {
+        ${this.makeErrorCode({ type: 'numberInteger', passed: 'value', messages })}
+      }
+    `)
+Line 62: code.push(`
+      if (value <= 0) {
+        ${this.makeErrorCode({ type: 'numberPositive', passed: 'value', messages })}
+      }
+    `)
+Line 70: code.push(`
+      if (value >= 0) {
+        ${this.makeErrorCode({ type: 'numberNegative', passed: 'value', messages })}
+      }
+    `)
+Line 77: code.push(`
+    return value
+  `)
+Line 83: code.join('\n')
+
+// File: lib/rules/object.js
+// ======================================================================
+Line 3: _tmp_0 = require('../utils/escapeEvalString')
+Line 6: {
+  const code = [];
+
+  // check for type
+  code.push(`
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      ${this.makeErrorCode({ type: 'object', passed: 'value', messages })}
+      return value;
+    }
+  `);
+
+  const subSchema = schema.properties || schema.props;
+
+  // handle sub schemas
+  if (subSchema) {
+    code.push('let parentObject = value');
+    code.push('let parentField = field');
+
+    const keys = Object.keys(subSchema);
+    for (let i = 0; i < keys.length; i++) {
+      const property = keys[i];
+      const name = escapeEvalString(property);
+      const safeSubName = identifierRegex.test(name) ? `.${name}` : `["${name}"]`;
+      const safePropName = `parentObject${safeSubName}`;
+      const newPath = (path ? path + '.' : '') + property;
+
+      code.push(`\n// Field: ${escapeEvalString(newPath)}`);
+      code.push(`field = parentField ? parentField + '${safeSubName}' : '${name}';`);
+      code.push(`value = ${safePropName};`);
+
+      const ...
+Line 7: const code = []
+Line 10: code.push(`
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      ${this.makeErrorCode({ type: 'object', passed: 'value', messages })}
+      return value;
+    }
+  `)
+Line 21: code.push('let parentObject = value')
+Line 22: code.push('let parentField = field')
+Line 24: Object.keys(subSchema)
+Line 25: {
+      const property = keys[i];
+      const name = escapeEvalString(property);
+      const safeSubName = identifierRegex.test(name) ? `.${name}` : `["${name}"]`;
+      const safePropName = `parentObject${safeSubName}`;
+      const newPath = (path ? path + '.' : '') + property;
+
+      code.push(`\n// Field: ${escapeEvalString(newPath)}`);
+      code.push(`field = parentField ? parentField + '${safeSubName}' : '${name}';`);
+      code.push(`value = ${safePropName};`);
+
+      const rule = this.getRuleFromSchema(subSchema[property]);
+      code.push(this.compileRule(rule, context, newPath, `${safePropName} = context.func[##INDEX##](value, field, parentObject, errors, context)`, safePropName));
+    }
+Line 26: const property = keys[i]
+Line 27: escapeEvalString(property)
+Line 28: const safeSubName = identifierRegex.test(name) ? `.${name}` : `["${name}"]`
+Line 32: code.push(`\n// Field: ${escapeEvalString(newPath)}`)
+Line 33: code.push(`field = parentField ? parentField + '${safeSubName}' : '${name}';`)
+Line 34: code.push(`value = ${safePropName};`)
+Line 36: const rule = this.getRuleFromSchema(subSchema[property])
+Line 37: code.push(this.compileRule(rule, context, newPath, `${safePropName} = context.func[##INDEX##](value, field, parentObject, errors, context)`, safePropName))
+Line 41: Object.keys(subSchema)
+Line 43: code.push(`
+        field = parentField || '$root'
+        const invalidProperties = [];
+        const props = Object.keys(parentObject);
+        for (let i = 0; i < props.length; i++) {
+          if (!${JSON.stringify(allowedProperties)}.includes(props[i])) {
+            invalidProperties.push(props[i]);
+          }
+        }
+
+        if (invalidProperties.length > 0) {
+      `)
+Line 57: code.push(`
+          invalidProperties.forEach((propertyName) => {
+            delete parentObject[propertyName]
+          })
+        `)
+Line 63: code.push(`
+          ${this.makeErrorCode({ type: 'objectStrict', expected: `"${allowedProperties.join(', ')}"`, passed: 'invalidProperties.join(", ")', messages })}
+        `)
+Line 64: allowedProperties.join(', ')
+Line 67: code.push('}')
+Line 70: code.push(`
+      return parentObject
+    `)
+Line 74: code.push(`
+        return value
+    `)
+Line 80: code.join('\n')
+
+// File: lib/rules/string.js
+// ======================================================================
+Line 3: {
+  const code = [];
+  let isSanitized = false;
+  code.push(`
+    if (typeof value !== 'string') {
+      ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+      return value
+    }
+
+    const length = value.length
+  `);
+
+  // trim value
+  if (schema.trim) {
+    isSanitized = true;
+    code.push(`
+			value = value.trim();
+		`);
+  }
+
+  if (schema.trimLeft) {
+    isSanitized = true;
+    code.push(`
+			value = value.trimLeft();
+		`);
+  }
+
+  if (schema.trimRight) {
+    isSanitized = true;
+    code.push(`
+			value = value.trimRight();
+		`);
+  }
+
+  if (schema.uppercase) {
+    isSanitized = true;
+    code.push(`
+			value = value.toUpperCase();
+		`);
+  }
+
+  if (schema.lowercase) {
+    isSanitized = true;
+    code.push(`
+			value = value.toLowerCase();
+		`);
+  }
+
+  if (schema.minLength) {
+    code.push(`
+      if (length < ${schema.minLength}) {
+        ${this.makeErrorCode({ type: 'stringMinLength', passed: 'value', expected: schema.minLength, messages })}
+        return va...
+Line 4: const code = []
+Line 6: code.push(`
+    if (typeof value !== 'string') {
+      ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+      return value
+    }
+
+    const length = value.length
+  `)
+Line 18: code.push(`
+			value = value.trim();
+		`)
+Line 25: code.push(`
+			value = value.trimLeft();
+		`)
+Line 32: code.push(`
+			value = value.trimRight();
+		`)
+Line 39: code.push(`
+			value = value.toUpperCase();
+		`)
+Line 46: code.push(`
+			value = value.toLowerCase();
+		`)
+Line 52: code.push(`
+      if (length < ${schema.minLength}) {
+        ${this.makeErrorCode({ type: 'stringMinLength', passed: 'value', expected: schema.minLength, messages })}
+        return value
+      }
+    `)
+Line 61: code.push(`
+      if (length > ${schema.maxLength}) {
+        ${this.makeErrorCode({ type: 'stringMaxLength', passed: 'value', expected: `"${schema.maxLength}"`, messages })}
+        return value
+      }
+    `)
+Line 70: code.push(`
+      if (value !== '${schema.equal}') {
+        ${this.makeErrorCode({ type: 'stringEqual', passed: 'value', expected: `"${schema.equal}"`, messages })}
+        return value
+      }
+    `)
+Line 79: code.push(`
+      if(!${BASE64_PATTERN.toString()}.test(value)) {
+        ${this.makeErrorCode({ type: 'stringBase64', actual: 'origValue', messages })}
+      }
+    `)
+Line 80: BASE64_PATTERN.toString()
+Line 96: code.push(`
+    return value
+  `)
+Line 102: code.join('\n')
+
+// File: lib/rules/url.js
+// ======================================================================
+Line 3: {
+  const code = [];
+
+  code.push(`
+      if (typeof value !== 'string') {
+        ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+        return value
+      }
+    `);
+
+  code.push(`
+      if (!${PATTERN.toString()}.test(value)) {
+        ${this.makeErrorCode({ type: 'url', passed: 'value', messages })}
+        return value
+      }
+    `);
+
+  code.push(`
+      return value
+    `);
+
+  return {
+    code: code.join('\n')
+  };
+}
+Line 4: const code = []
+Line 6: code.push(`
+      if (typeof value !== 'string') {
+        ${this.makeErrorCode({ type: 'string', passed: 'value', messages })}
+        return value
+      }
+    `)
+Line 13: code.push(`
+      if (!${PATTERN.toString()}.test(value)) {
+        ${this.makeErrorCode({ type: 'url', passed: 'value', messages })}
+        return value
+      }
+    `)
+Line 14: PATTERN.toString()
+Line 20: code.push(`
+      return value
+    `)
+Line 25: code.join('\n')
+
+// File: lib/validator.js
+// ======================================================================
+Line 1: const defaultMessages = require('./messages')
+Line 40: const rules = {
+    any: require('./rules/any'),
+    array: require('./rules/array'),
+    boolean: require('./rules/boolean'),
+    date: require('./rules/date'),
+    email: require('./rules/email'),
+    enum: require('./rules/enum'),
+    forbidden: require('./rules/forbidden'),
+    multi: require('./rules/multi'),
+    number: require('./rules/number'),
+    object: require('./rules/object'),
+    string: require('./rules/string'),
+    url: require('./rules/url')
+  }
+Line 41: _tmp_1.any = require('./rules/any')
+Line 42: _tmp_1.array = require('./rules/array')
+Line 43: _tmp_1.boolean = require('./rules/boolean')
+Line 44: _tmp_1.date = require('./rules/date')
+Line 45: _tmp_1.email = require('./rules/email')
+Line 46: _tmp_1.enum = require('./rules/enum')
+Line 47: _tmp_1.forbidden = require('./rules/forbidden')
+Line 48: _tmp_1.multi = require('./rules/multi')
+Line 49: _tmp_1.number = require('./rules/number')
+Line 50: _tmp_1.object = require('./rules/object')
+Line 51: _tmp_1.string = require('./rules/string')
+Line 52: _tmp_1.url = require('./rules/url')
+Line 56: {
+      const error = {
+        type: `'${type}'`,
+        message: `'${messages[type]}'`
+      };
+
+      if (field) {
+        error.field = `'${field}'`;
+      } else {
+        error.field = 'field';
+      }
+
+      if (expected) {
+        error.expected = expected;
+      }
+
+      if (passed) {
+        error.passed = passed;
+      }
+
+      // Error object to string
+      const str = Object.keys(error)
+        .map(key => `${key}: ${error[key]}`)
+        .join(', ');
+
+      // Push error object content to errors
+      return `errors.push({ ${str} })`;
+    }
+Line 57: const error = {
+        type: `'${type}'`,
+        message: `'${messages[type]}'`
+      }
+Line 59: _tmp_3.message = <operator>.formatString("'", messages[type], "'")
+Line 77: Object.keys(error)
+        .map(key => `${key}: ${error[key]}`)
+        .join(', ')
+Line 84: {
+      if (typeof schema === 'string') {
+        schema = {
+          type: schema
+        };
+      } else if (Array.isArray(schema)) {
+        if (schema.length === 0) {
+          throw new Error('Invalid schema.');
+        }
+
+        schema = {
+          type: 'multi',
+          rules: schema
+        };
+
+        // todo: handle optionals
+        schema.optional = schema.rules
+          .map(s => internal.getRuleFromSchema(s))
+          .every(r => r.schema.optional === true);
+      }
+
+      if (!schema.type) {
+        throw new Error('Property type is missing.');
+      }
+
+      const ruleGeneratorFunction = rules[schema.type];
+
+      if (!ruleGeneratorFunction) {
+        throw new Error(`Invalid type '${schema.type}' in validator schema.`);
+      }
+
+      return {
+        schema,
+        ruleGeneratorFunction,
+        messages: Object.assign({}, messages, schema.messages)
+      };
+    }
+Line 109: const ruleGeneratorFunction = rules[schema.type]
+Line 117: _tmp_13.ruleGeneratorFunction = ruleGeneratorFunction
+Line 121: {
+      const sourceCode = [];
+
+      if (rule.schema.type === 'object') {
+        rule.schema.strict = !!context.options.strict;
+      }
+
+      const item = cache.get(rule.schema);
+
+      if (item) {
+
+      } else {
+        rule.index = context.index;
+        context.rules[context.index] = rule;
+        context.index++;
+
+        const result = rule.ruleGeneratorFunction.call(internal, rule, path, context);
+
+        if (result.code) {
+          context.func[rule.index] = new Function('value', 'field', 'parent', 'errors', 'context', result.code);
+          sourceCode.push(this.wrapSourceCode(rule, context, innerSrc.replace('##INDEX##', rule.index), sourceVar));
+        } else {
+          sourceCode.push(this.wrapSourceCode(rule, context));
+        }
+      }
+
+      return sourceCode.join('\n');
+    }
+Line 122: const sourceCode = []
+Line 132: {
+        rule.index = context.index;
+        context.rules[context.index] = rule;
+        context.index++;
+
+        const result = rule.ruleGeneratorFunction.call(internal, rule, path, context);
+
+        if (result.code) {
+          context.func[rule.index] = new Function('value', 'field', 'parent', 'errors', 'context', result.code);
+          sourceCode.push(this.wrapSourceCode(rule, context, innerSrc.replace('##INDEX##', rule.index), sourceVar));
+        } else {
+          sourceCode.push(this.wrapSourceCode(rule, context));
+        }
+      }
+Line 134: context.rules[context.index] = rule
+Line 137: const result = rule.ruleGeneratorFunction.call(internal, rule, path, context)
+Line 139: {
+          context.func[rule.index] = new Function('value', 'field', 'parent', 'errors', 'context', result.code);
+          sourceCode.push(this.wrapSourceCode(rule, context, innerSrc.replace('##INDEX##', rule.index), sourceVar));
+        }
+Line 140: context.func[rule.index] = new Function('value', 'field', 'parent', 'errors', 'context', result.code)
+Line 141: sourceCode.push(this.wrapSourceCode(rule, context, innerSrc.replace('##INDEX##', rule.index), sourceVar))
+Line 143: sourceCode.push(this.wrapSourceCode(rule, context))
+Line 147: sourceCode.join('\n')
+Line 149: {
+      options = Object.assign({
+        strict: true,
+        strictMode: 'remove',
+        root: false
+      }, options);
+
+      if (typeof schema !== 'object') {
+        throw new Error('Invalid Schema.');
+      }
+
+      const self = this;
+
+      // define
+      const context = {
+        index: 0,
+        rules: [],
+        func: [],
+        options: {
+          ...options
+        }
+      };
+
+      cache.clear();
+
+      const code = [
+        'const errors = []',
+        'let field'
+      ];
+
+      // prepare schema
+      if (options.root !== true) {
+        // Root validator is an array (Multiple types)
+        if (Array.isArray(schema)) {
+          const rule = internal.getRuleFromSchema(schema);
+          schema = rule.schema;
+        } else {
+          const tempSchema = Object.assign({}, schema);
+          schema = {
+            type: 'object',
+            strict: context.options.strict || false,
+            props: tempSchema
+          };
+        }
+      }
+
+      const rule...
+Line 174: const code = [
+        'const errors = []',
+        'let field'
+      ]
+Line 175: _tmp_22.push("const errors = []")
+Line 176: _tmp_22.push("let field")
+Line 197: code.push(internal.compileRule(rule, context, null, 'context.func[##INDEX##](value, field, null, errors, context)', 'value'))
+Line 198: code.push('if (errors.length) {')
+Line 199: code.push(`
+        return errors.map(error => {
+          if (error.message) {
+            error.message = error.message
+              .replace(/\\{param\\}/g, error.field || '')
+              .replace(/\\{expected\\}/g, error.expected != null ? error.expected : '')
+              .replace(/\\{passed\\}/g, error.passed != null ? error.passed : '')
+          }
+
+          return error
+        })
+      `)
+Line 211: code.push('}')
+Line 212: code.push('return true')
+Line 214: code.join('\n')
+Line 215: const checkFn = new Function('value', 'context', src)
+Line 219: checkFn.call(self, data, context)
+Line 222: {
+      const code = [];
+      let handleValue = '';
+      let skipUndefinedValue = rule.schema.optional === true || rule.schema.type === 'forbidden';
+      const skipNullValue = rule.schema.optional === true || rule.schema.nullable === true || rule.schema.type === 'forbidden';
+
+      if (rule.schema.default != null) {
+        let defaultValue;
+        skipUndefinedValue = false;
+
+        // handle dynamic default value
+        if (typeof rule.schema.default === 'function') {
+
+        } else {
+          defaultValue = JSON.stringify(rule.schema.default);
+        }
+
+        handleValue = `
+          value = ${defaultValue}
+          ${resolveVar} = value
+        `;
+      } else {
+        handleValue = this.makeErrorCode({ type: 'required', passed: 'value', messages: rule.messages });
+      }
+      code.push(`
+        ${`if (value === undefined) { ${skipUndefinedValue ? '\n // allow undefined value\n' : handleValue} }`}
+        ${`else if (value === null) {  ${skipNullValue ? '\n // a...
+Line 223: const code = []
+Line 244: handleValue = this.makeErrorCode({ type: 'required', passed: 'value', messages: rule.messages })
+Line 246: code.push(`
+        ${`if (value === undefined) { ${skipUndefinedValue ? '\n // allow undefined value\n' : handleValue} }`}
+        ${`else if (value === null) {  ${skipNullValue ? '\n // allow null value\n' : handleValue} }`}
+        ${innerSrc ? `else { ${innerSrc} }` : ''}
+      `)
+Line 252: code.join('\n')
+Line 258: {
+      const check = internal.compile(schema);
+      return check(obj);
+    }
+Line 259: const check = internal.compile(schema)
+Line 262: {
+      if (typeof ruleFn !== 'function') {
+        throw new Error('Rule must be a function.');
+      }
+      rules[typeName] = ruleFn;
+    }
+Line 266: rules[typeName] = ruleFn

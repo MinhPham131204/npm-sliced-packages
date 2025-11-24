@@ -1,0 +1,1318 @@
+// File: index.js
+// ======================================================================
+Line 1: var Arlo = require("./lib/arlo.js")
+
+// File: lib/arlo.js
+// ======================================================================
+Line 4: var DebugModule = require("debug")
+Line 5: var axios = require("axios")
+Line 6: var extend = require("util")
+Line 7: var EventEmitter = require("events").EventEmitter
+Line 8: var uuid = require("uuid").v4
+Line 9: var crypto = require("crypto")
+Line 10: var moment = require("moment")
+Line 11: var wrapper = require("axios-cookiejar-support").wrapper
+Line 12: var CookieJar = require("tough-cookie").CookieJar
+Line 13: var https = require("https")
+Line 14: var fs = require("fs")
+Line 15: var path = require("path")
+Line 16: var forge = require("node-forge")
+Line 18: var setTimeout = require("timers/promises").setTimeout
+Line 23: var mfa = require("./mfa.js")
+Line 32: <operator>.formatString("https://", API_DOMAIN, "")
+Line 54: ARLO_URLS.START_NEW_SESSION = `https://${API_DOMAIN}/hmsweb/users/session/v2`
+Line 97: {
+    super();
+
+    if (!options) {
+      debug('No options passed in');
+      this._fatal();
+    }
+    this.config = options;
+
+    this.loggedIn = false;
+    this.connected = false;
+    this.cameras = [];
+    this.timers = [];
+    this.RATLS = {};
+
+    // Check constructor params
+    if (typeof options.arloUser === 'undefined')
+      // eslint-disable-next-line no-constructor-return
+      return Error('No Arlo user param');
+    if (typeof options.arloPassword === 'undefined')
+      // eslint-disable-next-line no-constructor-return
+      return Error('No Arlo password param');
+    if (typeof options.token === 'undefined')
+      // eslint-disable-next-line no-constructor-return
+      return Error('No Arlo mobile app token param');
+    if (typeof options.localAppID === 'undefined')
+      // eslint-disable-next-line no-constructor-return
+      return Error('No Arlo mobile app ID param');
+    if (typeof options.mobilePayload === 'undefined')
+      // eslint-disable-next-line no-construc...
+Line 108: this.cameras = []
+Line 109: this.timers = []
+Line 148: {
+    this.token = this.config.token;
+
+    this.headers = {
+      Host: 'ocapi.arlo.com',
+      'Content-Type': 'application/json',
+      Connection: 'keep-alive',
+      'X-DreamFactory-Api-Key':
+        '8c6b41f20897aa6b3f852a1ca3aded0471888e2e119da2737de2a9c797a8ae8d',
+      Accept: '*/*',
+      'Accept-Language': 'en-gb',
+      accessToken: this.config.token,
+      'Accept-Encoding': 'gzip, deflate, br',
+      'User-Agent': 'Arlo/2967 CFNetwork/1312 Darwin/21.0.0',
+      Pragma: 'no-cache',
+    };
+
+    let proceed = await mfa._validateToken.call(this);
+
+    if (proceed instanceof Error || typeof proceed === 'undefined') {
+      return false;
+    }
+    if (!proceed) {
+      // Token expired
+      this.headers.authorization = null; // Clear out old token;
+
+      proceed = await mfa._getAuthToken.call(
+        this,
+        this.config.arloUser,
+        this.config.arloPassword
+      );
+      if (!proceed) return false;
+
+      proceed = await mfa._getFactors.call(this);
+      if (!p...
+Line 165: mfa._validateToken.call(this)
+Line 174: mfa._getAuthToken.call(
+        this,
+        this.config.arloUser,
+        this.config.arloPassword
+      )
+Line 181: mfa._getFactors.call(this)
+Line 184: mfa._start2faAuth.call(this)
+Line 187: mfa._validateAccessToken.call(this)
+Line 193: this.emit(EVENT_LOGGED_IN, this.serialNumber)
+Line 196: setTimeout(() => this._logOut.call(this), this.tokenExpires)
+Line 223: {
+        const deviceIndex = this.cameras.findIndex(
+          (d) => d.deviceId === deviceID
+        );
+        if (deviceIndex < 0) {
+          const err = new Error('No device found');
+          debug(err);
+          return err;
+        }
+        device = this.cameras[deviceIndex];
+      }
+Line 232: device = this.cameras[deviceIndex]
+Line 260: {
+        const deviceIndex = this.cameras.findIndex(
+          (d) => d.deviceId === deviceID
+        );
+        if (deviceIndex < 0) {
+          const err = new Error('No device found');
+          debug(err);
+          return err;
+        }
+        device = this.cameras[deviceIndex];
+      }
+Line 269: device = this.cameras[deviceIndex]
+Line 292: {
+    debug(`[${deviceID}] Turn camera ${privacy ? 'off' : 'on'}`);
+    const deviceIndex = this.cameras.findIndex((d) => d.deviceId === deviceID);
+    if (deviceIndex < 0) {
+      const err = new Error('No device found');
+      debug(err);
+      return err;
+    }
+
+    let device;
+    switch (this.cameras[deviceIndex].deviceType) {
+      case TYPE_ARLOQS:
+      case TYPE_ARLOQ:
+        device = this.cameras[deviceIndex];
+        break;
+      case TYPE_CAMERA:
+        device = this.baseStation;
+        break;
+      default:
+        return false;
+    }
+
+    await this._notify(
+      {
+        action: 'set',
+        resource: `cameras/${deviceID}`,
+        publishResponse: true,
+        properties: { privacyActive: privacy },
+      },
+      device
+    );
+
+    // Request device properties refresh
+    await this._requestDeviceEvents.call(this, device);
+
+    return true;
+  }
+Line 293: debug(`[${deviceID}] Turn camera ${privacy ? 'off' : 'on'}`)
+Line 302: switch (this.cameras[deviceIndex].deviceType) {
+      case TYPE_ARLOQS:
+      case TYPE_ARLOQ:
+        device = this.cameras[deviceIndex];
+        break;
+      case TYPE_CAMERA:
+        device = this.baseStation;
+        break;
+      default:
+        return false;
+    }
+Line 305: device = this.cameras[deviceIndex]
+Line 325: this._requestDeviceEvents.call(this, device)
+Line 333: {
+    debug(`[${deviceID}] Turn siren on`);
+    await this._notify(
+      {
+        action: 'set',
+        resource: `siren/${deviceID}`,
+        publishResponse: true,
+        properties: {
+          sirenState: 'on',
+          duration: 300,
+          volume: 8,
+          pattern: 'alarm',
+        },
+      },
+      deviceID
+    );
+
+    // Request device properties refresh
+    await this._refreshDeviceProperties(deviceID);
+
+    return true;
+  }
+Line 334: debug(`[${deviceID}] Turn siren on`)
+Line 359: {
+    debug(`[${deviceID}] Turn siren off`);
+    await this._notify(
+      {
+        action: 'set',
+        resource: `siren/${deviceID}`,
+        publishResponse: true,
+        properties: {
+          sirenState: 'off',
+          duration: 300,
+          volume: 8,
+          pattern: 'alarm',
+        },
+      },
+      deviceID
+    );
+
+    // Request device properties refresh
+    await this._refreshDeviceProperties(deviceID);
+
+    return true;
+  }
+Line 360: debug(`[${deviceID}] Turn siren off`)
+Line 386: {
+      const deviceIndex = this.cameras.findIndex(
+        (d) => d.deviceId === deviceID
+      );
+      if (deviceIndex < 0) {
+        const err = new Error('No device found');
+        debug(err);
+        return err;
+      }
+      const device = this.cameras[deviceIndex];
+
+      // Return existing stream url if stream already active
+      if (device.streamActive) return device.streamURL;
+
+      // Do not start stream if camera is in privacy mode
+      if (device.properties.privacyActive) {
+        // deepcode ignore ExceptionIsNotThrown:
+        const err = new Error('Camera not active, unable to start stream');
+        debug(`[${deviceID}] ${err}`);
+        return err;
+      }
+
+      debug(`[${deviceID}] Camera is on, requesting stream`);
+      const body = {
+        from: `${this.userId}`,
+        to: this.baseStation.deviceId,
+        action: 'set',
+        resource: `cameras/${deviceID}`,
+        publishResponse: true,
+        transId: this._genTransID(),
+        properties: {...
+Line 395: const device = this.cameras[deviceIndex]
+Line 401: {
+        // deepcode ignore ExceptionIsNotThrown:
+        const err = new Error('Camera not active, unable to start stream');
+        debug(`[${deviceID}] ${err}`);
+        return err;
+      }
+Line 404: debug(`[${deviceID}] ${err}`)
+Line 408: debug(`[${deviceID}] Camera is on, requesting stream`)
+Line 455: this.cameras[deviceIndex].streamURL = rtnURL
+Line 456: this.cameras[deviceIndex].streamActive = true
+Line 458: debug(`[${deviceID}] Stream URL: ${rtnURL}`)
+Line 470: {
+      const deviceIndex = this.cameras.findIndex(
+        (d) => d.deviceId === deviceID
+      );
+      if (deviceIndex < 0) {
+        const err = new Error('No device found');
+        debug(err);
+        return err;
+      }
+
+      debug(`[${deviceID}] Stop stream`);
+      const body = {
+        from: `${this.userId}`,
+        to: this.baseStation.deviceId,
+        action: 'set',
+        resource: `cameras/${deviceID}`,
+        publishResponse: true,
+        transId: this._genTransID(),
+        properties: {
+          activityState: 'stopUserStream',
+          cameraId: deviceID,
+        },
+      };
+
+      const url = ARLO_URLS.STOP_STREAM;
+      const response = await this._post(url, body, {
+        xCloudId: this.baseStation.xCloudId,
+      });
+
+      if (response instanceof Error) debug(response.message);
+
+      debug(`[${deviceID}] Stream stopped`);
+      this.cameras[deviceIndex].streamURL = '';
+      this.cameras[deviceIndex].streamActive = false;
+      return true;
+    }
+Line 480: debug(`[${deviceID}] Stop stream`)
+Line 501: debug(`[${deviceID}] Stream stopped`)
+Line 502: this.cameras[deviceIndex].streamURL = ''
+Line 503: this.cameras[deviceIndex].streamActive = false
+Line 515: {
+      debug(`[${deviceID}] Return snapshot URL`);
+      const deviceIndex = this.cameras.findIndex(
+        (d) => d.deviceId === deviceID
+      );
+      if (deviceIndex < 0) {
+        const err = new Error('No device found');
+        debug(err);
+        return err;
+      }
+      const url = {
+        presignedLastImageUrl: this.cameras[deviceIndex].presignedLastImageUrl,
+        presignedFullFrameSnapshotUrl:
+          this.cameras[deviceIndex].presignedFullFrameSnapshotUrl,
+      };
+      return url;
+    }
+Line 516: debug(`[${deviceID}] Return snapshot URL`)
+Line 525: const url = {
+        presignedLastImageUrl: this.cameras[deviceIndex].presignedLastImageUrl,
+        presignedFullFrameSnapshotUrl:
+          this.cameras[deviceIndex].presignedFullFrameSnapshotUrl,
+      }
+Line 526: _tmp_49.presignedLastImageUrl = this.cameras[deviceIndex].presignedLastImageUrl
+Line 527: _tmp_49.presignedFullFrameSnapshotUrl = this.cameras[deviceIndex].presignedFullFrameSnapshotUrl
+Line 528: this.cameras[deviceIndex].presignedFullFrameSnapshotUrl
+Line 541: {
+      const deviceIndex = this.cameras.findIndex(
+        (d) => d.deviceId === deviceID
+      );
+      if (deviceIndex < 0) {
+        const err = new Error('Get FF snapshot: No device found');
+        debug(err);
+        return err;
+      }
+
+      const device = this.cameras[deviceIndex];
+
+      // Do not take snapshot if app just launched
+      if (typeof device.properties.privacyActive === 'undefined') return false;
+
+      // Do not take snapshot if camera is in privacy mode
+      if (device.properties.privacyActive) {
+        debug(`[${deviceID}] Camera not active, unable to take FF snapshot`);
+        return false;
+      }
+
+      debug(`[${deviceID}] Get new FF snapshot`);
+      const url = ARLO_URLS.SNAPSHOT;
+      const body = {};
+      body.from = `${this.userId}`;
+      body.to = this.baseStation.deviceId;
+      body.transId = this._genTransID();
+      body.resource = `cameras/${deviceID}`;
+      body.action = 'set';
+      body.publishResponse = true;
+      body.propertie...
+Line 551: const device = this.cameras[deviceIndex]
+Line 557: {
+        debug(`[${deviceID}] Camera not active, unable to take FF snapshot`);
+        return false;
+      }
+Line 558: debug(`[${deviceID}] Camera not active, unable to take FF snapshot`)
+Line 562: debug(`[${deviceID}] Get new FF snapshot`)
+Line 656: {
+    const url = `https://${this.RATLS.ip}:${this.RATLS.port}/hmsls/download/${filePath}`;
+
+    // Bind certs to http agent
+    const httpsAgent = new https.Agent({
+      ca: this.RATLS.icaCert,
+      cert: this.RATLS.peerCert,
+      key: this.RATLS.privateKey,
+      rejectUnauthorized: false, // Not able to get issuer cert if not set
+    });
+
+    // Set headers
+    const headers = {
+      authorization: `Bearer ${this.RATLS.token}`,
+      'user-agent': this.headers['user-agent'],
+    };
+
+    const options = {
+      method: 'GET',
+      responseType: 'stream',
+      // deepcode ignore Ssrf:
+      url,
+      httpsAgent,
+      headers,
+    };
+
+    try {
+      // Call local storage account and download recording
+      debug('download file');
+      // deepcode ignore Ssrf:, deepcode ignore PromiseNotCaughtGeneral:
+      const processFile = await axios(options).then((response) => {
+        const writer = fs.createWriteStream(`${outputLocationPath}`);
+        return new Promise((resolve,...
+Line 657: <operator>.formatString("https://", this.RATLS.ip, ":", this.RATLS.port, "/hmsls/download/", filePath, "")
+Line 668: const headers = {
+      authorization: `Bearer ${this.RATLS.token}`,
+      'user-agent': this.headers['user-agent'],
+    }
+Line 670: _tmp_68.user-agent = this.headers["user-agent"]
+Line 686: axios(options).then((response) => {
+        const writer = fs.createWriteStream(`${outputLocationPath}`);
+        return new Promise((resolve, reject) => {
+          response.data.pipe(writer);
+          let error = null;
+          writer.on('error', (err) => {
+            error = err;
+            writer.close();
+            reject(err);
+          });
+          writer.on('close', () => {
+            if (!error) {
+              resolve(true);
+            }
+          });
+        });
+      })
+Line 689: response.data.pipe(writer)
+Line 719: _iterator_0.next()
+Line 720: path.join(directory, file)
+Line 737: {
+    // Check if certs exist
+    const peerCrtPath = `./certs/peer.crt`;
+    if (!fs.existsSync(peerCrtPath)) {
+      // Generate local cert if not exists
+      debug('Peer certs does not exists, Check if public pem exists');
+      const publicPemPath = `./certs/public.pem`;
+      if (fs.existsSync(publicPemPath)) {
+        debug('Cert already exists, reading file');
+        this.RATLS.publicKey = fs.readFileSync('./certs/public.pem', {
+          encoding: 'utf8',
+        });
+        this.RATLS.privateKey = fs.readFileSync('./certs/private.pem', {
+          encoding: 'utf8',
+        });
+      } else {
+        try {
+          debug('Generating new local certs');
+
+          // Generate key pairs
+          const keys = forge.pki.rsa.generateKeyPair(2048);
+
+          // PEM serialize
+          this.RATLS.privateKey = forge.pki.privateKeyToPem(keys.privateKey);
+          this.RATLS.publicKey = forge.pki.publicKeyToPem(keys.publicKey);
+
+          // Save certs
+          fs.writeFileSync(...
+Line 740: {
+      // Generate local cert if not exists
+      debug('Peer certs does not exists, Check if public pem exists');
+      const publicPemPath = `./certs/public.pem`;
+      if (fs.existsSync(publicPemPath)) {
+        debug('Cert already exists, reading file');
+        this.RATLS.publicKey = fs.readFileSync('./certs/public.pem', {
+          encoding: 'utf8',
+        });
+        this.RATLS.privateKey = fs.readFileSync('./certs/private.pem', {
+          encoding: 'utf8',
+        });
+      } else {
+        try {
+          debug('Generating new local certs');
+
+          // Generate key pairs
+          const keys = forge.pki.rsa.generateKeyPair(2048);
+
+          // PEM serialize
+          this.RATLS.privateKey = forge.pki.privateKeyToPem(keys.privateKey);
+          this.RATLS.publicKey = forge.pki.publicKeyToPem(keys.publicKey);
+
+          // Save certs
+          fs.writeFileSync('./certs/private.pem', this.RATLS.privateKey);
+          fs.writeFileSync('./certs/public.pem', this.RATLS.publ...
+Line 746: this.RATLS.publicKey = fs.readFileSync('./certs/public.pem', {
+          encoding: 'utf8',
+        })
+Line 749: this.RATLS.privateKey = fs.readFileSync('./certs/private.pem', {
+          encoding: 'utf8',
+        })
+Line 779: const body = {
+        uuid: this.localAppID,
+        publicKey,
+        uniqueIds: [`${this.userId}_${this.baseStation.deviceId}`],
+      }
+Line 782: _tmp_80.push(<operator>.formatString("", this.userId, "_", this.baseStation.deviceId, ""))
+Line 798: this.RATLS.peerCert = this._formatToPem(
+        response.data.certsData[0].peerCert
+      )
+Line 799: response.data.certsData[0].peerCert
+Line 803: this.RATLS.deviceCert = this._formatToPem(
+        response.data.certsData[0].deviceCert
+      )
+Line 804: response.data.certsData[0].deviceCert
+Line 816: this.RATLS.privateKey = fs.readFileSync('./certs/private.pem', {
+        encoding: 'utf8',
+      })
+Line 819: this.RATLS.icaCert = fs.readFileSync('./certs/ica.crt', {
+        encoding: 'utf8',
+      })
+Line 822: this.RATLS.peerCert = fs.readFileSync('./certs/peer.crt', {
+        encoding: 'utf8',
+      })
+Line 830: <operator>.formatString("https://", this.RATLS.ip, ":", this.RATLS.port, "/hmsls/list/", dateFrom, "/", dateTo, "")
+Line 841: const headers = {
+      authorization: `Bearer ${this.RATLS.token}`,
+      accept: 'application/json',
+      'user-agent': this.headers['user-agent'],
+    }
+Line 844: _tmp_90.user-agent = this.headers["user-agent"]
+Line 868: this.reSetBaseStation.call(this)
+Line 873: this.reSetBaseStation.call(this)
+Line 923: {
+      const deviceIndex = this.cameras.findIndex(
+        (d) => d.deviceId === deviceID
+      );
+      if (deviceIndex < 0) {
+        const err = new Error('Is cam Privacy Enabled: No device found');
+        debug(err);
+        return err;
+      }
+
+      const device = this.cameras[deviceIndex];
+
+      if (device.properties.privacyActive) {
+        debug(`[${deviceID}] Camera privacy mode active`);
+        return true;
+      }
+      debug(`[${deviceID}] Camera privacy mode in-active`);
+      return false;
+    }
+Line 933: const device = this.cameras[deviceIndex]
+Line 935: {
+        debug(`[${deviceID}] Camera privacy mode active`);
+        return true;
+      }
+Line 936: debug(`[${deviceID}] Camera privacy mode active`)
+Line 939: debug(`[${deviceID}] Camera privacy mode in-active`)
+Line 1005: {
+      const xTransID = `FE!${uuid()}&time=${Date.now()}`;
+      this.headers['x-transaction-id'] = xTransID;
+
+      const url = `${ARLO_URLS.FEATURES}?eventId=${xTransID}`;
+      const response = await this._get(url);
+      if (response instanceof Error) {
+        debug(response.message);
+        return response;
+      }
+
+      if (response.length === 0) throw new Error(`Error getting features`);
+
+      return response;
+    }
+Line 1006: uuid()
+Line 1007: this.headers['x-transaction-id'] = xTransID
+Line 1030: {
+      const xTransID = `FE!${uuid()}&time=${Date.now()}`;
+      this.headers['x-transaction-id'] = xTransID;
+
+      const url = `${ARLO_URLS.EMERGENCY_LOCATIONS}?eventId=${xTransID}`;
+      const response = await this._get(url);
+      if (response instanceof Error) debug(response);
+      return response;
+    }
+Line 1031: uuid()
+Line 1032: this.headers['x-transaction-id'] = xTransID
+Line 1049: {
+      const xTransID = `FE!${uuid()}&time=${Date.now()}`;
+      this.headers['x-transaction-id'] = xTransID;
+
+      const url = `${ARLO_URLS.SERVICE_LEVELS}?eventId=${xTransID}`;
+      const response = await this._get(url);
+      if (response instanceof Error) {
+        debug(response.message);
+        return response;
+      }
+
+      if (response.length === 0)
+        throw new Error(`Error getting service levels`);
+
+      return response;
+    }
+Line 1050: uuid()
+Line 1051: this.headers['x-transaction-id'] = xTransID
+Line 1134: {
+    const deviceIndex = this.cameras.findIndex((d) => d.deviceId === deviceID);
+    if (deviceIndex < 0) {
+      const err = new Error('No device found');
+      debug(err);
+      return err;
+    }
+    await this._requestDeviceEvents.call(this, this.cameras[deviceIndex]);
+    return true;
+  }
+Line 1141: await this._requestDeviceEvents.call(this, this.cameras[deviceIndex])
+Line 1151: const id1 = crypto.randomBytes(10).toString('hex').substr(1, 8)
+Line 1152: const id2 = crypto.randomBytes(10).toString('hex').substr(1, 6)
+Line 1165: clearTimeout(timer)
+Line 1181: this.emit(EVENT_LOGOUT, {})
+Line 1222: {
+      debugEvent(`[${device.deviceId}] Request Q camera events`);
+      try {
+        const from = `${this.userId}`;
+        const to = device.deviceId;
+        body = [
+          {
+            from,
+            to,
+            action: 'get',
+            resource: 'basestation',
+            transId: this._genTransID(),
+            publishResponse: false,
+          },
+          {
+            from,
+            to,
+            action: 'get',
+            resource: 'cameras',
+            transId: this._genTransID(),
+            publishResponse: false,
+          },
+          {
+            from,
+            to,
+            action: 'get',
+            resource: 'wifi/ap',
+            transId: this._genTransID(),
+            publishResponse: false,
+          },
+        ];
+      } catch (err) {
+        debugEvent(err);
+        return;
+      }
+    }
+Line 1223: debugEvent(`[${device.deviceId}] Request Q camera events`)
+Line 1228: _tmp_119.push({
+            from,
+            to,
+            action: 'get',
+            resource: 'basestation',
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1236: _tmp_119.push({
+            from,
+            to,
+            action: 'get',
+            resource: 'cameras',
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1244: _tmp_119.push({
+            from,
+            to,
+            action: 'get',
+            resource: 'wifi/ap',
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1259: {
+      debugEvent(`[${device.deviceId}] Request smart hub state update`);
+      try {
+        const from = `${this.userId}`;
+        const to = device.deviceId;
+        body = [
+          {
+            from,
+            to,
+            action: 'get',
+            resource: 'devices',
+            transId: this._genTransID(),
+            publishResponse: false,
+          },
+          {
+            from,
+            to,
+            action: 'get',
+            resource: 'storage',
+            transId: this._genTransID(),
+            publishResponse: false,
+          },
+        ];
+        const cams = this.cameras.filter((d) => d.deviceType === TYPE_CAMERA);
+        cams.map((c) => {
+          body.push({
+            from,
+            to,
+            action: 'get',
+            resource: `siren/${c.deviceId}`,
+            transId: this._genTransID(),
+            publishResponse: false,
+          });
+          return true;
+        });
+      } catch (err) {
+        debugEvent(err);
+        r...
+Line 1260: debugEvent(`[${device.deviceId}] Request smart hub state update`)
+Line 1265: _tmp_123.push({
+            from,
+            to,
+            action: 'get',
+            resource: 'devices',
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1273: _tmp_123.push({
+            from,
+            to,
+            action: 'get',
+            resource: 'storage',
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1284: body.push({
+            from,
+            to,
+            action: 'get',
+            resource: `siren/${c.deviceId}`,
+            transId: this._genTransID(),
+            publishResponse: false,
+          })
+Line 1316: {
+    if (!this.connected) return;
+
+    if (!device.isSubscribed)
+      debugEvent(`[${device.deviceId}] Subscribe device to receieve events`);
+
+    const body = {
+      action: 'set',
+      properties: { devices: [device.deviceId] },
+      resource: `subscriptions/${this.userId}`,
+      publishResponse: false,
+    };
+
+    await this._notify(body, device);
+
+    // Keep event stream open by subscribing base station every 20 seconds
+    if (device.deviceType === TYPE_BASESTATION)
+      setTimeout(() => this._subscribeToEvents.call(this, device), 20000);
+  }
+Line 1322: const body = {
+      action: 'set',
+      properties: { devices: [device.deviceId] },
+      resource: `subscriptions/${this.userId}`,
+      publishResponse: false,
+    }
+Line 1324: _tmp_129.properties = { devices: [device.deviceId] }
+Line 1333: this._subscribeToEvents.call(this, device)
+Line 1341: this._subscribeToEvents.call(this, this.baseStation)
+Line 1349: _iterator_1.next()
+Line 1350: this._subscribeToEvents.call(this, device)
+Line 1361: {
+      const url = ARLO_URLS.DEVICES_V2;
+      const response = await this._get(url);
+      if (response instanceof Error) {
+        debug(response);
+        return false;
+      }
+      const body = response.data;
+
+      // Setup base station
+      const baseStationData = body.filter(
+        (d) => d.deviceType === TYPE_BASESTATION
+      );
+      if (baseStationData.length === 0) {
+        debug('No base station found');
+        return false;
+      }
+
+      // Process base station data
+      [this.baseStation] = baseStationData;
+      this.userId = baseStationData[0].userId;
+
+      debug(`Found base station: ${this.baseStation.deviceId}`);
+      this.emit(EVENT_FOUND, {
+        id: this.baseStation.deviceId,
+        type: TYPE_BASESTATION,
+        name: this.baseStation.deviceName,
+      });
+
+      this.cameras = [];
+      // Process remaining devices
+      body.forEach(async (device) => {
+        // Camera
+        if (device.deviceType === TYPE_CAMERA) {
+          debug(`Found ca...
+Line 1381: this.userId = baseStationData[0].userId
+Line 1384: this.emit(EVENT_FOUND, {
+        id: this.baseStation.deviceId,
+        type: TYPE_BASESTATION,
+        name: this.baseStation.deviceName,
+      })
+Line 1390: this.cameras = []
+Line 1396: this.cameras.push(device)
+Line 1397: this.emit(EVENT_FOUND, {
+            id: device.deviceId,
+            type: TYPE_CAMERA,
+            name: device.deviceName,
+          })
+Line 1410: this.cameras.push(device)
+Line 1411: this.emit(EVENT_FOUND, {
+            id: device.deviceId,
+            type: TYPE_ARLOQ,
+            name: device.deviceName,
+          })
+Line 1420: this.emit(EVENT_GOT_DEVICES, this.cameras)
+Line 1421: this._subscribeDevices.call(this)
+Line 1433: {
+    const getDevices = await this._getDevices.call(this);
+    if (!getDevices) {
+      debugEvent('Unable to get all devices');
+      this._fatal();
+    }
+    // Update Base station properties
+    debugEvent(`[${this.baseStation.deviceId}] Request device properties`);
+    this._requestDeviceEvents.call(this, this.baseStation);
+
+    // Update Q Camera properties
+    const devices = this.cameras.filter(
+      (d) => d.deviceType === TYPE_ARLOQS || d.deviceType === TYPE_ARLOQ
+    );
+    if (devices.length === 0) return new Error('No Q device found');
+    // eslint-disable-next-line no-restricted-syntax
+    for (const device of devices) {
+      // eslint-disable-next-line no-await-in-loop
+      debugEvent(`[${device.deviceId}] Request device properties`);
+      this._requestDeviceEvents.call(this, device);
+    }
+
+    await this._getArmedStatus.call(this);
+    this.emit(EVENT_PROPERTIES, {});
+
+    return true;
+  }
+Line 1434: this._getDevices.call(this)
+Line 1440: debugEvent(`[${this.baseStation.deviceId}] Request device properties`)
+Line 1441: this._requestDeviceEvents.call(this, this.baseStation)
+Line 1449: for (const device of devices) {
+      // eslint-disable-next-line no-await-in-loop
+      debugEvent(`[${device.deviceId}] Request device properties`);
+      this._requestDeviceEvents.call(this, device);
+    }
+Line 1451: debugEvent(`[${device.deviceId}] Request device properties`)
+Line 1452: this._requestDeviceEvents.call(this, device)
+Line 1455: this._getArmedStatus.call(this)
+Line 1456: this.emit(EVENT_PROPERTIES, {})
+Line 1470: this.emit(EVENT_CONNECTED, eventData)
+Line 1473: this._updateDevicesAndProperties.call(this)
+Line 1476: {
+          const timer = setInterval(async () => {
+            this._updateDevicesAndProperties.call(this);
+          }, this.updatePropertiesTimer);
+          this.timers.push(timer);
+        }
+Line 1477: const timer = setInterval(async () => {
+            this._updateDevicesAndProperties.call(this);
+          }, this.updatePropertiesTimer)
+Line 1478: this._updateDevicesAndProperties.call(this)
+Line 1480: this.timers.push(timer)
+Line 1486: {
+        const deviceID = eventData.resource.substr(8);
+        debugEvent(`[${deviceID}] New full frame snapshot available`);
+
+        const { presignedFullFrameSnapshotUrl } = eventData.properties;
+
+        // Update device
+        const deviceIndex = this.cameras.findIndex(
+          (d) => d.deviceId === deviceID
+        );
+        this.cameras[deviceIndex].presignedFullFrameSnapshotUrl =
+          presignedFullFrameSnapshotUrl;
+
+        this.emit(EVENT_FF_SNAPSHOT_AVAILABLE, {
+          id: deviceID,
+          data: { presignedFullFrameSnapshotUrl },
+        });
+        return;
+      }
+Line 1488: debugEvent(`[${deviceID}] New full frame snapshot available`)
+Line 1496: this.cameras[deviceIndex].presignedFullFrameSnapshotUrl =
+          presignedFullFrameSnapshotUrl
+Line 1499: this.emit(EVENT_FF_SNAPSHOT_AVAILABLE, {
+          id: deviceID,
+          data: { presignedFullFrameSnapshotUrl },
+        })
+Line 1507: {
+        debugEvent(
+          `[${this.baseStation.deviceId}] Local storage open for 5 minutes`
+        );
+        this.RATLS.ip = eventData.properties.privateIP;
+        this.RATLS.port = eventData.properties.port;
+        this.emit(EVENT_RATLS);
+      }
+Line 1508: debugEvent(
+          `[${this.baseStation.deviceId}] Local storage open for 5 minutes`
+        )
+Line 1509: <operator>.formatString("[", this.baseStation.deviceId, "] Local storage open for 5 minutes")
+Line 1513: this.emit(EVENT_RATLS)
+Line 1517: {
+        const deviceID = eventData.deviceId;
+        debugEvent(`[${deviceID}] New media upload event`);
+        const { presignedContentUrl } = eventData;
+        const { presignedThumbnailUrl } = eventData;
+        const { presignedLastImageUrl } = eventData;
+
+        // Get device
+        const deviceIndex = this.cameras.findIndex(
+          (d) => d.deviceId === deviceID
+        );
+        if (deviceIndex < 0) {
+          debugEvent('No device found');
+          return;
+        }
+
+        // If stream was active it's now finished
+        if (this.cameras[deviceIndex].streamActive) {
+          this.cameras[deviceIndex].streamActive = false;
+          this.cameras[deviceIndex].streamURL = '';
+        }
+
+        // Update device image properties
+        const rtnData = {};
+        if (presignedContentUrl) {
+          this.cameras[deviceIndex].presignedContentUrl = presignedContentUrl;
+          rtnData.presignedContentUrl = presignedContentUrl;
+        }
+        if (presignedThum...
+Line 1519: debugEvent(`[${deviceID}] New media upload event`)
+Line 1534: {
+          this.cameras[deviceIndex].streamActive = false;
+          this.cameras[deviceIndex].streamURL = '';
+        }
+Line 1535: this.cameras[deviceIndex].streamActive = false
+Line 1536: this.cameras[deviceIndex].streamURL = ''
+Line 1541: {
+          this.cameras[deviceIndex].presignedContentUrl = presignedContentUrl;
+          rtnData.presignedContentUrl = presignedContentUrl;
+        }
+Line 1542: this.cameras[deviceIndex].presignedContentUrl = presignedContentUrl
+Line 1545: {
+          this.cameras[deviceIndex].presignedThumbnailUrl =
+            presignedThumbnailUrl;
+          rtnData.presignedThumbnailUrl = presignedThumbnailUrl;
+        }
+Line 1546: this.cameras[deviceIndex].presignedThumbnailUrl =
+            presignedThumbnailUrl
+Line 1550: {
+          this.cameras[deviceIndex].presignedLastImageUrl =
+            presignedLastImageUrl;
+          rtnData.presignedLastImageUrl = presignedLastImageUrl;
+        }
+Line 1551: this.cameras[deviceIndex].presignedLastImageUrl =
+            presignedLastImageUrl
+Line 1555: this.emit(EVENT_MEDIA_UPLOAD, {
+          id: deviceID,
+          data: rtnData,
+        })
+Line 1563: {
+        const id = Object.keys(eventData)[1];
+        const description =
+          eventData[id].activeModes[0] === 'mode0' ? 'disarmed' : 'armed';
+
+        if (eventData[id].activeModes[0] === 'mode0')
+          this.baseStation.armed = false;
+        else this.baseStation.armed = true;
+
+        debugEvent(`[${id}] Mode change event`);
+
+        this.logger.info(
+          `Base Station is ${
+            !this.baseStation.armed ? 'dis' : ''
+          }armed - Cam motion recording is ${
+            this.baseStation.armed ? '' : 'not '
+          }active`
+        );
+
+        this.emit('mode', {
+          id: Object.keys(eventData)[1],
+          data: {
+            mode: eventData[id].activeModes[0],
+            description,
+            armed: this.baseStation.armed,
+          },
+        });
+      }
+Line 1564: const id = Object.keys(eventData)[1]
+Line 1565: const description =
+          eventData[id].activeModes[0] === 'mode0' ? 'disarmed' : 'armed'
+Line 1566: eventData[id].activeModes[0] === 'mode0' ? "disarmed" : "armed"
+Line 1572: debugEvent(`[${id}] Mode change event`)
+Line 1574: this.logger.info(
+          `Base Station is ${
+            !this.baseStation.armed ? 'dis' : ''
+          }armed - Cam motion recording is ${
+            this.baseStation.armed ? '' : 'not '
+          }active`
+        )
+Line 1582: this.emit('mode', {
+          id: Object.keys(eventData)[1],
+          data: {
+            mode: eventData[id].activeModes[0],
+            description,
+            armed: this.baseStation.armed,
+          },
+        })
+Line 1583: _tmp_166.id = Object.keys(eventData)[1]
+Line 1584: _tmp_166.data = {
+            mode: eventData[id].activeModes[0],
+            description,
+            armed: this.baseStation.armed,
+          }
+Line 1585: _tmp_167.mode = eventData[id].activeModes[0]
+Line 1593: {
+        const deviceID = eventData.from;
+        debugEvent(`[${deviceID}] Wifi update event`);
+
+        // Get device
+        const deviceIndex = this.cameras.findIndex(
+          (d) => d.deviceId === deviceID
+        );
+        if (deviceIndex < 0) {
+          debugEvent('No device found');
+          return;
+        }
+
+        debugEvent(`[${deviceID}] Update wifi properties`);
+        this.cameras[deviceIndex].wifi = eventData.properties;
+        return;
+      }
+Line 1595: debugEvent(`[${deviceID}] Wifi update event`)
+Line 1606: debugEvent(`[${deviceID}] Update wifi properties`)
+Line 1607: this.cameras[deviceIndex].wifi = eventData.properties
+Line 1617: {
+          const deviceID = eventData.properties.devices[0];
+
+          if (deviceID === this.baseStation.deviceId) {
+            this.baseStation.isSubscribed = true;
+          } else {
+            const deviceIndex = this.cameras.findIndex(
+              (d) => d.deviceId === deviceID
+            );
+            if (deviceIndex < 0) {
+              debugEvent('No device found');
+              return;
+            }
+            this.cameras[deviceIndex].isSubscribed = true;
+          }
+          return;
+        }
+Line 1618: const deviceID = eventData.properties.devices[0]
+Line 1622: {
+            const deviceIndex = this.cameras.findIndex(
+              (d) => d.deviceId === deviceID
+            );
+            if (deviceIndex < 0) {
+              debugEvent('No device found');
+              return;
+            }
+            this.cameras[deviceIndex].isSubscribed = true;
+          }
+Line 1630: this.cameras[deviceIndex].isSubscribed = true
+Line 1636: {
+          const deviceID = eventData.resource.substring(6);
+          debugEvent(`[${deviceID}] Update siren properties`);
+
+          // Get device
+          const deviceIndex = this.cameras.findIndex(
+            (d) => d.deviceId === deviceID
+          );
+          if (deviceIndex < 0) {
+            debugEvent('No device found');
+            return;
+          }
+          this.cameras[deviceIndex].siren = eventData.properties;
+          this.emit(EVENT_SIREN, this.cameras[deviceIndex].siren);
+          return;
+        }
+Line 1638: debugEvent(`[${deviceID}] Update siren properties`)
+Line 1648: this.cameras[deviceIndex].siren = eventData.properties
+Line 1649: this.emit(EVENT_SIREN, this.cameras[deviceIndex].siren)
+Line 1656: Object.keys(devices)
+Line 1657: {
+              debugEvent(`[${deviceID}] Update base station properties`);
+              this.baseStation.properties = devices[deviceID].properties;
+            }
+Line 1658: debugEvent(`[${deviceID}] Update base station properties`)
+Line 1659: this.baseStation.properties = devices[deviceID].properties
+Line 1660: {
+              const deviceIndex = this.cameras.findIndex(
+                (d) => d.deviceId === deviceID
+              );
+              if (deviceIndex < 0) {
+                debugEvent('No device found');
+                return false;
+              }
+              debugEvent(`[${deviceID}] Update camera properties`);
+              this.cameras[deviceIndex].properties =
+                devices[deviceID].properties;
+
+              // Emit battery event
+              this.emit(EVENT_BATTERY, {
+                id: deviceID,
+                data: {
+                  batteryLevel:
+                    this.cameras[deviceIndex].properties.batteryLevel,
+                  chargingState:
+                    this.cameras[deviceIndex].properties.chargingState,
+                  signalStrength:
+                    this.cameras[deviceIndex].properties.signalStrength,
+                },
+              });
+
+              // Emit device updated event
+              this.emit(EVENT_DEVICE_UPDATE, {
+ ...
+Line 1668: debugEvent(`[${deviceID}] Update camera properties`)
+Line 1669: this.cameras[deviceIndex].properties =
+                devices[deviceID].properties
+Line 1670: devices[deviceID].properties
+Line 1673: this.emit(EVENT_BATTERY, {
+                id: deviceID,
+                data: {
+                  batteryLevel:
+                    this.cameras[deviceIndex].properties.batteryLevel,
+                  chargingState:
+                    this.cameras[deviceIndex].properties.chargingState,
+                  signalStrength:
+                    this.cameras[deviceIndex].properties.signalStrength,
+                },
+              })
+Line 1675: _tmp_175.data = {
+                  batteryLevel:
+                    this.cameras[deviceIndex].properties.batteryLevel,
+                  chargingState:
+                    this.cameras[deviceIndex].properties.chargingState,
+                  signalStrength:
+                    this.cameras[deviceIndex].properties.signalStrength,
+                }
+Line 1676: _tmp_176.batteryLevel = this.cameras[deviceIndex].properties.batteryLevel
+Line 1677: this.cameras[deviceIndex].properties.batteryLevel
+Line 1678: _tmp_176.chargingState = this.cameras[deviceIndex].properties.chargingState
+Line 1679: this.cameras[deviceIndex].properties.chargingState
+Line 1680: _tmp_176.signalStrength = this.cameras[deviceIndex].properties.signalStrength
+Line 1681: this.cameras[deviceIndex].properties.signalStrength
+Line 1686: this.emit(EVENT_DEVICE_UPDATE, {
+                id: deviceID,
+                data: this.cameras[deviceIndex].properties,
+              })
+Line 1688: _tmp_177.data = this.cameras[deviceIndex].properties
+Line 1697: {
+          const deviceID = eventData.from;
+          debugEvent(`[${deviceID}] Q base station update event`);
+
+          // Get device
+          const deviceIndex = this.cameras.findIndex(
+            (d) => d.deviceId === deviceID
+          );
+          if (deviceIndex < 0) {
+            debugEvent('No device found');
+            return;
+          }
+
+          debugEvent(`[${deviceID}] Update Q base station properties`);
+          this.cameras[deviceIndex].baseStation = {};
+          this.cameras[deviceIndex].baseStation.properties =
+            eventData.properties;
+
+          return;
+        }
+Line 1699: debugEvent(`[${deviceID}] Q base station update event`)
+Line 1710: debugEvent(`[${deviceID}] Update Q base station properties`)
+Line 1711: this.cameras[deviceIndex].baseStation = {}
+Line 1712: this.cameras[deviceIndex].baseStation.properties =
+            eventData.properties
+Line 1719: {
+          const deviceID = eventData.from;
+          debugEvent(`[${deviceID}] Q device camera update event`);
+
+          if (eventData.properties.length === 0) {
+            debugEvent(`[${deviceID}] Not device properties in payload`);
+            return;
+          }
+
+          // Get device
+          const deviceIndex = this.cameras.findIndex(
+            (d) => d.deviceId === deviceID
+          );
+          if (deviceIndex < 0) {
+            debugEvent('No device found');
+            return;
+          }
+
+          debugEvent(`[${deviceID}] Update Q camera properties`);
+          this.cameras[deviceIndex].properties = eventData.properties;
+
+          // Emit device updated event
+          this.emit(EVENT_DEVICE_UPDATE, {
+            id: deviceID,
+            data: this.cameras[deviceIndex].properties,
+          });
+        }
+Line 1721: debugEvent(`[${deviceID}] Q device camera update event`)
+Line 1723: {
+            debugEvent(`[${deviceID}] Not device properties in payload`);
+            return;
+          }
+Line 1724: debugEvent(`[${deviceID}] Not device properties in payload`)
+Line 1737: debugEvent(`[${deviceID}] Update Q camera properties`)
+Line 1738: this.cameras[deviceIndex].properties = eventData.properties
+Line 1741: this.emit(EVENT_DEVICE_UPDATE, {
+            id: deviceID,
+            data: this.cameras[deviceIndex].properties,
+          })
+Line 1743: _tmp_181.data = this.cameras[deviceIndex].properties
+Line 1749: {
+        debugEvent('Logged out by another session');
+        await this._logOut.call(this);
+
+        debugEvent('Wait 5 minutes then log back in');
+        setTimeout(() => {
+          this.login.call(this);
+        }, 5 * 60000);
+        return;
+      }
+Line 1751: this._logOut.call(this)
+Line 1754: setTimeout(() => {
+          this.login.call(this);
+        }, 5 * 60000)
+Line 1755: this.login.call(this)
+Line 1778: newMessage = JSON.parse(newMessage)
+Line 1797: axios({
+      url: ARLO_URLS.SUBSCRIBE,
+      method: 'GET',
+      jar: this.cookieJar,
+      withCredentials: true,
+      responseType: 'stream',
+      headers: this.subscribeHeaders,
+      cancelToken: this.subscribeCancelToken.token,
+    })
+      .then((response) => {
+        this.headers.accept = 'application/json';
+        let partMessage = '';
+        response.data.on('data', (data) => {
+          try {
+            // debug(data.toString());
+
+            partMessage += data.toString();
+            const msg = this._convertMessageToJson(partMessage);
+
+            // Check for multi-part event message
+            if (msg instanceof Error || typeof msg === 'undefined') {
+              // debug('Multi-part message');
+              return;
+            }
+            partMessage = ''; // Reset
+            this.emit(EVENT_MESSAGE, msg);
+            this._processEventMessage.call(this, msg.data);
+          } catch (err) {
+            debugEvent(err);
+          }
+        });
+        res...
+Line 1813: data.toString()
+Line 1822: this.emit(EVENT_MESSAGE, msg)
+Line 1823: this._processEventMessage.call(this, msg.data)
+Line 1830: err.message.includes('aborted')
+Line 1833: this._subscribe.call(this)
+Line 1834: this._subscribeDevices.call(this)
+Line 1842: this._subscribe.call(this)
+Line 1843: this._subscribeDevices.call(this)
+Line 1920: process.exit(1)
+
+// File: lib/mfa.js
+// ======================================================================
+Line 4: var DebugModule = require("debug")
+Line 9: const URL_MFA_BASE = 'https://ocapi-app.arlo.com/api/v2'
+Line 71: {
+    debug('Get factors');
+
+    const url = AUTH_URLS.GET_FACTORS;
+    const response = await this._get(url);
+    if (response instanceof Error || typeof response === 'undefined') {
+      debug(response);
+      return false;
+    }
+
+    if (response.meta.code !== 200) {
+      debug(response.meta.message);
+      return false;
+    }
+
+    debug('Filter factors to get push');
+    const factor = response.data.items.filter(
+      (item) => item.factorType === 'PUSH'
+    );
+
+    if (factor.length < 1) {
+      debug('No 2fa found');
+      return false;
+    }
+
+    auth.factorID = factor[0].factorId;
+    auth.applicationID = factor[0].applicationId;
+
+    return true;
+  }
+Line 96: auth.factorID = factor[0].factorId
+Line 97: auth.applicationID = factor[0].applicationId

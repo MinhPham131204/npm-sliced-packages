@@ -1,0 +1,213 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var promisifyMap = require("./promisifyMap")
+Line 2: var promisifyMethod = require("./promisifyMethod")
+Line 3: var Map = require("mapbox-gl").Map
+Line 4: var IMapActions = require("./mapActions")
+Line 13: promisifyMap(map)
+
+// File: src/methodsConfig.ts
+// ======================================================================
+Line 1: var FitBoundsOptions = require("mapbox-gl").FitBoundsOptions
+Line 4: _tmp_0.push({ name: 'moveend', check: (map: Map, options: FlyToOptions): boolean =>
+    options.center && map.isMoving()
+  })
+Line 5: map.isMoving()
+Line 7: _tmp_0.push({ name: 'zoomend', check: (map: Map, options: FlyToOptions): boolean =>
+    options.zoom !== undefined && options.zoom !== null && map.isZooming()
+  })
+Line 10: _tmp_0.push({ name: 'rotateend', check: (map: Map, options: FlyToOptions): boolean =>
+    options.bearing !== undefined && options.bearing !== null && map.isRotating()
+  })
+Line 13: _tmp_0.push({ name: 'pitchend', check: (map: Map, options: FlyToOptions): boolean =>
+    options.pitch !== undefined && options.bearing !== null && map.isMoving()
+  })
+Line 14: map.isMoving()
+Line 22: map.getPitch()
+Line 30: const moveMethodConfig = {
+  events: [{ name: 'moveend', check: (map: Map): boolean => map.isMoving() }],
+  getter: (map: Map): object => ({ center: map.getCenter() })
+}
+Line 31: _tmp_7.events = [{ name: 'moveend', check: (map: Map): boolean => map.isMoving() }]
+Line 35: const zoomMethodConfig = {
+  events: [{ name: 'zoomend', check: (map: Map): boolean => map.isZooming() }],
+  getter: (map: Map): object => ({ zoom: map.getZoom()})
+}
+Line 36: _tmp_11.events = [{ name: 'zoomend', check: (map: Map): boolean => map.isZooming() }]
+Line 40: const rotateMethodConfig = {
+  events: [{ name: 'rotateend', check: (map: Map): boolean => map.isRotating() }],
+  getter: (map: Map): object => ({ bearing: map.getBearing() })
+}
+Line 41: _tmp_15.events = [{ name: 'rotateend', check: (map: Map): boolean => map.isRotating() }]
+Line 45: {
+  setCenter: moveMethodConfig,
+  panBy: moveMethodConfig,
+  panTo: moveMethodConfig,
+  setZoom: zoomMethodConfig,
+  zoomTo: zoomMethodConfig,
+  zoomIn: zoomMethodConfig,
+  zoomOut: zoomMethodConfig,
+
+  setBearing: rotateMethodConfig,
+  rotateTo: rotateMethodConfig,
+  resetNorth: rotateMethodConfig,
+  snapToNorth: rotateMethodConfig,
+  setPitch: {
+    events: [{ name: 'pitchend', check: (map: Map): boolean => true }],
+    getter: (map: Map): object => ({
+      pitch: map.getPitch()
+    })
+  },
+  fitBounds: {
+    events: [
+      { name: 'zoomend', check: (map: Map): boolean => map.isZooming() },
+      { name: 'moveend', check: (map: Map): boolean => map.isMoving() },
+      { name: 'rotateend', check: (map: Map): boolean => map.isRotating() }
+    ],
+    getter: (map: Map): object => ({
+      zoom: map.getZoom(),
+      bearing: map.getBearing(),
+      pitch: map.getPitch(),
+      center: map.getCenter()
+    })
+  },
+  fitScreenCoordinates: {
+    events: [
+      { name: 'zoomend', check...
+Line 58: _tmp_19.setPitch = {
+    events: [{ name: 'pitchend', check: (map: Map): boolean => true }],
+    getter: (map: Map): object => ({
+      pitch: map.getPitch()
+    })
+  }
+Line 59: _tmp_20.events = [{ name: 'pitchend', check: (map: Map): boolean => true }]
+Line 61: map.getPitch()
+Line 66: _tmp_25.push({ name: 'zoomend', check: (map: Map): boolean => map.isZooming() })
+Line 67: _tmp_25.push({ name: 'moveend', check: (map: Map): boolean => map.isMoving() })
+Line 68: _tmp_25.push({ name: 'rotateend', check: (map: Map): boolean => map.isRotating() })
+Line 73: map.getPitch()
+Line 79: _tmp_31.push({ name: 'zoomend', check: (map: Map, options): boolean => map.isZooming() })
+Line 80: _tmp_31.push({ name: 'moveend', check: (map: Map, options): boolean => map.isMoving() })
+Line 81: _tmp_31.push({ name: 'rotateend', check: (map: Map, options): boolean => options.bearing && map.isRotating() })
+Line 87: map.getPitch()
+
+// File: src/promisifyMap.ts
+// ======================================================================
+Line 1: var promisifyMethod = require("./promisifyMethod")
+Line 2: var methodsData = require("./methodsConfig")
+Line 3: var Map = require("mapbox-gl").Map
+Line 4: var IMapActions = require("./mapActions")
+Line 7: Object.keys(methodsData)
+Line 12: {
+      actions[key] = promisifyMethod(map, key)
+    }
+Line 13: actions[key] = promisifyMethod(map, key)
+
+// File: src/promisifyMethod.ts
+// ======================================================================
+Line 1: var methods = require("./methodsConfig")
+Line 2: var MapboxEvent = require("mapbox-gl").MapboxEvent
+Line 26: {
+  const method = map[methodName]
+  const argsCount = method.length
+
+  return (...args) => {
+    const handlers = []
+    const eventData = { eventId: generateEventId(methodName) }
+    // Creating list of events and event listeners
+    const catchers = methods[methodName].events.map((event, index) => {
+      return {
+        event,
+        func: new Promise((resolve, reject) => {
+          handlers[index] = { event, func: catchEventFabric(map, event.name, eventData.eventId, resolve) }
+          map.on(event.name, handlers[index].func)
+        })
+      }
+    })
+
+    const argsArray = []
+    // Creating list of arguments.
+    for (let i = 0; i < argsCount; i++) {
+      if (i === argsCount - 1) {
+        // If args[i] is last argument, we assume that this is eventData argument,
+        // merge it with eventData passed by user and add in the end of list of arguments
+        argsArray.push({ ...eventData, ...(args[i] || {}) })
+      } else {
+        // If args[i] is not last argument, j...
+Line 27: const method = map[methodName]
+Line 30: {
+    const handlers = []
+    const eventData = { eventId: generateEventId(methodName) }
+    // Creating list of events and event listeners
+    const catchers = methods[methodName].events.map((event, index) => {
+      return {
+        event,
+        func: new Promise((resolve, reject) => {
+          handlers[index] = { event, func: catchEventFabric(map, event.name, eventData.eventId, resolve) }
+          map.on(event.name, handlers[index].func)
+        })
+      }
+    })
+
+    const argsArray = []
+    // Creating list of arguments.
+    for (let i = 0; i < argsCount; i++) {
+      if (i === argsCount - 1) {
+        // If args[i] is last argument, we assume that this is eventData argument,
+        // merge it with eventData passed by user and add in the end of list of arguments
+        argsArray.push({ ...eventData, ...(args[i] || {}) })
+      } else {
+        // If args[i] is not last argument, just add it in the list of arguments
+        argsArray.push(args[i] || null)
+      }
+    }
+
+ ...
+Line 31: const handlers = []
+Line 34: const catchers = methods[methodName].events.map((event, index) => {
+      return {
+        event,
+        func: new Promise((resolve, reject) => {
+          handlers[index] = { event, func: catchEventFabric(map, event.name, eventData.eventId, resolve) }
+          map.on(event.name, handlers[index].func)
+        })
+      }
+    })
+Line 37: {
+          handlers[index] = { event, func: catchEventFabric(map, event.name, eventData.eventId, resolve) }
+          map.on(event.name, handlers[index].func)
+        }
+Line 38: handlers[index] = { event, func: catchEventFabric(map, event.name, eventData.eventId, resolve) }
+Line 39: map.on(event.name, handlers[index].func)
+Line 44: const argsArray = []
+Line 47: {
+        // If args[i] is last argument, we assume that this is eventData argument,
+        // merge it with eventData passed by user and add in the end of list of arguments
+        argsArray.push({ ...eventData, ...(args[i] || {}) })
+      }
+Line 50: argsArray.push({ ...eventData, ...(args[i] || {}) })
+Line 51: {
+        // If args[i] is not last argument, just add it in the list of arguments
+        argsArray.push(args[i] || null)
+      }
+Line 53: argsArray.push(args[i] || null)
+Line 57: let funcs = []
+Line 58: let options = args[0] || {}
+Line 75: {
+          options.bearing = args[2]
+        }
+Line 76: options.bearing = args[2]
+Line 79: {
+          options = {
+            ...options,
+            ...args[3]
+          }
+        }
+Line 80: options = {
+            ...options,
+            ...args[3]
+          }
+Line 82: ...args[3]
+Line 102: Promise.all(funcs).then(() => {
+      return methods[methodName].getter(map)
+    })

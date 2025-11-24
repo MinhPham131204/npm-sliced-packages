@@ -1,0 +1,171 @@
+// File: js-pigpio/_callback.js
+// ======================================================================
+Line 2: const net = require('net')
+Line 3: const _pi_gpio_command = require('./utils.js')._pi_gpio_command
+Line 4: const _socklock = require('./utils.js')._socklock
+Line 5: const def = require('./definitions.js')
+Line 6: const Put = require('put')
+Line 7: const reverse_string = require('./utils.js').reverse_string
+Line 8: const reverse_string_and_clean = require('./utils.js').reverse_string_and_clean
+Line 9: const Set = require('es6-set')
+Line 258: _callback_thread = js-pigpio/_callback.js::program:_callback_thread:<init>
+Line 268: {
+        "use strict";
+        const that = this;
+        this.control = control;
+        this.callbacks = new Set();
+        this.events = new Set();
+        this.monitor = 0;
+        this.sl = new _socklock(host, port);
+        this.sl.s = net.connect({host, port});
+        this.sl.s.on('connect', () => {
+            _pi_gpio_command(that.sl, def.PI_CMD_NOIB, 0, 0, (err, data)=> {
+                data = reverse_string_and_clean(data.toString('hex'));
+                that.handle = data;
+                cb();
+            }, true);
+        });
+
+        this.sl.s.on("data", (data) => {
+            const command =  parseInt(data.toString('hex').substr(0,2),16);
+
+            if (that.sl._next[command] !== undefined) {
+                if(command === 99 && that.sl._next[command] !== undefined) {
+                    that.sl._next[command](undefined, data);
+                    that.sl._next[command] = undefined;
+                }
+            } else {
+                //const seq = reverse_s...
+Line 276: this.sl.s = net.connect({host, port})
+Line 279: data.toString('hex')
+Line 286: parseInt(data.toString('hex').substr(0,2),16)
+Line 289: {
+                    that.sl._next[command](undefined, data);
+                    that.sl._next[command] = undefined;
+                }
+Line 290: that.sl._next[command](undefined, data)
+Line 291: that.sl._next[command] = undefined
+Line 295: data.toString('hex')
+Line 296: data.toString('hex')
+Line 297: data.toString('hex')
+Line 309: cb.func(cb.gpio, newLevel, tick)
+Line 317: cb.func(gpio, TIMEOUT, tick)
+Line 324: cb.func(event, tick)
+Line 334: this.run()
+Line 336: {
+        const cmd = Put()
+            .word32le(def.PI_CMD_NC)
+            .word32le(this.handle)
+            .word32le(0)
+            .word32le(0);
+        this.sl.s.write(cmd.buffer());
+        this.sl.s.close();
+    }
+Line 337: Put()
+            .word32le(def.PI_CMD_NC)
+            .word32le(this.handle)
+            .word32le(0)
+            .word32le(0)
+Line 342: this.sl.s.write(cmd.buffer())
+
+// File: js-pigpio/definitions.js
+// ======================================================================
+Line 4: const define = require("node-constants")(exports)
+
+// File: js-pigpio/index.js
+// ======================================================================
+Line 3: const def = require('./definitions.js')
+Line 4: const net = require('net')
+Line 5: const assert = require('assert')
+Line 6: const reverse_string_and_clean = require('./utils.js').reverse_string_and_clean
+Line 7: const _pi_gpio_command = require('./utils.js')._pi_gpio_command
+Line 8: const _socklock = require('./utils.js')._socklock
+Line 9: const _callback = require ('./_callback.js')._callback
+Line 10: const _callback_thread = require ('./_callback.js')._callback_thread
+Line 80: this.sl.s = net.connect({host, port})
+Line 90: parseInt(data.toString('hex').substr(0,2),16)
+Line 91: {
+            that.sl._next[command](undefined, reverse_string_and_clean(data.toString('hex')));
+        }
+Line 92: that.sl._next[command](undefined, reverse_string_and_clean(data.toString('hex')))
+Line 105: {
+    "use strict";
+    this.sl.s.end();
+}
+Line 107: this.sl.s.end()
+Line 355: {
+    "use strict";
+    assert_gpio_pin_in_range(gpio,0,53);
+    assert([this.INPUT, this.OUTPUT, this.ALT0, this.ALT1, this.ALT2, this.ALT3, this.ALT4, this.ALT5].includes(mode), "Mode must be INPUT, OUTPUT, ALT0, ALT1, ALT2, ALT3, ALT4, ALT5");
+    _pi_gpio_command(this.sl,def.PI_CMD_MODES, gpio, mode);
+}
+Line 358: assert([this.INPUT, this.OUTPUT, this.ALT0, this.ALT1, this.ALT2, this.ALT3, this.ALT4, this.ALT5].includes(mode), "Mode must be INPUT, OUTPUT, ALT0, ALT1, ALT2, ALT3, ALT4, ALT5")
+Line 380: {
+    "use strict";
+    assert_gpio_pin_in_range(gpio,0,53);
+    assert([this.PUD_DOWN, this.PUD_OFF, this.PUD_UP].includes(pud), "pud must be PUD_UP, PUD_DOWN, PUD_OFF");
+    _pi_gpio_command(this.sl,def.PI_CMD_PUD, gpio, pud);
+
+}
+Line 383: assert([this.PUD_DOWN, this.PUD_OFF, this.PUD_UP].includes(pud), "pud must be PUD_UP, PUD_DOWN, PUD_OFF")
+
+// File: js-pigpio/utils.js
+// ======================================================================
+Line 1: const Put = require('put')
+Line 2: const assert = require('assert')
+Line 7: {
+        result +=str [i-1] +  str[i] ;
+        i -=2;
+    }
+Line 8: result +=str [i-1] +  str[i]
+Line 11: parseInt(result,'16')
+Line 17: {
+            result +=str [i-1] +  str[i] ;
+        i -=2;
+    }
+Line 18: result +=str [i-1] +  str[i]
+Line 21: parseInt(result,'16')
+Line 31: {
+        this.s = null;
+        this.host = host;
+        this.port = port;
+        this._next = [];
+    }
+Line 35: this._next = []
+Line 39: {
+        "use strict";
+        let timeout = false;
+        setTimeout(() => {
+            timeout = true
+        }, 500);
+        /* eslint-disable no-unmodified-loop-condition */
+        while (!timeout && _LOCKS[this.host + ':' + this.port] !== undefined) {
+            if (_LOCKS[this.host + ':' + this.port] === undefined) {
+                _LOCKS[this.host + ':' + this.port] = 'Locked';
+            } else {
+                throw new Error('Can not acquire Lock');
+            }
+        }
+        /* eslint-disable no-unmodified-loop-condition */
+    }
+Line 42: setTimeout(() => {
+            timeout = true
+        }, 500)
+Line 47: {
+                _LOCKS[this.host + ':' + this.port] = 'Locked';
+            }
+Line 48: _LOCKS[this.host + ':' + this.port] = 'Locked'
+Line 58: {
+            _LOCKS[this.host + ':' + this.port] = undefined;
+        }
+Line 59: _LOCKS[this.host + ':' + this.port] = undefined
+Line 69: Put()
+        .word32le(command)
+        .word32le(parameter1)
+        .word32le(parameter2)
+        .word32le(0)
+Line 77: {
+        socketlock._next[command] = next;
+    }
+Line 78: socketlock._next[command] = next
+Line 82: next(new Error("Error Sending Command to Pi: "+command))

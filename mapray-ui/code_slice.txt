@@ -1,0 +1,866 @@
+// File: src/StandardUIViewer.ts
+// ======================================================================
+Line 1: var mapray = require("@mapray/mapray-js")
+Line 3: var GeoMath = require("mapray.GeoMath")
+Line 4: var GeoPoint = require("mapray.GeoPoint")
+Line 131: {
+        super();
+
+        this.createViewer( container, access_token, options );
+
+        // カメラパラメータ
+        this._camera_parameter = {
+            latitude: 0,         // 緯度
+            longitude: 0,        // 経度
+            height: 0,           // 高度
+            pitch: 0,            // 上下（X軸）回転
+            yaw: 0,              // 左右（Z軸）回転
+            fov: 0,              // 画角
+            near: 0,             // 近接平面距離
+            far: 0,              // 遠方平面距離
+            roll: 0,
+            speed_factor: 2000,
+        };
+
+        this._operation_mode = StandardUIViewer.OperationMode.NONE;
+
+        this._mouse_down_position = [0, 0];
+        this._pre_mouse_position  = [0, 0];
+        this._rotate_center = GeoMath.createVector3();
+
+        this._translate_drag        = GeoMath.createVector2f();
+        this._translate_eye_drag    = GeoMath.createVector2f();
+        this._rotate_drag           = GeoMath.createVector2f();
+        this._free_rotate_drag      = GeoMath.createVect...
+Line 134: this.createViewer( container, access_token, options )
+Line 152: this._mouse_down_position = [0, 0]
+Line 153: this._pre_mouse_position  = [0, 0]
+Line 199: GeoMath.createMatrix()
+Line 200: GeoMath.createMatrix()
+Line 220: {
+            this.destroy();
+        }
+Line 221: this.destroy()
+Line 248: element.setAttribute( "oncontextmenu", "return false;" )
+Line 251: element.setAttribute( 'tabindex', '0' )
+Line 263: {
+        if ( !this._viewer ) {
+            return;
+        }
+
+        this._removeEventListener()
+
+        this._viewer.destroy();
+    }
+Line 270: this._viewer.destroy()
+Line 306: _tmp_15.url = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/"
+Line 335: this.updateCamera()
+Line 382: this.updateCamera()
+Line 392: {
+        if ( urlHash.length < 3 ) {
+            return undefined;
+        }
+
+        // 先頭の#を削除
+        if ( urlHash[0] === "#" ) {
+            urlHash = urlHash.slice( 1 );
+        }
+        const params = urlHash.split( "/" );
+        if ( params.length < 2 ) { // 必須項目が不足
+            return undefined;
+        }
+
+        // 1, 2番目のパラメータは latitude, longitude
+        const latitude  = parseFloat( params[0] );
+        const longitude = parseFloat( params[1] );
+        if ( isNaN( latitude ) || isNaN( longitude ) ) {
+            return undefined;
+        }
+
+        // パラメータの解析
+        const paramMap: { [key: string]: number } = {};
+        for ( let i = 2; i < params.length; i++ ) {
+            const param = params[i];
+            const key = param.slice( -1 );
+            const value = parseFloat( param.slice( 0, -1 ) );
+            if ( isNaN( value ) ) {
+                continue;
+            }
+            paramMap[key] = value;
+        }
+
+        // const altitude = this._viewer.g...
+Line 407: const latitude  = parseFloat( params[0] )
+Line 408: const longitude = parseFloat( params[1] )
+Line 414: const paramMap: { [key: string]: number } = {}
+Line 415: {
+            const param = params[i];
+            const key = param.slice( -1 );
+            const value = parseFloat( param.slice( 0, -1 ) );
+            if ( isNaN( value ) ) {
+                continue;
+            }
+            paramMap[key] = value;
+        }
+Line 416: const param = params[i]
+Line 422: paramMap[key] = value
+Line 426: const altitude = paramMap["a"] !== undefined ? paramMap["a"] : 8000.0
+Line 427: const range    = paramMap["r"] !== undefined ? paramMap["r"] : 1000.0
+Line 428: const tilt     = paramMap["t"] !== undefined ? paramMap["t"] : 0.0
+Line 429: const heading  = paramMap["h"] !== undefined ? paramMap["h"] : 0.0
+Line 460: this._onBlur.bind( this )
+Line 461: this._onMouseDown.bind( this )
+Line 462: this._onMouseMove.bind( this )
+Line 463: this._onMouseUp.bind( this )
+Line 464: this._onMouseWheel.bind( this )
+Line 465: this._onKeyDown.bind( this )
+Line 466: this._onKeyUp.bind( this )
+Line 467: this._onHashChange.bind( this )
+Line 469: window.addEventListener( "blur", this._onBlur, { passive: false } )
+Line 470: canvas.addEventListener( "mousedown", this._onMouseDown, { passive: true } )
+Line 471: canvas.addEventListener( "mousemove", this._onMouseMove, { passive: true } )
+Line 472: document.addEventListener( "mousemove", this._onMouseMove, { capture: true } )
+Line 473: canvas.addEventListener( "mouseup", this._onMouseUp, { passive: true } )
+Line 474: document.addEventListener( "mouseup", this._onMouseUp, { capture: false } )
+Line 475: canvas.addEventListener( "wheel", this._onMouseWheel, { passive : false } )
+Line 476: canvas.addEventListener( "keydown", this._onKeyDown, { capture: false, passive: false } )
+Line 477: canvas.addEventListener( "keyup", this._onKeyUp, { passive: true } )
+Line 478: window.addEventListener( "hashchange", this._onHashChange, { passive: false } )
+Line 548: this.viewer.getElevation( this._camera_parameter.latitude, this._camera_parameter.longitude )
+Line 556: this.updateCamera()
+Line 564: {
+        const camera = this.viewer.camera;
+
+        const mat1 = this._buf_matrix1;
+        const mat2 = this._buf_matrix2;
+
+        const camera_geoPoint = new GeoPoint( this._camera_parameter.longitude, this._camera_parameter. latitude, this._camera_parameter.height );
+
+        const pitch_matrix = GeoMath.rotation_matrix( [1, 0, 0], this._camera_parameter.pitch, mat1 ); // using => mat1
+        const yaw_matrix   = GeoMath.rotation_matrix( [0, 0, 1], this._camera_parameter.yaw, mat2 ); // using => mat1, mat2
+        const eye_matrix   = GeoMath.mul_AA( yaw_matrix, pitch_matrix, mat2 ); // using => mat2
+
+        const camera_matrix = camera_geoPoint.getMlocsToGocsMatrix( mat1 ); // using => mat1, mat2
+        GeoMath.mul_AA( camera_matrix, eye_matrix, camera.view_to_gocs );
+
+        camera.fov = this._camera_parameter.fov;
+
+        camera.near = this._camera_parameter.near;
+        camera.far = this._camera_parameter.far;
+
+        // URL書き換え
+        this._updateURLHash();
+    }
+Line 572: const pitch_matrix = GeoMath.rotation_matrix( [1, 0, 0], this._camera_parameter.pitch, mat1 )
+Line 573: const yaw_matrix   = GeoMath.rotation_matrix( [0, 0, 1], this._camera_parameter.yaw, mat2 )
+Line 576: camera_geoPoint.getMlocsToGocsMatrix( mat1 )
+Line 614: history.replaceState(null, window.location.hash, new_hash)
+Line 626: {
+        const viewer = this.viewer;
+
+        // 注視点
+        // 画面中央を移動基準にする
+        const canvas = viewer.canvas_element;
+        const center_position = GeoMath.createVector2( [canvas.width / 2, canvas.height / 2] );
+
+        // レイと地表の交点を求める
+        const pickResult = viewer.pick( center_position );
+        if ( !pickResult ) {
+            return undefined;
+        }
+        const cross_point = pickResult.position;
+        const cross_geoPoint = new mapray.GeoPoint();
+        cross_geoPoint.setFromGocs( cross_point );
+        cross_geoPoint.altitude = viewer.getElevation( cross_geoPoint.latitude, cross_geoPoint.longitude );
+        cross_geoPoint.getAsGocs( cross_point );
+
+        // カメラ位置と交点の距離を求める
+        const camera = viewer.camera;
+        const length = GeoMath.length3(GeoMath.createVector3([
+              camera.view_to_gocs[12] - cross_point[0],
+              camera.view_to_gocs[13] - cross_point[1],
+              camera.view_to_gocs[14] - cross_point[2],
+        ]));
+
+  ...
+Line 632: const center_position = GeoMath.createVector2( [canvas.width / 2, canvas.height / 2] )
+Line 635: viewer.pick( center_position )
+Line 642: viewer.getElevation( cross_geoPoint.latitude, cross_geoPoint.longitude )
+Line 647: const length = GeoMath.length3(GeoMath.createVector3([
+              camera.view_to_gocs[12] - cross_point[0],
+              camera.view_to_gocs[13] - cross_point[1],
+              camera.view_to_gocs[14] - cross_point[2],
+        ]))
+Line 648: _tmp_55.push(camera.view_to_gocs[12] - cross_point[0])
+Line 649: _tmp_55.push(camera.view_to_gocs[13] - cross_point[1])
+Line 650: _tmp_55.push(camera.view_to_gocs[14] - cross_point[2])
+Line 708: this.viewer.getElevation( this._camera_parameter.latitude, this._camera_parameter.longitude )
+Line 775: viewer.pick( this._mouse_down_position )
+Line 789: viewer.pick( this._mouse_down_position )
+Line 825: {
+            this._translate_drag[0] += mouse_position[0] - this._pre_mouse_position[0];
+            this._translate_drag[1] += mouse_position[1] - this._pre_mouse_position[1];
+        }
+Line 826: this._translate_drag[0] += mouse_position[0] - this._pre_mouse_position[0]
+Line 827: this._translate_drag[1] += mouse_position[1] - this._pre_mouse_position[1]
+Line 830: {
+            this._rotate_drag[0] += mouse_position[0] - this._pre_mouse_position[0];
+            this._rotate_drag[1] += mouse_position[1] - this._pre_mouse_position[1];
+        }
+Line 831: this._rotate_drag[0] += mouse_position[0] - this._pre_mouse_position[0]
+Line 832: this._rotate_drag[1] += mouse_position[1] - this._pre_mouse_position[1]
+Line 834: {
+            this._free_rotate_drag[0] += mouse_position[0] - this._pre_mouse_position[0];
+            this._free_rotate_drag[1] += mouse_position[1] - this._pre_mouse_position[1];
+        }
+Line 835: this._free_rotate_drag[0] += mouse_position[0] - this._pre_mouse_position[0]
+Line 836: this._free_rotate_drag[1] += mouse_position[1] - this._pre_mouse_position[1]
+Line 839: {
+            // 横方向は平行移動する
+            this._translate_drag[0] += mouse_position[0] - this._pre_mouse_position[0];
+            this._height_drag[1] += mouse_position[1] - this._pre_mouse_position[1];
+        }
+Line 841: this._translate_drag[0] += mouse_position[0] - this._pre_mouse_position[0]
+Line 842: this._height_drag[1] += mouse_position[1] - this._pre_mouse_position[1]
+Line 844: {
+            this._translate_eye_drag[1] += mouse_position[1] - this._pre_mouse_position[1];
+        }
+Line 845: this._translate_eye_drag[1] += mouse_position[1] - this._pre_mouse_position[1]
+Line 906: Math.ceil( Math.abs( event.deltaY ) / 100 )
+Line 918: this.onMouseWheel( point, event )
+Line 927: switch( event.key )
+        {
+            // [c] 画角の拡大
+            case "c":
+            case "C":
+                this._operation_mode = StandardUIViewer.OperationMode.CHANGE_FOVY;
+                this._fovy_key = 1;
+                break;
+
+            // [z] 画角の縮小
+            case "z":
+            case "Z":
+                this._operation_mode = StandardUIViewer.OperationMode.CHANGE_FOVY;
+                this._fovy_key = -1;
+                break;
+
+            // [x] 画角の初期化
+            case "x":
+            case "X":
+                this._camera_parameter.fov = this._default_fov
+                break;
+
+            // ↑ 前進
+            case "ArrowUp": {
+                event.preventDefault();
+
+                // 画面中央を移動基準にする
+                const canvas = this.viewer.canvas_element;
+                const mouse_position = [canvas.width / 2, canvas.height / 2] as [x: number, y: number];
+                this._mouse_down_position = mouse_position;
+
+                this._translate_drag[1...
+Line 950: {
+                event.preventDefault();
+
+                // 画面中央を移動基準にする
+                const canvas = this.viewer.canvas_element;
+                const mouse_position = [canvas.width / 2, canvas.height / 2] as [x: number, y: number];
+                this._mouse_down_position = mouse_position;
+
+                this._translate_drag[1] = 100;
+                this._key_mode = true;
+            }
+Line 955: const mouse_position = [canvas.width / 2, canvas.height / 2] as [x: number, y: number]
+Line 958: this._translate_drag[1] = 100
+Line 963: {
+                event.preventDefault();
+
+                // 画面中央を移動基準にする
+                const canvas = this.viewer.canvas_element;
+                const mouse_position = [canvas.width / 2, canvas.height / 2] as [x: number, y: number];
+                this._mouse_down_position = mouse_position;
+
+                this._translate_drag[1] = -100;
+                this._key_mode = true;
+            }
+Line 968: const mouse_position = [canvas.width / 2, canvas.height / 2] as [x: number, y: number]
+Line 971: this._translate_drag[1] = -100
+Line 979: this._free_rotate_drag[0] = 100
+Line 986: this._free_rotate_drag[0] = -100
+Line 1007: switch ( event.key )
+        {
+            // [c] 画角の拡大
+            case "c":
+            case "C":
+                this._operation_mode = StandardUIViewer.OperationMode.NONE;
+                this._fovy_key = 0;
+                break;
+
+            // [z] 画角の縮小
+            case "z":
+            case "Z":
+                this._operation_mode = StandardUIViewer.OperationMode.NONE;
+                this._fovy_key = 0;
+                break;
+
+            // ↑ 前進
+            case "ArrowUp":
+                this._operation_mode = StandardUIViewer.OperationMode.NONE;
+                this._translate_drag[1] = 0;
+
+                this._key_mode = false;
+                break;
+
+            // ↓ 後退
+            case "ArrowDown":
+                this._operation_mode = StandardUIViewer.OperationMode.NONE;
+                this._translate_drag[1] = 0;
+
+                this._key_mode = false;
+                break;
+
+            // ← 左回転
+            case "ArrowLeft":
+                this._operation_mod...
+Line 1026: this._translate_drag[1] = 0
+Line 1034: this._translate_drag[1] = 0
+Line 1042: this._free_rotate_drag[0] = 0
+Line 1049: this._free_rotate_drag[0] = 0
+Line 1072: {
+        this._translate_drag[0] = 0;
+        this._translate_drag[1] = 0;
+
+        this._rotate_drag[0] = 0;
+        this._rotate_drag[1] = 0;
+
+        this._free_rotate_drag[0] = 0;
+        this._free_rotate_drag[1] = 0;
+
+        this._height_drag[0] = 0;
+        this._height_drag[1] = 0;
+
+        this._operation_mode = StandardUIViewer.OperationMode.NONE;
+    }
+Line 1073: this._translate_drag[0] = 0
+Line 1074: this._translate_drag[1] = 0
+Line 1076: this._rotate_drag[0] = 0
+Line 1077: this._rotate_drag[1] = 0
+Line 1079: this._free_rotate_drag[0] = 0
+Line 1080: this._free_rotate_drag[1] = 0
+Line 1082: this._height_drag[0] = 0
+Line 1083: this._height_drag[1] = 0
+Line 1096: {
+            if ( this._key_mode ) {
+                this._translate_drag[0] *= delta_time;
+                this._translate_drag[1] *= delta_time;
+            }
+
+            const camera = viewer.camera;
+            const pickResult_start = viewer.pick( this._mouse_down_position );
+
+            const end_mouse_position = GeoMath.createVector2([
+                    this._mouse_down_position[0] + this._translate_drag[0],
+                    this._mouse_down_position[1] + this._translate_drag[1]
+            ]);
+            const ray = camera.getCanvasRay( end_mouse_position );
+            const pickResult_end = viewer.pick( end_mouse_position );
+
+            if ( !pickResult_start || !pickResult_end ) {
+                return;
+            }
+            const start_position =  pickResult_start.position;
+            const end_position = pickResult_end.position;
+
+            const start_spherical_position = new mapray.GeoPoint();
+            start_spherical_position.setFromGocs( start_po...
+Line 1097: {
+                this._translate_drag[0] *= delta_time;
+                this._translate_drag[1] *= delta_time;
+            }
+Line 1098: this._translate_drag[0] *= delta_time
+Line 1099: this._translate_drag[1] *= delta_time
+Line 1103: viewer.pick( this._mouse_down_position )
+Line 1105: const end_mouse_position = GeoMath.createVector2([
+                    this._mouse_down_position[0] + this._translate_drag[0],
+                    this._mouse_down_position[1] + this._translate_drag[1]
+            ])
+Line 1106: _tmp_60.push(this._mouse_down_position[0] + this._translate_drag[0])
+Line 1107: _tmp_60.push(this._mouse_down_position[1] + this._translate_drag[1])
+Line 1109: camera.getCanvasRay( end_mouse_position )
+Line 1110: viewer.pick( end_mouse_position )
+Line 1125: GeoMath.dot3( ray.position, ray.direction )
+Line 1136: Math.sqrt( variable_D )
+Line 1138: GeoMath.add3( GeoMath.scale3( variable_t, ray.direction, end_position ), ray.position, end_position )
+Line 1151: this._translate_drag[0] = 0
+Line 1152: this._translate_drag[1] = 0
+Line 1164: {
+        if ( this._rotate_drag[0] === 0 && this._rotate_drag[1] === 0 ) {
+            return;
+        }
+
+        if ( !this._rotate_center ) {
+            this._rotate_drag[0] = 0;
+            this._rotate_drag[1] = 0;
+            return;
+        }
+
+        const camera = this.viewer.camera;
+
+        const camera_position = GeoMath.createVector3([
+                camera.view_to_gocs[12],
+                camera.view_to_gocs[13],
+                camera.view_to_gocs[14]
+        ]);
+
+        const camera_direction = GeoMath.sub3( camera_position, this._rotate_center, GeoMath.createVector3() );
+
+        const center_geoPoint = new mapray.GeoPoint();
+        center_geoPoint.setFromGocs( this._rotate_center );
+        const center_matrix = center_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+
+        const rotate_axis = GeoMath.createVector3([
+                center_matrix[8],
+                center_matrix[9],
+                center_matrix[10],
+        ]);
+        GeoMath.norm...
+Line 1169: {
+            this._rotate_drag[0] = 0;
+            this._rotate_drag[1] = 0;
+            return;
+        }
+Line 1170: this._rotate_drag[0] = 0
+Line 1171: this._rotate_drag[1] = 0
+Line 1177: const camera_position = GeoMath.createVector3([
+                camera.view_to_gocs[12],
+                camera.view_to_gocs[13],
+                camera.view_to_gocs[14]
+        ])
+Line 1178: _tmp_63.push(camera.view_to_gocs[12])
+Line 1179: _tmp_63.push(camera.view_to_gocs[13])
+Line 1180: _tmp_63.push(camera.view_to_gocs[14])
+Line 1183: GeoMath.sub3( camera_position, this._rotate_center, GeoMath.createVector3() )
+Line 1187: center_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 1189: const rotate_axis = GeoMath.createVector3([
+                center_matrix[8],
+                center_matrix[9],
+                center_matrix[10],
+        ])
+Line 1190: _tmp_65.push(center_matrix[8])
+Line 1191: _tmp_65.push(center_matrix[9])
+Line 1192: _tmp_65.push(center_matrix[10])
+Line 1197: const yaw   = -this._rotate_drag[0] / 10.0
+Line 1198: const pitch = -this._rotate_drag[1] / 10.0
+Line 1200: this.rotateVector( camera_direction, rotate_axis, yaw )
+Line 1204: {
+            rotate_axis[0] = camera.view_to_gocs[0];
+            rotate_axis[1] = camera.view_to_gocs[1];
+            rotate_axis[2] = camera.view_to_gocs[2];
+
+            rotated_direction = this.rotateVector( rotated_direction, rotate_axis, pitch );
+        }
+Line 1205: rotate_axis[0] = camera.view_to_gocs[0]
+Line 1206: rotate_axis[1] = camera.view_to_gocs[1]
+Line 1207: rotate_axis[2] = camera.view_to_gocs[2]
+Line 1209: this.rotateVector( rotated_direction, rotate_axis, pitch )
+Line 1212: GeoMath.add3( this._rotate_center, rotated_direction, GeoMath.createVector3() )
+Line 1222: this._rotate_drag[0] = 0
+Line 1223: this._rotate_drag[1] = 0
+Line 1231: {
+        if ( this._free_rotate_drag[0] === 0 && this._free_rotate_drag[1] === 0 ) {
+            return;
+        }
+
+        if ( this._key_mode ) {
+            this._free_rotate_drag[0] *= delta_time;
+            this._free_rotate_drag[1] *= delta_time;
+        }
+
+        // カメラ自身を回転
+        const yaw = this._free_rotate_drag[0] / 10.0;
+        const pitch = this._free_rotate_drag[1] / 10.0;
+
+        const after_pitch = GeoMath.clamp( this._camera_parameter.pitch + pitch, 0, 90 );
+
+        this._camera_parameter.yaw += yaw;
+        this._camera_parameter.pitch = after_pitch;
+
+        this._free_rotate_drag[0] = 0;
+        this._free_rotate_drag[1] = 0;
+    }
+Line 1236: {
+            this._free_rotate_drag[0] *= delta_time;
+            this._free_rotate_drag[1] *= delta_time;
+        }
+Line 1237: this._free_rotate_drag[0] *= delta_time
+Line 1238: this._free_rotate_drag[1] *= delta_time
+Line 1242: const yaw = this._free_rotate_drag[0] / 10.0
+Line 1243: const pitch = this._free_rotate_drag[1] / 10.0
+Line 1250: this._free_rotate_drag[0] = 0
+Line 1251: this._free_rotate_drag[1] = 0
+Line 1259: {
+        if ( this._height_drag[0] === 0 && this._height_drag[1] === 0 ) {
+            return;
+        }
+
+        const height_drag = this._height_drag[1];
+
+        const factor = GeoMath.gudermannian( ( this._camera_parameter.height - 50000 ) / 10000 ) + Math.PI / 2;
+        const delta_height = height_drag * 100 * factor;
+
+        this._camera_parameter.height += delta_height;
+
+        this._height_drag[0] = 0;
+        this._height_drag[1] = 0;
+    }
+Line 1264: const height_drag = this._height_drag[1]
+Line 1266: GeoMath.gudermannian( ( this._camera_parameter.height - 50000 ) / 10000 )
+Line 1271: this._height_drag[0] = 0
+Line 1272: this._height_drag[1] = 0
+Line 1280: {
+        let zoom = 0;
+        if ( this._zoom_wheel !== 0 ) {
+            zoom = Math.pow( 0.9, this._zoom_wheel );
+            this._zoom_wheel = 0;
+        }
+        else if ( this._translate_eye_drag[1] !== 0 ) {
+            zoom = Math.pow( 0.995, this._translate_eye_drag[1] );
+            this._translate_eye_drag[1] = 0;
+        }
+
+        if ( zoom === 0 ) {
+            return;
+        }
+
+        const viewer = this.viewer;
+        const camera = viewer.camera;
+
+        // 移動中心
+        const pickResult = viewer.pick( this._mouse_down_position );
+
+        let translation_center: mapray.Vector3;
+        if ( pickResult ) {
+            translation_center = pickResult.position;
+        }
+        else {
+            if ( zoom < 1.0 ) {
+                return;
+            }
+            const pivot_distance = this._min_zoom_limit;
+            const ray = camera.getCanvasRay( this._mouse_down_position );
+
+            translation_center = GeoMath.createVector3( [
+                ray.p...
+Line 1286: {
+            zoom = Math.pow( 0.995, this._translate_eye_drag[1] );
+            this._translate_eye_drag[1] = 0;
+        }
+Line 1287: zoom = Math.pow( 0.995, this._translate_eye_drag[1] )
+Line 1288: this._translate_eye_drag[1] = 0
+Line 1299: viewer.pick( this._mouse_down_position )
+Line 1305: {
+            if ( zoom < 1.0 ) {
+                return;
+            }
+            const pivot_distance = this._min_zoom_limit;
+            const ray = camera.getCanvasRay( this._mouse_down_position );
+
+            translation_center = GeoMath.createVector3( [
+                ray.position[0] + ray.direction[0] * pivot_distance,
+                ray.position[1] + ray.direction[1] * pivot_distance,
+                ray.position[2] + ray.direction[2] * pivot_distance,
+            ] );
+        }
+Line 1310: camera.getCanvasRay( this._mouse_down_position )
+Line 1312: translation_center = GeoMath.createVector3( [
+                ray.position[0] + ray.direction[0] * pivot_distance,
+                ray.position[1] + ray.direction[1] * pivot_distance,
+                ray.position[2] + ray.direction[2] * pivot_distance,
+            ] )
+Line 1313: _tmp_67.push(ray.position[0] + ray.direction[0] * pivot_distance)
+Line 1314: _tmp_67.push(ray.position[1] + ray.direction[1] * pivot_distance)
+Line 1315: _tmp_67.push(ray.position[2] + ray.direction[2] * pivot_distance)
+Line 1323: translation_vector[0] = translation_center[0] - camera.view_to_gocs[12]
+Line 1324: translation_vector[1] = translation_center[1] - camera.view_to_gocs[13]
+Line 1325: translation_vector[2] = translation_center[2] - camera.view_to_gocs[14]
+Line 1335: GeoMath.sub3( translation_center, translation_vector, GeoMath.createVector3() )
+Line 1339: viewer.getElevation( new_camera_spherical_position.latitude, new_camera_spherical_position.longitude )
+Line 1351: GeoMath.dot3( translation_vector, up )
+Line 1354: GeoMath.sub3( translation_center, translation_vector, new_camera_gocs_position )
+Line 1371: Math.atan( tanθh * Math.pow( StandardUIViewer.FOV_FACTOR, -this._fovy_key ) )
+Line 1461: {
+        const isSame = (
+            this._isSame( this._camera_parameter.longitude, position.longitude ) &&
+            this._isSame( this._camera_parameter.latitude, position.latitude )
+        );
+        if ( isSame ) {
+            this._camera_parameter.yaw = yaw;
+            this._camera_parameter.pitch = 0;
+            return;
+        }
+
+        // 現在位置のローカル行列を取得
+        const current_camera_geoPoint = new GeoPoint( this._camera_parameter.longitude, this._camera_parameter.latitude, this._camera_parameter.height );
+        const current_camera_matrix = current_camera_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+
+        // 注視点のローカル行列を取得
+        const target_camera_geoPoint = new GeoPoint( position.longitude, position.latitude, position.height );
+        const target_camera_matrix = target_camera_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+
+        const current_y_direction = GeoMath.createVector3([
+                current_camera_matrix[4],
+           ...
+Line 1474: current_camera_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 1478: target_camera_geoPoint.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 1480: const current_y_direction = GeoMath.createVector3([
+                current_camera_matrix[4],
+                current_camera_matrix[5],
+                current_camera_matrix[6]
+        ])
+Line 1481: _tmp_74.push(current_camera_matrix[4])
+Line 1482: _tmp_74.push(current_camera_matrix[5])
+Line 1483: _tmp_74.push(current_camera_matrix[6])
+Line 1487: const target_camera_direction = GeoMath.createVector3([
+                target_camera_matrix[12] - current_camera_matrix[12],
+                target_camera_matrix[13] - current_camera_matrix[13],
+                target_camera_matrix[14] - current_camera_matrix[14]
+        ])
+Line 1488: _tmp_75.push(target_camera_matrix[12] - current_camera_matrix[12])
+Line 1489: _tmp_75.push(target_camera_matrix[13] - current_camera_matrix[13])
+Line 1490: _tmp_75.push(target_camera_matrix[14] - current_camera_matrix[14])
+Line 1494: let rotate_axis = GeoMath.createVector3([
+                current_camera_matrix[8],
+                current_camera_matrix[9],
+                current_camera_matrix[10]
+        ])
+Line 1495: _tmp_76.push(current_camera_matrix[8])
+Line 1496: _tmp_76.push(current_camera_matrix[9])
+Line 1497: _tmp_76.push(current_camera_matrix[10])
+Line 1503: const current_camera_direction = GeoMath.createVector3([
+                current_camera_matrix[8],
+                current_camera_matrix[9],
+                current_camera_matrix[10]
+        ])
+Line 1504: _tmp_77.push(current_camera_matrix[8])
+Line 1505: _tmp_77.push(current_camera_matrix[9])
+Line 1506: _tmp_77.push(current_camera_matrix[10])
+Line 1509: const pitch_axis = GeoMath.createVector3([
+                current_camera_matrix[0],
+                current_camera_matrix[1],
+                current_camera_matrix[2]
+        ])
+Line 1510: _tmp_78.push(current_camera_matrix[0])
+Line 1511: _tmp_78.push(current_camera_matrix[1])
+Line 1512: _tmp_78.push(current_camera_matrix[2])
+Line 1514: this.rotateVector( pitch_axis, rotate_axis, yaw2 )
+Line 1569: this.viewer.layers.getLayer( index )
+Line 1668: viewer.scene.removeEntity( entity )
+Line 1690: {
+        const mat = GeoMath.rotation_matrix( axis, angle, this._buf_matrix1 );
+
+        const target_vector = GeoMath.createVector3();
+        target_vector[0] = vector[0] * mat[0] + vector[1] * mat[4] + vector[2] * mat[8]  + mat[12];
+        target_vector[1] = vector[0] * mat[1] + vector[1] * mat[5] + vector[2] * mat[9]  + mat[13];
+        target_vector[2] = vector[0] * mat[2] + vector[1] * mat[6] + vector[2] * mat[10] + mat[14];
+
+        return target_vector;
+    }
+Line 1694: target_vector[0] = vector[0] * mat[0] + vector[1] * mat[4] + vector[2] * mat[8]  + mat[12]
+Line 1695: target_vector[1] = vector[0] * mat[1] + vector[1] * mat[5] + vector[2] * mat[9]  + mat[13]
+Line 1696: target_vector[2] = vector[0] * mat[2] + vector[1] * mat[6] + vector[2] * mat[10] + mat[14]
+Line 1718: GeoMath.sub3(  basis_vector, GeoMath.scale3( GeoMath.dot3( z_axis,  basis_vector ), z_axis, x_axis ), x_axis )
+Line 1719: GeoMath.sub3( target_vector, GeoMath.scale3( GeoMath.dot3( z_axis, target_vector ), z_axis, t_vector ), t_vector )
+Line 1729: GeoMath.dot3( x_axis, t_vector )
+Line 1745: _tmp_89.push(event.clientX - rect.left - el.clientLeft)
+Line 1746: _tmp_89.push(event.clientY - rect.top - el.clientTop)
+Line 1787: this._animation.bind( "position", this._updater, this._curve_move )
+Line 1788: this._animation.bind( "orientation", this._updater, this._curve_rotation )
+Line 1833: {
+            const view_to_gocs = viewer.camera.view_to_gocs;
+            fly_iscs_start = new mapray.GeoPoint();
+            fly_iscs_start.setFromGocs( GeoMath.createVector3([
+                        view_to_gocs[12],
+                        view_to_gocs[13],
+                        view_to_gocs[14]
+            ]));
+        }
+Line 1836: fly_iscs_start.setFromGocs( GeoMath.createVector3([
+                        view_to_gocs[12],
+                        view_to_gocs[13],
+                        view_to_gocs[14]
+            ]))
+Line 1837: _tmp_97.push(view_to_gocs[12])
+Line 1838: _tmp_97.push(view_to_gocs[13])
+Line 1839: _tmp_97.push(view_to_gocs[14])
+Line 1852: viewer.getElevation( fly_iscs_end.latitude, fly_iscs_end.longitude )
+Line 1855: viewer.getElevation( target_iscs_end.latitude, target_iscs_end.longitude )
+Line 1897: {
+        // calculate key point
+        const fly_param = this._calculateKeyPoint( viewer, options );
+
+        let keyframes_m = [];
+        let keyframes_r = [];
+
+        let curve_move = new mapray.animation.KFLinearCurve( mapray.animation.Type.find( "vector3" ) );
+        let curve_rotation = new mapray.animation.KFLinearCurve( mapray.animation.Type.find( "vector3" ) );
+
+        const start = fly_param.fly_iscs_start;
+        const end = fly_param.fly_iscs_end;
+        const interval = this._flycamera_target_time/3.0;
+
+        const up_flag = (
+            options.climb === false ? false:
+            start.altitude <= fly_param.start_top.altitude
+        );
+
+        // @ts-ignore
+        keyframes_m.push( mapray.animation.Time.fromNumber( 0 ) );
+        keyframes_m.push( mapray.GeoMath.createVector3( [start.longitude , start.latitude, start.altitude] ) );
+        if ( up_flag ) {
+            // @ts-ignore
+            keyframes_m.push( mapray.animation.Time.fromNumber( interval )...
+Line 1901: let keyframes_m = []
+Line 1902: let keyframes_r = []
+Line 1904: mapray.animation.Type.find( "vector3" )
+Line 1905: mapray.animation.Type.find( "vector3" )
+Line 1917: keyframes_m.push( mapray.animation.Time.fromNumber( 0 ) )
+Line 1918: keyframes_m.push( mapray.GeoMath.createVector3( [start.longitude , start.latitude, start.altitude] ) )
+Line 1919: {
+            // @ts-ignore
+            keyframes_m.push( mapray.animation.Time.fromNumber( interval ));
+            keyframes_m.push( mapray.GeoMath.createVector3( [fly_param.start_top.longitude, fly_param.start_top.latitude, fly_param.start_top.altitude] ) );
+            // @ts-ignore
+            keyframes_m.push( mapray.animation.Time.fromNumber( interval * 2 ) );
+            keyframes_m.push( mapray.GeoMath.createVector3( [fly_param.end_top.longitude, fly_param.end_top.latitude, fly_param.end_top.altitude] ) );
+        }
+Line 1921: keyframes_m.push( mapray.animation.Time.fromNumber( interval ))
+Line 1922: keyframes_m.push( mapray.GeoMath.createVector3( [fly_param.start_top.longitude, fly_param.start_top.latitude, fly_param.start_top.altitude] ) )
+Line 1924: keyframes_m.push( mapray.animation.Time.fromNumber( interval * 2 ) )
+Line 1925: keyframes_m.push( mapray.GeoMath.createVector3( [fly_param.end_top.longitude, fly_param.end_top.latitude, fly_param.end_top.altitude] ) )
+Line 1928: keyframes_m.push( mapray.animation.Time.fromNumber( this._flycamera_target_time))
+Line 1929: keyframes_m.push( mapray.GeoMath.createVector3( [end.longitude, end.latitude, end.altitude] ) )
+Line 1930: curve_move.setKeyFrames( keyframes_m)
+Line 1933: keyframes_r.push( mapray.animation.Time.fromNumber( 0 ) )
+Line 1934: keyframes_r.push( mapray.GeoMath.createVector3( [fly_param.heading, fly_param.tilt, fly_param.roll] ) )
+Line 1935: {
+            // @ts-ignore
+            keyframes_r.push( mapray.animation.Time.fromNumber( interval ) );
+            keyframes_r.push( mapray.GeoMath.createVector3( [fly_param.heading, 10, fly_param.roll] ) );
+            // @ts-ignore
+            keyframes_r.push( mapray.animation.Time.fromNumber( interval * 2 ) );
+            keyframes_r.push( mapray.GeoMath.createVector3( [fly_param.heading, 10, fly_param.roll] ) );
+        }
+Line 1937: keyframes_r.push( mapray.animation.Time.fromNumber( interval ) )
+Line 1938: keyframes_r.push( mapray.GeoMath.createVector3( [fly_param.heading, 10, fly_param.roll] ) )
+Line 1940: keyframes_r.push( mapray.animation.Time.fromNumber( interval * 2 ) )
+Line 1941: keyframes_r.push( mapray.GeoMath.createVector3( [fly_param.heading, 10, fly_param.roll] ) )
+Line 1944: keyframes_r.push( mapray.animation.Time.fromNumber( this._flycamera_target_time ) )
+Line 1945: keyframes_r.push( mapray.GeoMath.createVector3([fly_param.target_angle.heading, fly_param.target_angle.tilt*-1, this._camera_parameter.roll] ) )
+Line 1946: curve_rotation.setKeyFrames( keyframes_r )
+Line 1999: {
+        const block = this._animation;  // 実体は EasyBindingBlock
+
+        const vector3 = mapray.animation.Type.find( "vector3" );
+
+        // パラメータ名: position
+        // パラメータ型: vector3
+        //   ベクトルの要素が longitude, latitude, altitude 順であると解釈
+        block.addEntry( "position", [vector3], null, (value: mapray.Vector3) => {
+            this.setCameraPosition(
+              {longitude: value[0], latitude: value[1], height: value[2]}
+            );
+        } );
+
+        // パラメータ名: view
+        // パラメータ型: vector3
+        //   型が matirix のときはビュー行列
+        //   型が vector3 のとき、要素が heading, tilt, roll 順であると解釈
+        block.addEntry( "orientation", [vector3], null, (value: mapray.Vector3) => {
+            this._camera_parameter.yaw = value[0];
+            this._camera_parameter.pitch = value[1];
+            this.updateCamera();
+        } );
+    }
+Line 2002: const vector3 = mapray.animation.Type.find( "vector3" )
+Line 2007: block.addEntry( "position", [vector3], null, (value: mapray.Vector3) => {
+            this.setCameraPosition(
+              {longitude: value[0], latitude: value[1], height: value[2]}
+            );
+        } )
+Line 2008: this.setCameraPosition(
+              {longitude: value[0], latitude: value[1], height: value[2]}
+            )
+Line 2009: {longitude: value[0], latitude: value[1], height: value[2]}
+Line 2017: block.addEntry( "orientation", [vector3], null, (value: mapray.Vector3) => {
+            this._camera_parameter.yaw = value[0];
+            this._camera_parameter.pitch = value[1];
+            this.updateCamera();
+        } )
+Line 2018: this._camera_parameter.yaw = value[0]
+Line 2019: this._camera_parameter.pitch = value[1]
+Line 2020: this.updateCamera()
+Line 2033: {
+        // 現在の視線方向を取得
+        const s_matrix = start.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+        let s_y_dir = GeoMath.createVector3( [s_matrix[4], s_matrix[5], s_matrix[6]] );
+        s_y_dir = GeoMath.normalize3( s_y_dir, GeoMath.createVector3() );
+
+        const t_matrix = target.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+        let t_dir = GeoMath.createVector3([t_matrix[12] - s_matrix[12], t_matrix[13] - s_matrix[13], t_matrix[14] - s_matrix[14]]);
+        t_dir = GeoMath.normalize3( t_dir, GeoMath.createVector3() );
+
+        const rotate_axis = GeoMath.createVector3( [s_matrix[8], s_matrix[9], s_matrix[10]] );
+        const heading_angle = this.calculateAngle( rotate_axis, s_y_dir, t_dir );
+        const s_x_dir = GeoMath.createVector3( [s_matrix[8], s_matrix[9], s_matrix[10]] );
+        const rotate_axis2 = GeoMath.createVector3( [s_matrix[0], s_matrix[1], s_matrix[2]] );
+
+        t_dir[0] = -1 * t_dir[0];
+        t_dir[1] = -1 * t_dir[1];
+        t_dir[2]...
+Line 2035: start.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 2036: let s_y_dir = GeoMath.createVector3( [s_matrix[4], s_matrix[5], s_matrix[6]] )
+Line 2039: target.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 2040: let t_dir = GeoMath.createVector3([t_matrix[12] - s_matrix[12], t_matrix[13] - s_matrix[13], t_matrix[14] - s_matrix[14]])
+Line 2043: const rotate_axis = GeoMath.createVector3( [s_matrix[8], s_matrix[9], s_matrix[10]] )
+Line 2045: const s_x_dir = GeoMath.createVector3( [s_matrix[8], s_matrix[9], s_matrix[10]] )
+Line 2046: const rotate_axis2 = GeoMath.createVector3( [s_matrix[0], s_matrix[1], s_matrix[2]] )
+Line 2048: t_dir[0] = -1 * t_dir[0]
+Line 2049: t_dir[1] = -1 * t_dir[1]
+Line 2050: t_dir[2] = -1 * t_dir[2]
+Line 2073: {
+        const heading_theta = -(180 - bearing) * GeoMath.DEGREE;
+        const vec_x = -distance * Math.sin( heading_theta );
+        const vec_y =  distance * Math.cos( heading_theta );
+
+        dst.setFromArray([longitude, latitude, 0]);
+        const mat = dst.getMlocsToGocsMatrix( GeoMath.createMatrix() );
+
+        dst.setFromGocs([
+                vec_x * mat[0] + vec_y * mat[4] + mat[12],
+                vec_x * mat[1] + vec_y * mat[5] + mat[13],
+                vec_x * mat[2] + vec_y * mat[6] + mat[14]
+        ]);
+
+        return dst;
+    }
+Line 2078: dst.setFromArray([longitude, latitude, 0])
+Line 2079: dst.getMlocsToGocsMatrix( GeoMath.createMatrix() )
+Line 2081: dst.setFromGocs([
+                vec_x * mat[0] + vec_y * mat[4] + mat[12],
+                vec_x * mat[1] + vec_y * mat[5] + mat[13],
+                vec_x * mat[2] + vec_y * mat[6] + mat[14]
+        ])
+Line 2082: _tmp_149.push(vec_x * mat[0] + vec_y * mat[4] + mat[12])
+Line 2083: _tmp_149.push(vec_x * mat[1] + vec_y * mat[5] + mat[13])
+Line 2084: _tmp_149.push(vec_x * mat[2] + vec_y * mat[6] + mat[14])
+Line 2362: _tmp_155.push("<a href="http://www.jaxa.jp/">©JAXA</a>")
+Line 2363: _tmp_155.push("<a href="https://www.gsi.go.jp/kiban/index.html">測量法に基づく国土地理院長承認（複製）H30JHf626</a>")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _StandardUIViewer = require("./StandardUIViewer")
+
+// File: src/maprayui.ts
+// ======================================================================
+Line 1: var mapray = require("./")

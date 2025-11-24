@@ -1,0 +1,977 @@
+// File: bin/gensigs.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const _ = require('lodash')
+Line 3: const util = require('util')
+Line 4: const exec = util.promisify(require('child_process').exec)
+Line 7: const get_signal_names = require('./get_signal_names')
+Line 9: const dut_file = require('./config.json').dut_file
+Line 10: const dut_name = require('./config.json').dut_name
+Line 11: const waveform_format = require('./config.json').waveform_format
+Line 13: {
+    const { topfile } = options;
+
+    const { stdout, stderr } = await exec('verilator -E -P ' + topfile);
+    //console.log(get_signal_names(stdout));
+    return get_signal_names(stdout);
+}
+Line 16: const { stdout, stderr } = await exec('verilator -E -P ' + topfile)
+Line 21: {
+    let sigs = await get_pinlist({ topfile: dut_file });
+    console.log(sigs);
+    const val = {'sigs': sigs, //['in_quad', 'fastclk', 'clk', 'reset_l'],
+		 'dutName': dut_name,
+		 'waveform_format': waveform_format};
+
+    const mkdirSync = function (dirPath) {
+	try {
+	    fs.mkdirSync(dirPath)
+	} catch (err) {
+	    if (err.code !== 'EEXIST') throw err
+	}
+    };
+
+    let sigs_header_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.h');
+    let sigs_header_compiled = _.template(sigs_header_file)(val);
+
+    let sigs_src_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.cpp');
+    let sigs_src_compiled = _.template(sigs_src_file)(val);
+
+    console.log('----------Creating signals.cpp and signals.h------------');
+    fs.writeFile('cppsrc/signals.h',sigs_header_compiled, (err) => {
+	if(err) {
+	    return console.log(err);
+	}
+    });
+
+    fs.writeFile('cppsrc/signals.cpp',sigs_src_compiled, (err) => {
+	if(err) {
+	    return console.log(err);
+	...
+Line 36: let sigs_header_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.h')
+Line 37: let sigs_header_compiled = _.template(sigs_header_file)(val)
+Line 39: let sigs_src_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.cpp')
+Line 40: let sigs_src_compiled = _.template(sigs_src_file)(val)
+
+// File: bin/get_signal_names.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 75: {
+    let last_word = /\b(\w+)$/g;
+    let brackets = /\[([^\]]+)]/;
+    let between_parentheses = / *\(([^\)]*)\)/;
+    let get_width = /\d+/g;///^[0-9]+(,[0-9]+)*$/;
+    let modulere       = /module *([^ ]*) *\(([^\)]*)\)/g;
+    let modulereParams = /module *([^ ]*)\s*#\s*\(([^\)]*)\)\s*\(([^\)]*)\)/g;
+
+
+    
+    let remove_new_line = /\n/g;
+
+    let returnObj = [];
+    //console.log(modulere.exec(str));
+    //console.log(_.isEqual(str, test_str2));
+    //console.log(_.differenceWith(str, test_str2, _.isEqual));
+    //console.log(str.search(between_parentheses));
+    //console.log(str.search(modulere));
+    
+    let module_arr = modulere.exec(str);
+    // let module_name_index = 0;
+
+    if(module_arr === null) {
+      console.log('Trying params version');
+      module_arr = modulereParams.exec(str);
+      // console.log(module_arr);
+      // module_name_index = 3;
+    }
+
+    if(module_arr !== null) {
+	let port_str = module_arr[module_arr.length-1];
+	// let port_str = between_paren...
+Line 77: let brackets = /\[([^\]]+)]/
+Line 78: let between_parentheses = / *\(([^\)]*)\)/
+Line 80: let modulere       = /module *([^ ]*) *\(([^\)]*)\)/g
+Line 81: let modulereParams = /module *([^ ]*)\s*#\s*\(([^\)]*)\)\s*\(([^\)]*)\)/g
+Line 87: let returnObj = []
+Line 94: let module_arr = modulere.exec(str)
+Line 97: {
+      console.log('Trying params version');
+      module_arr = modulereParams.exec(str);
+      // console.log(module_arr);
+      // module_name_index = 3;
+    }
+Line 99: module_arr = modulereParams.exec(str)
+Line 104: {
+	let port_str = module_arr[module_arr.length-1];
+	// let port_str = between_parentheses.exec(module)[1];
+
+	//console.log(module);
+	//console.log(port_str);
+	let port_str_one_line = port_str.replace(/\n/g, ' ');
+	let s = port_str_one_line.split(",");
+	
+	let width;
+	let name;
+	let dir;
+	s.map((e) => {
+	    let obj = {};
+	    //console.log(e);
+	    if(e.search('input') > 0) {
+		dir = 'input';
+		width = 1;
+	    } else if(e.search('output') > 0) {
+		dir = 'output';
+		width = 1;
+	    } else if(e.search('inout') > 0) {
+		dir = 'inout';
+		width = 1;
+	    }
+	    if(e.search(brackets) > 0) {
+		let vector = brackets.exec(e)[1];
+		let vector_array = vector.match(get_width);
+		width = parseInt(vector_array[0])-parseInt(vector_array[1]) + 1;
+	    }
+	    name = e.trim().match(last_word)[0];
+	    obj['name'] = name;
+	    obj['width'] = width;
+	    obj['dir'] = dir;
+	    returnObj.push(obj);
+	});
+	//console.log(returnObj);
+	return returnObj;
+
+    }
+Line 105: let port_str = module_arr[module_arr.length-1]
+Line 116: {
+	    let obj = {};
+	    //console.log(e);
+	    if(e.search('input') > 0) {
+		dir = 'input';
+		width = 1;
+	    } else if(e.search('output') > 0) {
+		dir = 'output';
+		width = 1;
+	    } else if(e.search('inout') > 0) {
+		dir = 'inout';
+		width = 1;
+	    }
+	    if(e.search(brackets) > 0) {
+		let vector = brackets.exec(e)[1];
+		let vector_array = vector.match(get_width);
+		width = parseInt(vector_array[0])-parseInt(vector_array[1]) + 1;
+	    }
+	    name = e.trim().match(last_word)[0];
+	    obj['name'] = name;
+	    obj['width'] = width;
+	    obj['dir'] = dir;
+	    returnObj.push(obj);
+	}
+Line 129: {
+		let vector = brackets.exec(e)[1];
+		let vector_array = vector.match(get_width);
+		width = parseInt(vector_array[0])-parseInt(vector_array[1]) + 1;
+	    }
+Line 130: let vector = brackets.exec(e)[1]
+Line 132: width = parseInt(vector_array[0])-parseInt(vector_array[1]) + 1
+Line 134: name = e.trim().match(last_word)[0]
+Line 135: obj['name'] = name
+Line 136: obj['width'] = width
+Line 137: obj['dir'] = dir
+Line 138: returnObj.push(obj)
+
+// File: bin/getsignature.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 3: {
+    var fileContent = fs.readFileSync(path, 'utf8');
+
+    var stripDoubleSlash = new RegExp('//.*', 'g');
+
+	// var myArray = stripDoubleSlash.exec(fileContent);
+	//console.log(JSON.stringify(myArray));
+
+    fileContent = fileContent.replace(stripDoubleSlash, function replacer(match, replacePath) {
+        return "";
+    });
+
+    var stripNl = new RegExp('\n', 'gm');
+
+	fileContent = fileContent.replace(stripNl, function replacer(match, replacePath) {
+        return " ";
+    });
+
+
+	// this looks for a module name and pair of ()
+
+    //        module   foo      (         )
+    goodre = /module *([^ ]*) *\(([^\)]*)\)/g;
+
+    signature = "";
+    topname = "";
+
+	fileContent = fileContent.replace(goodre, function replacer(match, p1, p2, p3) {
+        // load and return the replacement file
+        // console.log('ben:');
+        //console.log(replacePath);
+        // console.log(p1);
+        // console.log(p2);
+        // console.log(p3);
+        // console.log(match);
+        topname = ...
+Line 4: var fileContent = fs.readFileSync(path, 'utf8')
+Line 25: goodre = /module *([^ ]*) *\(([^\)]*)\)/g
+Line 47: var returnObj = []
+Line 49: {
+        let val = inputs[k];
+        let aslower = val.toLowerCase();
+        // console.log(val);
+
+        let foundIn = aslower.search("input") !== -1;
+        let foundOut = aslower.search("output") !== -1;
+
+
+        // console.log('-------');
+        // console.log("val: " + val);
+        // console.log("   " + foundIn);
+
+
+        var obj = {};
+        if(foundIn) {
+            obj["dir"] = "input";
+        } else if (foundOut) {
+            obj["dir"] = "output";
+        } else {
+            throw('fixme');
+        }
+
+        var findProps = new RegExp(' .*'+obj["dir"]+'[^\\[].*(\\[[^\\]].*\\]) *([^ ]*) *', 'g');
+
+        var findPropsResult = findProps.exec(aslower);
+        // console.log(JSON.stringify(findPropsResult));
+
+
+        if( findPropsResult === null ) {
+            obj["dimension"] = {'from':'','to':''};
+	    obj['width'] = 1;
+            var findName = new RegExp(' .*'+obj["dir"]+' *([^ ]*) *', 'g');
+            var findNameResult = findName.exec(aslower);
+//	  ...
+Line 50: let val = inputs[k]
+Line 64: {
+            obj["dir"] = "input";
+        }
+Line 65: obj["dir"] = "input"
+Line 66: {
+            obj["dir"] = "output";
+        }
+Line 67: obj["dir"] = "output"
+Line 72: var findProps = new RegExp(' .*'+obj["dir"]+'[^\\[].*(\\[[^\\]].*\\]) *([^ ]*) *', 'g')
+Line 74: var findPropsResult = findProps.exec(aslower)
+Line 78: {
+            obj["dimension"] = {'from':'','to':''};
+	    obj['width'] = 1;
+            var findName = new RegExp(' .*'+obj["dir"]+' *([^ ]*) *', 'g');
+            var findNameResult = findName.exec(aslower);
+//	    console.log(obj, val);
+            obj["name"] = findNameResult[1];
+	    
+            // console.log(JSON.stringify(findNameResult));
+
+        }
+Line 79: obj["dimension"] = {'from':'','to':''}
+Line 80: obj['width'] = 1
+Line 81: var findName = new RegExp(' .*'+obj["dir"]+' *([^ ]*) *', 'g')
+Line 82: var findNameResult = findName.exec(aslower)
+Line 84: obj["name"] = findNameResult[1]
+Line 88: {
+
+            obj["name"] = findPropsResult[2];
+            let dimString = findPropsResult[1];
+
+            // console.log(dimString);
+
+            var findDim = new RegExp(' *(\\d*) *: *(\\d*)');
+            var findDimResult = findDim.exec(dimString);
+//            console.log(JSON.stringify(findDimResult));
+
+            obj["dimension"] = {'from':findDimResult[1], 'to':findDimResult[2]};
+	    obj['width'] = parseInt(findDimResult[1])-parseInt(findDimResult[2])+1;
+        }
+Line 90: obj["name"] = findPropsResult[2]
+Line 91: let dimString = findPropsResult[1]
+Line 96: var findDimResult = findDim.exec(dimString)
+Line 99: obj["dimension"] = {'from':findDimResult[1], 'to':findDimResult[2]}
+Line 100: obj['width'] = parseInt(findDimResult[1])-parseInt(findDimResult[2])+1
+Line 105: returnObj.push(obj)
+
+// File: bin/index.js
+// ======================================================================
+Line 1: const dut = require('./build/Release/dut.node')
+Line 2: _tmp_0 = require('signalflip-js')
+Line 4: const _ = require('lodash')
+Line 8: dut.init()
+Line 15: dut.rstf(0)
+Line 18: init()
+Line 22: dut.rstf(0)
+Line 24: dut.rstf(1)
+Line 29: Array.from(Array(n).keys())
+Line 35: target.init()
+Line 36: initiator.init()
+Line 41: {
+    let dout = [];
+    while(din_array.length > 0) {
+	dout.push(din_array[0] << 2);
+	din_array.shift();
+    }
+    return dout;
+}
+Line 42: let dout = []
+Line 43: {
+	dout.push(din_array[0] << 2);
+	din_array.shift();
+    }
+Line 44: dout.push(din_array[0] << 2)
+
+// File: index.js
+// ======================================================================
+Line 1: module.exports = {
+  Sim: require('./src/Sim').Sim,
+  SimUtils: require('./src/sim-utils'),
+  RisingEdge: require('./src/Sim').RisingEdge,
+  RisingEdges: require('./src/Sim').RisingEdges,
+  FallingEdge: require('./src/Sim').FallingEdge,
+  FallingEdges: require('./src/Sim').FallingEdges,
+  Fork: require('./src/Sim').Fork,
+  Interfaces: require('./src/interfaces'),
+  GenerateWrapper: require('./src/GenerateWrapper')
+}
+Line 2: _tmp_0.Sim = require('./src/Sim').Sim
+Line 3: _tmp_0.SimUtils = require('./src/sim-utils')
+Line 4: _tmp_0.RisingEdge = require('./src/Sim').RisingEdge
+Line 5: _tmp_0.RisingEdges = require('./src/Sim').RisingEdges
+Line 6: _tmp_0.FallingEdge = require('./src/Sim').FallingEdge
+Line 7: _tmp_0.FallingEdges = require('./src/Sim').FallingEdges
+Line 8: _tmp_0.Fork = require('./src/Sim').Fork
+Line 9: _tmp_0.Interfaces = require('./src/interfaces')
+Line 10: _tmp_0.GenerateWrapper = require('./src/GenerateWrapper')
+
+// File: src/GenerateWrapper.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: const fs = require('fs')
+Line 12: {
+    //let sigs_re = /VL_([^\(]*)\(*\?*([^\,\)]*)\)*,([^\D]*),([^\D]*)/g;
+    let sigs_re = /VL_([a-zA-Z0-9]*)[\(]*\&?([a-zA-Z][_a-zA-Z0-9]*)\)*,([0-9]*),([0-9]*)/g;
+    let sigs = [];
+    let m;
+    do {
+	m = sigs_re.exec(str);
+	if(m) {
+	    let obj = {};
+	    let isPort = true;
+      /*if(m[2].substring(0,1).localeCompare('?') )
+	        obj['name'] = m[2].substring(1);
+      else*/
+          obj['name'] = m[2];
+	    obj['width'] = parseInt(m[3])-parseInt(m[4])+1;
+	    if(m[1].includes('INOUT')) {
+		obj['dir'] = 'inout';
+	    } else if(m[1].includes('IN')) {
+		obj['dir'] = 'input';
+	    } else if(m[1].includes('OUT')) {
+		obj['dir'] = 'output';
+	    }
+	    else {
+		isPort = false;
+	    }
+	    if(isPort) {
+		sigs.push(obj);
+	    }
+	    //console.log(m[1], isPort);
+	}
+    } while(m);
+
+    
+    //let module_arr = signals.exec(str);
+    return sigs;
+}
+Line 14: let sigs_re = /VL_([a-zA-Z0-9]*)[\(]*\&?([a-zA-Z][_a-zA-Z0-9]*)\)*,([0-9]*),([0-9]*)/g
+Line 15: let sigs = []
+Line 17: {
+	m = sigs_re.exec(str);
+	if(m) {
+	    let obj = {};
+	    let isPort = true;
+      /*if(m[2].substring(0,1).localeCompare('?') )
+	        obj['name'] = m[2].substring(1);
+      else*/
+          obj['name'] = m[2];
+	    obj['width'] = parseInt(m[3])-parseInt(m[4])+1;
+	    if(m[1].includes('INOUT')) {
+		obj['dir'] = 'inout';
+	    } else if(m[1].includes('IN')) {
+		obj['dir'] = 'input';
+	    } else if(m[1].includes('OUT')) {
+		obj['dir'] = 'output';
+	    }
+	    else {
+		isPort = false;
+	    }
+	    if(isPort) {
+		sigs.push(obj);
+	    }
+	    //console.log(m[1], isPort);
+	}
+    }
+Line 18: m = sigs_re.exec(str)
+Line 19: {
+	    let obj = {};
+	    let isPort = true;
+      /*if(m[2].substring(0,1).localeCompare('?') )
+	        obj['name'] = m[2].substring(1);
+      else*/
+          obj['name'] = m[2];
+	    obj['width'] = parseInt(m[3])-parseInt(m[4])+1;
+	    if(m[1].includes('INOUT')) {
+		obj['dir'] = 'inout';
+	    } else if(m[1].includes('IN')) {
+		obj['dir'] = 'input';
+	    } else if(m[1].includes('OUT')) {
+		obj['dir'] = 'output';
+	    }
+	    else {
+		isPort = false;
+	    }
+	    if(isPort) {
+		sigs.push(obj);
+	    }
+	    //console.log(m[1], isPort);
+	}
+Line 25: obj['name'] = m[2]
+Line 26: obj['width'] = parseInt(m[3])-parseInt(m[4])+1
+Line 27: {
+		obj['dir'] = 'inout';
+	    }
+Line 28: obj['dir'] = 'inout'
+Line 29: {
+		obj['dir'] = 'input';
+	    }
+Line 30: obj['dir'] = 'input'
+Line 31: {
+		obj['dir'] = 'output';
+	    }
+Line 32: obj['dir'] = 'output'
+Line 38: sigs.push(obj)
+Line 49: {
+    var fileStr = fs.readFileSync(file,'utf8');
+    //console.log(fileStr.split('\n'));
+    let sigs = getsignals(fileStr);
+    console.log(sigs);
+    //let dut_name = dut_name;
+    //let waveform_format = waveform_format;
+    const val = {'sigs': sigs, //['in_quad', 'fastclk', 'clk', 'reset_l'],
+		 'dutName': dut_name,
+		 'waveform_format': waveform_format,
+		 };
+
+    const mkdirSync = function (dirPath) {
+	try {
+	    fs.mkdirSync(dirPath)
+	} catch (err) {
+	    if (err.code !== 'EEXIST') throw err
+	}
+    };
+
+    let sigs_header_file;
+    if(isTest)
+	sigs_header_file = fs.readFileSync('./templates/signals.h');
+    else
+	sigs_header_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.h');
+    let sigs_header_compiled = _.template(sigs_header_file)(val);
+
+    let sigs_src_file;
+    if(isTest)
+	sigs_src_file = fs.readFileSync('./templates/signals.cpp');
+    else
+	sigs_src_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.cpp');
+    let sigs_src...
+Line 50: var fileStr = fs.readFileSync(file,'utf8')
+Line 71: sigs_header_file = fs.readFileSync('./templates/signals.h')
+Line 73: sigs_header_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.h')
+Line 74: let sigs_header_compiled = _.template(sigs_header_file)(val)
+Line 78: sigs_src_file = fs.readFileSync('./templates/signals.cpp')
+Line 80: sigs_src_file = fs.readFileSync('./node_modules/signalflip-js/templates/signals.cpp')
+Line 81: let sigs_src_compiled = _.template(sigs_src_file)(val)
+
+// File: src/Sim.js
+// ======================================================================
+Line 3: const _ = require('lodash')
+Line 4: _tmp_30 = require('./sim-utils')
+Line 14: _iterator_0.next()
+Line 26: _iterator_1.next()
+Line 37: _iterator_2.next()
+Line 38: Edge(sig)
+Line 42: {
+  if(join != 'JOIN' && join != 'JOIN_ANY') {
+    throw "fork should have value of 'JOIN' OR 'JOIN_ANY'";
+  }
+  let tasksReturn = [];
+  tasks.forEach((task) => {
+    //tasks();
+    tasksReturn.push({done: false, value: () => { return true; }});
+  });
+
+  let done = false;
+  while(!done) {
+    if(join == 'JOIN') {
+      done = true;
+    } else {
+      done = false;
+    }
+    tasks.forEach((task, i) => {
+      /*if(i == 0) {
+	console.log('i: ' + i);
+	console.log(tasksReturn[i].done);
+	console.log(tasksReturn[i].value());
+      }*/
+      while(!tasksReturn[i].done && tasksReturn[i].value()) {
+	//console.log('next');
+	tasksReturn[i] = task.next();
+	//console.log(tasksReturn[i].value());
+	/*if(taskReturn[i].done && join == 'JOIN_ANY') {
+	  break;
+	  }*/
+      }
+    });
+    tasksReturn.forEach((tr) => {
+      if(join == 'JOIN' && !tr.done) {
+	done = false;
+      }
+      if(join == 'JOIN_ANY' && tr.done) {
+	done = true;
+      }
+    });
+    //console.log('done: ' + done);
+    //yield () => ...
+Line 46: let tasksReturn = []
+Line 49: tasksReturn.push({done: false, value: () => { return true; }})
+Line 65: {
+	//console.log('next');
+	tasksReturn[i] = task.next();
+	//console.log(tasksReturn[i].value());
+	/*if(taskReturn[i].done && join == 'JOIN_ANY') {
+	  break;
+	  }*/
+      }
+Line 67: tasksReturn[i] = task.next()
+Line 85: Tick()
+Line 90: {
+	sim.forkTasks.push(task);
+	sim.forkTasksReturn.push(tasksReturn[i]);
+      }
+Line 91: sim.forkTasks.push(task)
+Line 92: sim.forkTasksReturn.push(tasksReturn[i])
+Line 99: {
+
+  this.phase = null;
+
+  this.phases = ['PRE_RUN', 'RESET', 'RUN', 'POST_RUN'];
+
+    this.time = 0;
+    this.deltaTime = 1;
+    this.nextDeltaTime = 1;
+    
+    
+  this.clocks = [];
+  
+  this.addClock = (clock) => {
+    this.clocks.push(clock.clk());
+  };
+
+    this.clockmanager = () => {
+	/*let minTimeAdv = this.clocks[0].timeToToggle;
+	for(let clock of this.clocks) {
+	    if(minTimeAdv > this.clocks[0].timeToToggle)
+		minTimeAdv = clock.timeTopToggle;
+		}*/
+	let delta = 0;//this.clocks[0].timeToToggle;
+	this.clocks.forEach((clock, i) => {
+	    //console.log('Clock: ' + i);
+	    clockRetVal = clock.next(this.nextDeltaTime);
+	    if(i == 0) {
+		delta = clockRetVal.value;
+		//console.log('i == 0', delta);
+	    }
+	    
+	    //console.log(delta);
+	    delta = Math.min(clockRetVal.value, delta);
+	 
+	});
+	this.deltaTime = this.nextDeltaTime;
+	this.nextDeltaTime = delta;
+  };
+
+  this.forkTasks = [];
+  this.forkTasksReturn = [];
+  
+  this.tasksPhase = [];
+  this.tasks = [];
+  this.taskret...
+Line 103: this.phases = ['PRE_RUN', 'RESET', 'RUN', 'POST_RUN']
+Line 110: this.clocks = []
+Line 113: this.clocks.push(clock.clk())
+Line 125: clock.next(this.nextDeltaTime)
+Line 139: this.forkTasks = []
+Line 140: this.forkTasksReturn = []
+Line 142: this.tasksPhase = []
+Line 143: this.tasks = []
+Line 144: this.taskreturn = []
+Line 146: this.finishTasks = []
+Line 148: this.preTasks = []
+Line 149: this.preTasksPhase = []
+Line 151: this.postTasks = []
+Line 152: this.postTasksPhase = []
+Line 164: {
+	  //if(!this.taskreturn[i].done && this.taskreturn[i].value()) {
+	    //console.log('----------------');
+	    //console.log(this.taskreturn[i].value());
+	    //console.log(this.taskreturn[i].value);
+	    //console.log(this.taskreturn[i].done);
+	    //console.log('----------------');
+	    this.taskreturn[i] = task.next();
+	  //}
+	}
+Line 171: this.taskreturn[i] = task.next()
+Line 184: {
+      //console.log('forktask length: ' + this.forkTasks.length);
+      this.forkTasks.forEach((task, i) => {
+	this.tasks.push(task);
+	this.taskreturn.push(this.forkTasksReturn[i]);
+	this.tasksPhase.push(this.phase);
+      });
+      this.forkTasks = [];
+      this.forkTasksReturn = [];
+    }
+Line 186: {
+	this.tasks.push(task);
+	this.taskreturn.push(this.forkTasksReturn[i]);
+	this.tasksPhase.push(this.phase);
+      }
+Line 187: this.tasks.push(task)
+Line 188: this.taskreturn.push(this.forkTasksReturn[i])
+Line 189: this.tasksPhase.push(this.phase)
+Line 191: this.forkTasks = []
+Line 192: this.forkTasksReturn = []
+Line 201: this.preTasks.push(task)
+Line 202: this.preTasksPhase.push(this.phases.indexOf(phase))
+Line 207: this.postTasks.push(task)
+Line 208: this.postTasksPhase.push(this.phases.indexOf(phase))
+Line 210: this.tasks.push(task)
+Line 211: this.taskreturn.push({done: false, value: () => { return true; }})
+Line 212: this.tasksPhase.push(this.phases.indexOf(phase))
+Line 218: this.finishTasks.push(task)
+Line 229: task()
+Line 239: {
+      this.clockmanager();
+	this.time += this.deltaTime;//++;
+	//console.log(this.deltaTime, this.time);
+      dut.eval(this.time);
+      this.taskmanager();
+    }
+Line 240: this.clockmanager()
+Line 243: dut.eval(this.time)
+Line 253: this.tick()
+Line 263: this.tick()
+Line 269: task()
+Line 275: task()
+
+// File: src/create-tb.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 14: fs.copyFile(src_dir + src, name + '/' + dest_dir + src, (err) => {
+	if (err) throw err;
+	console.log(src_dir + src, ' was copied to ', name + '/' + dest_dir + src);
+    })
+Line 29: _tmp_0.push("Makefile")
+Line 30: _tmp_0.push("Makefile_obj")
+Line 31: _tmp_0.push("package.json")
+Line 32: _tmp_0.push("binding.gyp")
+Line 33: _tmp_0.push("getsignature.js")
+Line 34: _tmp_0.push("gensigs.js")
+Line 35: _tmp_0.push("config.json")
+Line 36: _tmp_0.push("input.vc")
+Line 37: _tmp_0.push("index.js")
+Line 42: copy('bin/',e, '')
+Line 46: copy('cppsrc/', 'main.cpp', 'cppsrc/')
+Line 47: copy('src/','getconfig.js', '')
+
+// File: src/generate-wrapper.js
+// ======================================================================
+Line 1: const pinlist = require('pinlist')
+Line 2: const util = require('util')
+Line 3: const exec = util.promisify(require('child_process').exec)
+Line 5: {
+    const { topfile } = options;
+    
+    const { stdout, stderr } = await exec('verilator -E -P ' + topfile);
+    const p = pinlist();
+    const pinst = p(stdout);
+    console.log(stdout);
+    console.log(pinst);
+    return pinst;
+}
+Line 8: const { stdout, stderr } = await exec('verilator -E -P ' + topfile)
+
+// File: src/getconfig.js
+// ======================================================================
+Line 1: var fs = require('fs')
+Line 3: var content = fs.readFileSync('config.json')
+Line 4: var jsonContent = JSON.parse(content)
+Line 5: jsonContent.sources.join("' ,\n'")
+Line 6: jsonContent.libraries.join("' ,\n'")
+
+// File: src/interfaces/APB3/APB3.js
+// ======================================================================
+Line 1: const RisingEdge = require('../../Sim.js').RisingEdge
+Line 2: const RisingEdges = require('../../Sim.js').RisingEdges
+Line 3: const FallingEdge = require('../../Sim.js').FallingEdge
+Line 4: const _ = require('lodash')
+Line 7: {
+    this.sim = sim;
+    this.pclk = pclk;
+    this.presetn = presetn;
+    this.penable = penable;
+    this.paddr = paddr;
+    this.pwrite = pwrite;
+    this.pwdata = prdata;
+    this.prdata = prdata;
+    this.pready = pready;
+    this.pslverr = pslverr;
+
+    this.dTxnArray = [];
+    this.mTxnArray = [];
+    
+
+    this.reset = function* (resetCycles) {
+	presetn(0);
+	psel(0);
+	penable(0);
+	paddr(0);
+	pwrite(0);
+	yield* RisingEdges(pclk, resetCycles);
+	presetn(1);
+	yield* RisingEdge(pclk);
+    }
+    
+    this.driver = function* () {
+	yield* this.reset(5);
+	while(true) {
+	    yield* RisingEdge(pclk);
+	    psel(0);
+	    penable(0);
+	    paddr(0);
+	    pwrite(0);
+	    yield () => { return this.dTxnArray.length > 0; }
+	    //console.log("1");
+	    let txn =  this.dTxnArray[0];
+	    this.dTxnArray.shift();
+	    psel(1);
+	    penable(1);
+	    paddr(txn.addr);
+	    pwrite(txn.type == 'WRITE' ? 1:0);
+	    pwdata(txn.type == 'WRITE' ? txn.wdata:0);
+	    yield* FallingEdge(pclk);
+	    //consol...
+Line 19: this.dTxnArray = []
+Line 20: this.mTxnArray = []
+Line 25: psel(0)
+Line 36: {
+	    yield* RisingEdge(pclk);
+	    psel(0);
+	    penable(0);
+	    paddr(0);
+	    pwrite(0);
+	    yield () => { return this.dTxnArray.length > 0; }
+	    //console.log("1");
+	    let txn =  this.dTxnArray[0];
+	    this.dTxnArray.shift();
+	    psel(1);
+	    penable(1);
+	    paddr(txn.addr);
+	    pwrite(txn.type == 'WRITE' ? 1:0);
+	    pwdata(txn.type == 'WRITE' ? txn.wdata:0);
+	    yield* FallingEdge(pclk);
+	    //console.log(pready());
+	    
+	    while(pready() != 1)
+		yield* FallingEdge(pclk);
+	    //console.log("here");
+	}
+Line 38: psel(0)
+Line 44: let txn =  this.dTxnArray[0]
+Line 46: psel(1)
+Line 64: psel()
+Line 65: this.mTxnArray.push({addr: paddr(), type: pwrite() == 1 ? 'WRITE':'READ', wdata: pwdata(), rdata: prdata()})
+Line 74: psel(0)
+
+// File: src/interfaces/elastic/elastic.js
+// ======================================================================
+Line 1: const RisingEdge = require('../../Sim.js').RisingEdge
+Line 2: const FallingEdge = require('../../Sim.js').FallingEdge
+Line 7: {
+    this.TARGET = 0;
+    this.INITIATOR = 1;
+
+    this.txArray = [];
+    this.rxArray = [];
+    this.TYPE = type;
+    this.data = data;
+    this.valid = valid;
+    this.ready = ready;
+    this.sim = sim;
+    this.randomize = 0;
+    this.print = false;
+    this.randomizeValid = ()=>{ return Math.round(Math.random()*15) };
+    this.randomizeReady = ()=>{ return Math.round(Math.random()) };
+    
+    this.driver = function* () {
+	///console.log('TYPE::: ', this.TYPE);
+	if(this.TYPE == this.TARGET) {
+	    if(this.print) {
+            console.log('TYPE:::', this.TYPE, 'RANDOMIZE::: ', this.randomize == 1 ? true:false);
+        }
+	    while(true) {
+		//console.log(sim.time + ' start');
+		yield* RisingEdge(clk);
+		valid(0);//this.txArray.length > 0 ? 1:0);
+		yield () => { return this.txArray.length > 0; };
+//		console.log(this.txArray);
+		//console.log('here');
+		let txn = this.txArray[0];
+		this.txArray.shift();
+		data(txn.data);
+		if( this.randomize ) {
+		    while(this.randomizeValid()...
+Line 11: this.txArray = []
+Line 12: this.rxArray = []
+Line 29: {
+		//console.log(sim.time + ' start');
+		yield* RisingEdge(clk);
+		valid(0);//this.txArray.length > 0 ? 1:0);
+		yield () => { return this.txArray.length > 0; };
+//		console.log(this.txArray);
+		//console.log('here');
+		let txn = this.txArray[0];
+		this.txArray.shift();
+		data(txn.data);
+		if( this.randomize ) {
+		    while(this.randomizeValid() != 0)
+			yield* RisingEdge(clk);
+		}
+		valid(1);
+		if ( last != null )
+		    last(txn.isLast ? 1:0) //this.txArray.length == 0 ? 1:0);
+		yield* FallingEdge(clk);
+		while( ready() != 1 ) {
+		    yield* FallingEdge(clk);
+		}
+	    }
+Line 36: let txn = this.txArray[0]
+Line 38: data(txn.data)
+Line 45: last(txn.isLast ? 1:0)
+Line 75: data()
+Line 77: this.rxArray.push({data: data(), isLast: last == null ? false:last() ? true:false})
+Line 88: data(0n)
+Line 90: data(0)
+
+// File: src/interfaces/index.js
+// ======================================================================
+Line 1: module.exports = {
+    Elastic: require('./elastic/elastic'),
+    APB3: require('./APB3/APB3')
+}
+Line 2: _tmp_0.Elastic = require('./elastic/elastic')
+Line 3: _tmp_0.APB3 = require('./APB3/APB3')
+
+// File: src/sim-utils/Clock.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: const Tick = require('./Tick')
+
+// File: src/sim-utils/Intf.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 9: args[name]()
+Line 11: {
+	    args[prop](value);
+	    //return true;
+	}
+Line 12: args[prop](value)
+
+// File: src/sim-utils/index.js
+// ======================================================================
+Line 1: module.exports = {
+    Clock: require('./Clock'),
+    Tick: require('./Tick'),
+    Intf: require('./Intf')
+}
+Line 2: _tmp_0.Clock = require('./Clock')
+Line 3: _tmp_0.Tick = require('./Tick')
+Line 4: _tmp_0.Intf = require('./Intf')
+
+// File: src/tb-utils/PublishPort.js
+// ======================================================================
+Line 1: {
+    this.subscriberCBs = [];
+    this.connect = (cb) => {
+	this.SubscriberCBs.push(cb);
+    }
+
+    this.publish = (txn) => {
+	for(let cb of this.subscriberCBs) {
+	    cb(txn);
+	}
+    }
+}
+Line 2: this.subscriberCBs = []
+Line 4: this.SubscriberCBs.push(cb)
+Line 8: _iterator_0.next()
+
+// File: src/tb-utils/Scoreboard.js
+// ======================================================================
+Line 1: {
+    this.exp = [];
+    
+    this.act_write = (txn) => {
+	if(txn != this.exp[0]) {
+	    console.log('Acutal:');
+	    console.log(txn);
+	    console.log('Expected:');
+	    console.log(this.exp[0]);
+	}
+	this.exp.shift();
+    }
+
+    this.exp_write = (txn) => {
+	this.exp.push(txn);
+    }
+
+}
+Line 2: this.exp = []
+Line 5: {
+	    console.log('Acutal:');
+	    console.log(txn);
+	    console.log('Expected:');
+	    console.log(this.exp[0]);
+	}
+Line 9: console.log(this.exp[0])
+Line 15: this.exp.push(txn)
+
+// File: src/tb-utils/TxnFifo.js
+// ======================================================================
+Line 1: {
+    this.fifo = [];
+    this.write = (txn) => { this.txnFifo.push(txn) };
+}
+Line 2: this.fifo = []
+Line 3: this.txnFifo.push(txn)

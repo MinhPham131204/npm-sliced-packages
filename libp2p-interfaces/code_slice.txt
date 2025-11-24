@@ -1,0 +1,802 @@
+// File: src/connection/connection.js
+// ======================================================================
+Line 3: const PeerId = require('peer-id')
+Line 4: _tmp_11 = require('multiaddr')
+Line 5: const errCode = require('err-code')
+Line 6: _tmp_12 = require('./status')
+Line 56: {
+    validateArgs(localAddr, localPeer, remotePeer, newStream, close, getStreams, stat)
+
+    /**
+     * Connection identifier.
+     */
+    this.id = (parseInt(String(Math.random() * 1e9))).toString(36) + Date.now()
+
+    /**
+     * Observed multiaddr of the local peer
+     */
+    this.localAddr = localAddr
+
+    /**
+     * Observed multiaddr of the remote peer
+     */
+    this.remoteAddr = remoteAddr
+
+    /**
+     * Local peer id.
+     */
+    this.localPeer = localPeer
+
+    /**
+     * Remote peer id.
+     */
+    this.remotePeer = remotePeer
+
+    /**
+     * Connection metadata.
+     *
+     * @type {ConectionStat & {status: Status}}
+     */
+    this._stat = {
+      ...stat,
+      status: OPEN
+    }
+
+    /**
+     * Reference to the new stream function of the multiplexer
+     */
+    this._newStream = newStream
+
+    /**
+     * Reference to the close function of the raw connection
+     */
+    this._close = close
+
+    /**
+     * Reference to the getStreams function of the muxer
+     */
+    ...
+Line 57: validateArgs(localAddr, localPeer, remotePeer, newStream, close, getStreams, stat)
+Line 62: (parseInt(String(Math.random() * 1e9))).toString(36)
+Line 119: this.tags = []
+Line 173: _tmp_18.push(protocols)
+Line 249: PeerId.isPeerId(localPeer)
+Line 253: PeerId.isPeerId(remotePeer)
+
+// File: src/connection/index.js
+// ======================================================================
+Line 3: exports.Connection = require('./connection')
+
+// File: src/pubsub/index.js
+// ======================================================================
+Line 3: const debug = require('debug')
+Line 4: _tmp_0 = require('events')
+Line 5: const errcode = require('err-code')
+Line 7: _tmp_1 = require('it-pipe')
+Line 8: _tmp_2 = require('p-queue')
+Line 10: const MulticodecTopology = require('../topology/multicodec-topology')
+Line 11: _tmp_3 = require('./errors')
+Line 13: _tmp_4 = require('./message/rpc')
+Line 14: const PeerStreams = require('./peer-streams')
+Line 15: _tmp_5 = require('./signature-policy')
+Line 16: const utils = require('./utils')
+Line 18: _tmp_6 = require('./message/sign')
+Line 61: PubsubBaseProtocol = src/pubsub/index.js::program:PubsubBaseProtocol:<init>
+Line 174: this._onIncomingStream.bind(this)
+Line 175: this._onPeerConnected.bind(this)
+Line 176: this._onPeerDisconnected.bind(this)
+Line 203: this.registrar.register(topology)
+Line 261: peer.attachOutboundStream(stream)
+Line 267: Array.from(this.subscriptions)
+Line 310: peerStreams.once('close', () => this._removePeer(peerId))
+Line 337: _iterator_0.next()
+Line 356: pipe(
+        stream,
+        async (source) => {
+          for await (const data of source) {
+            const rpcBytes = data instanceof Uint8Array ? data : data.slice()
+            const rpcMsg = this._decodeRpc(rpcBytes)
+
+            // Since _processRpc may be overridden entirely in unsafe ways,
+            // the simplest/safest option here is to wrap in a function and capture all errors
+            // to prevent a top-level unhandled exception
+            // This processing of rpc messages should happen without awaiting full validation/execution of prior messages
+            ;(async () => {
+              try {
+                await this._processRpc(idB58Str, peerStreams, rpcMsg)
+              } catch (/** @type {any} */ err) {
+                this.log.err(err)
+              }
+            })()
+          }
+        }
+      )
+Line 359: _iterator_1.next()
+Line 400: this.emit('pubsub:subscription-change', peerStreams.id, subs)
+Line 410: message.topicIDs.some((topic) => this.subscriptions.has(topic))
+Line 468: this.validate(msg)
+Line 488: this.emit(topic, message)
+Line 553: {
+    const peerStreams = this.peers.get(id)
+    if (!peerStreams || !peerStreams.isWritable) {
+      const msg = `Cannot send RPC to ${id} as there is no open stream to it available`
+
+      this.log.err(msg)
+      return
+    }
+    peerStreams.write(this._encodeRpc(rpc))
+  }
+Line 561: peerStreams.write(this._encodeRpc(rpc))
+Line 617: _iterator_2.next()
+Line 668: Array.from(peersInTopic)
+Line 678: {
+    if (!this.started) {
+      throw new Error('Pubsub has not started')
+    }
+
+    this.log('publish', topic, message)
+
+    const from = this.peerId.toB58String()
+    const msgObject = {
+      receivedFrom: from,
+      data: message,
+      topicIDs: [topic]
+    }
+
+    // ensure that the message follows the signature policy
+    const outMsg = await this._buildMessage(msgObject)
+    // @ts-ignore different type as from is converted
+    const msg = utils.normalizeInRpcMessage(outMsg)
+
+    // Emit to self if I'm interested and emitSelf enabled
+    this.emitSelf && this._emitMessage(msg)
+
+    // send to all the other peers
+    await this._publish(msg)
+  }
+Line 686: const msgObject = {
+      receivedFrom: from,
+      data: message,
+      topicIDs: [topic]
+    }
+Line 689: _tmp_72.topicIDs = [topic]
+Line 729: {
+      this.subscriptions.add(topic)
+      this.peers.forEach((_, id) => this._sendSubscriptions(id, [topic], true))
+    }
+Line 731: this.peers.forEach((_, id) => this._sendSubscriptions(id, [topic], true))
+Line 746: {
+      this.subscriptions.delete(topic)
+      this.peers.forEach((_, id) => this._sendSubscriptions(id, [topic], false))
+    }
+Line 748: this.peers.forEach((_, id) => this._sendSubscriptions(id, [topic], false))
+Line 762: Array.from(this.subscriptions)
+
+// File: src/pubsub/message/rpc.js
+// ======================================================================
+Line 4: var $protobuf = require("protobufjs/minimal")
+Line 30: {
+        this.subscriptions = [];
+        this.msgs = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+Line 31: this.subscriptions = []
+Line 32: this.msgs = []
+Line 34: Object.keys(p)
+Line 69: w.uint32(10).fork()
+Line 73: w.uint32(18).fork()
+Line 99: m.subscriptions.push($root.RPC.SubOpts.decode(r, r.uint32()))
+Line 104: m.msgs.push($root.RPC.Message.decode(r, r.uint32()))
+Line 107: r.skipType(t & 7)
+Line 126: {
+            if (!Array.isArray(d.subscriptions))
+                throw TypeError(".RPC.subscriptions: array expected");
+            m.subscriptions = [];
+            for (var i = 0; i < d.subscriptions.length; ++i) {
+                if (typeof d.subscriptions[i] !== "object")
+                    throw TypeError(".RPC.subscriptions: object expected");
+                m.subscriptions[i] = $root.RPC.SubOpts.fromObject(d.subscriptions[i]);
+            }
+        }
+Line 129: m.subscriptions = []
+Line 130: {
+                if (typeof d.subscriptions[i] !== "object")
+                    throw TypeError(".RPC.subscriptions: object expected");
+                m.subscriptions[i] = $root.RPC.SubOpts.fromObject(d.subscriptions[i]);
+            }
+Line 133: m.subscriptions[i] = $root.RPC.SubOpts.fromObject(d.subscriptions[i])
+Line 136: {
+            if (!Array.isArray(d.msgs))
+                throw TypeError(".RPC.msgs: array expected");
+            m.msgs = [];
+            for (var i = 0; i < d.msgs.length; ++i) {
+                if (typeof d.msgs[i] !== "object")
+                    throw TypeError(".RPC.msgs: object expected");
+                m.msgs[i] = $root.RPC.Message.fromObject(d.msgs[i]);
+            }
+        }
+Line 139: m.msgs = []
+Line 140: {
+                if (typeof d.msgs[i] !== "object")
+                    throw TypeError(".RPC.msgs: object expected");
+                m.msgs[i] = $root.RPC.Message.fromObject(d.msgs[i]);
+            }
+Line 143: m.msgs[i] = $root.RPC.Message.fromObject(d.msgs[i])
+Line 162: {
+            d.subscriptions = [];
+            d.msgs = [];
+        }
+Line 163: d.subscriptions = []
+Line 164: d.msgs = []
+Line 166: {
+            d.subscriptions = [];
+            for (var j = 0; j < m.subscriptions.length; ++j) {
+                d.subscriptions[j] = $root.RPC.SubOpts.toObject(m.subscriptions[j], o);
+            }
+        }
+Line 167: d.subscriptions = []
+Line 168: {
+                d.subscriptions[j] = $root.RPC.SubOpts.toObject(m.subscriptions[j], o);
+            }
+Line 169: d.subscriptions[j] = $root.RPC.SubOpts.toObject(m.subscriptions[j], o)
+Line 172: {
+            d.msgs = [];
+            for (var j = 0; j < m.msgs.length; ++j) {
+                d.msgs[j] = $root.RPC.Message.toObject(m.msgs[j], o);
+            }
+        }
+Line 173: d.msgs = []
+Line 174: {
+                d.msgs[j] = $root.RPC.Message.toObject(m.msgs[j], o);
+            }
+Line 175: d.msgs[j] = $root.RPC.Message.toObject(m.msgs[j], o)
+Line 189: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 192: {
+
+        /**
+         * Properties of a SubOpts.
+         * @memberof RPC
+         * @interface ISubOpts
+         * @property {boolean|null} [subscribe] SubOpts subscribe
+         * @property {string|null} [topicID] SubOpts topicID
+         */
+
+        /**
+         * Constructs a new SubOpts.
+         * @memberof RPC
+         * @classdesc Represents a SubOpts.
+         * @implements ISubOpts
+         * @constructor
+         * @param {RPC.ISubOpts=} [p] Properties to set
+         */
+        function SubOpts(p) {
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * SubOpts subscribe.
+         * @member {boolean|null|undefined} subscribe
+         * @memberof RPC.SubOpts
+         * @instance
+         */
+        SubOpts.prototype.subscribe = null;
+
+        /**
+         * SubOpts topicID.
+         * @member {string|null|undefi...
+Line 212: Object.keys(p)
+Line 242: Object.defineProperty(SubOpts.prototype, "_subscribe", {
+            get: $util.oneOfGetter($oneOfFields = ["subscribe"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 243: _tmp_20.get = $util.oneOfGetter($oneOfFields = ["subscribe"])
+Line 253: Object.defineProperty(SubOpts.prototype, "_topicID", {
+            get: $util.oneOfGetter($oneOfFields = ["topicID"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 254: _tmp_22.get = $util.oneOfGetter($oneOfFields = ["topicID"])
+Line 270: Object.hasOwnProperty.call(m, "subscribe")
+Line 271: w.uint32(8).bool(m.subscribe)
+Line 272: Object.hasOwnProperty.call(m, "topicID")
+Line 296: r.bool()
+Line 302: r.skipType(t & 7)
+Line 364: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 370: {
+
+        /**
+         * Properties of a Message.
+         * @memberof RPC
+         * @interface IMessage
+         * @property {Uint8Array|null} [from] Message from
+         * @property {Uint8Array|null} [data] Message data
+         * @property {Uint8Array|null} [seqno] Message seqno
+         * @property {Array.<string>|null} [topicIDs] Message topicIDs
+         * @property {Uint8Array|null} [signature] Message signature
+         * @property {Uint8Array|null} [key] Message key
+         */
+
+        /**
+         * Constructs a new Message.
+         * @memberof RPC
+         * @classdesc Represents a Message.
+         * @implements IMessage
+         * @constructor
+         * @param {RPC.IMessage=} [p] Properties to set
+         */
+        function Message(p) {
+            this.topicIDs = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+    ...
+Line 392: {
+            this.topicIDs = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+Line 393: this.topicIDs = []
+Line 395: Object.keys(p)
+Line 457: Object.defineProperty(Message.prototype, "_from", {
+            get: $util.oneOfGetter($oneOfFields = ["from"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 458: _tmp_33.get = $util.oneOfGetter($oneOfFields = ["from"])
+Line 468: Object.defineProperty(Message.prototype, "_data", {
+            get: $util.oneOfGetter($oneOfFields = ["data"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 469: _tmp_35.get = $util.oneOfGetter($oneOfFields = ["data"])
+Line 479: Object.defineProperty(Message.prototype, "_seqno", {
+            get: $util.oneOfGetter($oneOfFields = ["seqno"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 480: _tmp_37.get = $util.oneOfGetter($oneOfFields = ["seqno"])
+Line 490: Object.defineProperty(Message.prototype, "_signature", {
+            get: $util.oneOfGetter($oneOfFields = ["signature"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 491: _tmp_39.get = $util.oneOfGetter($oneOfFields = ["signature"])
+Line 501: Object.defineProperty(Message.prototype, "_key", {
+            get: $util.oneOfGetter($oneOfFields = ["key"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 502: _tmp_41.get = $util.oneOfGetter($oneOfFields = ["key"])
+Line 518: Object.hasOwnProperty.call(m, "from")
+Line 520: Object.hasOwnProperty.call(m, "data")
+Line 522: Object.hasOwnProperty.call(m, "seqno")
+Line 528: Object.hasOwnProperty.call(m, "signature")
+Line 530: Object.hasOwnProperty.call(m, "key")
+Line 565: m.topicIDs.push(r.string())
+Line 574: r.skipType(t & 7)
+Line 611: {
+                if (!Array.isArray(d.topicIDs))
+                    throw TypeError(".RPC.Message.topicIDs: array expected");
+                m.topicIDs = [];
+                for (var i = 0; i < d.topicIDs.length; ++i) {
+                    m.topicIDs[i] = String(d.topicIDs[i]);
+                }
+            }
+Line 614: m.topicIDs = []
+Line 615: {
+                    m.topicIDs[i] = String(d.topicIDs[i]);
+                }
+Line 616: m.topicIDs[i] = String(d.topicIDs[i])
+Line 647: {
+                d.topicIDs = [];
+            }
+Line 648: d.topicIDs = []
+Line 651: Array.prototype.slice.call(m.from)
+Line 656: Array.prototype.slice.call(m.data)
+Line 661: Array.prototype.slice.call(m.seqno)
+Line 665: {
+                d.topicIDs = [];
+                for (var j = 0; j < m.topicIDs.length; ++j) {
+                    d.topicIDs[j] = m.topicIDs[j];
+                }
+            }
+Line 666: d.topicIDs = []
+Line 667: {
+                    d.topicIDs[j] = m.topicIDs[j];
+                }
+Line 668: d.topicIDs[j] = m.topicIDs[j]
+Line 672: Array.prototype.slice.call(m.signature)
+Line 677: Array.prototype.slice.call(m.key)
+Line 692: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/pubsub/message/sign.js
+// ======================================================================
+Line 3: const PeerId = require('peer-id')
+Line 4: _tmp_15 = require('./rpc')
+Line 5: _tmp_16 = require('uint8arrays/concat')
+Line 6: _tmp_17 = require('uint8arrays/from-string')
+Line 7: uint8ArrayFromString('libp2p-pubsub:')
+Line 8: _tmp_18 = require('../utils')
+Line 23: uint8ArrayConcat([
+    SignPrefix,
+    RPC.Message.encode(normalizeOutRpcMessage(message)).finish()
+  ])
+Line 24: _tmp_0.push(SignPrefix)
+Line 25: _tmp_0.push(RPC.Message.encode(normalizeOutRpcMessage(message)).finish())
+Line 28: peerId.privKey.sign(bytes)
+Line 53: uint8ArrayConcat([
+    SignPrefix,
+    RPC.Message.encode({
+      ...message,
+      from: PeerId.createFromB58String(message.from).toBytes(),
+      signature: undefined,
+      key: undefined
+    }).finish()
+  ])
+Line 54: _tmp_7.push(SignPrefix)
+Line 55: _tmp_7.push(RPC.Message.encode({
+      ...message,
+      from: PeerId.createFromB58String(message.from).toBytes(),
+      signature: undefined,
+      key: undefined
+    }).finish())
+Line 64: messagePublicKey(message)
+Line 86: PeerId.createFromPubKey(message.key)
+
+// File: src/pubsub/message/topic-descriptor.js
+// ======================================================================
+Line 4: var $protobuf = require("protobufjs/minimal")
+Line 12: {
+
+    /**
+     * Properties of a TopicDescriptor.
+     * @exports ITopicDescriptor
+     * @interface ITopicDescriptor
+     * @property {string|null} [name] TopicDescriptor name
+     * @property {TopicDescriptor.IAuthOpts|null} [auth] TopicDescriptor auth
+     * @property {TopicDescriptor.IEncOpts|null} [enc] TopicDescriptor enc
+     */
+
+    /**
+     * Constructs a new TopicDescriptor.
+     * @exports TopicDescriptor
+     * @classdesc Represents a TopicDescriptor.
+     * @implements ITopicDescriptor
+     * @constructor
+     * @param {ITopicDescriptor=} [p] Properties to set
+     */
+    function TopicDescriptor(p) {
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * TopicDescriptor name.
+     * @member {string|null|undefined} name
+     * @memberof TopicDescriptor
+     * @instance
+     */
+    TopicDescriptor.prototype.name = null;
+
+    /**
+     * Top...
+Line 33: Object.keys(p)
+Line 71: Object.defineProperty(TopicDescriptor.prototype, "_name", {
+        get: $util.oneOfGetter($oneOfFields = ["name"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 72: _tmp_1.get = $util.oneOfGetter($oneOfFields = ["name"])
+Line 82: Object.defineProperty(TopicDescriptor.prototype, "_auth", {
+        get: $util.oneOfGetter($oneOfFields = ["auth"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 83: _tmp_3.get = $util.oneOfGetter($oneOfFields = ["auth"])
+Line 93: Object.defineProperty(TopicDescriptor.prototype, "_enc", {
+        get: $util.oneOfGetter($oneOfFields = ["enc"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 94: _tmp_5.get = $util.oneOfGetter($oneOfFields = ["enc"])
+Line 110: Object.hasOwnProperty.call(m, "name")
+Line 112: Object.hasOwnProperty.call(m, "auth")
+Line 113: w.uint32(18).fork()
+Line 114: Object.hasOwnProperty.call(m, "enc")
+Line 115: w.uint32(26).fork()
+Line 147: r.skipType(t & 7)
+Line 201: $root.TopicDescriptor.AuthOpts.toObject(m.auth, o)
+Line 206: $root.TopicDescriptor.EncOpts.toObject(m.enc, o)
+Line 221: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 224: {
+
+        /**
+         * Properties of an AuthOpts.
+         * @memberof TopicDescriptor
+         * @interface IAuthOpts
+         * @property {TopicDescriptor.AuthOpts.AuthMode|null} [mode] AuthOpts mode
+         * @property {Array.<Uint8Array>|null} [keys] AuthOpts keys
+         */
+
+        /**
+         * Constructs a new AuthOpts.
+         * @memberof TopicDescriptor
+         * @classdesc Represents an AuthOpts.
+         * @implements IAuthOpts
+         * @constructor
+         * @param {TopicDescriptor.IAuthOpts=} [p] Properties to set
+         */
+        function AuthOpts(p) {
+            this.keys = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * AuthOpts mode.
+         * @member {TopicDescriptor.AuthOpts.AuthMode|null|undefined} mode
+         * @memberof TopicDescriptor.AuthOpts
+         * @instance
+        ...
+Line 242: {
+            this.keys = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+Line 243: this.keys = []
+Line 245: Object.keys(p)
+Line 275: Object.defineProperty(AuthOpts.prototype, "_mode", {
+            get: $util.oneOfGetter($oneOfFields = ["mode"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 276: _tmp_28.get = $util.oneOfGetter($oneOfFields = ["mode"])
+Line 292: Object.hasOwnProperty.call(m, "mode")
+Line 325: m.keys.push(r.bytes())
+Line 328: r.skipType(t & 7)
+Line 361: {
+                if (!Array.isArray(d.keys))
+                    throw TypeError(".TopicDescriptor.AuthOpts.keys: array expected");
+                m.keys = [];
+                for (var i = 0; i < d.keys.length; ++i) {
+                    if (typeof d.keys[i] === "string")
+                        $util.base64.decode(d.keys[i], m.keys[i] = $util.newBuffer($util.base64.length(d.keys[i])), 0);
+                    else if (d.keys[i].length)
+                        m.keys[i] = d.keys[i];
+                }
+            }
+Line 364: m.keys = []
+Line 388: {
+                d.keys = [];
+            }
+Line 389: d.keys = []
+Line 391: {
+                d.mode = o.enums === String ? $root.TopicDescriptor.AuthOpts.AuthMode[m.mode] : m.mode;
+                if (o.oneofs)
+                    d._mode = "mode";
+            }
+Line 392: d.mode = o.enums === String ? $root.TopicDescriptor.AuthOpts.AuthMode[m.mode] : m.mode
+Line 396: {
+                d.keys = [];
+                for (var j = 0; j < m.keys.length; ++j) {
+                    d.keys[j] = o.bytes === String ? $util.base64.encode(m.keys[j], 0, m.keys[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keys[j]) : m.keys[j];
+                }
+            }
+Line 397: d.keys = []
+Line 398: {
+                    d.keys[j] = o.bytes === String ? $util.base64.encode(m.keys[j], 0, m.keys[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keys[j]) : m.keys[j];
+                }
+Line 399: d.keys[j] = o.bytes === String ? $util.base64.encode(m.keys[j], 0, m.keys[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keys[j]) : m.keys[j]
+Line 413: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 424: {
+            var valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "NONE"] = 0;
+            values[valuesById[1] = "KEY"] = 1;
+            values[valuesById[2] = "WOT"] = 2;
+            return values;
+        }
+Line 426: values[valuesById[0] = "NONE"] = 0
+Line 427: values[valuesById[1] = "KEY"] = 1
+Line 428: values[valuesById[2] = "WOT"] = 2
+Line 435: {
+
+        /**
+         * Properties of an EncOpts.
+         * @memberof TopicDescriptor
+         * @interface IEncOpts
+         * @property {TopicDescriptor.EncOpts.EncMode|null} [mode] EncOpts mode
+         * @property {Array.<Uint8Array>|null} [keyHashes] EncOpts keyHashes
+         */
+
+        /**
+         * Constructs a new EncOpts.
+         * @memberof TopicDescriptor
+         * @classdesc Represents an EncOpts.
+         * @implements IEncOpts
+         * @constructor
+         * @param {TopicDescriptor.IEncOpts=} [p] Properties to set
+         */
+        function EncOpts(p) {
+            this.keyHashes = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * EncOpts mode.
+         * @member {TopicDescriptor.EncOpts.EncMode|null|undefined} mode
+         * @memberof TopicDescriptor.EncOpts
+         * @instance
+        ...
+Line 453: {
+            this.keyHashes = [];
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+Line 454: this.keyHashes = []
+Line 456: Object.keys(p)
+Line 486: Object.defineProperty(EncOpts.prototype, "_mode", {
+            get: $util.oneOfGetter($oneOfFields = ["mode"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 487: _tmp_44.get = $util.oneOfGetter($oneOfFields = ["mode"])
+Line 503: Object.hasOwnProperty.call(m, "mode")
+Line 536: m.keyHashes.push(r.bytes())
+Line 539: r.skipType(t & 7)
+Line 572: {
+                if (!Array.isArray(d.keyHashes))
+                    throw TypeError(".TopicDescriptor.EncOpts.keyHashes: array expected");
+                m.keyHashes = [];
+                for (var i = 0; i < d.keyHashes.length; ++i) {
+                    if (typeof d.keyHashes[i] === "string")
+                        $util.base64.decode(d.keyHashes[i], m.keyHashes[i] = $util.newBuffer($util.base64.length(d.keyHashes[i])), 0);
+                    else if (d.keyHashes[i].length)
+                        m.keyHashes[i] = d.keyHashes[i];
+                }
+            }
+Line 575: m.keyHashes = []
+Line 599: {
+                d.keyHashes = [];
+            }
+Line 600: d.keyHashes = []
+Line 602: {
+                d.mode = o.enums === String ? $root.TopicDescriptor.EncOpts.EncMode[m.mode] : m.mode;
+                if (o.oneofs)
+                    d._mode = "mode";
+            }
+Line 603: d.mode = o.enums === String ? $root.TopicDescriptor.EncOpts.EncMode[m.mode] : m.mode
+Line 607: {
+                d.keyHashes = [];
+                for (var j = 0; j < m.keyHashes.length; ++j) {
+                    d.keyHashes[j] = o.bytes === String ? $util.base64.encode(m.keyHashes[j], 0, m.keyHashes[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keyHashes[j]) : m.keyHashes[j];
+                }
+            }
+Line 608: d.keyHashes = []
+Line 609: {
+                    d.keyHashes[j] = o.bytes === String ? $util.base64.encode(m.keyHashes[j], 0, m.keyHashes[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keyHashes[j]) : m.keyHashes[j];
+                }
+Line 610: d.keyHashes[j] = o.bytes === String ? $util.base64.encode(m.keyHashes[j], 0, m.keyHashes[j].length) : o.bytes === Array ? Array.prototype.slice.call(m.keyHashes[j]) : m.keyHashes[j]
+Line 624: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 635: {
+            var valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "NONE"] = 0;
+            values[valuesById[1] = "SHAREDKEY"] = 1;
+            values[valuesById[2] = "WOT"] = 2;
+            return values;
+        }
+Line 637: values[valuesById[0] = "NONE"] = 0
+Line 638: values[valuesById[1] = "SHAREDKEY"] = 1
+Line 639: values[valuesById[2] = "WOT"] = 2
+
+// File: src/pubsub/peer-streams.js
+// ======================================================================
+Line 3: const debug = require('debug')
+Line 7: _tmp_1 = require('events')
+Line 9: const lp = require('it-length-prefixed')
+Line 10: const pushable = require('it-pushable')
+Line 11: _tmp_2 = require('it-pipe')
+Line 12: _tmp_3 = require('abortable-iterator')
+Line 23: PeerStreams = src/pubsub/peer-streams.js::program:PeerStreams:<init>
+Line 108: this.outboundStream.push(data)
+Line 124: pipe(
+        this._rawInboundStream,
+        lp.decode()
+      )
+Line 132: this.emit('stream:inbound')
+Line 145: {
+      // End the stream without emitting a close event
+      await this.outboundStream.end()
+    }
+Line 147: await this.outboundStream.end()
+Line 151: pushable({
+      onEnd: (shouldEmit) => {
+        // close writable side of the stream
+        this._rawOutboundStream && this._rawOutboundStream.reset && this._rawOutboundStream.reset()
+        this._rawOutboundStream = null
+        this.outboundStream = null
+        if (shouldEmit) {
+          this.emit('close')
+        }
+      }
+    })
+Line 158: this.emit('close')
+Line 163: pipe(
+      this.outboundStream,
+      lp.encode(),
+      this._rawOutboundStream
+    )
+Line 173: this.emit('stream:outbound')
+Line 184: {
+      this.outboundStream.end()
+    }
+Line 185: this.outboundStream.end()
+Line 196: this.emit('close')
+
+// File: src/pubsub/utils.js
+// ======================================================================
+Line 4: const randomBytes = require('libp2p-crypto/src/random-bytes')
+Line 5: _tmp_0 = require('uint8arrays/to-string')
+Line 6: _tmp_1 = require('uint8arrays/from-string')
+Line 7: const PeerId = require('peer-id')
+Line 8: _tmp_2 = require('multiformats/hashes/sha2')
+Line 80: _iterator_0.next()
+Line 81: bHas(val)
+Line 99: _tmp_4.push(maybeArray)
+Line 137: uint8ArrayFromString(message.from, 'base58btc')
+Line 140: uint8ArrayFromString(message.data)
+
+// File: src/topology/multicodec-topology.js
+// ======================================================================
+Line 3: const Topology = require('./index')
+Line 5: const debug = require('debug')
+Line 20: {
+    super({ min, max, handlers })
+
+    if (!multicodecs) {
+      throw new Error('one or more multicodec should be provided')
+    }
+
+    if (!handlers) {
+      throw new Error('the handlers should be provided')
+    }
+
+    if (typeof handlers.onConnect !== 'function') {
+      throw new Error('the \'onConnect\' handler must be provided')
+    }
+
+    if (typeof handlers.onDisconnect !== 'function') {
+      throw new Error('the \'onDisconnect\' handler must be provided')
+    }
+
+    this.multicodecs = Array.isArray(multicodecs) ? multicodecs : [multicodecs]
+    this._registrar = undefined
+
+    this._onProtocolChange = this._onProtocolChange.bind(this)
+    this._onPeerConnect = this._onPeerConnect.bind(this)
+  }
+Line 39: this.multicodecs = Array.isArray(multicodecs) ? multicodecs : [multicodecs]
+Line 42: this._onProtocolChange.bind(this)
+Line 43: this._onPeerConnect.bind(this)
+Line 73: this._registrar.peerStore.getPeers()
+Line 82: _iterator_0.next()
+Line 83: protocols.includes(multicodec)
+Line 106: this.multicodecs.includes(protocol)
+Line 114: _iterator_1.next()
+Line 115: {
+          const peerData = await this._registrar.peerStore.get(peerId)
+          await this._updatePeers([peerData])
+          return
+        }
+Line 117: await this._updatePeers([peerData])
+Line 141: this.multicodecs.find(multicodec => protocols.includes(multicodec))

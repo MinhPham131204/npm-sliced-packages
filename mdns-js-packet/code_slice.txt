@@ -1,0 +1,397 @@
+// File: index.js
+// ======================================================================
+Line 2: module.exports = require('./lib')
+
+// File: lib/bufferconsumer.js
+// ======================================================================
+Line 1: var debug = require('debug')('mdns-packet:lib:dns:bufferconsumer')
+Line 2: var util = require('util')
+Line 28: this.buffer.toString('hex')
+Line 72: this.buffer.readUInt16BE(this._offset - 2)
+Line 77: this.buffer.readUInt32BE(this._offset - 4)
+Line 88: this.tell()
+Line 99: this.buffer.toString(encoding, this._offset, end)
+Line 101: this.seek(end)
+Line 110: {
+  debug('.name(join:%s, endAt:%s)', join, endAt);
+  if (typeof join === 'undefined') { join = true; }
+  var parts = [];
+  var ret;
+  var len;
+  var pos;
+  var end;
+  var comp = false;
+  len = this.byte();
+  debug('name initial len', len);
+  if (len === 0) {
+    parts.push('');
+  }
+  while (len !== 0) {
+    if ((len & LABEL_POINTER) === LABEL_POINTER) {
+      debug('has label');
+      len -= LABEL_POINTER;
+      len = len << 8;
+      pos = len + this.byte();
+      if (!comp) {
+        end = this.tell();
+      }
+      this.seek(pos);
+      len = this.byte();
+      comp = true;
+      continue;
+    }
+    debug('no label');
+
+    // Otherwise, consume a string!
+    var v = this.string('utf8', len);
+    if (v.length > 0) {
+      parts.push(v);
+    }
+
+    if (endAt && this.tell() >= endAt) {
+      debug('leaving at', endAt);
+      break;
+    }
+    len = this.byte();
+    debug('got len', len);
+  }
+  if (!comp) {
+    end = this.tell();
+  }
+  deb...
+Line 113: var parts = []
+Line 119: this.byte()
+Line 122: parts.push('')
+Line 129: this.byte()
+Line 131: this.tell()
+Line 133: this.seek(pos)
+Line 134: this.byte()
+Line 143: parts.push(v)
+Line 146: this.tell()
+Line 150: this.byte()
+Line 154: this.tell()
+Line 157: this.seek(end)
+Line 159: parts.join('.')
+
+// File: lib/bufferwriter.js
+// ======================================================================
+Line 1: var debug = require('debug')('mdns-packet:lib:dns:bufferwriter')
+Line 2: var util = require('util')
+Line 3: var Qap = require('qap')
+Line 5: var BufferConsumer = require('./bufferconsumer')
+Line 8: this.buf.fill(0)
+Line 21: v.dump()
+Line 27: v.copy(this.buf, this.offset)
+Line 35: this.buf.writeInt32BE(v, this.offset)
+Line 53: this.buffer.toString('hex')
+Line 94: {
+      if (parts[i].length === 0) {
+        lastPart = i;
+        continue;
+      }
+      part = new Buffer(parts[i]);
+      qap.set(Buffer.concat([ new Buffer([ part.length ]), part ]));
+      var location = qap.parse(self.buf)[0];
+      if (location) {
+        var tr = consumer.seek(location).name();
+        if (tr === parts2.join('.')) {
+          debug('found index: %s, from %s at %d', i, tr, location);
+          ref = location;
+          lastPart = i;
+          break;
+        }
+      }
+      parts2.shift();
+    }
+Line 99: part = new Buffer(parts[i])
+Line 100: qap.set(Buffer.concat([ new Buffer([ part.length ]), part ]))
+Line 101: var location = qap.parse(self.buf)[0]
+Line 103: consumer.seek(location).name()
+Line 104: parts2.join('.')
+Line 116: {
+    part = new Buffer(parts[i]);
+    debug('writing part', part);
+    out.byte(part.length);
+    for (j = 0; j < part.length; ++j) {
+      out.byte(part[j]);
+    }
+  }
+Line 117: part = new Buffer(parts[i])
+Line 119: out.byte(part.length)
+Line 120: {
+      out.byte(part[j]);
+    }
+Line 121: out.byte(part[j])
+Line 127: out.byte(0xc0).byte(ref)
+Line 130: out.byte(0)
+Line 137: this.tell()
+
+// File: lib/dnspacket.js
+// ======================================================================
+Line 1: var debug = require('debug')('mdns-packet:lib:dns:dnspacket')
+Line 2: var BufferWriter = require('./bufferwriter')
+Line 3: var DataConsumer = require('./bufferconsumer')
+Line 4: var DNSRecord = require('./dnsrecord')
+Line 5: var errors = require('./errors')
+Line 15: _tmp_8.push("answer")
+Line 16: _tmp_8.push("authority")
+Line 17: _tmp_8.push("additional")
+Line 19: _tmp_10.push("question")
+Line 49: consumer.tell()
+Line 53: consumer.tell()
+Line 80: {
+
+  this.header = {
+    id: 0,
+    qr: 0,
+    opcode: 0,
+    aa: 0,
+    tc: 0,
+    rd: 1,
+    ra: 0,
+    res1: 0,
+    res2: 0,
+    res3: 0,
+    rcode: 0
+  };
+  if (flags) {
+    parseFlags(flags, this);
+  }
+  this.question = [];
+  this.answer = [];
+  this.authority = [];
+  this.additional = [];
+  this.edns_options = [];
+  this.payload = undefined;
+
+}
+Line 98: this.question = []
+Line 99: this.answer = []
+Line 100: this.authority = []
+Line 101: this.additional = []
+Line 102: this.edns_options = []
+Line 145: qi++
+Line 147: {
+      debug('before question', consumer.tell());
+      var part = DNSRecord.parseQuestion(consumer);
+      packet.question[qi] = part;
+    }
+Line 148: consumer.tell()
+Line 150: packet.question[qi] = part
+Line 159: {
+    var section = packet[sectionName];
+    debug('about to parse section %s', sectionName, section.length);
+    for (var si = 0; si < section.length; si++) {
+      debug('doing record %s/%s', si + 1, section.length, consumer.tell());
+      var record = DNSRecord.parse(consumer);
+      debug('parsed type `%d` for section %s', record.type, sectionName);
+      if (record.type === DNSRecord.Type.OPT) {
+        if (receivedOpts++ >= 0) {
+          //TODO: does it only ever be in additonal.
+          if (sectionName === 'additional') {
+            packet.edns_version = record.opt.version;
+            packet.do = record.opt.do;
+            packet.payload = record.class;
+          }
+        }
+        else {
+          debug('more than 1 opts'. receivedOpts);
+        }
+      }
+      section[si] = record;
+    }
+  }
+Line 160: var section = packet[sectionName]
+Line 162: {
+      debug('doing record %s/%s', si + 1, section.length, consumer.tell());
+      var record = DNSRecord.parse(consumer);
+      debug('parsed type `%d` for section %s', record.type, sectionName);
+      if (record.type === DNSRecord.Type.OPT) {
+        if (receivedOpts++ >= 0) {
+          //TODO: does it only ever be in additonal.
+          if (sectionName === 'additional') {
+            packet.edns_version = record.opt.version;
+            packet.do = record.opt.do;
+            packet.payload = record.class;
+          }
+        }
+        else {
+          debug('more than 1 opts'. receivedOpts);
+        }
+      }
+      section[si] = record;
+    }
+Line 163: consumer.tell()
+Line 179: section[si] = record
+Line 183: {
+    debug('was not EOF on incoming packet. %d bytes in overflow',
+      consumer.length - consumer.tell());
+    var multiple = [packet];
+    multiple.push(DNSPacket.parse(consumer.slice()));
+
+    return multiple;
+  }
+Line 185: consumer.tell()
+Line 186: var multiple = [packet]
+Line 187: multiple.push(DNSPacket.parse(consumer.slice()))
+Line 205: {
+  if (ALL_SECTION_NAMES.indexOf(section) === -1) {
+    throw new Error('Unkown section, ' + section);
+  }
+  var filter = false;
+  var cb;
+  if (arguments.length === 2) {
+    cb = arguments[1];
+  }
+  else {
+    filter = arguments[1];
+    cb = arguments[2];
+    if (typeof filter === 'undefined') {
+      throw new Error('Filter given but is undefined');
+    }
+  }
+  this[section].forEach(function (rec) {
+    if (!filter || rec.type === filter) {
+      cb(rec);
+    }
+  });
+}
+Line 211: {
+    cb = arguments[1];
+  }
+Line 212: cb = arguments[1]
+Line 214: {
+    filter = arguments[1];
+    cb = arguments[2];
+    if (typeof filter === 'undefined') {
+      throw new Error('Filter given but is undefined');
+    }
+  }
+Line 215: filter = arguments[1]
+Line 216: cb = arguments[2]
+Line 221: this[section].forEach(function (rec) {
+    if (!filter || rec.type === filter) {
+      cb(rec);
+    }
+  })
+Line 233: {
+  var writer = new BufferWriter();
+  var sections = ['question'].concat(SECTION_NAMES);
+  writeHeader(writer, packet);
+
+  sections.forEach(function (sectionName) {
+    var section = packet[sectionName];
+    debug('%d records in %s', section.length, sectionName);
+    writer.short(section.length);
+  });
+
+  var e = each.bind(packet);
+
+  sections.forEach(function (sectionName) {
+    e(sectionName, function (rec) {
+      DNSRecord.write(writer, rec, true);
+
+      if (sectionName !== 'question' && rec.isQD) {
+        throw new Error('unexpected QD record in non QD section.');
+      }
+    });
+  });
+
+  return writer.slice(0, writer.tell());
+}
+Line 235: var sections = ['question'].concat(SECTION_NAMES)
+Line 238: {
+    var section = packet[sectionName];
+    debug('%d records in %s', section.length, sectionName);
+    writer.short(section.length);
+  }
+Line 239: var section = packet[sectionName]
+Line 244: each.bind(packet)
+Line 247: {
+      DNSRecord.write(writer, rec, true);
+
+      if (sectionName !== 'question' && rec.isQD) {
+        throw new Error('unexpected QD record in non QD section.');
+      }
+    }
+Line 248: DNSRecord.write(writer, rec, true)
+Line 256: writer.tell()
+
+// File: lib/dnsrecord.js
+// ======================================================================
+Line 1: var debug = require('debug')('mdns-packet:lib:dns:dnsrecord')
+Line 3: var BufferConsumer = require('./bufferconsumer')
+Line 4: var errors = require('./errors')
+Line 88: _iterator_0.next()
+Line 89: {
+    DNSRecord.TypeName[DNSRecord.Type[typekey]] = typekey;
+  }
+Line 90: DNSRecord.TypeName[DNSRecord.Type[typekey]] = typekey
+Line 95: _iterator_1.next()
+Line 96: {
+    DNSRecord.ClassName[DNSRecord.Class[typekey]] = typekey;
+  }
+Line 97: DNSRecord.ClassName[DNSRecord.Class[typekey]] = typekey
+Line 112: out.name(rec.name)
+Line 117: out.long(rec.ttl)
+Line 119: out.tell()
+Line 129: out.name(rec.data)
+Line 135: _iterator_2.next()
+Line 136: {
+          // properly encode this
+          out.name(key + '=' + rec.data[key]);
+          out.offset--;
+        }
+Line 138: out.name(key + '=' + rec.data[key])
+Line 147: out.short(rec.priority & 0xffff).short(rec.weight & 0xffff)
+        .short(rec.port & 0xffff).name(rec.target)
+Line 151: out.name(rec.primary).name(rec.admin).long(rec.serial).long(rec.refresh)
+        .long(rec.retry).long(rec.expiration).long(rec.minimum)
+Line 159: out.tell()
+Line 163: out.seek(startPos).short(correctSize).seek(endPos)
+Line 173: {
+    out.byte(parts[i]);
+  }
+Line 174: out.byte(parts[i])
+Line 182: consumer.seek(0)
+Line 185: consumer.tell()
+Line 187: consumer.name()
+Line 190: consumer.long()
+Line 193: consumer.tell()
+Line 198: consumer.tell()
+Line 200: consumer.tell()
+Line 215: asMx(consumer, rec)
+Line 218: consumer.tell()
+Line 239: consumer.tell()
+Line 248: consumer.tell()
+Line 250: consumer.name()
+Line 254: consumer.tell()
+Line 260: consumer.name(true)
+Line 268: consumer.name()
+Line 280: consumer.name(false, endAt)
+Line 293: consumer.byte()
+Line 295: consumer.byte()
+Line 307: consumer.short().toString(16)
+Line 309: consumer.short().toString(16)
+Line 314: consumer.name(true)
+Line 315: consumer.name(true)
+Line 316: consumer.long()
+Line 317: consumer.long()
+Line 318: consumer.long()
+Line 319: consumer.long()
+Line 320: consumer.long()
+Line 349: consumer.byte()
+Line 350: consumer.byte()
+Line 351: consumer.byte()
+
+// File: lib/errors.js
+// ======================================================================
+Line 1: var util = require('util')
+Line 5: Error.call(this)
+Line 9: util.inherits(MalformedPacket, Error)
+
+// File: lib/index.js
+// ======================================================================
+Line 4: exports.DNSPacket = require('./dnspacket')
+Line 5: exports.DNSRecord = require('./dnsrecord')
+Line 6: exports.errors = require('./errors')

@@ -1,0 +1,1785 @@
+// File: lib/client.js
+// ======================================================================
+Line 4: const stream_1 = require("./stream")
+Line 8: {
+    Role[Role["pub"] = 0] = "pub";
+    Role[Role["sub"] = 1] = "sub";
+}
+Line 9: Role[Role["pub"] = 0] = "pub"
+Line 10: Role[Role["sub"] = 1] = "sub"
+Line 13: {
+        this.signal = signal;
+        this.pc = new RTCPeerConnection(config);
+        this.candidates = [];
+        if (role === Role.pub) {
+            this.pc.createDataChannel(API_CHANNEL);
+        }
+        this.pc.onicecandidate = ({ candidate }) => {
+            if (candidate) {
+                this.signal.trickle({ target: role, candidate });
+            }
+        };
+        this.pc.oniceconnectionstatechange = async (e) => {
+            if (this.pc.iceConnectionState === 'disconnected') {
+                if (this.pc.restartIce !== undefined) {
+                    // this will trigger onNegotiationNeeded
+                    this.pc.restartIce();
+                }
+            }
+        };
+    }
+Line 16: this.candidates = []
+Line 37: config = config === void 0 ? {
+        codec: 'vp8',
+        iceServers: [
+            {
+                urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
+            },
+        ],
+    } : config
+Line 39: _tmp_7.iceServers = [
+            {
+                urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
+            },
+        ]
+Line 40: _tmp_8.push({
+                urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
+            })
+Line 41: _tmp_9.urls = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']
+Line 44: {
+        this.signal = signal;
+        this.config = config;
+        signal.onnegotiate = this.negotiate.bind(this);
+        signal.ontrickle = this.trickle.bind(this);
+    }
+Line 47: this.negotiate.bind(this)
+Line 48: this.trickle.bind(this)
+Line 50: {
+        this.transports = {
+            [Role.pub]: new Transport(Role.pub, this.signal, this.config),
+            [Role.sub]: new Transport(Role.sub, this.signal, this.config),
+        };
+        this.transports[Role.sub].pc.ontrack = (ev) => {
+            const stream = ev.streams[0];
+            const remote = stream_1.makeRemote(stream, this.transports[Role.sub]);
+            if (this.ontrack) {
+                this.ontrack(ev.track, remote);
+            }
+        };
+        const apiReady = new Promise((resolve) => {
+            this.transports[Role.sub].pc.ondatachannel = (ev) => {
+                if (ev.channel.label === API_CHANNEL) {
+                    this.transports[Role.sub].api = ev.channel;
+                    this.transports[Role.pub].api = ev.channel;
+                    ev.channel.onmessage = (e) => {
+                        try {
+                            const msg = JSON.parse(e.data);
+                            this.processChannelMessage(msg);
+             ...
+Line 55: this.transports[Role.sub].pc.ontrack = (ev) => {
+            const stream = ev.streams[0];
+            const remote = stream_1.makeRemote(stream, this.transports[Role.sub]);
+            if (this.ontrack) {
+                this.ontrack(ev.track, remote);
+            }
+        }
+Line 56: const stream = ev.streams[0]
+Line 57: const remote = stream_1.makeRemote(stream, this.transports[Role.sub])
+Line 62: const apiReady = new Promise((resolve) => {
+            this.transports[Role.sub].pc.ondatachannel = (ev) => {
+                if (ev.channel.label === API_CHANNEL) {
+                    this.transports[Role.sub].api = ev.channel;
+                    this.transports[Role.pub].api = ev.channel;
+                    ev.channel.onmessage = (e) => {
+                        try {
+                            const msg = JSON.parse(e.data);
+                            this.processChannelMessage(msg);
+                        }
+                        catch (err) {
+                            /* tslint:disable-next-line:no-console */
+                            console.error(err);
+                        }
+                    };
+                    resolve();
+                    return;
+                }
+                if (this.ondatachannel) {
+                    this.ondatachannel(ev);
+                }
+            };
+        })
+Line 63: this.transports[Role.sub].pc.ondatachannel = (ev) => {
+                if (ev.channel.label === API_CHANNEL) {
+                    this.transports[Role.sub].api = ev.channel;
+                    this.transports[Role.pub].api = ev.channel;
+                    ev.channel.onmessage = (e) => {
+                        try {
+                            const msg = JSON.parse(e.data);
+                            this.processChannelMessage(msg);
+                        }
+                        catch (err) {
+                            /* tslint:disable-next-line:no-console */
+                            console.error(err);
+                        }
+                    };
+                    resolve();
+                    return;
+                }
+                if (this.ondatachannel) {
+                    this.ondatachannel(ev);
+                }
+            }
+Line 64: {
+                    this.transports[Role.sub].api = ev.channel;
+                    this.transports[Role.pub].api = ev.channel;
+                    ev.channel.onmessage = (e) => {
+                        try {
+                            const msg = JSON.parse(e.data);
+                            this.processChannelMessage(msg);
+                        }
+                        catch (err) {
+                            /* tslint:disable-next-line:no-console */
+                            console.error(err);
+                        }
+                    };
+                    resolve();
+                    return;
+                }
+Line 65: this.transports[Role.sub].api = ev.channel
+Line 66: this.transports[Role.pub].api = ev.channel
+Line 69: const msg = JSON.parse(e.data)
+Line 85: const offer = await this.transports[Role.pub].pc.createOffer()
+Line 86: await this.transports[Role.pub].pc.setLocalDescription(offer)
+Line 87: this.signal.join(sid, uid, offer)
+Line 88: await this.transports[Role.pub].pc.setRemoteDescription(answer)
+Line 89: this.transports[Role.pub].candidates.forEach((c) => this.transports[Role.pub].pc.addIceCandidate(c))
+Line 90: this.transports[Role.pub].pc.onnegotiationneeded = this.onNegotiationNeeded.bind(this)
+Line 103: this.transports[Role.pub].pc.getStats(selector)
+Line 109: this.transports[Role.sub].pc.getStats(selector)
+Line 111: {
+        if (!this.transports) {
+            throw Error(ERR_NO_SESSION);
+        }
+        stream.publish(this.transports[Role.pub], encodingParams);
+    }
+Line 115: stream.publish(this.transports[Role.pub], encodingParams)
+Line 136: {
+            this.transports[target].pc.addIceCandidate(candidate);
+        }
+Line 137: this.transports[target].pc.addIceCandidate(candidate)
+Line 139: {
+            this.transports[target].candidates.push(candidate);
+        }
+Line 140: this.transports[target].candidates.push(candidate)
+Line 148: {
+            await this.transports[Role.sub].pc.setRemoteDescription(description);
+            this.transports[Role.sub].candidates.forEach((c) => this.transports[Role.sub].pc.addIceCandidate(c));
+            this.transports[Role.sub].candidates = [];
+            answer = await this.transports[Role.sub].pc.createAnswer();
+            await this.transports[Role.sub].pc.setLocalDescription(answer);
+            this.signal.answer(answer);
+        }
+Line 149: await this.transports[Role.sub].pc.setRemoteDescription(description)
+Line 150: this.transports[Role.sub].candidates.forEach((c) => this.transports[Role.sub].pc.addIceCandidate(c))
+Line 151: this.transports[Role.sub].candidates = []
+Line 152: answer = await this.transports[Role.sub].pc.createAnswer()
+Line 153: await this.transports[Role.sub].pc.setLocalDescription(answer)
+Line 172: {
+            offer = await this.transports[Role.pub].pc.createOffer({ iceRestart });
+            await this.transports[Role.pub].pc.setLocalDescription(offer);
+            answer = await this.signal.offer(offer);
+            await this.transports[Role.pub].pc.setRemoteDescription(answer);
+        }
+Line 173: offer = await this.transports[Role.pub].pc.createOffer({ iceRestart })
+Line 174: await this.transports[Role.pub].pc.setLocalDescription(offer)
+Line 176: await this.transports[Role.pub].pc.setRemoteDescription(answer)
+
+// File: lib/connector/index.js
+// ======================================================================
+Line 4: const stream_1 = require("../stream")
+Line 6: const ion_1 = require("./ion")
+Line 8: const rtc_1 = require("./rtc")
+Line 10: const room_1 = require("./room")
+
+// File: lib/connector/ion.js
+// ======================================================================
+Line 4: const grpc_web_1 = require("@improbable-eng/grpc-web")
+Line 40: _a.call(this, service)
+Line 45: _a.call(this, service, new CustomEvent(service.name, { detail: { status, statusMessage, trailers } }))
+
+// File: lib/connector/room.js
+// ======================================================================
+Line 4: const grpc_web_1 = require("@improbable-eng/grpc-web")
+Line 5: const room = require("../_library/apps/room/proto/room_pb")
+Line 6: const room_rpc = require("../_library/apps/room/proto/room_pb_service")
+Line 7: const events_1 = require("events")
+Line 12: {
+    PeerState[PeerState["NONE"] = 0] = "NONE";
+    PeerState[PeerState["JOIN"] = 1] = "JOIN";
+    PeerState[PeerState["UPDATE"] = 2] = "UPDATE";
+    PeerState[PeerState["LEAVE"] = 3] = "LEAVE";
+}
+Line 13: PeerState[PeerState["NONE"] = 0] = "NONE"
+Line 14: PeerState[PeerState["JOIN"] = 1] = "JOIN"
+Line 15: PeerState[PeerState["UPDATE"] = 2] = "UPDATE"
+Line 16: PeerState[PeerState["LEAVE"] = 3] = "LEAVE"
+Line 22: {
+    Role[Role["HOST"] = 0] = "HOST";
+    Role[Role["GUEST"] = 1] = "GUEST";
+}
+Line 23: Role[Role["HOST"] = 0] = "HOST"
+Line 24: Role[Role["GUEST"] = 1] = "GUEST"
+Line 30: {
+    Protocol[Protocol["PROTOCOLUNKNOWN"] = 0] = "PROTOCOLUNKNOWN";
+    Protocol[Protocol["WEBRTC"] = 1] = "WEBRTC";
+    Protocol[Protocol["SIP"] = 2] = "SIP";
+    Protocol[Protocol["RTMP"] = 3] = "RTMP";
+    Protocol[Protocol["RTSP"] = 4] = "RTSP";
+}
+Line 31: Protocol[Protocol["PROTOCOLUNKNOWN"] = 0] = "PROTOCOLUNKNOWN"
+Line 32: Protocol[Protocol["WEBRTC"] = 1] = "WEBRTC"
+Line 33: Protocol[Protocol["SIP"] = 2] = "SIP"
+Line 34: Protocol[Protocol["RTMP"] = 3] = "RTMP"
+Line 35: Protocol[Protocol["RTSP"] = 4] = "RTSP"
+Line 41: {
+    ErrorType[ErrorType["NONE"] = 0] = "NONE";
+    ErrorType[ErrorType["UNKOWNERROR"] = 1] = "UNKOWNERROR";
+    ErrorType[ErrorType["PERMISSIONDENIED"] = 2] = "PERMISSIONDENIED";
+    ErrorType[ErrorType["SERVICEUNAVAILABLE"] = 3] = "SERVICEUNAVAILABLE";
+    ErrorType[ErrorType["ROOMLOCKED"] = 4] = "ROOMLOCKED";
+    ErrorType[ErrorType["PASSWORDREQUIRED"] = 5] = "PASSWORDREQUIRED";
+    ErrorType[ErrorType["ROOMALREADYEXIST"] = 6] = "ROOMALREADYEXIST";
+    ErrorType[ErrorType["ROOMNOTEXIST"] = 7] = "ROOMNOTEXIST";
+    ErrorType[ErrorType["INVALIDPARAMS"] = 8] = "INVALIDPARAMS";
+    ErrorType[ErrorType["PEERALREADYEXIST"] = 9] = "PEERALREADYEXIST";
+    ErrorType[ErrorType["PEERNOTEXIST"] = 10] = "PEERNOTEXIST";
+}
+Line 42: ErrorType[ErrorType["NONE"] = 0] = "NONE"
+Line 43: ErrorType[ErrorType["UNKOWNERROR"] = 1] = "UNKOWNERROR"
+Line 44: ErrorType[ErrorType["PERMISSIONDENIED"] = 2] = "PERMISSIONDENIED"
+Line 45: ErrorType[ErrorType["SERVICEUNAVAILABLE"] = 3] = "SERVICEUNAVAILABLE"
+Line 46: ErrorType[ErrorType["ROOMLOCKED"] = 4] = "ROOMLOCKED"
+Line 47: ErrorType[ErrorType["PASSWORDREQUIRED"] = 5] = "PASSWORDREQUIRED"
+Line 48: ErrorType[ErrorType["ROOMALREADYEXIST"] = 6] = "ROOMALREADYEXIST"
+Line 49: ErrorType[ErrorType["ROOMNOTEXIST"] = 7] = "ROOMNOTEXIST"
+Line 50: ErrorType[ErrorType["INVALIDPARAMS"] = 8] = "INVALIDPARAMS"
+Line 51: ErrorType[ErrorType["PEERALREADYEXIST"] = 9] = "PEERALREADYEXIST"
+Line 52: ErrorType[ErrorType["PEERNOTEXIST"] = 10] = "PEERNOTEXIST"
+Line 58: {
+    Direction[Direction["INCOMING"] = 0] = "INCOMING";
+    Direction[Direction["OUTGOING"] = 1] = "OUTGOING";
+    Direction[Direction["BILATERAL"] = 2] = "BILATERAL";
+}
+Line 59: Direction[Direction["INCOMING"] = 0] = "INCOMING"
+Line 60: Direction[Direction["OUTGOING"] = 1] = "OUTGOING"
+Line 61: Direction[Direction["BILATERAL"] = 2] = "BILATERAL"
+Line 76: _a.join(peer, password)
+Line 91: _a.call(this, result)
+Line 93: _a.call(this, reason)
+Line 94: _a.call(this, ev)
+Line 95: _a.call(this, msg)
+Line 96: _a.call(this, info)
+Line 97: _a.call(this, dis)
+Line 114: connector.grpcClientRpcOptions()
+Line 121: this.emit('join-reply', {
+                        success: ((_a = reply.getJoin()) === null || _a === void 0 ? void 0 : _a.getSuccess()) || false,
+                        error: ((_b = reply.getJoin()) === null || _b === void 0 ? void 0 : _b.getError()) || { errType: ErrorType.NONE, reason: '' },
+                        role: ((_c = reply.getJoin()) === null || _c === void 0 ? void 0 : _c.getRole()) || Role.HOST,
+                        room: reply.getJoin()
+                            ? {
+                                sid: ((_e = (_d = reply.getJoin()) === null || _d === void 0 ? void 0 : _d.getRoom()) === null || _e === void 0 ? void 0 : _e.getSid()) || '',
+                                name: ((_g = (_f = reply.getJoin()) === null || _f === void 0 ? void 0 : _f.getRoom()) === null || _g === void 0 ? void 0 : _g.getName()) || '',
+                                lock: ((_j = (_h = reply.getJoin()) === null || _h === void 0 ? void 0 : _h.getRoom()) === null || _j === void 0 ? voi...
+Line 123: _b.getError()
+Line 138: reply.getLeave()
+Line 139: this.emit('leave-reply', reason)
+Line 144: evt.getState()
+Line 159: _w.getExtrainfo()
+Line 164: _1.getDirection()
+Line 167: this.emit('peer-event', { state, peer })
+Line 171: this.emit('message', {
+                        from: (msg === null || msg === void 0 ? void 0 : msg.getFrom()) || '',
+                        to: (msg === null || msg === void 0 ? void 0 : msg.getTo()) || '',
+                        type: (msg === null || msg === void 0 ? void 0 : msg.getType()) || '',
+                        data: (msg === null || msg === void 0 ? void 0 : msg.getPayload()) || {},
+                    })
+Line 180: this.emit('room-info', {
+                        sid: (info === null || info === void 0 ? void 0 : info.getSid()) || '',
+                        name: (info === null || info === void 0 ? void 0 : info.getName()) || '',
+                        lock: (info === null || info === void 0 ? void 0 : info.getLock()) || false,
+                        password: (info === null || info === void 0 ? void 0 : info.getPassword()) || '',
+                        description: (info === null || info === void 0 ? void 0 : info.getDescription()) || '',
+                        maxpeers: (info === null || info === void 0 ? void 0 : info.getMaxpeers()) || 0,
+                    })
+Line 191: this.emit('disconnect', dis)
+Line 205: {
+        const request = new room.Request();
+        const join = new room.JoinRequest();
+        const p = new room.Peer();
+        p.setUid(peer.uid);
+        p.setSid(peer.sid);
+        p.setDisplayname(peer.displayname);
+        p.setExtrainfo(peer.extrainfo);
+        p.setDestination(peer.destination);
+        p.setRole(peer.role);
+        p.setProtocol(peer.protocol);
+        p.setAvatar(peer.avatar);
+        p.setDirection(peer.direction);
+        p.setVendor(peer.vendor);
+        join.setPeer(p);
+        if (password) {
+            join.setPassword(password);
+        }
+        request.setJoin(join);
+        this._client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (result) => {
+                resolve(result);
+                this.removeListener('join-reply', handler);
+            };
+            this.addListener('join-reply', handler);
+        });
+    }
+Line 212: p.setExtrainfo(peer.extrainfo)
+Line 217: p.setDirection(peer.direction)
+Line 224: this._client.send(request)
+Line 240: {
+        const request = new room.Request();
+        const leave = new room.LeaveRequest();
+        leave.setSid(sid);
+        leave.setUid(uid);
+        request.setLeave(leave);
+        this._client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (reason) => {
+                resolve(reason);
+                this.removeListener('leave-reply', handler);
+            };
+            this.addListener('leave-reply', handler);
+        });
+    }
+Line 245: request.setLeave(leave)
+Line 246: this._client.send(request)
+Line 260: {
+            obj[key] = value;
+        }
+Line 261: obj[key] = value
+Line 276: {
+        const request = new room.Request();
+        const sendMessage = new room.SendMessageRequest();
+        const message = new room.Message();
+        message.setFrom(from);
+        message.setTo(to);
+        const obj = this.mapToObj(data);
+        const buffer = Uint8Array.from(JSON.stringify(obj), (c) => c.charCodeAt(0));
+        message.setType(mineType);
+        message.setPayload(buffer);
+        sendMessage.setSid(sid);
+        sendMessage.setMessage(message);
+        request.setSendmessage(sendMessage);
+        this._client.send(request);
+    }
+Line 282: this.mapToObj(data)
+Line 283: Uint8Array.from(JSON.stringify(obj), (c) => c.charCodeAt(0))
+Line 289: this._client.send(request)
+
+// File: lib/connector/rtc.js
+// ======================================================================
+Line 4: const grpc_web_1 = require("@improbable-eng/grpc-web")
+Line 5: const client_1 = require("../client")
+Line 6: const events_1 = require("events")
+Line 7: const sfu_rpc = require("../_library/proto/rtc/rtc_pb_service")
+Line 8: const pb = require("../_library/proto/rtc/rtc_pb")
+Line 13: {
+    TrackState[TrackState["ADD"] = 0] = "ADD";
+    TrackState[TrackState["UPDATE"] = 1] = "UPDATE";
+    TrackState[TrackState["REMOVE"] = 2] = "REMOVE";
+}
+Line 14: TrackState[TrackState["ADD"] = 0] = "ADD"
+Line 15: TrackState[TrackState["UPDATE"] = 1] = "UPDATE"
+Line 16: TrackState[TrackState["REMOVE"] = 2] = "REMOVE"
+Line 22: {
+    MediaType[MediaType["MEDIAUNKNOWN"] = 0] = "MEDIAUNKNOWN";
+    MediaType[MediaType["USERMEDIA"] = 1] = "USERMEDIA";
+    MediaType[MediaType["SCREENCAPTURE"] = 2] = "SCREENCAPTURE";
+    MediaType[MediaType["CAVANS"] = 3] = "CAVANS";
+    MediaType[MediaType["STREAMING"] = 4] = "STREAMING";
+    MediaType[MediaType["VOIP"] = 5] = "VOIP";
+}
+Line 23: MediaType[MediaType["MEDIAUNKNOWN"] = 0] = "MEDIAUNKNOWN"
+Line 24: MediaType[MediaType["USERMEDIA"] = 1] = "USERMEDIA"
+Line 25: MediaType[MediaType["SCREENCAPTURE"] = 2] = "SCREENCAPTURE"
+Line 26: MediaType[MediaType["CAVANS"] = 3] = "CAVANS"
+Line 27: MediaType[MediaType["STREAMING"] = 4] = "STREAMING"
+Line 28: MediaType[MediaType["VOIP"] = 5] = "VOIP"
+Line 60: _a.join(sid, uid)
+Line 136: _a.call(this, track, stream)
+Line 138: _a.call(this, ev)
+Line 139: _a.call(this, ev)
+Line 143: _a.call(this, ev)
+Line 166: this.connector.grpcClientRpcOptions()
+Line 174: this._event.emit('join-reply', result)
+Line 183: this._event.emit('description', { sdp: desc.getSdp(), type: 'answer' })
+Line 192: const candidate = JSON.parse(pbTrickle.getInit())
+Line 202: evt.getState()
+Line 216: tracks.push({
+                                id: rtcTrack.getId(),
+                                kind: rtcTrack.getKind(),
+                                label: rtcTrack.getLabel(),
+                                stream_id: rtcTrack.getStreamid(),
+                                muted: rtcTrack.getMuted(),
+                                type: rtcTrack.getType() || MediaType.MEDIAUNKNOWN,
+                                layer: rtcTrack.getLayer(),
+                                width: rtcTrack.getWidth() || 0,
+                                height: rtcTrack.getHeight() || 0,
+                                frame_rate: rtcTrack.getFramerate() || 0,
+                            })
+Line 219: rtcTrack.getLabel()
+Line 221: rtcTrack.getMuted()
+Line 223: rtcTrack.getLayer()
+Line 224: rtcTrack.getWidth()
+Line 226: rtcTrack.getFramerate()
+Line 229: _a.call(this, { state, tracks, uid })
+Line 234: this._event.emit('subscription', {
+                        success: (subscription === null || subscription === void 0 ? void 0 : subscription.getSuccess()) || false,
+                        error: subscription === null || subscription === void 0 ? void 0 : subscription.getError(),
+                    })
+Line 236: subscription.getError()
+Line 256: {
+        var _a, _b, _c;
+        const request = new pb.Request();
+        const join = new pb.JoinRequest();
+        join.setSid(sid);
+        join.setUid(uid || '');
+        if (this._config) {
+            join.getConfigMap().set('NoPublish', ((_a = this._config) === null || _a === void 0 ? void 0 : _a.no_publish) ? 'true' : 'false');
+            join.getConfigMap().set('NoSubscribe', ((_b = this._config) === null || _b === void 0 ? void 0 : _b.no_subscribe) ? 'true' : 'false');
+            join.getConfigMap().set('NoAutoSubscribe', ((_c = this._config) === null || _c === void 0 ? void 0 : _c.no_auto_subscribe) ? 'true' : 'false');
+        }
+        const dest = new pb.SessionDescription();
+        dest.setSdp(offer.sdp || '');
+        dest.setType(offer.type || '');
+        dest.setTarget(pb.Target.PUBLISHER);
+        if (this._tracksInfos) {
+            dest.setTrackinfosList(this._tracksInfos);
+        }
+        join.setDescription(dest);
+        request.setJoin(join);
+       ...
+Line 263: join.getConfigMap()
+Line 264: join.getConfigMap()
+Line 265: join.getConfigMap()
+Line 276: this._client.send(request)
+Line 287: result.getError()
+Line 300: {
+        const request = new pb.Request();
+        const pbTrickle = new pb.Trickle();
+        pbTrickle.setInit(JSON.stringify(trickle.candidate));
+        request.setTrickle(pbTrickle);
+        this._client.send(request);
+    }
+Line 305: this._client.send(request)
+Line 313: {
+        const request = new pb.Request();
+        const dest = new pb.SessionDescription();
+        dest.setSdp(offer.sdp || '');
+        dest.setType(offer.type || '');
+        dest.setTarget(pb.Target.PUBLISHER);
+        if (this._tracksInfos) {
+            dest.setTrackinfosList(this._tracksInfos);
+        }
+        request.setDescription(dest);
+        this._client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (desc) => {
+                resolve(desc);
+                this._event.removeListener('description', handler);
+            };
+            this._event.addListener('description', handler);
+        });
+    }
+Line 323: this._client.send(request)
+Line 338: {
+        const request = new pb.Request();
+        const desc = new pb.SessionDescription();
+        desc.setSdp(answer.sdp || '');
+        desc.setType(answer.type || '');
+        desc.setTarget(pb.Target.SUBSCRIBER);
+        request.setDescription(desc);
+        this._client.send(request);
+    }
+Line 345: this._client.send(request)
+Line 362: {
+        const request = new pb.Request();
+        const subscription = new pb.SubscriptionRequest();
+        const tracksInfos = Array();
+        infos.forEach((t) => {
+            const trackInfo = new pb.Subscription();
+            trackInfo.setTrackid(t.track_id);
+            trackInfo.setMute(t.muted);
+            trackInfo.setLayer(t.layer);
+            trackInfo.setSubscribe(t.subscribe);
+            tracksInfos.push(trackInfo);
+        });
+        subscription.setSubscriptionsList(tracksInfos);
+        request.setSubscription(subscription);
+        this._client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (res) => {
+                resolve(res);
+                this._event.removeListener('subscription', handler);
+            };
+            this._event.addListener('subscription', handler);
+        });
+    }
+Line 370: trackInfo.setLayer(t.layer)
+Line 371: trackInfo.setSubscribe(t.subscribe)
+Line 372: tracksInfos.push(trackInfo)
+Line 374: subscription.setSubscriptionsList(tracksInfos)
+Line 376: this._client.send(request)
+Line 394: _iterator_0.next()
+Line 398: trackInfo.setLabel(track.label)
+Line 400: trackInfo.setMuted(!track.enabled)
+Line 402: trackInfos.push(trackInfo)
+
+// File: lib/connector/utils.js
+// ======================================================================
+Line 7: _iterator_0.next()
+Line 8: String.fromCharCode(element)
+
+// File: lib/index.js
+// ======================================================================
+Line 4: const client_1 = require("./client")
+Line 6: const stream_1 = require("./stream")
+
+// File: lib/ion.js
+// ======================================================================
+Line 4: const client_1 = require("./client")
+Line 6: const stream_1 = require("./stream")
+Line 8: const biz_1 = require("./signal/biz")
+Line 9: const grpc_web_impl_1 = require("./signal/grpc-web-impl")
+Line 11: {
+    PeerState[PeerState["NONE"] = 0] = "NONE";
+    PeerState[PeerState["JOIN"] = 1] = "JOIN";
+    PeerState[PeerState["UPDATE"] = 2] = "UPDATE";
+    PeerState[PeerState["LEAVE"] = 3] = "LEAVE";
+}
+Line 12: PeerState[PeerState["NONE"] = 0] = "NONE"
+Line 13: PeerState[PeerState["JOIN"] = 1] = "JOIN"
+Line 14: PeerState[PeerState["UPDATE"] = 2] = "UPDATE"
+Line 15: PeerState[PeerState["LEAVE"] = 3] = "LEAVE"
+Line 18: {
+    StreamState[StreamState["NONE"] = 0] = "NONE";
+    StreamState[StreamState["ADD"] = 1] = "ADD";
+    StreamState[StreamState["REMOVE"] = 2] = "REMOVE";
+}
+Line 19: StreamState[StreamState["NONE"] = 0] = "NONE"
+Line 20: StreamState[StreamState["ADD"] = 1] = "ADD"
+Line 21: StreamState[StreamState["REMOVE"] = 2] = "REMOVE"
+Line 36: _a.call(this, track, stream)
+Line 37: _a.call(this, ev)
+Line 38: _a.call(this, ev)
+Line 40: sfu.join(this._sid, this._uid)
+Line 70: this._biz.join(sid, uid, info, token)
+
+// File: lib/peerconnection.js
+// ======================================================================
+Line 4: {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    }
+Line 5: step(generator.next(value))
+Line 6: function rejected = function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+Line 7: adopt(result.value).then(fulfilled, rejected)
+Line 8: step((generator = generator.apply(thisArg, _arguments || [])).next())
+Line 12: const sdp_transform_1 = require("sdp-transform")
+Line 14: {
+    PayloadType[PayloadType["Opus"] = 111] = "Opus";
+    PayloadType[PayloadType["VP8"] = 96] = "VP8";
+    PayloadType[PayloadType["VP9"] = 98] = "VP9";
+    PayloadType[PayloadType["H264"] = 102] = "H264";
+}
+Line 15: PayloadType[PayloadType["Opus"] = 111] = "Opus"
+Line 16: PayloadType[PayloadType["VP8"] = 96] = "VP8"
+Line 17: PayloadType[PayloadType["VP9"] = 98] = "VP9"
+Line 18: PayloadType[PayloadType["H264"] = 102] = "H264"
+Line 33: {
+            const offer = yield _super.createOffer.call(this, options);
+            if (!this.codec)
+                return offer;
+            // munge sdp to update codec preference order
+            const session = sdp_transform_1.parse(offer.sdp);
+            session.media.forEach((media, i) => {
+                const j = media.rtp.findIndex((rtp) => rtp.codec === this.codec);
+                const prev = media.rtp[0];
+                session.media[i].rtp[0] = session.media[i].rtp[j];
+                session.media[i].rtp[j] = prev;
+            });
+            offer.sdp = sdp_transform_1.write(session);
+            return offer;
+        }
+Line 34: _super.createOffer.call(this, options)
+Line 39: {
+                const j = media.rtp.findIndex((rtp) => rtp.codec === this.codec);
+                const prev = media.rtp[0];
+                session.media[i].rtp[0] = session.media[i].rtp[j];
+                session.media[i].rtp[j] = prev;
+            }
+Line 41: const prev = media.rtp[0]
+Line 42: session.media[i].rtp[0] = session.media[i].rtp[j]
+Line 43: session.media[i].rtp[j] = prev
+Line 45: offer.sdp = sdp_transform_1.write(session)
+
+// File: lib/signal/_proto/library/biz/biz_pb.js
+// ======================================================================
+Line 10: var jspb = require('google-protobuf')
+Line 12: var global = Function('return this')()
+Line 14: var ion_pb = require('./ion_pb.js')
+Line 15: goog.exportSymbol('proto.biz.Join', null, global)
+Line 16: goog.exportSymbol('proto.biz.JoinReply', null, global)
+Line 17: goog.exportSymbol('proto.biz.Leave', null, global)
+Line 18: goog.exportSymbol('proto.biz.LeaveReply', null, global)
+Line 19: goog.exportSymbol('proto.biz.SignalReply', null, global)
+Line 20: goog.exportSymbol('proto.biz.SignalRequest', null, global)
+Line 35: goog.inherits(proto.biz.Join, jspb.Message)
+Line 53: proto.biz.Join.toObject(opt_includeInstance, this)
+Line 68: ion_pb.Peer.toObject(includeInstance, f)
+Line 113: msg.setToken(value)
+Line 146: writer.writeMessage(
+      1,
+      f,
+      ion_pb.Peer.serializeBinaryToWriter
+    )
+Line 152: message.getToken()
+Line 188: jspb.Message.getField(this, 1)
+Line 203: jspb.Message.setProto3StringField(this, 2, value)
+Line 221: goog.inherits(proto.biz.JoinReply, jspb.Message)
+Line 239: proto.biz.JoinReply.toObject(opt_includeInstance, this)
+Line 293: reader.readBool()
+Line 374: jspb.Message.setProto3StringField(this, 2, value)
+Line 392: goog.inherits(proto.biz.Leave, jspb.Message)
+Line 410: proto.biz.Leave.toObject(opt_includeInstance, this)
+Line 516: jspb.Message.setProto3StringField(this, 1, value)
+Line 534: goog.inherits(proto.biz.LeaveReply, jspb.Message)
+Line 552: proto.biz.LeaveReply.toObject(opt_includeInstance, this)
+Line 658: jspb.Message.setProto3StringField(this, 1, value)
+Line 676: goog.inherits(proto.biz.SignalRequest, jspb.Message)
+Line 688: _tmp_53.push([1,2,4])
+Line 704: jspb.Message.computeOneofCase(this, proto.biz.SignalRequest.oneofGroups_[0])
+Line 721: proto.biz.SignalRequest.toObject(opt_includeInstance, this)
+Line 736: proto.biz.Join.toObject(includeInstance, f)
+Line 737: proto.biz.Leave.toObject(includeInstance, f)
+Line 738: ion_pb.Message.toObject(includeInstance, f)
+Line 783: msg.setLeave(value)
+Line 821: writer.writeMessage(
+      1,
+      f,
+      proto.biz.Join.serializeBinaryToWriter
+    )
+Line 827: message.getLeave()
+Line 829: writer.writeMessage(
+      2,
+      f,
+      proto.biz.Leave.serializeBinaryToWriter
+    )
+Line 837: writer.writeMessage(
+      4,
+      f,
+      ion_pb.Message.serializeBinaryToWriter
+    )
+Line 857: {
+  jspb.Message.setOneofWrapperField(this, 1, proto.biz.SignalRequest.oneofGroups_[0], value);
+}
+Line 858: jspb.Message.setOneofWrapperField(this, 1, proto.biz.SignalRequest.oneofGroups_[0], value)
+Line 872: jspb.Message.getField(this, 1)
+Line 887: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.biz.SignalRequest.oneofGroups_[0], value);
+}
+Line 888: jspb.Message.setOneofWrapperField(this, 2, proto.biz.SignalRequest.oneofGroups_[0], value)
+Line 893: this.setLeave(undefined)
+Line 902: jspb.Message.getField(this, 2)
+Line 917: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.biz.SignalRequest.oneofGroups_[0], value);
+}
+Line 918: jspb.Message.setOneofWrapperField(this, 4, proto.biz.SignalRequest.oneofGroups_[0], value)
+Line 932: jspb.Message.getField(this, 4)
+Line 950: goog.inherits(proto.biz.SignalReply, jspb.Message)
+Line 962: _tmp_80.push([1,2,3,4,5])
+Line 980: jspb.Message.computeOneofCase(this, proto.biz.SignalReply.oneofGroups_[0])
+Line 997: proto.biz.SignalReply.toObject(opt_includeInstance, this)
+Line 1012: proto.biz.JoinReply.toObject(includeInstance, f)
+Line 1013: proto.biz.LeaveReply.toObject(includeInstance, f)
+Line 1014: ion_pb.PeerEvent.toObject(includeInstance, f)
+Line 1015: ion_pb.StreamEvent.toObject(includeInstance, f)
+Line 1016: ion_pb.Message.toObject(includeInstance, f)
+Line 1056: msg.setJoinreply(value)
+Line 1066: msg.setPeerevent(value)
+Line 1107: message.getJoinreply()
+Line 1109: writer.writeMessage(
+      1,
+      f,
+      proto.biz.JoinReply.serializeBinaryToWriter
+    )
+Line 1117: writer.writeMessage(
+      2,
+      f,
+      proto.biz.LeaveReply.serializeBinaryToWriter
+    )
+Line 1123: message.getPeerevent()
+Line 1125: writer.writeMessage(
+      3,
+      f,
+      ion_pb.PeerEvent.serializeBinaryToWriter
+    )
+Line 1133: writer.writeMessage(
+      4,
+      f,
+      ion_pb.StreamEvent.serializeBinaryToWriter
+    )
+Line 1141: writer.writeMessage(
+      5,
+      f,
+      ion_pb.Message.serializeBinaryToWriter
+    )
+Line 1161: {
+  jspb.Message.setOneofWrapperField(this, 1, proto.biz.SignalReply.oneofGroups_[0], value);
+}
+Line 1162: jspb.Message.setOneofWrapperField(this, 1, proto.biz.SignalReply.oneofGroups_[0], value)
+Line 1167: this.setJoinreply(undefined)
+Line 1176: jspb.Message.getField(this, 1)
+Line 1191: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.biz.SignalReply.oneofGroups_[0], value);
+}
+Line 1192: jspb.Message.setOneofWrapperField(this, 2, proto.biz.SignalReply.oneofGroups_[0], value)
+Line 1206: jspb.Message.getField(this, 2)
+Line 1221: {
+  jspb.Message.setOneofWrapperField(this, 3, proto.biz.SignalReply.oneofGroups_[0], value);
+}
+Line 1222: jspb.Message.setOneofWrapperField(this, 3, proto.biz.SignalReply.oneofGroups_[0], value)
+Line 1227: this.setPeerevent(undefined)
+Line 1236: jspb.Message.getField(this, 3)
+Line 1251: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.biz.SignalReply.oneofGroups_[0], value);
+}
+Line 1252: jspb.Message.setOneofWrapperField(this, 4, proto.biz.SignalReply.oneofGroups_[0], value)
+Line 1266: jspb.Message.getField(this, 4)
+Line 1281: {
+  jspb.Message.setOneofWrapperField(this, 5, proto.biz.SignalReply.oneofGroups_[0], value);
+}
+Line 1282: jspb.Message.setOneofWrapperField(this, 5, proto.biz.SignalReply.oneofGroups_[0], value)
+Line 1296: jspb.Message.getField(this, 5)
+
+// File: lib/signal/_proto/library/biz/biz_pb_service.js
+// ======================================================================
+Line 4: var biz_pb = require("./biz_pb")
+Line 5: var grpc = require("@improbable-eng/grpc-web").grpc
+Line 56: {
+      listeners[type].push(handler);
+      return this;
+    }
+Line 57: listeners[type].push(handler)
+Line 60: {
+      client.send(requestMessage);
+      return this;
+    }
+Line 61: client.send(requestMessage)
+
+// File: lib/signal/_proto/library/biz/ion_pb.js
+// ======================================================================
+Line 10: var jspb = require('google-protobuf')
+Line 12: var global = Function('return this')()
+Line 14: goog.exportSymbol('proto.ion.Empty', null, global)
+Line 15: goog.exportSymbol('proto.ion.Error', null, global)
+Line 16: goog.exportSymbol('proto.ion.Message', null, global)
+Line 17: goog.exportSymbol('proto.ion.Node', null, global)
+Line 18: goog.exportSymbol('proto.ion.Peer', null, global)
+Line 19: goog.exportSymbol('proto.ion.PeerEvent', null, global)
+Line 20: goog.exportSymbol('proto.ion.PeerEvent.State', null, global)
+Line 21: goog.exportSymbol('proto.ion.RPC', null, global)
+Line 22: goog.exportSymbol('proto.ion.SessionEvent', null, global)
+Line 23: goog.exportSymbol('proto.ion.SessionEvent.State', null, global)
+Line 24: goog.exportSymbol('proto.ion.Stream', null, global)
+Line 25: goog.exportSymbol('proto.ion.StreamEvent', null, global)
+Line 26: goog.exportSymbol('proto.ion.StreamEvent.State', null, global)
+Line 27: goog.exportSymbol('proto.ion.Track', null, global)
+Line 42: goog.inherits(proto.ion.Empty, jspb.Message)
+Line 60: proto.ion.Empty.toObject(opt_includeInstance, this)
+Line 158: goog.inherits(proto.ion.Error, jspb.Message)
+Line 176: proto.ion.Error.toObject(opt_includeInstance, this)
+Line 309: jspb.Message.setProto3StringField(this, 2, value)
+Line 327: goog.inherits(proto.ion.Track, jspb.Message)
+Line 345: proto.ion.Track.toObject(opt_includeInstance, this)
+Line 363: f.toObject(includeInstance, undefined)
+Line 406: msg.setLabel(value)
+Line 454: message.getLabel()
+Line 486: jspb.Message.setProto3StringField(this, 1, value)
+Line 501: jspb.Message.setProto3StringField(this, 2, value)
+Line 516: jspb.Message.setProto3StringField(this, 3, value)
+Line 552: goog.inherits(proto.ion.Stream, jspb.Message)
+Line 561: _tmp_43.push(2)
+Line 577: proto.ion.Stream.toObject(opt_includeInstance, this)
+Line 593: jspb.Message.toObjectList(msg.getTracksList(),
+    proto.ion.Track.toObject, includeInstance)
+Line 678: writer.writeRepeatedMessage(
+      2,
+      f,
+      proto.ion.Track.serializeBinaryToWriter
+    )
+Line 698: jspb.Message.setProto3StringField(this, 1, value)
+Line 728: {
+  this.setTracksList([]);
+}
+Line 729: this.setTracksList([])
+Line 747: goog.inherits(proto.ion.Peer, jspb.Message)
+Line 765: proto.ion.Peer.toObject(opt_includeInstance, this)
+Line 895: jspb.Message.setProto3StringField(this, 1, value)
+Line 910: jspb.Message.setProto3StringField(this, 2, value)
+Line 967: goog.inherits(proto.ion.SessionEvent, jspb.Message)
+Line 985: proto.ion.SessionEvent.toObject(opt_includeInstance, this)
+Line 1040: reader.readEnum()
+Line 1041: msg.setState(value)
+Line 1080: message.getState()
+Line 1138: jspb.Message.setProto3StringField(this, 3, value)
+Line 1153: jspb.Message.setProto3StringField(this, 4, value)
+Line 1171: goog.inherits(proto.ion.StreamEvent, jspb.Message)
+Line 1180: _tmp_96.push(6)
+Line 1196: proto.ion.StreamEvent.toObject(opt_includeInstance, this)
+Line 1215: jspb.Message.toObjectList(msg.getStreamsList(),
+    proto.ion.Stream.toObject, includeInstance)
+Line 1254: reader.readEnum()
+Line 1255: msg.setState(value)
+Line 1303: message.getState()
+Line 1333: writer.writeRepeatedMessage(
+      6,
+      f,
+      proto.ion.Stream.serializeBinaryToWriter
+    )
+Line 1376: jspb.Message.setProto3StringField(this, 3, value)
+Line 1391: jspb.Message.setProto3StringField(this, 4, value)
+Line 1406: jspb.Message.setProto3StringField(this, 5, value)
+Line 1436: {
+  this.setStreamsList([]);
+}
+Line 1437: this.setStreamsList([])
+Line 1455: goog.inherits(proto.ion.PeerEvent, jspb.Message)
+Line 1473: proto.ion.PeerEvent.toObject(opt_includeInstance, this)
+Line 1489: proto.ion.Peer.toObject(includeInstance, f)
+Line 1527: reader.readEnum()
+Line 1528: msg.setState(value)
+Line 1564: message.getState()
+Line 1573: writer.writeMessage(
+      4,
+      f,
+      proto.ion.Peer.serializeBinaryToWriter
+    )
+Line 1632: jspb.Message.getField(this, 4)
+Line 1650: goog.inherits(proto.ion.Message, jspb.Message)
+Line 1668: proto.ion.Message.toObject(opt_includeInstance, this)
+Line 1798: jspb.Message.setProto3StringField(this, 1, value)
+Line 1813: jspb.Message.setProto3StringField(this, 2, value)
+Line 1870: goog.inherits(proto.ion.RPC, jspb.Message)
+Line 1888: proto.ion.RPC.toObject(opt_includeInstance, this)
+Line 1905: f.toObject(includeInstance, undefined)
+Line 1951: msg.getParamsMap()
+Line 1999: message.getParamsMap(true)
+Line 2017: jspb.Message.setProto3StringField(this, 1, value)
+Line 2032: jspb.Message.setProto3StringField(this, 2, value)
+Line 2050: this.getParamsMap()
+Line 2068: goog.inherits(proto.ion.Node, jspb.Message)
+Line 2086: proto.ion.Node.toObject(opt_includeInstance, this)
+Line 2104: proto.ion.RPC.toObject(includeInstance, f)
+Line 2210: writer.writeMessage(
+      4,
+      f,
+      proto.ion.RPC.serializeBinaryToWriter
+    )
+Line 2230: jspb.Message.setProto3StringField(this, 1, value)
+Line 2245: jspb.Message.setProto3StringField(this, 2, value)
+Line 2260: jspb.Message.setProto3StringField(this, 3, value)
+Line 2290: jspb.Message.getField(this, 4)
+
+// File: lib/signal/_proto/library/sfu/sfu_pb.js
+// ======================================================================
+Line 10: var jspb = require('google-protobuf')
+Line 12: var global = Function('return this')()
+Line 14: goog.exportSymbol('proto.sfu.JoinReply', null, global)
+Line 15: goog.exportSymbol('proto.sfu.JoinRequest', null, global)
+Line 16: goog.exportSymbol('proto.sfu.SignalReply', null, global)
+Line 17: goog.exportSymbol('proto.sfu.SignalRequest', null, global)
+Line 18: goog.exportSymbol('proto.sfu.Trickle', null, global)
+Line 19: goog.exportSymbol('proto.sfu.Trickle.Target', null, global)
+Line 34: goog.inherits(proto.sfu.SignalRequest, jspb.Message)
+Line 46: _tmp_1.push([2,3,4])
+Line 62: jspb.Message.computeOneofCase(this, proto.sfu.SignalRequest.oneofGroups_[0])
+Line 79: proto.sfu.SignalRequest.toObject(opt_includeInstance, this)
+Line 95: proto.sfu.JoinRequest.toObject(includeInstance, f)
+Line 97: proto.sfu.Trickle.toObject(includeInstance, f)
+Line 190: writer.writeMessage(
+      2,
+      f,
+      proto.sfu.JoinRequest.serializeBinaryToWriter
+    )
+Line 196: jspb.Message.getField(message, 3)
+Line 205: writer.writeMessage(
+      4,
+      f,
+      proto.sfu.Trickle.serializeBinaryToWriter
+    )
+Line 225: jspb.Message.setProto3StringField(this, 1, value)
+Line 240: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 241: jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 255: jspb.Message.getField(this, 2)
+Line 293: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 294: jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 298: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], undefined);
+}
+Line 299: jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], undefined)
+Line 308: jspb.Message.getField(this, 3)
+Line 323: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 324: jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 338: jspb.Message.getField(this, 4)
+Line 356: goog.inherits(proto.sfu.SignalReply, jspb.Message)
+Line 368: _tmp_33.push([2,3,4,5,6])
+Line 386: jspb.Message.computeOneofCase(this, proto.sfu.SignalReply.oneofGroups_[0])
+Line 403: proto.sfu.SignalReply.toObject(opt_includeInstance, this)
+Line 419: proto.sfu.JoinReply.toObject(includeInstance, f)
+Line 421: proto.sfu.Trickle.toObject(includeInstance, f)
+Line 484: msg.setError(value)
+Line 524: writer.writeMessage(
+      2,
+      f,
+      proto.sfu.JoinReply.serializeBinaryToWriter
+    )
+Line 530: jspb.Message.getField(message, 3)
+Line 539: writer.writeMessage(
+      4,
+      f,
+      proto.sfu.Trickle.serializeBinaryToWriter
+    )
+Line 545: jspb.Message.getField(message, 5)
+Line 552: jspb.Message.getField(message, 6)
+Line 573: jspb.Message.setProto3StringField(this, 1, value)
+Line 588: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 589: jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 603: jspb.Message.getField(this, 2)
+Line 641: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 642: jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 646: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 647: jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 656: jspb.Message.getField(this, 3)
+Line 671: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 672: jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 686: jspb.Message.getField(this, 4)
+Line 700: {
+  jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 701: jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 705: {
+  jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 706: jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 715: jspb.Message.getField(this, 5)
+Line 729: {
+  jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 730: jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 734: {
+  jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 735: jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 744: jspb.Message.getField(this, 6)
+Line 762: goog.inherits(proto.sfu.JoinRequest, jspb.Message)
+Line 780: proto.sfu.JoinRequest.toObject(opt_includeInstance, this)
+Line 910: jspb.Message.setProto3StringField(this, 1, value)
+Line 925: jspb.Message.setProto3StringField(this, 2, value)
+Line 982: goog.inherits(proto.sfu.JoinReply, jspb.Message)
+Line 1000: proto.sfu.JoinReply.toObject(opt_includeInstance, this)
+Line 1148: goog.inherits(proto.sfu.Trickle, jspb.Message)
+Line 1166: proto.sfu.Trickle.toObject(opt_includeInstance, this)
+Line 1220: reader.readEnum()
+Line 1307: jspb.Message.setProto3StringField(this, 2, value)
+
+// File: lib/signal/_proto/library/sfu/sfu_pb_service.js
+// ======================================================================
+Line 4: var sfu_pb = require("./sfu_pb")
+Line 5: var grpc = require("@improbable-eng/grpc-web").grpc
+Line 56: {
+      listeners[type].push(handler);
+      return this;
+    }
+Line 57: listeners[type].push(handler)
+Line 60: {
+      client.send(requestMessage);
+      return this;
+    }
+Line 61: client.send(requestMessage)
+
+// File: lib/signal/_proto/library/sfu_pb.js
+// ======================================================================
+Line 10: var jspb = require('google-protobuf')
+Line 12: var global = Function('return this')()
+Line 14: goog.exportSymbol('proto.sfu.JoinReply', null, global)
+Line 15: goog.exportSymbol('proto.sfu.JoinRequest', null, global)
+Line 16: goog.exportSymbol('proto.sfu.SignalReply', null, global)
+Line 17: goog.exportSymbol('proto.sfu.SignalRequest', null, global)
+Line 18: goog.exportSymbol('proto.sfu.Trickle', null, global)
+Line 19: goog.exportSymbol('proto.sfu.Trickle.Target', null, global)
+Line 34: goog.inherits(proto.sfu.SignalRequest, jspb.Message)
+Line 46: _tmp_1.push([2,3,4])
+Line 62: jspb.Message.computeOneofCase(this, proto.sfu.SignalRequest.oneofGroups_[0])
+Line 79: proto.sfu.SignalRequest.toObject(opt_includeInstance, this)
+Line 95: proto.sfu.JoinRequest.toObject(includeInstance, f)
+Line 97: proto.sfu.Trickle.toObject(includeInstance, f)
+Line 190: writer.writeMessage(
+      2,
+      f,
+      proto.sfu.JoinRequest.serializeBinaryToWriter
+    )
+Line 196: jspb.Message.getField(message, 3)
+Line 205: writer.writeMessage(
+      4,
+      f,
+      proto.sfu.Trickle.serializeBinaryToWriter
+    )
+Line 225: jspb.Message.setProto3StringField(this, 1, value)
+Line 240: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 241: jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 255: jspb.Message.getField(this, 2)
+Line 293: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 294: jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 298: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], undefined);
+}
+Line 299: jspb.Message.setOneofField(this, 3, proto.sfu.SignalRequest.oneofGroups_[0], undefined)
+Line 308: jspb.Message.getField(this, 3)
+Line 323: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalRequest.oneofGroups_[0], value);
+}
+Line 324: jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalRequest.oneofGroups_[0], value)
+Line 338: jspb.Message.getField(this, 4)
+Line 356: goog.inherits(proto.sfu.SignalReply, jspb.Message)
+Line 368: _tmp_33.push([2,3,4,5,6])
+Line 386: jspb.Message.computeOneofCase(this, proto.sfu.SignalReply.oneofGroups_[0])
+Line 403: proto.sfu.SignalReply.toObject(opt_includeInstance, this)
+Line 419: proto.sfu.JoinReply.toObject(includeInstance, f)
+Line 421: proto.sfu.Trickle.toObject(includeInstance, f)
+Line 484: msg.setError(value)
+Line 524: writer.writeMessage(
+      2,
+      f,
+      proto.sfu.JoinReply.serializeBinaryToWriter
+    )
+Line 530: jspb.Message.getField(message, 3)
+Line 539: writer.writeMessage(
+      4,
+      f,
+      proto.sfu.Trickle.serializeBinaryToWriter
+    )
+Line 545: jspb.Message.getField(message, 5)
+Line 552: jspb.Message.getField(message, 6)
+Line 573: jspb.Message.setProto3StringField(this, 1, value)
+Line 588: {
+  jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 589: jspb.Message.setOneofWrapperField(this, 2, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 603: jspb.Message.getField(this, 2)
+Line 641: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 642: jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 646: {
+  jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 647: jspb.Message.setOneofField(this, 3, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 656: jspb.Message.getField(this, 3)
+Line 671: {
+  jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 672: jspb.Message.setOneofWrapperField(this, 4, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 686: jspb.Message.getField(this, 4)
+Line 700: {
+  jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 701: jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 705: {
+  jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 706: jspb.Message.setOneofField(this, 5, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 715: jspb.Message.getField(this, 5)
+Line 729: {
+  jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], value);
+}
+Line 730: jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], value)
+Line 734: {
+  jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], undefined);
+}
+Line 735: jspb.Message.setOneofField(this, 6, proto.sfu.SignalReply.oneofGroups_[0], undefined)
+Line 744: jspb.Message.getField(this, 6)
+Line 762: goog.inherits(proto.sfu.JoinRequest, jspb.Message)
+Line 780: proto.sfu.JoinRequest.toObject(opt_includeInstance, this)
+Line 910: jspb.Message.setProto3StringField(this, 1, value)
+Line 925: jspb.Message.setProto3StringField(this, 2, value)
+Line 982: goog.inherits(proto.sfu.JoinReply, jspb.Message)
+Line 1000: proto.sfu.JoinReply.toObject(opt_includeInstance, this)
+Line 1148: goog.inherits(proto.sfu.Trickle, jspb.Message)
+Line 1166: proto.sfu.Trickle.toObject(opt_includeInstance, this)
+Line 1220: reader.readEnum()
+Line 1307: jspb.Message.setProto3StringField(this, 2, value)
+
+// File: lib/signal/_proto/library/sfu_pb_service.js
+// ======================================================================
+Line 4: var sfu_pb = require("./sfu_pb")
+Line 5: var grpc = require("@improbable-eng/grpc-web").grpc
+Line 56: {
+      listeners[type].push(handler);
+      return this;
+    }
+Line 57: listeners[type].push(handler)
+Line 60: {
+      client.send(requestMessage);
+      return this;
+    }
+Line 61: client.send(requestMessage)
+
+// File: lib/signal/biz.js
+// ======================================================================
+Line 4: const grpc_web_1 = require("@improbable-eng/grpc-web")
+Line 5: const events_1 = require("events")
+Line 6: const biz = require("./_proto/library/biz/biz_pb")
+Line 7: const ion = require("./_proto/library/biz/ion_pb")
+Line 8: const biz_rpc = require("./_proto/library/biz/biz_pb_service")
+Line 9: const ion_1 = require("../ion")
+Line 10: const utils_1 = require("./utils")
+Line 23: reply.getJoinreply()
+Line 24: reply.getJoinreply()
+Line 26: this.emit('join-reply', result.success, result.reason)
+Line 30: this.emit('leave-reply', reason)
+Line 34: reply.getPeerevent()
+Line 36: const info = JSON.parse(utils_1.Uint8ArrayToJSONString((_d = evt === null || evt === void 0 ? void 0 : evt.getPeer()) === null || _d === void 0 ? void 0 : _d.getInfo()))
+Line 37: evt.getState()
+Line 53: this.emit('peer-event', { state, peer })
+Line 60: evt.getState()
+Line 71: {
+                            const tracks = Array();
+                            ionStream.getTracksList().forEach((ionTrack) => {
+                                const track = {
+                                    id: ionTrack.getId(),
+                                    label: ionTrack.getLabel(),
+                                    kind: ionTrack.getKind(),
+                                    simulcast: ionTrack.getSimulcastMap(),
+                                };
+                                tracks.push(track);
+                            });
+                            const stream = {
+                                id: ionStream.getId(),
+                                tracks: tracks || [],
+                            };
+                            streams.push(stream);
+                        }
+Line 76: ionTrack.getLabel()
+Line 80: tracks.push(track)
+Line 82: const stream = {
+                                id: ionStream.getId(),
+                                tracks: tracks || [],
+                            }
+Line 84: _tmp_13.tracks = tracks || []
+Line 86: streams.push(stream)
+Line 88: this.emit('stream-event', { state, sid, uid, streams })
+Line 92: const data = JSON.parse(utils_1.Uint8ArrayToJSONString((_g = reply.getMsg()) === null || _g === void 0 ? void 0 : _g.getData()))
+Line 94: this.emit('message', msg)
+Line 99: {
+        const request = new biz.SignalRequest();
+        const join = new biz.Join();
+        join.setToken(token || '');
+        const peer = new ion.Peer();
+        peer.setSid(sid);
+        peer.setUid(uid);
+        const buffer = Uint8Array.from(JSON.stringify(info), (c) => c.charCodeAt(0));
+        peer.setInfo(buffer);
+        join.setPeer(peer);
+        request.setJoin(join);
+        this.streaming.write(request);
+        return new Promise((resolve, reject) => {
+            const handler = (result) => {
+                resolve(result);
+                this.removeListener('join-reply', handler);
+            };
+            this.addListener('join-reply', handler);
+        });
+    }
+Line 102: join.setToken(token || '')
+Line 106: Uint8Array.from(JSON.stringify(info), (c) => c.charCodeAt(0))
+Line 110: this.streaming.write(request)
+Line 119: {
+        const request = new biz.SignalRequest();
+        const leave = new biz.Leave();
+        leave.setUid(uid);
+        request.setLeave(leave);
+        this.streaming.write(request);
+        return new Promise((resolve, reject) => {
+            const handler = (reason) => {
+                resolve(reason);
+                this.removeListener('join-reply', handler);
+            };
+            this.addListener('join-reply', handler);
+        });
+    }
+Line 123: request.setLeave(leave)
+Line 124: this.streaming.write(request)
+Line 133: {
+        const request = new biz.SignalRequest();
+        const message = new ion.Message();
+        message.setFrom(from);
+        message.setTo(to);
+        const buffer = Uint8Array.from(JSON.stringify(data), (c) => c.charCodeAt(0));
+        message.setData(buffer);
+        request.setMsg(message);
+        this.streaming.write(request);
+    }
+Line 138: Uint8Array.from(JSON.stringify(data), (c) => c.charCodeAt(0))
+Line 141: this.streaming.write(request)
+Line 143: {
+        this.streaming.end();
+    }
+Line 144: this.streaming.end()
+
+// File: lib/signal/grpc-web-impl.js
+// ======================================================================
+Line 4: const uuid_1 = require("uuid")
+Line 5: const events_1 = require("events")
+Line 6: const grpc_web_1 = require("@improbable-eng/grpc-web")
+Line 7: const sfu_rpc = require("../_library/proto/sfu/sfu_pb_service")
+Line 8: const pb = require("../_library/proto/sfu/sfu_pb")
+Line 9: const utils_1 = require("./utils")
+Line 10: IonSFUGRPCWebSignal = lib/signal/grpc-web-impl.js::program:IonSFUGRPCWebSignal:<init>
+Line 20: _a.call(this, new CustomEvent('sfu', { detail: { status, statusMessage } }))
+Line 26: const answer = JSON.parse(utils_1.Uint8ArrayToJSONString((_a = reply.getJoin()) === null || _a === void 0 ? void 0 : _a.getDescription()))
+Line 27: this._event.emit('join-reply', answer)
+Line 30: const desc = JSON.parse(utils_1.Uint8ArrayToJSONString(reply.getDescription()))
+Line 36: this._event.emit('description', desc)
+Line 42: const candidate = JSON.parse(pbTrickle.getInit())
+Line 56: {
+        const request = new pb.SignalRequest();
+        const join = new pb.JoinRequest();
+        join.setSid(sid);
+        join.setUid(uid);
+        const buffer = Uint8Array.from(JSON.stringify(offer), (c) => c.charCodeAt(0));
+        join.setDescription(buffer);
+        request.setJoin(join);
+        this.client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (desc) => {
+                resolve({ type: 'answer', sdp: desc.sdp });
+                this._event.removeListener('join-reply', handler);
+            };
+            this._event.addListener('join-reply', handler);
+        });
+    }
+Line 61: Uint8Array.from(JSON.stringify(offer), (c) => c.charCodeAt(0))
+Line 64: this.client.send(request)
+Line 73: {
+        const request = new pb.SignalRequest();
+        const pbTrickle = new pb.Trickle();
+        pbTrickle.setInit(JSON.stringify(trickle.candidate));
+        request.setTrickle(pbTrickle);
+        this.client.send(request);
+    }
+Line 78: this.client.send(request)
+Line 80: {
+        const id = uuid_1.v4();
+        const request = new pb.SignalRequest();
+        const buffer = Uint8Array.from(JSON.stringify(offer), (c) => c.charCodeAt(0));
+        request.setDescription(buffer);
+        this.client.send(request);
+        return new Promise((resolve, reject) => {
+            const handler = (desc) => {
+                resolve({ type: 'answer', sdp: desc.sdp });
+                this._event.removeListener('description', handler);
+            };
+            this._event.addListener('description', handler);
+        });
+    }
+Line 83: Uint8Array.from(JSON.stringify(offer), (c) => c.charCodeAt(0))
+Line 85: this.client.send(request)
+Line 94: {
+        const request = new pb.SignalRequest();
+        const buffer = Uint8Array.from(JSON.stringify(answer), (c) => c.charCodeAt(0));
+        request.setDescription(buffer);
+        this.client.send(request);
+    }
+Line 96: Uint8Array.from(JSON.stringify(answer), (c) => c.charCodeAt(0))
+Line 98: this.client.send(request)
+
+// File: lib/signal/ion-sfu.js
+// ======================================================================
+Line 3: const uuid_1 = require("uuid")
+Line 4: IonSFUJSONRPCSignal = lib/signal/ion-sfu.js::program:IonSFUJSONRPCSignal:<init>
+Line 7: this.socket.addEventListener('open', () => {
+            if (this._onopen)
+                this._onopen();
+        })
+Line 11: this.socket.addEventListener('error', (e) => {
+            if (this._onerror)
+                this._onerror(e);
+        })
+Line 15: this.socket.addEventListener('close', (e) => {
+            if (this._onclose)
+                this._onclose(e);
+        })
+Line 19: this.socket.addEventListener('message', async (event) => {
+            const resp = JSON.parse(event.data);
+            if (resp.method === 'offer') {
+                if (this.onnegotiate)
+                    this.onnegotiate(resp.params);
+            }
+            else if (resp.method === 'trickle') {
+                if (this.ontrickle)
+                    this.ontrickle(resp.params);
+            }
+        })
+Line 20: const resp = JSON.parse(event.data)
+Line 31: {
+        const id = uuid_1.v4();
+        this.socket.send(JSON.stringify({
+            method: 'join',
+            params: { sid, offer },
+            id,
+        }));
+        return new Promise((resolve, reject) => {
+            const handler = (event) => {
+                const resp = JSON.parse(event.data);
+                if (resp.id === id) {
+                    if (resp.error)
+                        reject(resp.error);
+                    else
+                        resolve(resp.result);
+                    this.socket.removeEventListener('message', handler);
+                }
+            };
+            this.socket.addEventListener('message', handler);
+        });
+    }
+Line 33: this.socket.send(JSON.stringify({
+            method: 'join',
+            params: { sid, offer },
+            id,
+        }))
+Line 40: const resp = JSON.parse(event.data)
+Line 49: this.socket.addEventListener('message', handler)
+Line 52: {
+        this.socket.send(JSON.stringify({
+            method: 'trickle',
+            params: trickle,
+        }));
+    }
+Line 53: this.socket.send(JSON.stringify({
+            method: 'trickle',
+            params: trickle,
+        }))
+Line 58: {
+        const id = uuid_1.v4();
+        this.socket.send(JSON.stringify({
+            method: 'offer',
+            params: { desc: offer },
+            id,
+        }));
+        return new Promise((resolve, reject) => {
+            const handler = (event) => {
+                const resp = JSON.parse(event.data);
+                if (resp.id === id) {
+                    if (resp.error)
+                        reject(resp.error);
+                    else
+                        resolve(resp.result);
+                    this.socket.removeEventListener('message', handler);
+                }
+            };
+            this.socket.addEventListener('message', handler);
+        });
+    }
+Line 60: this.socket.send(JSON.stringify({
+            method: 'offer',
+            params: { desc: offer },
+            id,
+        }))
+Line 67: const resp = JSON.parse(event.data)
+Line 76: this.socket.addEventListener('message', handler)
+Line 79: {
+        this.socket.send(JSON.stringify({
+            method: 'answer',
+            params: { desc: answer },
+        }));
+    }
+Line 80: this.socket.send(JSON.stringify({
+            method: 'answer',
+            params: { desc: answer },
+        }))
+
+// File: lib/signal/json-rpc-impl.js
+// ======================================================================
+Line 4: const uuid_1 = require("uuid")
+Line 5: IonSFUJSONRPCSignal = lib/signal/json-rpc-impl.js::program:IonSFUJSONRPCSignal:<init>
+Line 9: this.socket.addEventListener('open', () => {
+            if (this._onopen)
+                this._onopen();
+        })
+Line 13: this.socket.addEventListener('error', (e) => {
+            if (this._onerror)
+                this._onerror(e);
+        })
+Line 17: this.socket.addEventListener('close', (e) => {
+            if (this._onclose)
+                this._onclose(e);
+        })
+Line 21: this.socket.addEventListener('message', async (event) => {
+            const resp = JSON.parse(event.data);
+            if (resp.method === 'offer') {
+                if (this.onnegotiate)
+                    this.onnegotiate(resp.params);
+            }
+            else if (resp.method === 'trickle') {
+                if (this.ontrickle)
+                    this.ontrickle(resp.params);
+            }
+            else {
+                const handler = this._notifyhandlers[resp.method];
+                if (handler) {
+                    handler(resp.params);
+                }
+            }
+        })
+Line 22: const resp = JSON.parse(event.data)
+Line 31: {
+                const handler = this._notifyhandlers[resp.method];
+                if (handler) {
+                    handler(resp.params);
+                }
+            }
+Line 32: const handler = this._notifyhandlers[resp.method]
+Line 39: {
+        this._notifyhandlers[method] = cb;
+    }
+Line 40: this._notifyhandlers[method] = cb
+Line 43: {
+        const id = uuid_1.v4();
+        this.socket.send(JSON.stringify({
+            method,
+            params,
+            id,
+        }));
+        return new Promise((resolve, reject) => {
+            const handler = (event) => {
+                const resp = JSON.parse(event.data);
+                if (resp.id === id) {
+                    if (resp.error)
+                        reject(resp.error);
+                    else
+                        resolve(resp.result);
+                    this.socket.removeEventListener('message', handler);
+                }
+            };
+            this.socket.addEventListener('message', handler);
+        });
+    }
+Line 45: this.socket.send(JSON.stringify({
+            method,
+            params,
+            id,
+        }))
+Line 52: const resp = JSON.parse(event.data)
+Line 61: this.socket.addEventListener('message', handler)
+Line 65: {
+        this.socket.send(JSON.stringify({
+            method,
+            params,
+        }));
+    }
+Line 66: this.socket.send(JSON.stringify({
+            method,
+            params,
+        }))
+Line 72: this.call('join', { sid, uid, offer })
+Line 78: this.call('offer', { desc: offer })
+
+// File: lib/signal/utils.js
+// ======================================================================
+Line 7: _iterator_0.next()
+Line 8: String.fromCharCode(element)
+
+// File: lib/stream.js
+// ======================================================================
+Line 4: _tmp_3.push("qvga")
+Line 104: navigator.mediaDevices.getUserMedia({
+            audio: LocalStream.computeAudioConstraints({
+                ...defaults,
+                ...constraints,
+            }),
+            video: LocalStream.computeVideoConstraints({
+                ...defaults,
+                ...constraints,
+            }),
+        })
+Line 141: {
+                ...exports.VideoConstraints[constraints.resolution].resolution,
+            }
+Line 142: ...exports.VideoConstraints[constraints.resolution].resolution
+Line 157: navigator.mediaDevices.getUserMedia({
+            [kind]: kind === 'video'
+                ? LocalStream.computeVideoConstraints(this.constraints)
+                : LocalStream.computeAudioConstraints(this.constraints),
+        })
+Line 165: {
+            const init = {
+                streams: [this],
+                direction: 'sendonly',
+            };
+            if (track.kind === 'video') {
+                if (this.encodingParams) {
+                    init.sendEncodings = this.encodingParams;
+                }
+                else if (this.constraints.simulcast) {
+                    const idx = resolutions.indexOf(this.constraints.resolution);
+                    const encodings = [
+                        {
+                            rid: 'f',
+                            maxBitrate: exports.VideoConstraints[resolutions[idx]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx]].encodings.maxFramerate,
+                        },
+                    ];
+                    if (idx - 1 >= 0) {
+                        encodings.push({
+                            rid: 'h',
+                            scaleResolutionDownBy: 2.0,
+                            maxBitra...
+Line 166: const init = {
+                streams: [this],
+                direction: 'sendonly',
+            }
+Line 167: _tmp_55.streams = [this]
+Line 174: {
+                    const idx = resolutions.indexOf(this.constraints.resolution);
+                    const encodings = [
+                        {
+                            rid: 'f',
+                            maxBitrate: exports.VideoConstraints[resolutions[idx]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx]].encodings.maxFramerate,
+                        },
+                    ];
+                    if (idx - 1 >= 0) {
+                        encodings.push({
+                            rid: 'h',
+                            scaleResolutionDownBy: 2.0,
+                            maxBitrate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxFramerate,
+                        });
+                    }
+                    if (idx - 2 >= 0) {
+                        encodings.push({
+                 ...
+Line 176: const encodings = [
+                        {
+                            rid: 'f',
+                            maxBitrate: exports.VideoConstraints[resolutions[idx]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx]].encodings.maxFramerate,
+                        },
+                    ]
+Line 177: _tmp_57.push({
+                            rid: 'f',
+                            maxBitrate: exports.VideoConstraints[resolutions[idx]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx]].encodings.maxFramerate,
+                        })
+Line 179: _tmp_58.maxBitrate = exports.VideoConstraints[resolutions[idx]].encodings.maxBitrate
+Line 180: _tmp_58.maxFramerate = exports.VideoConstraints[resolutions[idx]].encodings.maxFramerate
+Line 183: {
+                        encodings.push({
+                            rid: 'h',
+                            scaleResolutionDownBy: 2.0,
+                            maxBitrate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxFramerate,
+                        });
+                    }
+Line 184: encodings.push({
+                            rid: 'h',
+                            scaleResolutionDownBy: 2.0,
+                            maxBitrate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx - 1]].encodings.maxFramerate,
+                        })
+Line 187: _tmp_59.maxBitrate = exports.VideoConstraints[resolutions[idx - 1]].encodings.maxBitrate
+Line 188: _tmp_59.maxFramerate = exports.VideoConstraints[resolutions[idx - 1]].encodings.maxFramerate
+Line 191: {
+                        encodings.push({
+                            rid: 'q',
+                            scaleResolutionDownBy: 4.0,
+                            maxBitrate: exports.VideoConstraints[resolutions[idx - 2]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx - 2]].encodings.maxFramerate,
+                        });
+                    }
+Line 192: encodings.push({
+                            rid: 'q',
+                            scaleResolutionDownBy: 4.0,
+                            maxBitrate: exports.VideoConstraints[resolutions[idx - 2]].encodings.maxBitrate,
+                            maxFramerate: exports.VideoConstraints[resolutions[idx - 2]].encodings.maxFramerate,
+                        })
+Line 195: _tmp_60.maxBitrate = exports.VideoConstraints[resolutions[idx - 2]].encodings.maxBitrate
+Line 196: _tmp_60.maxFramerate = exports.VideoConstraints[resolutions[idx - 2]].encodings.maxFramerate
+Line 201: {
+                    init.sendEncodings = [exports.VideoConstraints[this.constraints.resolution].encodings];
+                }
+Line 202: init.sendEncodings = [exports.VideoConstraints[this.constraints.resolution].encodings]
+Line 215: {
+                const allCodecProfiles = cap.codecs.filter((c) => c.mimeType.toLowerCase() === `video/${this.constraints.codec.toLowerCase()}`);
+                if (!allCodecProfiles) {
+                    return;
+                }
+                selCodec = allCodecProfiles.find((c) => { var _a; return c.sdpFmtpLine && ((_a = c.sdpFmtpLine) === null || _a === void 0 ? void 0 : _a.indexOf(`profile-level-id=${this.constraints.preferredCodecProfile}`)) >= 0; });
+                if (!selCodec) {
+                    // get first one
+                    selCodec = allCodecProfiles[0];
+                }
+            }
+Line 220: selCodec = allCodecProfiles.find((c) => { var _a; return c.sdpFmtpLine && ((_a = c.sdpFmtpLine) === null || _a === void 0 ? void 0 : _a.indexOf(`profile-level-id=${this.constraints.preferredCodecProfile}`)) >= 0; })
+Line 221: {
+                    // get first one
+                    selCodec = allCodecProfiles[0];
+                }
+Line 223: selCodec = allCodecProfiles[0]
+Line 226: {
+                selCodec = cap.codecs.find((c) => c.mimeType.toLowerCase() === `video/${this.constraints.codec.toLowerCase()}` ||
+                    c.mimeType.toLowerCase() === `audio/opus`);
+            }
+Line 227: selCodec = cap.codecs.find((c) => c.mimeType.toLowerCase() === `video/${this.constraints.codec.toLowerCase()}` ||
+                    c.mimeType.toLowerCase() === `audio/opus`)
+Line 230: {
+                transceiver.setCodecPreferences([selCodec]);
+            }
+Line 231: transceiver.setCodecPreferences([selCodec])
+Line 236: this.addTrack(next)
+Line 240: prev.stop()
+Line 245: _b.stop()
+Line 246: sender.replaceTrack(next)
+Line 253: this.publishTrack(next)
+Line 261: ctx.createOscillator()
+Line 263: ctx.createMediaStreamDestination()
+Line 270: _a.fillRect(0, 0, width, height)
+Line 278: this.publishTrack.bind(this)
+Line 284: tracks.includes(s.track)
+Line 290: {
+        this.constraints = {
+            ...this.constraints,
+            [kind]: this.constraints[kind] instanceof Object
+                ? {
+                    ...this.constraints[kind],
+                    deviceId,
+                }
+                : { deviceId },
+        };
+        const prev = this.getTrack(kind);
+        // Firefox/Safari have issues when multiple input devices are used by same origin. We need to stop previous track before creating new one.
+        if (prev)
+            prev.stop();
+        const next = await this.getNewTrack(kind);
+        this.updateTrack(next, prev);
+    }
+Line 291: this.constraints = {
+            ...this.constraints,
+            [kind]: this.constraints[kind] instanceof Object
+                ? {
+                    ...this.constraints[kind],
+                    deviceId,
+                }
+                : { deviceId },
+        }
+Line 293: _tmp_82.kind = this.constraints[kind] instanceof Object ? {
+                    ...this.constraints[kind],
+                    deviceId,
+                } : { deviceId }
+Line 294: {
+                    ...this.constraints[kind],
+                    deviceId,
+                }
+Line 295: ...this.constraints[kind]
+Line 300: this.getTrack(kind)
+Line 303: prev.stop()
+Line 308: this.getTrack(kind)
+Line 318: track.stop()
+Line 322: this.getTrack(kind)
+Line 326: {
+        const call = {
+            streamId: this.id,
+            layers,
+        };
+        const callStr = JSON.stringify(call);
+        if (this.api) {
+            if (this.api.readyState !== 'open') {
+                // queue call if we aren't open yet
+                this.api.onopen = () => { var _a; return (_a = this.api) === null || _a === void 0 ? void 0 : _a.send(JSON.stringify(call)); };
+            }
+            else {
+                this.api.send(JSON.stringify(call));
+            }
+        }
+        const layerValues = ['high', 'medium', 'low'];
+        await Promise.all(layerValues.map(async (layer) => {
+            await this.updateMediaEncodingParams({ active: layers.includes(layer) }, layer);
+        }));
+    }
+Line 335: _a.send(JSON.stringify(call))
+Line 337: {
+                this.api.send(JSON.stringify(call));
+            }
+Line 338: this.api.send(JSON.stringify(call))
+Line 341: const layerValues = ['high', 'medium', 'low']
+Line 343: layers.includes(layer)
+Line 351: {
+            const params = sender.getParameters();
+            if (!params.encodings) {
+                params.encodings = [{}];
+            }
+            let idx = 0;
+            if (this.constraints.simulcast && layer) {
+                const rid = layer === 'high' ? 'f' : layer === 'medium' ? 'h' : 'q';
+                idx = params.encodings.findIndex((encoding) => encoding.rid === rid);
+                if (params.encodings.length < idx + 1)
+                    return;
+            }
+            params.encodings[idx] = {
+                ...params.encodings[idx],
+                ...encodingParams,
+            };
+            await sender.setParameters(params);
+        }
+Line 353: {
+                params.encodings = [{}];
+            }
+Line 354: params.encodings = [{}]
+Line 363: params.encodings[idx] = {
+                ...params.encodings[idx],
+                ...encodingParams,
+            }
+Line 364: ...params.encodings[idx]
+Line 388: _a.send(JSON.stringify(call))
+Line 390: {
+                transport.api.send(JSON.stringify(call));
+            }
+Line 391: transport.api.send(JSON.stringify(call))

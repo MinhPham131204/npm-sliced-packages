@@ -1,0 +1,514 @@
+// File: lib/AdaptationEngine.js
+// ======================================================================
+Line 1: const kevoree = require('kevoree-library')
+Line 2: const ModelObjectMapper = require('./ModelObjectMapper')
+Line 5: const AddInstance = require('./adaptations/AddInstance')
+Line 6: const AddBinding = require('./adaptations/AddBinding')
+Line 7: const AddDeployUnit = require('./adaptations/AddDeployUnit')
+Line 8: const RemoveBinding = require('./adaptations/RemoveBinding')
+Line 9: const RemoveInstance = require('./adaptations/RemoveInstance')
+Line 10: const StartInstance = require('./adaptations/StartInstance')
+Line 11: const StopInstance = require('./adaptations/StopInstance')
+Line 12: const UpdateInstance = require('./adaptations/UpdateInstance')
+Line 13: const UpdateDictionary = require('./adaptations/UpdateDictionary')
+Line 14: const HaraKiri = require('./adaptations/HaraKiri')
+Line 76: {
+    const self = this;
+    this.targetModel = targetModel;
+
+    // know if a trace has already been added to cmdList for {path <-> AdaptationPrimitive}
+    const traceAlreadyProcessed = (cmd) => {
+      return self.alreadyProcessedTraces[cmd.modelElement.path()] && self.alreadyProcessedTraces[cmd.modelElement.path()][cmd.toString()];
+    };
+
+    // add a trace to the processed trace map
+    const addProcessedTrace = (cmd) => {
+      self.alreadyProcessedTraces[cmd.modelElement.path()] = self.alreadyProcessedTraces[cmd.modelElement.path()] || {};
+      self.alreadyProcessedTraces[cmd.modelElement.path()][cmd.toString()] = cmd;
+    };
+
+    // fill adaptation primitives list
+    const cmdList = [];
+    diffSeq.traces.array.forEach((trace) => {
+      self.processTrace(trace).forEach((cmd) => {
+        if (!traceAlreadyProcessed(cmd)) {
+          cmdList.push(cmd);
+          addProcessedTrace(cmd);
+        }
+      });
+    });
+
+    // clean primitives:
+    //  - don't call UpdateInstanc...
+Line 82: cmd.modelElement.path()
+Line 86: {
+      self.alreadyProcessedTraces[cmd.modelElement.path()] = self.alreadyProcessedTraces[cmd.modelElement.path()] || {};
+      self.alreadyProcessedTraces[cmd.modelElement.path()][cmd.toString()] = cmd;
+    }
+Line 87: self.alreadyProcessedTraces[cmd.modelElement.path()] = self.alreadyProcessedTraces[cmd.modelElement.path()] || {}
+Line 88: self.alreadyProcessedTraces[cmd.modelElement.path()][cmd.toString()] = cmd
+Line 92: const cmdList = []
+Line 94: self.processTrace(trace)
+Line 96: cmdList.push(cmd)
+Line 104: _iterator_0.next()
+Line 105: {
+        for (const type in this.alreadyProcessedTraces[path]) {
+          if (type === StopInstance.prototype.toString() || type === StartInstance.prototype.toString()) {
+            const index = cmdList.indexOf(this.alreadyProcessedTraces[path][UpdateInstance.prototype.toString()]);
+            if (index > -1) {
+              cmdList.splice(index, 1);
+            }
+          }
+        }
+      }
+Line 106: for (const type in this.alreadyProcessedTraces[path]) {
+          if (type === StopInstance.prototype.toString() || type === StartInstance.prototype.toString()) {
+            const index = cmdList.indexOf(this.alreadyProcessedTraces[path][UpdateInstance.prototype.toString()]);
+            if (index > -1) {
+              cmdList.splice(index, 1);
+            }
+          }
+        }
+Line 107: {
+            const index = cmdList.indexOf(this.alreadyProcessedTraces[path][UpdateInstance.prototype.toString()]);
+            if (index > -1) {
+              cmdList.splice(index, 1);
+            }
+          }
+Line 108: const index = cmdList.indexOf(this.alreadyProcessedTraces[path][UpdateInstance.prototype.toString()])
+Line 129: this.sortCommands(cmdList)
+Line 136: {
+    let cmds = [];
+    const modelElement = this.targetModel.findByPath(trace.previousPath || trace.srcPath);
+    let currentModel, instance, du, meta, currentModelElement, targetModelElement;
+
+    if (modelElement) {
+      if (!this.isVirtual(modelElement)) {
+        switch (trace.refName) {
+          default:
+            break;
+
+          case 'groups':
+          case 'hosts':
+          case 'components':
+            switch (trace.traceType.name()) {
+              default:
+                break;
+              case 'ADD':
+                if (this.isRelatedToPlatform(modelElement)) {
+                  meta = modelElement.typeDefinition.select('deployUnits[]/filters[name=platform,value=js]');
+                  if (meta.size() > 0) {
+                    du = meta.get(0).eContainer();
+                    if (!this.modelObjMapper.getObject(du.path())) {
+                      cmds.push(this.createCommand(AddDeployUnit, du));
+                    }
+                  } else {
+            ...
+Line 137: let cmds = []
+Line 150: trace.traceType.name()
+Line 154: {
+                  meta = modelElement.typeDefinition.select('deployUnits[]/filters[name=platform,value=js]');
+                  if (meta.size() > 0) {
+                    du = meta.get(0).eContainer();
+                    if (!this.modelObjMapper.getObject(du.path())) {
+                      cmds.push(this.createCommand(AddDeployUnit, du));
+                    }
+                  } else {
+                    throw new Error('no DeployUnit found for \'' + modelElement.name + ': ' + modelElement.typeDefinition.name + '/' + modelElement.typeDefinition.version + '\' that matches the \'js\' platform');
+                  }
+
+                  if (!this.modelObjMapper.getObject(modelElement.path())) {
+                    cmds.push(this.createCommand(AddInstance, modelElement));
+                  }
+                }
+Line 155: meta = modelElement.typeDefinition.select('deployUnits[]/filters[name=platform,value=js]')
+Line 156: meta.size()
+Line 158: du.path()
+Line 159: cmds.push(this.createCommand(AddDeployUnit, du))
+Line 165: modelElement.path()
+Line 166: cmds.push(this.createCommand(AddInstance, modelElement))
+Line 178: instFromCurrModel.path()
+Line 180: cmds.push(this.createCommand(StopInstance, instFromCurrModel))
+Line 183: cmds.push(this.createCommand(RemoveInstance, instFromCurrModel))
+Line 193: trace.traceType.name()
+Line 199: cmds.push(this.createCommand(AddBinding, modelElement))
+Line 200: cmds.push(this.createCommand(UpdateInstance, modelElement.hub))
+Line 203: {
+                        meta = modelElement.hub.typeDefinition.select('deployUnits[]/filters[name=platform,value=js]');
+                        if (meta.size() > 0) {
+                          du = meta.get(0).eContainer();
+                          if (!this.modelObjMapper.getObject(du.path())) {
+                            cmds.push(this.createCommand(AddDeployUnit, du));
+                          }
+                        } else {
+                          const e = new Error('no DeployUnit found for \'' + modelElement.hub.name + ': ' + modelElement.hub.typeDefinition.name + '/' + modelElement.hub.typeDefinition.version + '\' that matches the \'js\' platform');
+                          e.className = this.toString();
+                          throw e;
+                        }
+
+                        if (modelElement.hub.dictionary) {
+                          cmds = cmds.concat(this.createUpdateDictionaryCommands(modelElement.hub.dictionary));
+                        }
+
+     ...
+Line 204: meta = modelElement.hub.typeDefinition.select('deployUnits[]/filters[name=platform,value=js]')
+Line 205: meta.size()
+Line 207: du.path()
+Line 208: cmds.push(this.createCommand(AddDeployUnit, du))
+Line 212: this.toString()
+Line 220: modelElement.hub.fragmentDictionary.iterator()
+Line 222: fragDics.next()
+Line 228: cmds.push(this.createCommand(AddInstance, modelElement.hub))
+Line 230: cmds.push(this.createCommand(StartInstance, modelElement.hub))
+Line 235: cmds.push(self.createCommand(AddBinding, binding))
+Line 248: binding.hub.path()
+Line 251: newChan.bindings.iterator()
+Line 253: bindings.next()
+Line 261: binding.hub.path()
+Line 262: binding.hub.path()
+Line 263: cmds.push(this.createCommand(RemoveInstance, binding.hub))
+Line 267: cmds.push(this.createCommand(StopInstance, binding.hub))
+Line 273: cmds.push(this.createCommand(RemoveBinding, binding))
+Line 274: cmds.push(this.createCommand(UpdateInstance, binding.hub))
+Line 282: trace.traceType.name()
+Line 287: cmds.push(this.createCommand(StartInstance, modelElement))
+Line 290: cmds.push(this.createCommand(HaraKiri, modelElement))
+Line 294: cmds.push(this.createCommand(StartInstance, modelElement))
+Line 300: cmds.push(this.createCommand(UpdateInstance, modelElement))
+Line 304: modelElement.fragmentDictionary.iterator()
+Line 306: elemFragDics.next()
+Line 311: cmds.push(this.createCommand(UpdateInstance, modelElement))
+Line 319: cmds.push(this.createCommand(StopInstance, modelElement))
+Line 322: modelElement.path()
+Line 324: cmds.push(this.createCommand(StopInstance, modelElement))
+Line 334: trace.traceType.name()
+Line 343: cmds.push(this.createCommand(UpdateInstance, modelElement.eContainer().eContainer()))
+Line 351: trace.traceType.name()
+Line 360: currentModelElement.path()
+Line 363: {
+                      meta = modelElement.select('deployUnits[]/filters[name=platform,value=js]');
+                      if (meta.size() > 0) {
+                        du = meta.get(0).eContainer();
+                        if (!this.modelObjMapper.getObject(du.path())) {
+                          cmds.push(this.createCommand(AddDeployUnit, du));
+                        }
+
+                        instance = this.modelObjMapper.getObject(currentModelElement.path());
+                        if (instance) {
+                          // instance found in the node map
+                          if (instance.started) {
+                            // stop instance
+                            cmds.push(this.createCommand(StopInstance, currentModelElement));
+                          }
+
+                          if (currentModelElement.metaClassName() === 'org.kevoree.Channel') {
+                            // remove old bindings
+                            currentModelElement.bindings.array...
+Line 364: meta = modelElement.select('deployUnits[]/filters[name=platform,value=js]')
+Line 365: meta.size()
+Line 367: du.path()
+Line 368: cmds.push(this.createCommand(AddDeployUnit, du))
+Line 371: currentModelElement.path()
+Line 376: cmds.push(this.createCommand(StopInstance, currentModelElement))
+Line 382: cmds.push(this.createCommand(RemoveBinding, b))
+Line 386: cmds.push(this.createCommand(AddBinding, b))
+Line 393: cmds.push(this.createCommand(RemoveBinding, b))
+Line 397: (_tmp_71 = currentModelElement.required.array)
+Line 399: cmds.push(this.createCommand(RemoveBinding, b))
+Line 406: cmds.push(this.createCommand(AddBinding, b))
+Line 410: (_tmp_75 = targetModelElement.required.array)
+Line 412: cmds.push(this.createCommand(AddBinding, b))
+Line 423: cmds.push(this.createCommand(StartInstance, targetModelElement))
+Line 429: this.toString()
+Line 459: element.bindings.iterator()
+Line 461: bindings.next()
+Line 470: element.subNodes.array.some((node) => {
+          return this.isRelatedToPlatform(node);
+        })
+Line 516: {
+    const cmds = [];
+    let dictionary = null;
+
+    let entityInstance;
+    if (kDic.eContainer().path() === this.node.getPath()) {
+      entityInstance = this.node;
+    } else {
+      entityInstance = this.modelObjMapper.getObject(kDic.eContainer().path());
+    }
+    if (entityInstance) {
+      dictionary = entityInstance.getDictionary();
+    }
+    const values = kDic.values.iterator();
+    while (values.hasNext()) {
+      const val = values.next();
+      if (dictionary) {
+        const oldVal = dictionary.getValue(val.name);
+        if (oldVal !== val.value) {
+          cmds.push(this.createCommand(UpdateDictionary, val));
+        }
+      } else {
+        cmds.push(this.createCommand(UpdateDictionary, val));
+      }
+    }
+
+    return cmds;
+  }
+Line 517: const cmds = []
+Line 521: kDic.eContainer().path()
+Line 524: kDic.eContainer().path()
+Line 529: kDic.values.iterator()
+Line 531: values.next()
+Line 533: dictionary.getValue(val.name)
+Line 535: cmds.push(this.createCommand(UpdateDictionary, val))
+Line 538: cmds.push(this.createCommand(UpdateDictionary, val))
+Line 552: isTypeDefinition(elem)
+Line 553: elem.findMetaDataByID('virtual')
+Line 575: list.sort((a, b) => {
+      if (COMMAND_RANK[a.toString()] > COMMAND_RANK[b.toString()]) {
+        return 1;
+      } else if (COMMAND_RANK[a.toString()] < COMMAND_RANK[b.toString()]) {
+        return -1;
+      } else {
+        return 0;
+      }
+    })
+Line 576: a.toString()
+Line 578: a.toString()
+
+// File: lib/JavascriptNode.js
+// ======================================================================
+Line 1: const AbstractNode = require('kevoree-entities/lib/AbstractNode')
+Line 2: const AdaptationEngine = require('./AdaptationEngine')
+Line 18: this.adaptationEngine.modelObjMapper.addEntry(this.getPath(), this)
+Line 23: done()
+Line 30: done()
+Line 39: this.log.warn('startSubNode(): not implemented yet')
+Line 40: done()
+Line 49: this.log.warn('stopSubNode(): not implemented yet')
+Line 50: done()
+Line 59: this.log.warn('destroySubNode(): not implemented yet')
+Line 60: done()
+Line 69: this.log.warn('removeSubNode(): not implemented yet')
+Line 70: done()
+Line 84: this.log.info('Logger level changed from ' + oldLevel + ' to ' + newLevel)
+Line 85: newLevel.toLowerCase().trim()
+
+// File: lib/ModelHelper.js
+// ======================================================================
+Line 5: this.getNamespace(tdef.eContainer())
+Line 18: walk(p.eContainer())
+Line 22: walk(pkg)
+
+// File: lib/ModelObjectMapper.js
+// ======================================================================
+Line 8: {
+    this.map[path] = object;
+  }
+Line 9: this.map[path] = object
+Line 13: {
+      delete this.map[path];
+    }
+Line 14: delete this.map[path]
+
+// File: lib/adaptations/AddBinding.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const RemoveBinding = require('./RemoveBinding')
+Line 5: const Input = require('kevoree-entities/lib/Input')
+Line 14: _tmp_0.execute = <lambda>0
+Line 15: this.modelElement.hub.path()
+Line 16: this.modelElement.port.eContainer().path()
+Line 21: {
+          // binding related port is an 'in' port type
+          const input = compInstance.inputs[this.modelElement.port.path()];
+          chanInstance.addInputPort(input);
+          this.log.debug(input.path + ' <-> ' + chanInstance.path);
+        }
+Line 23: const input = compInstance.inputs[this.modelElement.port.path()]
+Line 24: chanInstance.addInputPort(input)
+Line 26: {
+          // binding related port is an 'out' port type
+          const output = compInstance.outputs[this.modelElement.port.path()];
+          output.addChannel(chanInstance);
+          this.log.debug(output.path + ' <-> ' + chanInstance.path);
+        }
+Line 28: const output = compInstance.outputs[this.modelElement.port.path()]
+Line 38: chanInstance.addInputPort(new Input(this.modelElement.port.eContainer(), this.modelElement.port, true))
+Line 39: this.modelElement.port.path()
+Line 40: this.modelElement.port.path()
+Line 45: this.toString()
+Line 55: cmd.execute()
+
+// File: lib/adaptations/AddDeployUnit.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const RemoveDeployUnit = require('./RemoveDeployUnit')
+Line 5: const ModelHelper = require('../ModelHelper')
+Line 19: _tmp_0.execute = <lambda>0
+Line 20: this.modelElement.path()
+Line 22: resolver.resolve(this.modelElement)
+        .then((Type) => {
+          this.log.debug(
+            'namespace=' + ModelHelper.getNamespace(this.modelElement.eContainer()) +
+            ',hash=' + this.modelElement.hashcode +
+            ',name=' + this.modelElement.name +
+            ',version=' + this.modelElement.version);
+          this.mapper.addEntry(this.modelElement.path(), Type);
+        })
+Line 25: ModelHelper.getNamespace(this.modelElement.eContainer())
+Line 29: this.mapper.addEntry(this.modelElement.path(), Type)
+Line 39: cmd.execute()
+
+// File: lib/adaptations/AddInstance.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const RemoveInstance = require('./RemoveInstance')
+Line 5: const ModelHelper = require('../ModelHelper')
+Line 19: _tmp_0.execute = <lambda>0
+Line 23: this.modelElement.path()
+Line 29: meta.get(0).eContainer().path()
+Line 33: this.mapper.addEntry(this.modelElement.path(), instance)
+Line 38: this.modelElement.path()
+Line 41: meta.get(0).eContainer().path()
+Line 44: this.modelElement.path()
+Line 54: cmd.execute()
+
+// File: lib/adaptations/HaraKiri.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 12: _tmp_0.execute = <lambda>0
+Line 15: kCore.once('deployed', () => {
+      if (!kCore.stopping) {
+        kCore.stop();
+      }
+    })
+Line 17: kCore.stop()
+
+// File: lib/adaptations/RemoveBinding.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const AddBinding = require('./AddBinding')
+Line 13: _tmp_0.execute = <lambda>0
+Line 14: this.modelElement.hub.path()
+Line 15: this.modelElement.port.eContainer().path()
+Line 18: this.modelElement.port.eContainer().eContainer().path()
+Line 21: {
+          const remoteInput = chanInstance.inputs[this.modelElement.port.path()];
+          if (remoteInput) {
+            chanInstance.removeInputPort(remoteInput);
+            this.log.debug(remoteInput.path + ' <-> ' + chanInstance.path);
+          }
+        }
+Line 22: const remoteInput = chanInstance.inputs[this.modelElement.port.path()]
+Line 27: {
+          const localInput = compInstance.inputs[this.modelElement.port.path()];
+          if (localInput) {
+            chanInstance.removeInputPort(localInput);
+            this.log.debug(localInput.path + ' <-> ' + chanInstance.path);
+          }
+        }
+Line 28: const localInput = compInstance.inputs[this.modelElement.port.path()]
+Line 37: {
+          const localOutput = compInstance.outputs[this.modelElement.port.path()];
+          if (localOutput) {
+            this.log.debug(localOutput.path + ' <-> ' + chanInstance.path);
+            localOutput.removeChannel(chanInstance);
+          }
+        }
+Line 38: const localOutput = compInstance.outputs[this.modelElement.port.path()]
+Line 52: cmd.execute()
+Line 57: kCompTD.provided.iterator()
+Line 60: inputs.next()
+Line 67: const outputs = kCompTD.required ? kCompTD.required.iterator() : null
+Line 70: outputs.next()
+
+// File: lib/adaptations/RemoveDeployUnit.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const AddDeployUnit = require('./AddDeployUnit')
+Line 18: _tmp_0.execute = <lambda>0
+Line 21: resolver.uninstall(this.modelElement)
+        .then(() => {
+          this.log.debug(this.modelElement.path());
+          this.mapper.removeEntry(this.modelElement.path());
+        })
+Line 23: this.modelElement.path()
+Line 24: this.modelElement.path()
+Line 33: cmd.execute()
+
+// File: lib/adaptations/RemoveInstance.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const timesUp = require('times-up')
+Line 5: const AddInstance = require('./AddInstance')
+Line 19: _tmp_0.execute = <lambda>0
+Line 33: this.modelElement.path()
+Line 38: binding.port.eContainer().path()
+Line 39: binding.hub.path()
+Line 40: binding.port.path()
+Line 49: this.modelElement.path()
+Line 50: this.modelElement.typeDefinition.path()
+Line 51: this.node.kCore.emitter.emit('instanceRemoved', instance)
+Line 62: cmd.execute()
+
+// File: lib/adaptations/StartInstance.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const timesUp = require('times-up')
+Line 5: const StopInstance = require('./StopInstance')
+Line 14: _tmp_0.execute = <lambda>0
+Line 18: this.node.startSubNode(this.modelElement, timesUp(this.node.getName() + '.startSubNode(...)', 30000, (err) => {
+          if (!err) {
+            this.log.debug(this.node.getName() + ' started ' + this.modelElement.name);
+            // TODO ? add eventEmitter hook for subNode too ?
+            resolve();
+          } else {
+            reject(err);
+          }
+        }))
+Line 33: this.modelElement.path()
+Line 39: dicType.attributes.iterator()
+Line 41: attrs.next()
+Line 42: instance.dictionary.getValue(attr.name)
+Line 49: instance.dictionary.setEntry(attr.name, attr.defaultValue)
+Line 53: instance.dictionary.setEntry(attr.name, attr.defaultValue)
+Line 67: this.node.kCore.emitter.emit('instanceStarted', instance)
+Line 77: this.toString()
+Line 85: cmd.execute()
+
+// File: lib/adaptations/StopInstance.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const timesUp = require('times-up')
+Line 5: const StartInstance = require('./StartInstance')
+Line 14: _tmp_0.execute = <lambda>0
+Line 34: this.modelElement.path()
+Line 44: this.node.kCore.emitter.emit('instanceStopped', instance)
+Line 52: this.toString()
+Line 60: cmd.execute()
+
+// File: lib/adaptations/UpdateDictionary.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 17: _tmp_0.execute = <lambda>1
+Line 24: kDictionary.eContainer().path()
+Line 30: dictionary.cloneMap()
+Line 35: dictionary.setEntry(this.modelElement.name, this.modelElement.value)
+Line 39: dictionary.setEntry(this.modelElement.name, this.modelElement.value)
+Line 43: this.log.warn('Did not update any dictionary because ' + kDictionary.eContainer().path() + ' is not related to this platform obvsiouly')
+
+// File: lib/adaptations/UpdateInstance.js
+// ======================================================================
+Line 3: const AdaptationPrimitive = require('kevoree-entities/lib/AdaptationPrimitive')
+Line 4: const timesUp = require('times-up')
+Line 16: _tmp_0.execute = <lambda>0
+Line 22: this.modelElement.path()
+Line 33: this.node.kCore.emitter.emit('instanceUpdated', instance)
+Line 39: this.toString()
+
+// File: lib/browser.js
+// ======================================================================
+Line 1: const KevoreeModuleLoader = require('kevoree-module-loader')
+Line 3: const pkg = require('../package.json')
+Line 4: const JavascriptNode = require('./JavascriptNode')
+Line 6: KevoreeModuleLoader.register(pkg.name, pkg.version, JavascriptNode)

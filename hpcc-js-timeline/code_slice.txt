@@ -1,0 +1,1502 @@
+// File: src/MiniGantt.ts
+// ======================================================================
+Line 1: var ITooltip = require("@hpcc-js/api").ITooltip
+Line 2: var Axis = require("@hpcc-js/chart").Axis
+Line 3: var EntityRect = require("@hpcc-js/common").EntityRect
+Line 4: var d3Extent = require("d3-array").extent
+Line 5: var d3ScaleBand = require("d3-scale").scaleBand
+Line 6: var d3TimeFormat = require("d3-time-format").timeFormat
+Line 7: var d3ZoomIdentity = require("d3-zoom").zoomIdentity
+Line 9: var ../src/MiniGantt.css = require("../src/MiniGantt.css")
+Line 34: {
+        super();
+        ITooltip.call(this);
+        Utility.SimpleSelectionMixin.call(this);
+
+        this._drawStartPos = "origin";
+        this.tooltipHTML((d: any) => `<center>${d[this._title_idx]}</center><br>${this.tooltipFormatter(this.brAxis.parse(d[this._startDate_idx]))} -> ${this.tooltipFormatter(this.brAxis.parse(d[this._endDate_idx]))}`);
+
+        this.tlAxis = new Axis()
+            .type("time")
+            ;
+        this.brAxis = new Axis()
+            .type("time")
+            ;
+        this.verticalBands = d3ScaleBand()
+            .paddingOuter(0.2)
+            .paddingInner(0.2)
+            ;
+    }
+Line 36: ITooltip.call(this)
+Line 37: Utility.SimpleSelectionMixin.call(this)
+Line 40: this.tooltipHTML((d: any) => `<center>${d[this._title_idx]}</center><br>${this.tooltipFormatter(this.brAxis.parse(d[this._startDate_idx]))} -> ${this.tooltipFormatter(this.brAxis.parse(d[this._endDate_idx]))}`)
+Line 42: new Axis()
+            .type("time")
+Line 45: new Axis()
+            .type("time")
+Line 48: d3ScaleBand()
+            .paddingOuter(0.2)
+            .paddingInner(0.2)
+Line 58: {
+        const data = [...this.data().map(d => d[this._startDate_idx]), ...this.data().filter(d => !!d[this._endDate_idx]).map(d => d[this._endDate_idx])];
+        return d3Extent(data);
+    }
+Line 59: const data = [...this.data().map(d => d[this._startDate_idx]), ...this.data().filter(d => !!d[this._endDate_idx]).map(d => d[this._endDate_idx])]
+Line 60: d3Extent(data)
+Line 63: {
+        const extent = this.rootExtent ? [this.rootExtent[1], this.rootExtent[2]] : this.fullExtent();
+        if (extent[0] !== undefined && extent[1] !== undefined) {
+            if (extent[0] === extent[1] || this.centerOnMostRecent()) {
+                const parser = d3TimeParse(this.timePattern());
+                const formatter = d3TimeFormat(this.timePattern());
+                const date1 = parser(extent[0]);
+                const date2 = parser(extent[1]);
+                if (extent[0] === extent[1]) {
+                    extent[0] = formatter(new Date(date1.setFullYear(date1.getFullYear() - 1)));
+                    extent[1] = formatter(new Date(date1.setFullYear(date1.getFullYear() + 2)));
+                } else {
+                    const time1 = date1.getTime();
+                    const timeDiff = date2.getTime() - time1;
+                    extent[0] = formatter(date1);
+                    extent[1] = formatter(new Date(time1 + (timeDiff * 2)));
+                }
+...
+Line 64: const extent = this.rootExtent ? [this.rootExtent[1], this.rootExtent[2]] : this.fullExtent()
+Line 66: {
+                const parser = d3TimeParse(this.timePattern());
+                const formatter = d3TimeFormat(this.timePattern());
+                const date1 = parser(extent[0]);
+                const date2 = parser(extent[1]);
+                if (extent[0] === extent[1]) {
+                    extent[0] = formatter(new Date(date1.setFullYear(date1.getFullYear() - 1)));
+                    extent[1] = formatter(new Date(date1.setFullYear(date1.getFullYear() + 2)));
+                } else {
+                    const time1 = date1.getTime();
+                    const timeDiff = date2.getTime() - time1;
+                    extent[0] = formatter(date1);
+                    extent[1] = formatter(new Date(time1 + (timeDiff * 2)));
+                }
+            }
+Line 68: d3TimeFormat(this.timePattern())
+Line 69: const date1 = parser(extent[0])
+Line 70: const date2 = parser(extent[1])
+Line 71: {
+                    extent[0] = formatter(new Date(date1.setFullYear(date1.getFullYear() - 1)));
+                    extent[1] = formatter(new Date(date1.setFullYear(date1.getFullYear() + 2)));
+                }
+Line 72: extent[0] = formatter(new Date(date1.setFullYear(date1.getFullYear() - 1)))
+Line 73: extent[1] = formatter(new Date(date1.setFullYear(date1.getFullYear() + 2)))
+Line 74: {
+                    const time1 = date1.getTime();
+                    const timeDiff = date2.getTime() - time1;
+                    extent[0] = formatter(date1);
+                    extent[1] = formatter(new Date(time1 + (timeDiff * 2)));
+                }
+Line 77: extent[0] = formatter(date1)
+Line 78: extent[1] = formatter(new Date(time1 + (timeDiff * 2)))
+Line 85: {
+        if (typeof this._dateCache[d[this._startDate_idx]] !== "undefined") {
+            return this._dateCache[d[this._startDate_idx]];
+        }
+        const pos = this.brAxis.scalePos(d[this._startDate_idx]);
+        this._dateCache[d[this._startDate_idx]] = pos;
+        return pos;
+    }
+Line 89: const pos = this.brAxis.scalePos(d[this._startDate_idx])
+Line 90: this._dateCache[d[this._startDate_idx]] = pos
+Line 94: {
+        if (typeof this._dateCache[d[this._endDate_idx]] !== "undefined") {
+            return this._dateCache[d[this._endDate_idx]];
+        }
+        const pos = this.brAxis.scalePos(d[this._endDate_idx]);
+        this._dateCache[d[this._endDate_idx]] = pos;
+        return pos;
+    }
+Line 98: const pos = this.brAxis.scalePos(d[this._endDate_idx])
+Line 99: this._dateCache[d[this._endDate_idx]] = pos
+Line 104: this.dataStartPos(d)
+Line 110: this.isHorizontal()
+Line 113: {
+        this.transform = d3Event().transform;
+        this.render();
+    }
+Line 115: this.render()
+Line 122: _tmp_23.push(this.maxZoom())
+Line 128: element.append("rect")
+            .attr("fill", "white")
+            .attr("opacity", 0)
+Line 137: element.append("g").attr("class", "gUpperContent")
+Line 138: element.append("g").attr("class", "gUpperAxis")
+Line 139: element.append("g").attr("class", "gMiddleContent")
+Line 140: element.append("g").attr("class", "gLowerAxis")
+Line 141: element.append("g").attr("class", "gLowerContent")
+Line 143: this.gUpperAxis.node()
+Line 145: this.gUpperAxis.append("g").node()
+Line 151: this.gLowerAxis.node()
+Line 153: this.gLowerAxis.append("g").node()
+Line 159: element.call(this._zoom)
+Line 164: {
+        super.update(domNode, element);
+
+        this._dateCache = {};
+
+        this._title_idx = this.titleColumn() !== null ? this.columns().indexOf(this.titleColumn()) : this._title_idx;
+        this._startDate_idx = this.startDateColumn() !== null ? this.columns().indexOf(this.startDateColumn()) : this._startDate_idx;
+        this._endDate_idx = this.endDateColumn() !== null ? this.columns().indexOf(this.endDateColumn()) : this._endDate_idx;
+        this._icon_idx = this.iconColumn() !== null ? this.columns().indexOf(this.iconColumn()) : this._icon_idx;
+        this._color_idx = this.colorColumn() !== null ? this.columns().indexOf(this.colorColumn()) : this._color_idx;
+        this._yoffset_idx = this.yOffsetColumn() !== null ? this.columns().indexOf(this.yOffsetColumn()) : this._yoffset_idx;
+
+        if (this._prevIsHorizontal !== this.isHorizontal()) {
+            this._prevIsHorizontal = this.isHorizontal();
+            this.resetZoom();
+            return;
+        }
+
+     ...
+Line 176: this.isHorizontal()
+Line 177: this.isHorizontal()
+Line 182: d3TimeFormat(this.tooltipTimeFormat())
+Line 187: this.background
+            .attr("x", 0)
+            .attr("y", 0)
+            .attr("width", width)
+            .attr("height", height)
+Line 195: this.tlAxis
+            .x(width / 2)
+            .orientation(this.isHorizontal() ? "top" : "left")
+            .reverse(!this.isHorizontal())
+            .timePattern(this.timePattern())    //  "%Y-%m-%dT%H:%M:%S.%LZ"
+            .width(width - 1)
+            .low(extent[0])
+            .high(extent[1])
+            .updateScale()
+Line 197: this.isHorizontal()
+Line 198: this.isHorizontal()
+Line 201: extent[0]
+Line 202: extent[1]
+Line 206: this.brAxis
+            .x(width / 2)
+            .y(height / 2)
+            .orientation(this.isHorizontal() ? "bottom" : "right")
+            .reverse(!this.isHorizontal())
+            .timePattern(this.timePattern())    //  "%Y-%m-%dT%H:%M:%S.%LZ"
+            .width(width - 1)
+            .height(height)
+            .low(extent[0])
+            .high(extent[1])
+            .updateScale()
+Line 209: this.isHorizontal()
+Line 210: this.isHorizontal()
+Line 214: extent[0]
+Line 215: extent[1]
+Line 222: this.isHorizontal()
+Line 229: this.tlAxis
+                .low(low)
+                .high(hi)
+Line 234: this.brAxis
+                .low(low)
+                .high(hi)
+Line 241: this.data().sort(this.isHorizontal() ? (l, r) => {
+            const retVal = this.brAxis.scalePos(l[1]) - this.brAxis.scalePos(r[1]);
+            if (retVal === 0) {
+                return ("" + l[0]).localeCompare("" + r[0]);
+            }
+            return retVal;
+        } : (l, r) => {
+            return this.brAxis.scalePos(r[1]) - this.brAxis.scalePos(l[1]);
+        })
+Line 242: const retVal = this.brAxis.scalePos(l[1]) - this.brAxis.scalePos(r[1])
+Line 248: this.brAxis.scalePos(r[1])
+Line 250: const events = data.filter(d => !d[this._endDate_idx])
+Line 251: const ranges = data.filter(d => !!d[this._endDate_idx])
+Line 253: this.tlAxis
+            .render()
+Line 256: this.brAxis
+            .render()
+Line 261: this.updateEntityPins(events)
+Line 264: const minYOffset = this._yoffset_idx !== -1 ? Math.min.apply(undefined, this.data().filter(row => !isNaN(row[this._yoffset_idx])).map(row => row[this._yoffset_idx])) : 0
+Line 275: this.gUpperContent.attr("transform", `translate(0, ${upperContentYOffset - halfMinYOffset})`)
+Line 276: this.gLowerAxis.attr("transform", `translate(0, ${lowerAxisYOffset - halfMinYOffset})`)
+Line 280: this.gUpperContent.attr("transform", `translate(0, ${upperContentHeight})`)
+Line 281: this.gUpperAxis.attr("transform", `translate(0, ${upperContentHeight})`)
+Line 287: this.gUpperContent.attr("transform", `translate(0, ${upperContentHeight})`)
+Line 288: this.gUpperAxis.attr("transform", `translate(0, ${upperContentHeight})`)
+Line 289: this.gMiddleContent.attr("transform", `translate(0, ${upperContentHeight})`)
+Line 291: this.tlAxis
+            .render()
+Line 298: const bucketData: BucketInfo[] = []
+Line 300: _iterator_0.next()
+Line 301: {
+                const bucket = bucketData[i];
+                if (bucket.endPos + this.overlapTolerence() <= this.dataStartPos(range)) {
+                    bucketIndex[range] = i;
+                    bucket.endPos = this.dataEndPos(range);
+                    break;
+                }
+            }
+Line 302: const bucket = bucketData[i]
+Line 303: {
+                    bucketIndex[range] = i;
+                    bucket.endPos = this.dataEndPos(range);
+                    break;
+                }
+Line 304: bucketIndex[range] = i
+Line 310: {
+                bucketIndex[range] = bucketData.length;
+                bucketData.push({
+                    endPos: this.dataEndPos(range)
+                });
+            }
+Line 311: bucketIndex[range] = bucketData.length
+Line 312: bucketData.push({
+                    endPos: this.dataEndPos(range)
+                })
+Line 318: this.isHorizontal()
+Line 319: this.isHorizontal()
+Line 321: _tmp_128.push(vbHigher)
+Line 330: {
+        let event_height = 0;
+        const context = this;
+        const entityPins = this.gUpperContent.selectAll(".entity_pin").data(events, d => d[0] + ":" + d[1]);
+        const eventFontColor_idx = this.eventFontColorColumn() ? this.columns().indexOf(this.eventFontColorColumn()) : -1;
+        const eventBorderColor_idx = this.eventBorderColorColumn() ? this.columns().indexOf(this.eventBorderColorColumn()) : -1;
+        const eventBackgroundColor_idx = this.eventBackgroundColorColumn() ? this.columns().indexOf(this.eventBackgroundColorColumn()) : -1;
+        const title_counts = {};
+        for (const d of events) {
+            const type = typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : d[0];
+            title_counts[type] = title_counts[type] ? title_counts[type] + 1 : 1;
+        }
+        const title_types = Object.keys(title_counts);
+        const title_group_offset = context.eventGroupOffset();
+        const entityPinsEnter = entityPins.enter().app...
+Line 333: const entityPins = this.gUpperContent.selectAll(".entity_pin").data(events, d => d[0] + ":" + d[1])
+Line 334: this.eventFontColorColumn()
+Line 338: for (const d of events) {
+            const type = typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : d[0];
+            title_counts[type] = title_counts[type] ? title_counts[type] + 1 : 1;
+        }
+Line 339: const type = typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : d[0]
+Line 340: title_counts[type] = title_counts[type] ? title_counts[type] + 1 : 1
+Line 342: Object.keys(title_counts)
+Line 343: context.eventGroupOffset()
+Line 344: entityPins.enter().append("g")
+            .attr("class", "entity_pin")
+Line 346: entityPinsEnter.append("line")
+            .attr("class", "entity_line")
+Line 349: entityPinsEnter
+            .on("mouseover", function (d) {
+                d3Select(this).raise();
+            })
+            .each(function (d, i) {
+                const entityPin = new EntityPin()
+                    .target(this)
+                    .icon("")
+                    .iconOnlyShowOnHover(context.hideIconWhenCollapsed())
+                    .titleOnlyShowOnHover(context.hideTitleWhenCollapsed())
+                    .descriptionOnlyShowOnHover(context.hideDescriptionWhenCollapsed())
+                    .annotationOnlyShowOnHover(context.hideAnnotationsWhenCollapsed())
+                    .iconDiameter(18)
+                    .iconPaddingPercent(1)
+                    .titleFontSize(14)
+                    .descriptionColor("#333")
+                    .descriptionFontSize(15)
+                    .iconColor(eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx])
+                    .titleColor(eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx])
+            ...
+Line 351: d3Select(this)
+Line 354: (_tmp_145 = new EntityPin()
+                    .target(this)
+                    .icon("")
+                    .iconOnlyShowOnHover(context.hideIconWhenCollapsed())
+                    .titleOnlyShowOnHover(context.hideTitleWhenCollapsed())
+                    .descriptionOnlyShowOnHover(context.hideDescriptionWhenCollapsed())
+                    .annotationOnlyShowOnHover(context.hideAnnotationsWhenCollapsed())
+                    .iconDiameter(18)
+                    .iconPaddingPercent(1)
+                    .titleFontSize(14)
+                    .descriptionColor("#333")
+                    .descriptionFontSize(15)
+                    .iconColor(eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx])
+                    .titleColor(eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx])
+                    .descriptionColor(eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx])
+                    .backgroundShape("pin")
+                    .backgroundColorFill(eventFontColor...).backgroundColorStroke
+Line 359: context.hideDescriptionWhenCollapsed()
+Line 360: context.hideAnnotationsWhenCollapsed()
+Line 366: eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx]
+Line 367: eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx]
+Line 368: eventFontColor_idx === -1 ? "#333" : d[eventFontColor_idx]
+Line 370: eventFontColor_idx === -1 ? "#f8f8f8" : d[eventBackgroundColor_idx]
+Line 371: eventFontColor_idx === -1 ? "#ccc" : d[eventBorderColor_idx]
+Line 379: {
+                const entityPin = context.localEntityPin.get(this);
+                const _title = typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : entityPin.title();
+                const x_offset = context.dataStartPos(d) - 0;
+                let y_offset = ((title_types.indexOf(_title) % context.eventGroupMod()) * title_group_offset) - 5;
+                if (typeof d[context._yoffset_idx] !== "undefined") y_offset += d[context._yoffset_idx] ? d[context._yoffset_idx] : 0;
+                if (d[context._title_idx] !== entityPin.title() && d[context._startDate_idx] !== entityPin.description()) {
+                    const parsed_start_time = context.brAxis.parse(d[context._startDate_idx]);
+                    const formatted_start_time = context.tooltipFormatter(parsed_start_time);
+                    entityPin
+                        .x(x_offset)
+                        .y(y_offset)
+                        .iconOnlyShowOnHover(context.hideIconWhenCollapsed())...
+Line 381: const _title = typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : entityPin.title()
+Line 382: context.dataStartPos(d)
+Line 385: {
+                    const parsed_start_time = context.brAxis.parse(d[context._startDate_idx]);
+                    const formatted_start_time = context.tooltipFormatter(parsed_start_time);
+                    entityPin
+                        .x(x_offset)
+                        .y(y_offset)
+                        .iconOnlyShowOnHover(context.hideIconWhenCollapsed())
+                        .titleOnlyShowOnHover(context.hideTitleWhenCollapsed())
+                        .descriptionOnlyShowOnHover(context.hideDescriptionWhenCollapsed())
+                        .annotationOnlyShowOnHover(context.hideAnnotationsWhenCollapsed())
+                        .icon(typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : entityPin.icon())
+                        .title(_title)
+                        .description(formatted_start_time)
+                        .animationFrameRender()
+                        ;
+                }
+Line 386: const parsed_start_time = context.brAxis.parse(d[context._startDate_idx])
+Line 387: context.tooltipFormatter(parsed_start_time)
+Line 388: entityPin
+                        .x(x_offset)
+                        .y(y_offset)
+                        .iconOnlyShowOnHover(context.hideIconWhenCollapsed())
+                        .titleOnlyShowOnHover(context.hideTitleWhenCollapsed())
+                        .descriptionOnlyShowOnHover(context.hideDescriptionWhenCollapsed())
+                        .annotationOnlyShowOnHover(context.hideAnnotationsWhenCollapsed())
+                        .icon(typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : entityPin.icon())
+                        .title(_title)
+                        .description(formatted_start_time)
+                        .animationFrameRender()
+Line 393: context.hideDescriptionWhenCollapsed()
+Line 394: context.hideAnnotationsWhenCollapsed()
+Line 395: typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : entityPin.icon()
+Line 401: entityPin.move({ x: x_offset, y: y_offset })
+Line 406: d3Select(this).selectAll(".entity_line")
+                    .attr("x1", x_offset)
+                    .attr("x2", x_offset)
+                    .attr("y1", 0)
+                    .attr("y2", y_offset)
+                    .style("stroke", eventFontColor_idx === -1 ? "#ccc" : d[eventBorderColor_idx])
+                    .style("stroke-width", 1)
+Line 411: eventFontColor_idx === -1 ? "#ccc" : d[eventBorderColor_idx]
+Line 416: entityPins.exit()
+            .each(function (d, i) {
+                const entityPin = context.localEntityPin.get(this);
+                entityPin.target(null);
+
+            })
+Line 423: context.eventGroupOffset()
+Line 427: {
+        const context = this;
+
+        const lines = this.gMiddleContent.selectAll(".line").data(events, d => {
+            return d[context._title_idx];
+        });
+        lines.enter().append("line")
+            .attr("class", "line")
+            .merge(lines)
+            .attr(this.isHorizontal() ? "x1" : "y1", d => this.dataStartPos(d) - 0)
+            .attr(this.isHorizontal() ? "x2" : "y2", d => this.dataStartPos(d) - 0)
+            .attr(this.isHorizontal() ? "y1" : "x1", this.isHorizontal() ? tlAxisBBox.height : tlAxisBBox.width)
+            .attr(this.isHorizontal() ? "y2" : "x2", this.isHorizontal() ? eventRangeHeight - brAxisBBox.height : width - brAxisBBox.width)
+            ;
+        lines.exit().remove();
+        const buckets = this.gMiddleContent.selectAll(".buckets").data(ranges, d => d[context._title_idx]);
+        buckets.enter().append("g")
+            .attr("class", "buckets")
+            .call(this._selection.enter.bind(this._selection))
+            .each(fu...
+Line 430: this.gMiddleContent.selectAll(".line").data(events, d => {
+            return d[context._title_idx];
+        })
+Line 433: lines.enter().append("line")
+            .attr("class", "line")
+            .merge(lines)
+            .attr(this.isHorizontal() ? "x1" : "y1", d => this.dataStartPos(d) - 0)
+            .attr(this.isHorizontal() ? "x2" : "y2", d => this.dataStartPos(d) - 0)
+            .attr(this.isHorizontal() ? "y1" : "x1", this.isHorizontal() ? tlAxisBBox.height : tlAxisBBox.width)
+            .attr(this.isHorizontal() ? "y2" : "x2", this.isHorizontal() ? eventRangeHeight - brAxisBBox.height : width - brAxisBBox.width)
+Line 436: this.dataStartPos(d)
+Line 437: this.dataStartPos(d)
+Line 438: this.isHorizontal()
+Line 439: this.isHorizontal()
+Line 441: lines.exit()
+Line 442: const buckets = this.gMiddleContent.selectAll(".buckets").data(ranges, d => d[context._title_idx])
+Line 443: buckets.enter().append("g")
+            .attr("class", "buckets")
+            .call(this._selection.enter.bind(this._selection))
+            .each(function (d) {
+                const entityRect = new EntityRect()
+                    .target(this)
+                    .iconDiameter(28)
+                    .iconPaddingPercent(0)
+                    .titleFontSize(28)
+                    .titleColor(context.rangeFontColor())
+                    .descriptionColor(context.rangeFontColor())
+                    .iconColor(context.rangeFontColor())
+                    .backgroundShape("rect")
+                    .backgroundColorFill(d[context._color_idx])
+                    ;
+                context.localRect.set(this, entityRect);
+                context.enterEntityRect(entityRect, d);
+            })
+            .on("click", function (d) {
+                context.click(context.rowToObj(d), "range", context._selection.selected(this));
+            }, false)
+            .on("dblclick", funct...
+Line 445: this._selection.enter.bind(this._selection)
+Line 446: {
+                const entityRect = new EntityRect()
+                    .target(this)
+                    .iconDiameter(28)
+                    .iconPaddingPercent(0)
+                    .titleFontSize(28)
+                    .titleColor(context.rangeFontColor())
+                    .descriptionColor(context.rangeFontColor())
+                    .iconColor(context.rangeFontColor())
+                    .backgroundShape("rect")
+                    .backgroundColorFill(d[context._color_idx])
+                    ;
+                context.localRect.set(this, entityRect);
+                context.enterEntityRect(entityRect, d);
+            }
+Line 447: const entityRect = new EntityRect()
+                    .target(this)
+                    .iconDiameter(28)
+                    .iconPaddingPercent(0)
+                    .titleFontSize(28)
+                    .titleColor(context.rangeFontColor())
+                    .descriptionColor(context.rangeFontColor())
+                    .iconColor(context.rangeFontColor())
+                    .backgroundShape("rect")
+                    .backgroundColorFill(d[context._color_idx])
+Line 456: d[context._color_idx]
+Line 462: context._selection.selected(this)
+Line 467: context.dblclick(context.rowToObj(d), "range", context._selection.selected(this))
+Line 472: context.isHorizontal() ? <operator>.formatString("translate(", this.dataStartPos(d), ", ", this.verticalBands(bucketIndex[d]), ") ") : <operator>.formatString("translate(", this.verticalBands(bucketIndex[d]), ", ", this.dataStartPos(d), ") ")
+Line 473: <operator>.formatString("translate(", this.dataStartPos(d), ", ", this.verticalBands(bucketIndex[d]), ") ")
+Line 474: <operator>.formatString("translate(", this.verticalBands(bucketIndex[d]), ", ", this.dataStartPos(d), ") ")
+Line 475: {
+                const textBox = context.localRect.get(this);
+                const x = context.dataWidth(d) / 2;
+                const y = context.verticalBands.bandwidth() / 2;
+                const rectWidth = Math.max(context.dataWidth(d), 2);
+                const rectHeight = Math.max(context.verticalBands.bandwidth(), 2);
+                const fontHeightRatio = 0.618;
+                const paddingRatio = ((1 - fontHeightRatio) / 2);
+                const paddingSize = paddingRatio * rectHeight;
+                const fontSize = rectHeight * fontHeightRatio;
+                const iconSize = fontSize;
+                textBox
+                    .pos(context.isHorizontal() ? { x, y } : { x: y, y: x })
+                    .fixedHeight(context.isHorizontal() ? rectHeight : rectWidth)
+                    .fixedWidth(context.isHorizontal() ? rectWidth : rectHeight)
+                    .icon(typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : "")
+                    ...
+Line 486: textBox
+                    .pos(context.isHorizontal() ? { x, y } : { x: y, y: x })
+                    .fixedHeight(context.isHorizontal() ? rectHeight : rectWidth)
+                    .fixedWidth(context.isHorizontal() ? rectWidth : rectHeight)
+                    .icon(typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : "")
+                    .title(typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : "")
+                    .padding(paddingSize)
+                    .iconDiameter(iconSize)
+                    .titleFontSize(fontSize)
+Line 487: context.isHorizontal()
+Line 488: context.isHorizontal()
+Line 489: context.isHorizontal()
+Line 490: typeof d[context._icon_idx] !== "undefined" ? d[context._icon_idx] : ""
+Line 491: typeof d[context._title_idx] !== "undefined" ? d[context._title_idx] : ""
+Line 497: textBox.icon(null)
+Line 499: context.updateEntityRect(textBox, d[context._icon_idx])
+Line 500: textBox
+                    .render()
+Line 504: buckets.exit()
+Line 510: super.exit(domNode, element)
+Line 594: _tmp_247.push("horizontal")
+
+// File: src/ReactAxisGantt.ts
+// ======================================================================
+Line 1: var Axis = require("@hpcc-js/chart").Axis
+Line 2: var SVGWidget = require("@hpcc-js/common").SVGWidget
+Line 3: var ReactGantt = require("./ReactGantt.ts").ReactGantt
+Line 9: new Axis("center")
+        .orientation("top")
+        .type("linear")
+Line 20: new Axis("center")
+        .orientation("bottom")
+        .type("linear")
+Line 65: this._topRect
+            .attr("height", axisHeight)
+            .attr("width", w)
+            .attr("fill", "transparent")
+Line 70: this._topAxisElement.attr("transform", "translate(0 0)")
+Line 72: this._contentRect
+            .attr("height", contentHeight)
+            .attr("width", w)
+            .attr("fill", "transparent")
+Line 77: this._contentElement.attr("transform", `translate(0 ${axisHeight + borderOffset1})`)
+Line 79: this._bottomRect
+            .attr("height", axisHeight)
+            .attr("width", w)
+            .attr("fill", "transparent")
+Line 84: this._bottomAxisElement.attr("transform", `translate(0 ${axisHeight + contentHeight + borderOffset1})`)
+Line 96: this.dblclick(row, col, sel)
+Line 99: element.append("g")
+            .attr("class", "top-axis-wrapper")
+Line 102: this._topAxisElement.append("rect")
+            .attr("class", "top-axis-rect")
+Line 105: element.append("g")
+            .attr("class", "content-wrapper")
+Line 108: this._contentElement.append("rect")
+            .attr("class", "content-rect")
+Line 111: element.append("g")
+            .attr("class", "bottom-axis-wrapper")
+Line 114: this._bottomAxisElement.append("rect")
+            .attr("class", "top-axis-rect")
+Line 117: this._topAxisElement.node()
+Line 118: this._gantt.target(this._contentElement.node()).bucketHeight(30)
+Line 119: this._bottomAxisElement.node()
+Line 128: {
+
+        const w = this.width();
+        const low = this._gantt._minStart;
+        const high = this._gantt._maxEnd;
+        const range = high - low;
+        const wpp = range / w;
+        const nextLow = Math.floor(low - (wpp * (transform.x / transform.k)));
+        const nextHigh = Math.ceil((range / transform.k) + nextLow);
+
+        this._topAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+            .render()
+            ;
+        this._bottomAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+            .render()
+            ;
+    }
+Line 136: Math.ceil((range / transform.k) + nextLow)
+Line 138: this._topAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+            .render()
+Line 140: this.axisFontSize()
+Line 146: this._bottomAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+            .render()
+Line 148: this.axisFontSize()
+Line 156: {
+        super.update(domNode, element);
+        this._topAxis.tickFormat(this.tickFormat()).render();
+        this._bottomAxis.tickFormat(this.tickFormat()).render();
+        this._gantt.render();
+    }
+Line 158: this._topAxis.tickFormat(this.tickFormat()).render()
+Line 159: this._bottomAxis.tickFormat(this.tickFormat()).render()
+Line 160: this._gantt.render()
+Line 167: super.exit(domNode, element)
+Line 184: {
+            const ganttData: any[] = this.data().map(n => {
+                const ret = [...n];
+                ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1]);
+                ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2]);
+                return ret;
+            });
+            this._gantt._minStart = Math.min(...ganttData.map(n => n[1])) ?? 0;
+            this._gantt._maxEnd = Math.max(...ganttData.map(n => n[2])) ?? 1;
+            this._gantt.data(ganttData);
+        }
+Line 185: {
+                const ret = [...n];
+                ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1]);
+                ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2]);
+                return ret;
+            }
+Line 186: const ret = [...n]
+Line 187: ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1])
+Line 188: ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2])
+Line 191: this._gantt._minStart = Math.min(...ganttData.map(n => n[1])) ?? 0
+Line 192: this._gantt._maxEnd = Math.max(...ganttData.map(n => n[2])) ?? 1
+Line 193: this._gantt.data(ganttData)
+Line 272: ReactAxisGantt.prototype.publishProxy("gutter", "_gantt")
+Line 273: ReactAxisGantt.prototype.publishProxy("renderMode", "_gantt")
+Line 274: ReactAxisGantt.prototype.publishProxy("strokeWidth", "_gantt")
+Line 275: ReactAxisGantt.prototype.publishProxy("fontSize", "_gantt")
+Line 276: ReactAxisGantt.prototype.publishProxy("fontFamily", "_gantt")
+Line 277: ReactAxisGantt.prototype.publishProxy("stroke", "_gantt")
+Line 278: ReactAxisGantt.prototype.publishProxy("cornerRadius", "_gantt")
+Line 279: ReactAxisGantt.prototype.publishProxy("titleColumn", "_gantt")
+Line 280: ReactAxisGantt.prototype.publishProxy("startDateColumn", "_gantt")
+Line 281: ReactAxisGantt.prototype.publishProxy("endDateColumn", "_gantt")
+Line 282: ReactAxisGantt.prototype.publishProxy("iconColumn", "_gantt")
+Line 283: ReactAxisGantt.prototype.publishProxy("colorColumn", "_gantt")
+Line 284: ReactAxisGantt.prototype.publishProxy("bucketColumn", "_gantt")
+Line 285: ReactAxisGantt.prototype.publishProxy("maxZoom", "_gantt")
+Line 286: ReactAxisGantt.prototype.publishProxy("bucketHeight", "_gantt")
+
+// File: src/ReactAxisGanttSeries.ts
+// ======================================================================
+Line 1: var d3Max = require("d3-array").max
+Line 2: var Axis = require("@hpcc-js/chart").Axis
+Line 3: var Border2 = require("@hpcc-js/layout").Border2
+Line 4: var React = require("@hpcc-js/react").React
+Line 5: var ReactGantt = require("./ReactGantt.ts").ReactGantt
+Line 6: var IAxisGanttData = require("./ReactAxisGantt.ts").IAxisGanttData
+Line 10: new Axis("origin")
+        .orientation("top")
+        .type("linear")
+Line 22: new Axis("origin")
+        .orientation("bottom")
+        .type("linear")
+Line 60: {
+
+        const w = this.width();
+        const h = this.height();
+
+        const axisHeight = this.axisHeight(); //TODO: Dynamic scaling to allow for small resolutions?
+        const contentHeight = (h - (axisHeight * 2));
+
+        this.bottomHeight(axisHeight);
+
+        this._topWA.resize({
+            width: w,
+            height: axisHeight
+        });
+        this._centerWA.resize({
+            width: w,
+            height: contentHeight
+        });
+        this._bottomWA.resize({
+            width: w,
+            height: axisHeight
+        });
+        this.top().render();
+        this.bottom().render();
+        this.center().render();
+    }
+Line 68: this.bottomHeight(axisHeight)
+Line 82: this.top().render()
+Line 83: this.bottom().render()
+Line 84: this.center().render()
+Line 95: this.dblclick(row, col, sel)
+Line 116: Math.ceil((range / transform.k) + nextLow)
+Line 118: this._topAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+Line 120: this.axisFontSize()
+Line 126: this._bottomAxis
+            .fontFamily(this.axisFontFamily())
+            .fontSize(this.axisFontSize())
+            .tickLength(this.axisTickLength())
+            .low(nextLow)
+            .high(nextHigh)
+Line 128: this.axisFontSize()
+Line 136: {
+        super.update(domNode, element);
+        this._topAxis.tickFormat(this.tickFormat()).render();
+        this._bottomAxis.tickFormat(this.tickFormat()).render();
+        this._gantt.render();
+    }
+Line 138: this._topAxis.tickFormat(this.tickFormat()).render()
+Line 139: this._bottomAxis.tickFormat(this.tickFormat()).render()
+Line 140: this._gantt.render()
+Line 157: {
+            const ganttData: any[] = this.data().map(n => {
+                const ret = [...n];
+                ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1]);
+                ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2]);
+                return ret;
+            });
+
+            this._gantt._minStart = d3Min(ganttData, n => n[1]);
+            this._gantt._maxEnd = d3Max(ganttData, n => n[2]);
+            this._gantt.data(ganttData);
+        }
+Line 158: {
+                const ret = [...n];
+                ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1]);
+                ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2]);
+                return ret;
+            }
+Line 159: const ret = [...n]
+Line 160: ret[1] = isNaN(n[1] as any) ? new Date(n[1]).getTime() : Number(n[1])
+Line 161: ret[2] = isNaN(n[2] as any) ? new Date(n[2]).getTime() : Number(n[2])
+Line 165: this._gantt._minStart = d3Min(ganttData, n => n[1])
+Line 166: this._gantt._maxEnd = d3Max(ganttData, n => n[2])
+Line 167: this._gantt.data(ganttData)
+Line 248: ReactAxisGanttSeries.prototype.publishProxy("gutter", "_gantt")
+Line 249: ReactAxisGanttSeries.prototype.publishProxy("renderMode", "_gantt")
+Line 250: ReactAxisGanttSeries.prototype.publishProxy("strokeWidth", "_gantt")
+Line 251: ReactAxisGanttSeries.prototype.publishProxy("fontSize", "_gantt")
+Line 252: ReactAxisGanttSeries.prototype.publishProxy("fontFamily", "_gantt")
+Line 253: ReactAxisGanttSeries.prototype.publishProxy("stroke", "_gantt")
+Line 254: ReactAxisGanttSeries.prototype.publishProxy("cornerRadius", "_gantt")
+Line 255: ReactAxisGanttSeries.prototype.publishProxy("titleColumn", "_gantt")
+Line 256: ReactAxisGanttSeries.prototype.publishProxy("startDateColumn", "_gantt")
+Line 257: ReactAxisGanttSeries.prototype.publishProxy("endDateColumn", "_gantt")
+Line 258: ReactAxisGanttSeries.prototype.publishProxy("iconColumn", "_gantt")
+Line 259: ReactAxisGanttSeries.prototype.publishProxy("colorColumn", "_gantt")
+Line 260: ReactAxisGanttSeries.prototype.publishProxy("seriesColumn", "_gantt")
+Line 261: ReactAxisGanttSeries.prototype.publishProxy("bucketColumn", "_gantt")
+Line 262: ReactAxisGanttSeries.prototype.publishProxy("maxZoom", "_gantt")
+Line 263: ReactAxisGanttSeries.prototype.publishProxy("evenSeriesBackground", "_gantt")
+Line 264: ReactAxisGanttSeries.prototype.publishProxy("oddSeriesBackground", "_gantt")
+Line 265: ReactAxisGanttSeries.prototype.publishProxy("bucketHeight", "_gantt")
+
+// File: src/ReactGantt.ts
+// ======================================================================
+Line 1: var SVGZoomWidget = require("@hpcc-js/common").SVGZoomWidget
+Line 2: var HTMLTooltip = require("@hpcc-js/html").HTMLTooltip
+Line 3: var d3ScaleLinear = require("d3-scale").scaleLinear
+Line 4: var LabelledRect = require("@hpcc-js/react").LabelledRect
+Line 73: this._tooltip
+            .followCursor(true)
+Line 106: {
+        super.update(domNode, element);
+
+        this.zoomExtent([0.05, this.maxZoom()]);
+
+        this._title_idx = this.titleColumn() !== null ? this.columns().indexOf(this.titleColumn()) : this._title_idx;
+        this._startDate_idx = this.startDateColumn() !== null ? this.columns().indexOf(this.startDateColumn()) : this._startDate_idx;
+        this._endDate_idx = this.endDateColumn() !== null ? this.columns().indexOf(this.endDateColumn()) : this._endDate_idx;
+        this._icon_idx = this.iconColumn() !== null ? this.columns().indexOf(this.iconColumn()) : this._icon_idx;
+        this._color_idx = this.colorColumn() !== null ? this.columns().indexOf(this.colorColumn()) : this._color_idx;
+        this._series_idx = this.seriesColumn() !== null ? this.columns().indexOf(this.seriesColumn()) : this._series_idx;
+        this._bucket_idx = this.bucketColumn() !== null ? this.columns().indexOf(this.bucketColumn()) : -1;
+
+        const context = this;
+        const w = this.width();
+
+...
+Line 109: this.zoomExtent([0.05, this.maxZoom()])
+Line 116: this.seriesColumn()
+Line 117: this.bucketColumn()
+Line 126: _tmp_22.push(this._minStart)
+Line 127: _tmp_23.push(x1)
+Line 130: this.data().sort((a, b) => a[1] - b[1])
+Line 136: {
+                const seriesKey = dataRow[this._series_idx];
+                if (!this._dataBySeries[seriesKey]) {
+                    this._origIdxMap[seriesKey] = {};
+                    this._dataBySeries[seriesKey] = [];
+                }
+                this._dataBySeries[seriesKey].push({
+                    dataRow,
+                    origIdx
+                });
+            }
+Line 137: const seriesKey = dataRow[this._series_idx]
+Line 138: {
+                    this._origIdxMap[seriesKey] = {};
+                    this._dataBySeries[seriesKey] = [];
+                }
+Line 139: this._origIdxMap[seriesKey] = {}
+Line 140: this._dataBySeries[seriesKey] = []
+Line 142: this._dataBySeries[seriesKey].push({
+                    dataRow,
+                    origIdx
+                })
+Line 149: Object.keys(this._dataBySeries)
+Line 150: {
+                this._dataBySeries[seriesKey].sort((a, b) => a.dataRow[1] - b.dataRow[1]);
+                this._bucketsBySeries[seriesKey] = this.calcBuckets(this._dataBySeries[seriesKey].map(n => n.dataRow), 1, 2);
+                this._bucketsBySeries[seriesKey].bucketHeight = this.bucketHeight();
+                this._bucketsBySeries[seriesKey].bucketOffset = bucketOffset;
+                bucketOffset += (this._bucketsBySeries[seriesKey].bucketHeight + this.strokeWidth() + this.gutter()) * (this._bucketsBySeries[seriesKey].maxBucket + 1);
+                this._dataBySeries[seriesKey].forEach((n, i) => {
+                    this._origIdxMap[seriesKey][n.origIdx] = i;
+                });
+            }
+Line 151: this._dataBySeries[seriesKey].sort((a, b) => a.dataRow[1] - b.dataRow[1])
+Line 152: this._bucketsBySeries[seriesKey] = this.calcBuckets(this._dataBySeries[seriesKey].map(n => n.dataRow), 1, 2)
+Line 153: this._bucketsBySeries[seriesKey].bucketHeight = this.bucketHeight()
+Line 154: this._bucketsBySeries[seriesKey].bucketOffset = bucketOffset
+Line 155: bucketOffset += (this._bucketsBySeries[seriesKey].bucketHeight + this.strokeWidth() + this.gutter()) * (this._bucketsBySeries[seriesKey].maxBucket + 1)
+Line 156: this._dataBySeries[seriesKey].forEach((n, i) => {
+                    this._origIdxMap[seriesKey][n.origIdx] = i;
+                })
+Line 157: this._origIdxMap[seriesKey][n.origIdx] = i
+Line 160: this._renderElement.selectAll(".series-background")
+                .data(seriesKeys.map(key => {
+                    return this._bucketsBySeries[key];
+                }))
+Line 165: this._seriesBackgrounds
+                .join(
+                    enter => enter.append("rect")
+                        .attr("class", "series-background"),
+                    update => update,
+                    exit => exit
+                        .each(function (d) {
+                            delete d.element;
+                        })
+                        .remove()
+                )
+                .attr("opacity", d => d.props && d.props.hidden ? 0 : 1)
+                .each(function (this: SVGGElement, d, i) {
+                    d3Select(this)
+                        .attr("x", 0)
+                        .attr("y", d.bucketOffset - (gutter / 2))
+                        .attr("width", w)
+                        .attr("height", ((d.bucketHeight + gutter) * (d.maxBucket + 1)) + gutter)
+                        .attr("fill", i % 2 ? context.oddSeriesBackground() : context.evenSeriesBackground())
+                        ;
+                })
+Line 167: enter.append("rect")
+                        .attr("class", "series-background")
+Line 170: exit
+                        .each(function (d) {
+                            delete d.element;
+                        })
+Line 178: d3Select(this)
+                        .attr("x", 0)
+                        .attr("y", d.bucketOffset - (gutter / 2))
+                        .attr("width", w)
+                        .attr("height", ((d.bucketHeight + gutter) * (d.maxBucket + 1)) + gutter)
+                        .attr("fill", i % 2 ? context.oddSeriesBackground() : context.evenSeriesBackground())
+Line 183: context.evenSeriesBackground()
+Line 188: this.data()
+Line 190: this.data()
+Line 196: _tmp_47.push(interpedStart)
+Line 200: this.bucketHeight()
+Line 204: this.rangePadding()
+Line 207: this._renderElement.selectAll(".item")
+            .data(this.data())
+Line 208: this.data()
+Line 212: itemSelection
+            .join(
+                enter => enter.append("g")
+                    .attr("class", "item")
+                    .on("click.selectionBag", function (d, i) {
+                        const _id = d.id === undefined ? i : d.id;
+                        if (context._selection.isSelected({ _id, element: d.element })) {
+                            context._selection.clear();
+                        } else {
+                            context._selection.click(
+                                {
+                                    _id,
+                                    element: () => d.element
+                                },
+                                d3Event
+                            );
+                        }
+                        context.selectionChanged();
+                        d3Event().stopPropagation();
+                    })
+                    .on("click", function (this: SVGElement, d) {
+                        const selected = d.element.c...
+Line 214: enter.append("g")
+                    .attr("class", "item")
+                    .on("click.selectionBag", function (d, i) {
+                        const _id = d.id === undefined ? i : d.id;
+                        if (context._selection.isSelected({ _id, element: d.element })) {
+                            context._selection.clear();
+                        } else {
+                            context._selection.click(
+                                {
+                                    _id,
+                                    element: () => d.element
+                                },
+                                d3Event
+                            );
+                        }
+                        context.selectionChanged();
+                        d3Event().stopPropagation();
+                    })
+                    .on("click", function (this: SVGElement, d) {
+                        const selected = d.element.classed("selected");
+                        if (d[context....
+Line 229: context.selectionChanged()
+Line 234: {
+                            d.__lparam = d[context.columns().length];
+                        }
+Line 235: d.__lparam = d[context.columns().length]
+Line 241: {
+                            d.__lparam = d[context.columns().length];
+                        }
+Line 242: d.__lparam = d[context.columns().length]
+Line 247: d3Select(this)
+Line 251: {
+                        const d3evt = d3Event();
+                        context._tooltip._triggerElement = d.element;
+                        context._tooltip._cursorLoc = [
+                            d3evt.clientX,
+                            d3evt.clientY
+                        ];
+                        context._tooltip
+                            .data(d)
+                            .visible(true)
+                            .fitContent(true)
+                            .render()
+                            ;
+                        context.highlightItem(d3Select(this), d);
+                        const selected = d.element.classed("selected");
+                        context.mouseover(d, "", selected);
+                    }
+Line 255: _tmp_70.push(d3evt.clientX)
+Line 256: _tmp_70.push(d3evt.clientY)
+Line 258: context._tooltip
+                            .data(d)
+                            .visible(true)
+                            .fitContent(true)
+                            .render()
+Line 264: d3Select(this)
+Line 268: {
+                        context._tooltip
+                            .visible(false)
+                            .render()
+                            ;
+                        context.highlightItem(null, null);
+                        const selected = d.element.classed("selected");
+                        context.mouseout(d, "", selected);
+                    }
+Line 269: context._tooltip
+                            .visible(false)
+                            .render()
+Line 275: context.mouseout(d, "", selected)
+Line 277: {
+                        d.that = this;
+                        d.element = d3Select(this);
+                        d.x = context._interpolateX(d[1]);
+                        const endX = context._interpolateX(d[2]);
+                        if (context._series_idx > -1) {
+                            const seriesKey = d[context._series_idx];
+                            const bucket = context._bucketsBySeries[seriesKey].bucketMap[context._origIdxMap[seriesKey][i]];
+                            d.y = context._bucketsBySeries[seriesKey].interpolateY(bucket) + context._bucketsBySeries[seriesKey].bucketOffset;
+                        } else {
+                            const _i = context._bucket_idx === -1 ? i : d[context._bucket_idx];
+                            d.y = context._buckets.interpolateY(context._buckets.bucketMap[_i]);
+                        }
+                        d.props = {
+                            ...d[3],
+                            text: d[0]
+                     ...
+Line 279: d3Select(this)
+Line 280: d.x = context._interpolateX(d[1])
+Line 281: const endX = context._interpolateX(d[2])
+Line 282: {
+                            const seriesKey = d[context._series_idx];
+                            const bucket = context._bucketsBySeries[seriesKey].bucketMap[context._origIdxMap[seriesKey][i]];
+                            d.y = context._bucketsBySeries[seriesKey].interpolateY(bucket) + context._bucketsBySeries[seriesKey].bucketOffset;
+                        }
+Line 283: const seriesKey = d[context._series_idx]
+Line 284: const bucket = context._bucketsBySeries[seriesKey].bucketMap[context._origIdxMap[seriesKey][i]]
+Line 285: d.y = context._bucketsBySeries[seriesKey].interpolateY(bucket) + context._bucketsBySeries[seriesKey].bucketOffset
+Line 286: {
+                            const _i = context._bucket_idx === -1 ? i : d[context._bucket_idx];
+                            d.y = context._buckets.interpolateY(context._buckets.bucketMap[_i]);
+                        }
+Line 287: const _i = context._bucket_idx === -1 ? i : d[context._bucket_idx]
+Line 288: d.y = context._buckets.interpolateY(context._buckets.bucketMap[_i])
+Line 290: d.props = {
+                            ...d[3],
+                            text: d[0]
+                        }
+Line 291: ...d[3]
+Line 292: _tmp_81.text = d[0]
+Line 300: d.element.attr("transform", `translate(${d.x + (d.props.width / 2)} ${d.y + (d.props.height / 2)})`)
+Line 303: exit
+                    .each(function (d) {
+                        delete d.element;
+                    })
+Line 312: {
+                    const seriesKey = d[context._series_idx];
+                    d.x = context.renderRangeElement(d, i, false, context._rangeOptions, seriesKey);
+                }
+Line 313: const seriesKey = d[context._series_idx]
+Line 319: {
+                const x1 = this._interpolateX(d[1]);
+                const x2 = this._interpolateX(d[2]);
+                const xRange = x2 - x1;
+                const xScale = w / xRange;
+                this.zoomTo(
+                    [
+                        -x1 * xScale,
+                        0
+                    ],
+                    xScale
+                );
+            }
+Line 320: const x1 = this._interpolateX(d[1])
+Line 321: const x2 = this._interpolateX(d[2])
+Line 326: _tmp_84.push(-x1 * xScale)
+Line 327: _tmp_84.push(0)
+Line 337: super.exit(domNode, element)
+Line 339: {
+        const borderOffset1 = options.strokeWidth;
+        const borderOffset2 = borderOffset1 * 2;
+        const padding = options.rangePadding;
+        let endX;
+        const x = isNaN(this._transform.x) ? 0 : this._transform.x;
+        const k = isNaN(this._transform.k) ? 1 : this._transform.k;
+        let b;
+        const bucketHeight = this.bucketHeight();
+        d.that.setAttribute("data-series", seriesKey);
+
+        if (this._color_idx > -1) {
+            d.that.setAttribute("data-color", d[this._color_idx]);
+        }
+
+        if (seriesKey !== undefined) {
+            b = this._bucketsBySeries[seriesKey].bucketMap[this._origIdxMap[seriesKey][i]];
+            d.that.setAttribute("data-b", b);
+            d.that.setAttribute("data-bucketOffset", this._bucketsBySeries[seriesKey].bucketOffset);
+            d.y = this._bucketsBySeries[seriesKey].interpolateY(b) + this._bucketsBySeries[seriesKey].bucketOffset;
+            d.that.setAttribute("data-dy", d.y);
+        } else {
+...
+Line 347: this.bucketHeight()
+Line 348: d.that.setAttribute("data-series", seriesKey)
+Line 350: {
+            d.that.setAttribute("data-color", d[this._color_idx]);
+        }
+Line 351: d.that.setAttribute("data-color", d[this._color_idx])
+Line 354: {
+            b = this._bucketsBySeries[seriesKey].bucketMap[this._origIdxMap[seriesKey][i]];
+            d.that.setAttribute("data-b", b);
+            d.that.setAttribute("data-bucketOffset", this._bucketsBySeries[seriesKey].bucketOffset);
+            d.y = this._bucketsBySeries[seriesKey].interpolateY(b) + this._bucketsBySeries[seriesKey].bucketOffset;
+            d.that.setAttribute("data-dy", d.y);
+        }
+Line 355: b = this._bucketsBySeries[seriesKey].bucketMap[this._origIdxMap[seriesKey][i]]
+Line 356: d.that.setAttribute("data-b", b)
+Line 357: d.that.setAttribute("data-bucketOffset", this._bucketsBySeries[seriesKey].bucketOffset)
+Line 358: d.y = this._bucketsBySeries[seriesKey].interpolateY(b) + this._bucketsBySeries[seriesKey].bucketOffset
+Line 359: d.that.setAttribute("data-dy", d.y)
+Line 360: {
+            b = this._buckets.bucketMap[i];
+            d.y = this._buckets.interpolateY(b);
+        }
+Line 361: b = this._buckets.bucketMap[i]
+Line 362: this._buckets.interpolateY(b)
+Line 364: {
+            options.fill = d[this._color_idx];
+        }
+Line 365: options.fill = d[this._color_idx]
+Line 367: {
+            d.x = this._interpolateX(d[1]);
+            endX = this._interpolateX(d[2]);
+            d.props = {
+                ...d[3],
+                text: d[0]
+            };
+            d.props.width = (endX - d.x) / k;
+        }
+Line 368: d.x = this._interpolateX(d[1])
+Line 369: endX = this._interpolateX(d[2])
+Line 370: d.props = {
+                ...d[3],
+                text: d[0]
+            }
+Line 371: ...d[3]
+Line 372: _tmp_95.text = d[0]
+Line 375: {
+            d.x = this._interpolateX(d[1]) * k;
+            endX = this._interpolateX(d[2]) * k;
+            d.props = {
+                ...d[3],
+                text: d[0]
+            };
+            d.props.width = (endX - d.x) / k;
+            d.x += x;
+            d.props.width *= k;
+        }
+Line 376: d.x = this._interpolateX(d[1]) * k
+Line 377: endX = this._interpolateX(d[2]) * k
+Line 378: d.props = {
+                ...d[3],
+                text: d[0]
+            }
+Line 379: ...d[3]
+Line 380: _tmp_96.text = d[0]
+Line 391: d3Select(d.that)
+Line 393: d.element.attr("transform", `translate(${d.x + (d.props.width / 2)} ${d.y + (d.props.height / 2)})`)
+Line 402: this.truncateText(d.props.text, d.props.width - padding, this._maxFontScale)
+Line 405: this.truncateText(d.props.text, d.props.width - padding)
+Line 418: render(
+            this._rangeRenderer,
+            {
+                ...options,
+                ...d.props,
+                text,
+            },
+            d.that
+        )
+Line 431: this.rangePadding()
+Line 433: this.fontSize()
+Line 435: this.fill()
+Line 438: this.cornerRadius()
+Line 445: switch (this.renderMode()) {
+            case "scale-all":
+                this._zoomScale = transform.k;
+                this._zoomTranslate = [transform.x, 0];
+                this._zoomG.attr("transform", `translate(${transform.x} ${0})scale(${transform.k} 1)`);
+                break;
+            default:
+                const options = this._rangeOptions;
+                this.data().forEach((d, i) => {
+                    if (this._color_idx > -1) {
+                        options.fill = d[this._color_idx];
+                    }
+                    if (this._series_idx > -1) {
+                        const seriesKey = d[this._series_idx];
+                        this.renderRangeElement(d, i, true, options, seriesKey);
+                    } else {
+                        this.renderRangeElement(d, i, true, options);
+                    }
+                });
+        }
+Line 448: this._zoomTranslate = [transform.x, 0]
+Line 449: this._zoomG.attr("transform", `translate(${transform.x} ${0})scale(${transform.k} 1)`)
+Line 453: this.data()
+Line 454: {
+                        options.fill = d[this._color_idx];
+                    }
+Line 455: options.fill = d[this._color_idx]
+Line 457: {
+                        const seriesKey = d[this._series_idx];
+                        this.renderRangeElement(d, i, true, options, seriesKey);
+                    }
+Line 458: const seriesKey = d[this._series_idx]
+Line 473: {
+        const bucketMap = {};
+        const bucketKeyMap = {};
+        const tol = this.overlapTolerence();
+        const buckets = [{ end: -Infinity }];
+        let maxBucket = 0;
+        if (bucketKey !== undefined) {
+            data.forEach((d, i) => {
+                bucketMap[i] = d[bucketKey];
+                bucketKeyMap[d[bucketKey]] = true;
+            });
+            maxBucket = Object.keys(bucketKeyMap).length;
+        } else {
+            data.forEach((d, i) => {
+                for (let i2 = 0; i2 < buckets.length; ++i2) {
+                    if (i === 0 || buckets[i2][endKey] + tol <= d[startKey]) {
+                        bucketMap[i] = i2;
+                        if (maxBucket < i2) maxBucket = i2;
+                        buckets[i2][endKey] = d[endKey];
+                        break;
+                    }
+                }
+                if (bucketMap[i] === undefined) {
+                    bucketMap[i] = buckets.length;
+                    const b = {};
+       ...
+Line 476: this.overlapTolerence()
+Line 477: const buckets = [{ end: -Infinity }]
+Line 480: {
+                bucketMap[i] = d[bucketKey];
+                bucketKeyMap[d[bucketKey]] = true;
+            }
+Line 481: bucketMap[i] = d[bucketKey]
+Line 482: bucketKeyMap[d[bucketKey]] = true
+Line 484: Object.keys(bucketKeyMap)
+Line 487: ++i2
+Line 488: {
+                        bucketMap[i] = i2;
+                        if (maxBucket < i2) maxBucket = i2;
+                        buckets[i2][endKey] = d[endKey];
+                        break;
+                    }
+Line 489: bucketMap[i] = i2
+Line 491: buckets[i2][endKey] = d[endKey]
+Line 495: {
+                    bucketMap[i] = buckets.length;
+                    const b = {};
+                    b[endKey] = d[endKey];
+                    buckets.push(b as any);
+                }
+Line 496: bucketMap[i] = buckets.length
+Line 498: b[endKey] = d[endKey]
+Line 499: buckets.push(b as any)
+Line 505: this.bucketHeight()
+Line 511: _tmp_111.push(maxBucket + 1)
+Line 512: _tmp_112.push(Math.min(this.height(), height))
+Line 520: {
+            this._minStart = Math.min(...this.data().map(n => n[1])) ?? 0;
+            this._maxEnd = Math.max(...this.data().map(n => n[2])) ?? 1;
+            this.measureDataText(true);
+        }
+Line 521: this._minStart = Math.min(...this.data().map(n => n[1])) ?? 0
+Line 522: this._maxEnd = Math.max(...this.data().map(n => n[2])) ?? 1
+Line 537: this.fontSize()
+Line 538: this.bucketHeight()
+Line 541: this.rangePadding()
+Line 544: {
+            characterWidths["."] = Utility.textSize(".", fontFamily, fontSize).width;
+            this.data().forEach(d => {
+                if (!textWidths[d[0]]) {
+                    textWidths[d[0]] = Utility.textSize(d[0], fontFamily, fontSize).width;
+                }
+                d[0].split("").forEach(char => {
+                    if (!characterWidths[char]) {
+                        characterWidths[char] = Utility.textSize(char, fontFamily, fontSize).width;
+                    }
+                });
+            });
+            this._textWidths = textWidths;
+            this._characterWidths = characterWidths;
+        }
+Line 545: characterWidths["."] = Utility.textSize(".", fontFamily, fontSize).width
+Line 546: {
+                if (!textWidths[d[0]]) {
+                    textWidths[d[0]] = Utility.textSize(d[0], fontFamily, fontSize).width;
+                }
+                d[0].split("").forEach(char => {
+                    if (!characterWidths[char]) {
+                        characterWidths[char] = Utility.textSize(char, fontFamily, fontSize).width;
+                    }
+                });
+            }
+Line 547: {
+                    textWidths[d[0]] = Utility.textSize(d[0], fontFamily, fontSize).width;
+                }
+Line 548: textWidths[d[0]] = Utility.textSize(d[0], fontFamily, fontSize).width
+Line 550: d[0].split("").forEach(char => {
+                    if (!characterWidths[char]) {
+                        characterWidths[char] = Utility.textSize(char, fontFamily, fontSize).width;
+                    }
+                })
+Line 551: {
+                        characterWidths[char] = Utility.textSize(char, fontFamily, fontSize).width;
+                    }
+Line 552: characterWidths[char] = Utility.textSize(char, fontFamily, fontSize).width
+Line 563: {
+        const textFits = this._textWidths[text] * scale < width;
+        if (textFits) {
+            return text;
+        }
+        let ret = "";
+        let sum = 0;
+        const _width = width - (this._characterWidths["."] * 3);
+        for (const char of text) {
+            sum += this._characterWidths[char];
+            if (sum < _width) {
+                ret += char;
+            } else {
+                break;
+            }
+        }
+        return _width < 0 ? "" : ret + "...";
+    }
+Line 564: const textFits = this._textWidths[text] * scale < width
+Line 570: const _width = width - (this._characterWidths["."] * 3)
+Line 571: for (const char of text) {
+            sum += this._characterWidths[char];
+            if (sum < _width) {
+                ret += char;
+            } else {
+                break;
+            }
+        }
+Line 572: sum += this._characterWidths[char]
+Line 585: super.resize.call(this, {
+                width: _size.width,
+                height: this._maxY
+            })
+Line 685: _tmp_134.push("scale-all")
+
+// File: src/ReactTimeline.ts
+// ======================================================================
+Line 1: var d3TimeFormat = require("d3-time-format").timeFormat
+Line 2: var ReactAxisGantt = require("./ReactAxisGantt.ts").ReactAxisGantt
+Line 11: this._topAxis.type("time")
+Line 12: this._bottomAxis.type("time")
+Line 14: {
+            const parser = d3TimeParse("%Q");
+            const startTime = parser(d[1]);
+            const endTime = parser(d[2]);
+
+            const formatter = d3TimeFormat(this.tooltipTimeFormat());
+            return `<div style="text-align:center;">${d[0]}<br/><br/>${formatter(startTime)} -&gt; ${formatter(endTime)}</div>`;
+        }
+Line 16: const startTime = parser(d[1])
+Line 17: const endTime = parser(d[2])
+Line 19: d3TimeFormat(this.tooltipTimeFormat())
+Line 33: {
+                const start = new Date(n[1]).getTime();
+                const end = new Date(n[2]).getTime();
+                if (minTimestamp > start) {
+                    minTimestamp = start;
+                    lowDateStr = "" + n[1];
+                }
+                if (maxTimestamp < end) {
+                    maxTimestamp = end;
+                    highDateStr = "" + n[2];
+                }
+            }
+Line 34: const start = new Date(n[1]).getTime()
+Line 35: const end = new Date(n[2]).getTime()
+Line 36: {
+                    minTimestamp = start;
+                    lowDateStr = "" + n[1];
+                }
+Line 38: lowDateStr = "" + n[1]
+Line 40: {
+                    maxTimestamp = end;
+                    highDateStr = "" + n[2];
+                }
+Line 42: highDateStr = "" + n[2]
+Line 50: this._topAxis
+                .type("time")
+                .timePattern(this.timePattern())
+                .overlapMode("none")
+                .low(lowDateStr)
+                .high(highDateStr)
+Line 57: this._bottomAxis
+                .type("time")
+                .timePattern(this.timePattern())
+                .overlapMode("none")
+                .low(lowDateStr)
+                .high(highDateStr)
+Line 87: d3TimeFormat(this.timePattern())
+Line 91: {
+
+        const w = this.width();
+        const low = this._gantt._minStart;
+        const high = this._gantt._maxEnd;
+        const range = high - low;
+        const wpp = range / w;
+        const nextLow = Math.floor(low - (wpp * (transform.x / transform.k)));
+        const nextHigh = Math.ceil((range / transform.k) + nextLow);
+
+        this._topAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+            ;
+        this._bottomAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+            ;
+    }
+Line 99: Math.ceil((range / transform.k) + nextLow)
+Line 101: this._topAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+Line 106: this._bottomAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+
+// File: src/ReactTimelineSeries.ts
+// ======================================================================
+Line 1: var d3TimeFormat = require("d3-time-format").timeFormat
+Line 2: var ReactAxisGanttSeries = require("./ReactAxisGanttSeries.ts").ReactAxisGanttSeries
+Line 11: this._topAxis.type("time")
+Line 12: this._bottomAxis.type("time")
+Line 14: {
+            const startTime = parseTime(d[1]);
+            const endTime = parseTime(d[2]);
+
+            const formatter = d3TimeFormat(this.tooltipTimeFormat());
+            return `<div style="text-align:center;">${d[0]}<br/><br/>${formatter(startTime)} -&gt; ${formatter(endTime)}</div>`;
+        }
+Line 15: const startTime = parseTime(d[1])
+Line 16: const endTime = parseTime(d[2])
+Line 18: d3TimeFormat(this.tooltipTimeFormat())
+Line 32: {
+                const start = new Date(n[1]).getTime();
+                const end = new Date(n[2]).getTime();
+                if (minTimestamp > start) {
+                    minTimestamp = start;
+                    lowDateStr = "" + n[1];
+                }
+                if (maxTimestamp < end) {
+                    maxTimestamp = end;
+                    highDateStr = "" + n[2];
+                }
+            }
+Line 33: const start = new Date(n[1]).getTime()
+Line 34: const end = new Date(n[2]).getTime()
+Line 35: {
+                    minTimestamp = start;
+                    lowDateStr = "" + n[1];
+                }
+Line 37: lowDateStr = "" + n[1]
+Line 39: {
+                    maxTimestamp = end;
+                    highDateStr = "" + n[2];
+                }
+Line 41: highDateStr = "" + n[2]
+Line 49: this._topAxis
+                .type("time")
+                .timePattern(this.timePattern())
+                .overlapMode("none")
+                .low(lowDateStr)
+                .high(highDateStr)
+Line 56: this._bottomAxis
+                .type("time")
+                .timePattern(this.timePattern())
+                .overlapMode("none")
+                .low(lowDateStr)
+                .high(highDateStr)
+Line 85: d3TimeFormat(this.timePattern())
+Line 89: {
+
+        const w = this.width();
+        const low = this._gantt._minStart;
+        const high = this._gantt._maxEnd;
+        const range = high - low;
+        const wpp = range / w;
+        const nextLow = Math.floor(low - (wpp * (transform.x / transform.k)));
+        const nextHigh = Math.ceil((range / transform.k) + nextLow);
+
+        this._topAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+            ;
+        this._bottomAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+            ;
+    }
+Line 97: Math.ceil((range / transform.k) + nextLow)
+Line 99: this._topAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+Line 104: this._bottomAxis
+            .low(this.parseAxisValue(nextLow))
+            .high(this.parseAxisValue(nextHigh))
+            .render()
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var __package__.ts = require("./__package__.ts")
+Line 2: var _MiniGantt.ts = require("./MiniGantt.ts")
+Line 3: var _ReactGantt.ts = require("./ReactGantt.ts")
+Line 4: var _ReactAxisGantt.ts = require("./ReactAxisGantt.ts")
+Line 5: var _ReactAxisGanttSeries.ts = require("./ReactAxisGanttSeries.ts")
+Line 6: var _ReactTimeline.ts = require("./ReactTimeline.ts")
+Line 7: var _ReactTimelineSeries.ts = require("./ReactTimelineSeries.ts")

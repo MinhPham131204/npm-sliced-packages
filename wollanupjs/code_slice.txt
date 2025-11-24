@@ -1,0 +1,4426 @@
+// File: src/Bs/Api.js
+// ======================================================================
+Line 13: {
+		// TODO replace by "construct: function Api () {" when Api object will be removed or renamed in js/functions.js
+
+		/**
+		 *
+		 * @type {string}
+		 */
+		var _sessionType = 'USR';
+
+		/**
+		 *
+		 * @return {string}
+		 */
+		var _buildUrl = function (path) {
+			if(path && path.match(/http|https|\/\//)){
+				return path;
+			}
+			var url =  Bs.getConfig().api;
+			if(_sessionType){
+				url += '/' + _sessionType;
+			}
+			if(path){
+				if(path.charAt(0) !== "/"){
+					url += "/";
+				}
+				url += path;
+			}
+			return url;
+		};
+
+		/**
+		 *
+		 * @param options
+		 * @return {{done: Function, fail: Function, always: Function, then: Function, loadComponent: Function}}
+		 */
+		var _buildCallbackObject = function (options) {
+
+			var callback = {
+				done         : function () {},
+				fail         : function (response, jqXHR) {
+					response = jqXHR.responseJSON;
+					if (jqXHR.getResponseHeader('Content-Type') === 'application/problem+json') {
+						Bs.require('Bs.View.Alert.Toast', function () ...
+Line 50: var callback = {
+				done         : function () {},
+				fail         : function (response, jqXHR) {
+					response = jqXHR.responseJSON;
+					if (jqXHR.getResponseHeader('Content-Type') === 'application/problem+json') {
+						Bs.require('Bs.View.Alert.Toast', function () {
+							Bs.View.Alert.Toast.apiProblem(response);
+						});
+					}
+				},
+				always       : function () {},
+				then         : function () {},
+				loadComponent: function (className, response) {
+					Bs.create(className, {
+						options: {
+							response: response,
+							request : response.getRequest()
+						}
+					});
+				}
+			}
+Line 94: Bs.Util.Cookie.read('CSRF_TOKEN')
+Line 97: switch (config.type.toLowerCase()) {
+					case 'post':
+					case 'put':
+					case 'patch':
+					case 'delete':
+						config.headers['X-CSRF-TOKEN'] = csrfToken;
+						break;
+				}
+Line 102: config.headers['X-CSRF-TOKEN'] = csrfToken
+Line 107: $.ajax(config)
+Line 112: response.hasComponent()
+Line 113: response.requireComponent(function (className) {
+							console.info('Server response requires a component');
+							callback.loadComponent(className, response);
+						})
+Line 114: console.info('Server response requires a component')
+Line 117: response.hasForkComponent()
+Line 122: jqXHR.done(function () {
+						callback.done(response);
+					})
+Line 123: callback.done(response)
+Line 126: jqXHR.fail(function () {
+						callback.fail(response, jqXHR);
+					})
+Line 127: callback.fail(response, jqXHR)
+Line 134: jqXHR.then(function () {
+						callback.then(response);
+					})
+Line 135: callback.then(response)
+Line 273: Api.prototype['delete'] = function (url, data, callback) { // this.delete fails in IE8
+			if (typeof data === 'object') {
+				return _ajax(callback, {
+					type: "DELETE",
+					url: _buildUrl(url),
+					data: JSON.stringify(data),
+					processData: false,
+					contentType: 'application/json',
+					responseHandler: this.responseHandler,
+					headers: this.headers
+				});
+			} else {
+				return _ajax(callback, {
+					type: "DELETE",
+					url: _buildUrl(url),
+					data: data,
+					responseHandler: this.responseHandler,
+					headers: this.headers
+				});
+			}
+		}
+Line 360: pk.join('-')
+Line 386: {
+			_headers['Auth-Token'] = authToken;
+			return this;
+		}
+Line 387: _headers['Auth-Token'] = authToken
+Line 396: {
+			_headers['Authorization'] = authorization;
+			return this;
+		}
+Line 397: _headers['Authorization'] = authorization
+Line 432: new Api().call(options, callback)
+Line 453: new Api().post(url, data, callback)
+Line 462: Api['delete'] = function (url, data, callback) { // this.delete fails in IE8
+			return new Api().delete(url, data, callback);
+		}
+
+// File: src/Bs/Bs.js
+// ======================================================================
+Line 1: {
+	'use strict';
+
+	(function IE8Compatibility() {
+		if (!window.console) {
+			window.console = {};
+			window.console.log = function () {};
+			window.console.warn = function () {};
+			window.console.error = function () {};
+			window.console.info = function () {};
+		}
+		if (!Array.prototype.indexOf) {
+			Array.prototype.indexOf = function (obj, start) {
+				for (var i = (start || 0), j = this.length; i < j; i++) {
+					if (this[i] === obj) {
+						return i;
+					}
+				}
+				return -1;
+			};
+		}
+
+		if ( typeof window.CustomEvent !== "function" ) {
+			window.CustomEvent = function CustomEvent ( event, params ) {
+				params = params || { bubbles: false, cancelable: false, detail: undefined };
+				var evt = document.createEvent( 'CustomEvent' );
+				evt.initCustomEvent( event, params.bubbles, params.cancelable, params.detail );
+				return evt;
+			};
+			window.CustomEvent.prototype = window.Event.prototype;
+		}
+	})();
+
+	var _async = false;
+
+	/**
+	 *
+	 * @type {Bs}
+	 */
+	var Bs = {};
+
+	/**
+...
+Line 4: (function IE8Compatibility() {
+		if (!window.console) {
+			window.console = {};
+			window.console.log = function () {};
+			window.console.warn = function () {};
+			window.console.error = function () {};
+			window.console.info = function () {};
+		}
+		if (!Array.prototype.indexOf) {
+			Array.prototype.indexOf = function (obj, start) {
+				for (var i = (start || 0), j = this.length; i < j; i++) {
+					if (this[i] === obj) {
+						return i;
+					}
+				}
+				return -1;
+			};
+		}
+
+		if ( typeof window.CustomEvent !== "function" ) {
+			window.CustomEvent = function CustomEvent ( event, params ) {
+				params = params || { bubbles: false, cancelable: false, detail: undefined };
+				var evt = document.createEvent( 'CustomEvent' );
+				evt.initCustomEvent( event, params.bubbles, params.cancelable, params.detail );
+				return evt;
+			};
+			window.CustomEvent.prototype = window.Event.prototype;
+		}
+	})()
+Line 78: $.when(_initialized).then(function () {
+			callback();
+		})
+Line 79: callback()
+Line 88: Bs.setDebug(_config.debug)
+Line 122: {
+		var dfdJs, dfdCss;
+		var dfds = [];
+
+		if (typeof devClasses === 'function') {
+			callback = devClasses;
+			devClasses = [];
+		}
+		if (typeof devClasses === 'string') {
+			devClasses = [devClasses];
+		}
+
+		callback = callback || function () {};
+
+		if (Bs.isDev()) {
+			if(devClasses.length){
+				Bs.require(devClasses, callback);
+			}
+			else{
+				callback();
+			}
+			return;
+		}
+
+		if (typeof distPackages === "string") {
+			distPackages = [distPackages];
+		}
+		_async = false;
+		for (var i = 0, aPackage; !!(aPackage = distPackages[i]); i++) {
+
+			// JS
+			dfdJs = _getScript(_config.urlDist + '/' + aPackage + '.min.js');
+			(function (packageName) {
+				dfdJs.fail(function (jqXHR, errorType, error) {
+					console.error("Error in \"" + packageName + "\" package JS : " + errorType);
+					throw error;
+				});
+			}(aPackage));
+			dfds.push(dfdJs);
+
+			// CSS
+			dfdCss = _getCss(_config.urlDist + '/' + aPackage + '.min.css');
+			(function (packageName) {
+				dfdCss.fail(function (jqXHR, ...
+Line 124: var dfds = []
+Line 126: {
+			callback = devClasses;
+			devClasses = [];
+		}
+Line 128: devClasses = []
+Line 130: {
+			devClasses = [devClasses];
+		}
+Line 131: devClasses = [devClasses]
+Line 141: callback()
+Line 146: {
+			distPackages = [distPackages];
+		}
+Line 147: distPackages = [distPackages]
+Line 155: dfdJs.fail(function (jqXHR, errorType, error) {
+					console.error("Error in \"" + packageName + "\" package JS : " + errorType);
+					throw error;
+				})
+Line 160: dfds.push(dfdJs)
+Line 165: dfdCss.fail(function (jqXHR, errorType, error) {
+					console.error("Error in \"" + packageName + "\" package CSS: " + errorType);
+					throw error;
+				})
+Line 170: dfds.push(dfdCss)
+Line 172: $.when.apply($, dfds).then(function () {
+			_async = true;
+			callback();
+		})
+Line 174: callback()
+Line 187: {
+			classes = [classes];
+		}
+Line 188: _tmp_9.push(classes)
+Line 197: {
+			callback.apply(null, []);
+			return Bs;
+		}
+Line 198: callback.apply(null, [])
+Line 202: _requireProgress.push(new $.Deferred())
+Line 204: index = _requireProgress.length - 1
+Line 208: {
+			$.when(_requireProgress[index - 1]).then(function () {
+				_doRequire(classes, callback, index);
+			});
+		}
+Line 209: $.when(_requireProgress[index - 1]).then(function () {
+				_doRequire(classes, callback, index);
+			})
+Line 249: {
+
+		var callbackArgs = [];
+		_dependenciesLoaded[index] = new $.Deferred();
+		_dependencies = {};
+
+		for (var i = 0, className; className = classes[i]; i++) {
+
+      // Search for overridden class
+      if (_overriddenClasses.hasOwnProperty(className)) {
+        className = _overriddenClasses[className]
+      }
+
+      _requireOne(className);
+			(function (className) {
+				callbackArgs.push(function (options) {
+					return Bs.create(className, options)
+				});
+			})(className);
+		}
+
+		// Case everything is already defined (so, _dependencies is empty ran synchronously)
+		_resolveDependenciesIfEmpty(index);
+		$.when(_dependenciesLoaded[index]).then(function () {
+			_requireProgress[index].resolve();
+			_requireProgress[index] = null;
+			_log(classes.join(', ') + ' READY');
+			callback.apply(null, callbackArgs);
+		});
+	}
+Line 251: var callbackArgs = []
+Line 252: _dependenciesLoaded[index] = new $.Deferred()
+Line 258: {
+        className = _overriddenClasses[className]
+      }
+Line 259: className = _overriddenClasses[className]
+Line 264: callbackArgs.push(function (options) {
+					return Bs.create(className, options)
+				})
+Line 272: $.when(_dependenciesLoaded[index]).then(function () {
+			_requireProgress[index].resolve();
+			_requireProgress[index] = null;
+			_log(classes.join(', ') + ' READY');
+			callback.apply(null, callbackArgs);
+		})
+Line 273: (_tmp_15 = _requireProgress[index])
+Line 274: _requireProgress[index] = null
+Line 275: classes.join(', ')
+Line 282: _iterator_0.next()
+Line 284: {
+					delete libs[lib];
+				}
+Line 285: delete libs[lib]
+Line 295: dfd.progress(function () {
+				done++;
+				if (done === total) {
+					dfd.resolve();
+				}
+			})
+Line 301: _iterator_1.next()
+Line 303: {
+						var url = libs[oneLib];
+						_getScript(url)
+							.done(function () {
+								_storeLib[oneLib] = true;
+								dfd.notify();
+							})
+							.fail(function () {
+								throw new Error('[Bs] Required lib ' + oneLib + ' at ' + url + ' not found or error during JS eval.');
+							});
+					}
+Line 304: var url = libs[oneLib]
+Line 305: _getScript(url)
+							.done(function () {
+								_storeLib[oneLib] = true;
+								dfd.notify();
+							})
+							.fail(function () {
+								throw new Error('[Bs] Required lib ' + oneLib + ' at ' + url + ' not found or error during JS eval.');
+							})
+Line 306: {
+								_storeLib[oneLib] = true;
+								dfd.notify();
+							}
+Line 307: _storeLib[oneLib] = true
+Line 310: {
+								throw new Error('[Bs] Required lib ' + oneLib + ' at ' + url + ' not found or error during JS eval.');
+							}
+Line 311: throw new Error('[Bs] Required lib ' + oneLib + ' at ' + url + ' not found or error during JS eval.');
+Line 327: {
+		callback = callback || function () {};
+
+		if (!_async) {
+			_defineSync(className, definition);
+			callback(_store[className]);
+			return;
+		}
+
+		var dependencies,
+			requiredDependencies;
+
+		_log(className + ' is being defined, check for dependencies');
+
+		definition = $.extend({}, _definition, definition);
+		definition.require = _arrayFromString(definition.require);
+
+		// Build array of dependencies (require + extend)
+		dependencies = definition.require;
+		if (definition.extend) {
+			dependencies = Bs.Util.arrayUnion(dependencies, [definition.extend]);
+		}
+
+		// Build array of non already defined dependencies
+		requiredDependencies = _filterNonDefinedClasses(dependencies);
+
+		// Require all dependencies if have some...
+		if (requiredDependencies.length) {
+			_log(requiredDependencies + ' dependencies found for ' + className);
+			for (var i = 0, requiredDependency; requiredDependency = requiredDependencies[i]; i++) {
+				_requireOne(requiredDependency, null, className);
+			}
+		...
+Line 330: {
+			_defineSync(className, definition);
+			callback(_store[className]);
+			return;
+		}
+Line 332: callback(_store[className])
+Line 342: definition.require = _arrayFromString(definition.require)
+Line 345: dependencies = definition.require
+Line 346: {
+			dependencies = Bs.Util.arrayUnion(dependencies, [definition.extend]);
+		}
+Line 347: dependencies = Bs.Util.arrayUnion(dependencies, [definition.extend])
+Line 356: requiredDependency = requiredDependencies[i]
+Line 361: {
+			_addDependencies(className);
+			_dependencies[className].dfdRequire.resolve();
+			_log('No dependency found for ' + className);
+		}
+Line 363: _dependencies[className].dfdRequire.resolve()
+Line 368: $.when(_dependencies[className].dfdRequire).then(function () {
+			_log('All dependencies have been loaded for ' + className);
+
+			if (definition.extend) {
+				var dfd = new $.Deferred();
+				if (_store[definition.extend]) {
+					dfd.resolve();
+				}
+				else {
+					_waitUntilLoaded(definition.extend, dfd);
+				}
+				$.when(dfd).then(function () {
+					_store[definition.extend].define(className, definition, function (definedClass, require) {
+						if (require && require.length) {
+							for (var j = 0, requiredDependency; requiredDependency = require[j]; j++) {
+								// // Do not add loop references
+								if (!_dependencies.hasOwnProperty(requiredDependency)) {
+									_requireOne(requiredDependency);
+								}
+							}
+							$.when(_dependencies[className].dfdRequire).then(function () {
+								_afterDefine(definedClass, className, callback);
+								_dependencies[className].dfdDefine.resolve();
+								callback(_store[className]);
+							});
+						}
+						else {
+							_after...
+Line 379: $.when(dfd).then(function () {
+					_store[definition.extend].define(className, definition, function (definedClass, require) {
+						if (require && require.length) {
+							for (var j = 0, requiredDependency; requiredDependency = require[j]; j++) {
+								// // Do not add loop references
+								if (!_dependencies.hasOwnProperty(requiredDependency)) {
+									_requireOne(requiredDependency);
+								}
+							}
+							$.when(_dependencies[className].dfdRequire).then(function () {
+								_afterDefine(definedClass, className, callback);
+								_dependencies[className].dfdDefine.resolve();
+								callback(_store[className]);
+							});
+						}
+						else {
+							_afterDefine(definedClass, className, callback);
+							_dependencies[className].dfdDefine.resolve();
+							callback(_store[className]);
+						}
+					});
+				})
+Line 380: _store[definition.extend].define(className, definition, function (definedClass, require) {
+						if (require && require.length) {
+							for (var j = 0, requiredDependency; requiredDependency = require[j]; j++) {
+								// // Do not add loop references
+								if (!_dependencies.hasOwnProperty(requiredDependency)) {
+									_requireOne(requiredDependency);
+								}
+							}
+							$.when(_dependencies[className].dfdRequire).then(function () {
+								_afterDefine(definedClass, className, callback);
+								_dependencies[className].dfdDefine.resolve();
+								callback(_store[className]);
+							});
+						}
+						else {
+							_afterDefine(definedClass, className, callback);
+							_dependencies[className].dfdDefine.resolve();
+							callback(_store[className]);
+						}
+					})
+Line 381: {
+							for (var j = 0, requiredDependency; requiredDependency = require[j]; j++) {
+								// // Do not add loop references
+								if (!_dependencies.hasOwnProperty(requiredDependency)) {
+									_requireOne(requiredDependency);
+								}
+							}
+							$.when(_dependencies[className].dfdRequire).then(function () {
+								_afterDefine(definedClass, className, callback);
+								_dependencies[className].dfdDefine.resolve();
+								callback(_store[className]);
+							});
+						}
+Line 382: requiredDependency = require[j]
+Line 388: $.when(_dependencies[className].dfdRequire).then(function () {
+								_afterDefine(definedClass, className, callback);
+								_dependencies[className].dfdDefine.resolve();
+								callback(_store[className]);
+							})
+Line 390: _dependencies[className].dfdDefine.resolve()
+Line 391: callback(_store[className])
+Line 394: {
+							_afterDefine(definedClass, className, callback);
+							_dependencies[className].dfdDefine.resolve();
+							callback(_store[className]);
+						}
+Line 396: _dependencies[className].dfdDefine.resolve()
+Line 397: callback(_store[className])
+Line 402: {
+				_afterDefine(definition, className, callback);
+				_dependencies[className].dfdDefine.resolve();
+				callback(_store[className]);
+			}
+Line 404: _dependencies[className].dfdDefine.resolve()
+Line 405: callback(_store[className])
+Line 417: {
+		if (_isDefined(className) === false) {
+			throw new Error('Unable to create "' + className + '" not previously loaded, use "Bs.require()" before');
+		}
+
+		// Search for overridden class
+    if (_overriddenClasses.hasOwnProperty(className)) {
+      className = _overriddenClasses[className]
+    }
+
+		// Force removing from queue and dependencies, in case of define without require
+		_removeFromQueue(className);
+		delete _dependencies[className];
+
+		if (typeof _store[className] === 'function') {
+			return new _store[className](config);
+		}
+		else {
+			return _store[className];
+		}
+	}
+Line 423: {
+      className = _overriddenClasses[className]
+    }
+Line 424: className = _overriddenClasses[className]
+Line 429: delete _dependencies[className]
+Line 444: {
+    _overriddenClasses[baseClass] = overriddenClass
+  }
+Line 445: _overriddenClasses[baseClass] = overriddenClass
+Line 452: {
+		delete _store[className];
+	}
+Line 453: delete _store[className]
+Line 480: {
+		_cmpStore[instance.id] = instance;
+	}
+Line 481: _cmpStore[instance.id] = instance
+Line 493: {
+			successFn = successFn || function () {};
+			successFn.call(_cmpStore[instanceId], _cmpStore[instanceId]);
+			return _cmpStore[instanceId];
+		}
+Line 495: successFn.call(_cmpStore[instanceId], _cmpStore[instanceId])
+Line 520: {
+			delete _cmpStore[instanceId];
+		}
+Line 521: delete _cmpStore[instanceId]
+Line 547: {
+			if (typeof array1 !== 'object') array1 = [];
+			if (typeof array2 !== 'object') array2 = [];
+			var hash = {}, union = [];
+			$.each($.merge($.merge([], array1), array2), function (index, value) {
+				hash[value] = value;
+			});
+			$.each(hash, function (key) {
+				union.push(key);
+			});
+			return union;
+		}
+Line 550: var hash = {}, union = [];
+Line 551: $.each($.merge($.merge([], array1), array2), function (index, value) {
+				hash[value] = value;
+			})
+Line 552: hash[value] = value
+Line 554: $.each(hash, function (key) {
+				union.push(key);
+			})
+Line 555: union.push(key)
+Line 562: _tmp_36.push(string)
+Line 587: {
+		var obj = {};
+		obj[url] = url;
+		return _requireLib(obj);
+	}
+Line 589: obj[url] = url
+Line 639: var _dependenciesLoaded = []
+Line 655: var _requireProgress = []
+Line 680: jQuery.ajax(options)
+Line 690: Bs.Stylesheet.load(Bs._getVersionedUrl(url))
+Line 701: {
+		var newClass = definition.construct ? definition.construct() : definition;
+		var levels = className.split(".");
+		var curLevel, name;
+		var i = 0;
+		if (levels[0] === 'Bs') {
+			curLevel = Bs;
+		}
+		else {
+			if (typeof window[levels[0]] === 'undefined') {
+				window[levels[0]] = {}
+			}
+			curLevel = window[levels[0]];
+		}
+		levels = levels.slice(1);
+		while (i < levels.length - 1) {
+			if (typeof curLevel[levels[i]] === 'undefined') {
+				curLevel[levels[i]] = {};
+			}
+			curLevel = curLevel[levels[i]];
+			i++;
+		}
+		name = levels[levels.length - 1];
+		// console.warn(curLevel[name],typeof curLevel[name],curLevel[name].length);
+		// If we already have members in current Level...
+		if (typeof curLevel[name] === 'object') {
+			// ... we need to backup them ...
+			var old = curLevel[name];
+			// ... store the new constructor ...
+			curLevel[name] = newClass;
+			// and reapply old members as static properties of new class
+			for (var member in old) {
+				if (old.hasOwnProperty(mem...
+Line 709: {
+			if (typeof window[levels[0]] === 'undefined') {
+				window[levels[0]] = {}
+			}
+			curLevel = window[levels[0]];
+		}
+Line 710: {
+				window[levels[0]] = {}
+			}
+Line 711: window[levels[0]] = {}
+Line 713: curLevel = window[levels[0]]
+Line 716: {
+			if (typeof curLevel[levels[i]] === 'undefined') {
+				curLevel[levels[i]] = {};
+			}
+			curLevel = curLevel[levels[i]];
+			i++;
+		}
+Line 717: {
+				curLevel[levels[i]] = {};
+			}
+Line 718: curLevel[levels[i]] = {}
+Line 720: curLevel = curLevel[levels[i]]
+Line 723: name = levels[levels.length - 1]
+Line 726: {
+			// ... we need to backup them ...
+			var old = curLevel[name];
+			// ... store the new constructor ...
+			curLevel[name] = newClass;
+			// and reapply old members as static properties of new class
+			for (var member in old) {
+				if (old.hasOwnProperty(member)) {
+					curLevel[name][member] = old[member];
+				}
+			}
+		}
+Line 728: var old = curLevel[name]
+Line 730: curLevel[name] = newClass
+Line 732: _iterator_2.next()
+Line 733: {
+					curLevel[name][member] = old[member];
+				}
+Line 734: curLevel[name][member] = old[member]
+Line 738: {
+			curLevel[name] = newClass;
+		}
+Line 739: curLevel[name] = newClass
+Line 741: _store[className] = curLevel[name]
+Line 743: {
+			window[alias] = _store[className]
+		}
+Line 744: window[alias] = _store[className]
+Line 756: {
+		var file = className.split('.'),
+			ns = file[0],
+			url;
+
+		url = ((ns === 'Bs') ? (_config.urlCore + '/Bs/src') : _config.urlApp) + '/';
+		if (className.indexOf('View') > -1) {
+			file = file[file.length - 1];
+			url += className.replace(/\./g, "/") + '/' + file + '.js';
+		}
+		else {
+			url += className.replace(/\./g, "/") + '.js';
+		}
+		return url;
+	}
+Line 757: var file = className.split('.'),
+			ns = file[0],
+			url;
+Line 758: var ns = file[0]
+Line 762: {
+			file = file[file.length - 1];
+			url += className.replace(/\./g, "/") + '/' + file + '.js';
+		}
+Line 763: file = file[file.length - 1]
+Line 779: {
+				_dependencies[className].dfdRequire.resolve();
+			}
+Line 780: _dependencies[className].dfdRequire.resolve()
+Line 784: for (var classInQueue in _dependencies) {
+			if (_dependencies.hasOwnProperty(classInQueue) === false) {
+				continue;
+			}
+			dependencies = _dependencies[classInQueue].dependencies;
+			dfdRequire = _dependencies[classInQueue].dfdRequire;
+			if (dfdRequire.state() !== 'resolved') {
+				for (var i = 0, dependency; dependency = dependencies[i]; i++) {
+					if (dependency === className) {
+						dependencies.splice(i, 1);
+					}
+				}
+				if (dependencies.length === 0) {
+					_removeFromQueue(classInQueue);
+				}
+			}
+		}
+Line 788: dependencies = _dependencies[classInQueue].dependencies
+Line 789: dfdRequire = _dependencies[classInQueue].dfdRequire
+Line 809: {
+		_log('... Waiting for ' + className + '...');
+		setTimeout(function () {
+			if (_isDefined(className) === true) {
+				dfd.resolve();
+			}
+			else {
+				_waitUntilLoaded(className, dfd)
+			}
+		}, 10);
+	}
+Line 811: setTimeout(function () {
+			if (_isDefined(className) === true) {
+				dfd.resolve();
+			}
+			else {
+				_waitUntilLoaded(className, dfd)
+			}
+		}, 10)
+Line 822: _iterator_4.next()
+Line 859: {
+				circularAt = _dependencies[className].dependencies.indexOf(classWhichRequiresThisOne);
+				if (circularAt > -1) {
+					_circularDependencies[classWhichRequiresThisOne] = className;
+					_log(className + ' is a circular reference in ' + classWhichRequiresThisOne);
+					_dependencies[className].dependencies.splice(circularAt, 1);
+				}
+			}
+Line 860: circularAt = _dependencies[className].dependencies.indexOf(classWhichRequiresThisOne)
+Line 861: {
+					_circularDependencies[classWhichRequiresThisOne] = className;
+					_log(className + ' is a circular reference in ' + classWhichRequiresThisOne);
+					_dependencies[className].dependencies.splice(circularAt, 1);
+				}
+Line 862: _circularDependencies[classWhichRequiresThisOne] = className
+Line 864: _dependencies[className].dependencies.splice(circularAt, 1)
+Line 871: $.when(dfd).then(function () {
+				_requireAfter(className, callback);
+			})
+Line 888: _getScript(url)
+			.fail(function () {
+				console.error('"' + className + '" not found @"' + url + '" or error during JS eval.');
+			})
+			.done(function () {
+					$.when(_dependencies[className].dfdDefine).then(function () {
+						_requireAfter(className, callback);
+					});
+				}
+			)
+Line 892: {
+					$.when(_dependencies[className].dfdDefine).then(function () {
+						_requireAfter(className, callback);
+					});
+				}
+Line 893: $.when(_dependencies[className].dfdDefine).then(function () {
+						_requireAfter(className, callback);
+					})
+Line 905: _iterator_5.next()
+Line 911: {
+			index = _dependenciesLoaded.length - 1;
+			_dependenciesLoaded[index].resolve();
+		}
+Line 913: _dependenciesLoaded[index].resolve()
+Line 923: {
+		callback = callback || function () {};
+		_log(className + ' and its dependencies are ready');
+		_removeFromQueue(className);
+		delete _dependencies[className];
+		callback(_store[className]);
+		_resolveDependenciesIfEmpty();
+	}
+Line 927: delete _dependencies[className]
+Line 928: callback(_store[className])
+Line 945: {
+			_dependencies[className].dfdRequire = new $.Deferred();
+			_dependencies[className].dfdDefine = new $.Deferred();
+		}
+Line 946: _dependencies[className].dfdRequire = new $.Deferred()
+Line 947: _dependencies[className].dfdDefine = new $.Deferred()
+Line 949: {
+			_dependencies[className] = {
+				dependencies: [],
+				dfdRequire  : new $.Deferred(),
+				dfdDefine   : new $.Deferred()
+			};
+		}
+Line 950: _dependencies[className] = {
+				dependencies: [],
+				dfdRequire  : new $.Deferred(),
+				dfdDefine   : new $.Deferred()
+			}
+Line 957: {
+			_dependencies[className].dependencies.push(dependency);
+		}
+Line 958: _dependencies[className].dependencies.push(dependency)
+Line 967: var _definition = {
+		require  : [],
+		alias    : false,
+		extend   : false,
+		construct: false
+	}
+Line 980: {
+		var required = [];
+		for (var i = 0, className; className = classes[i]; i++) {
+			if (_isDefined(className) === false) {
+				required.push(className);
+			}
+		}
+		return required;
+	}
+Line 981: var required = []
+Line 984: required.push(className)
+Line 997: _tmp_69.push(value)
+Line 1009: {
+				newDefinition = _store[definition.extend].define(className, definition);
+				_afterDefine(newDefinition, className);
+				// Check orphans
+				if (_orphans.hasOwnProperty(className)) {
+					for (var orphanClassName in _orphans[className]) {
+						if (_orphans[className].hasOwnProperty(orphanClassName)) {
+							_defineSync(orphanClassName, _orphans[className][orphanClassName]);
+							// delete _orphans[className][orphanClassName];
+						}
+					}
+				}
+
+			}
+Line 1010: newDefinition = _store[definition.extend].define(className, definition)
+Line 1013: {
+					for (var orphanClassName in _orphans[className]) {
+						if (_orphans[className].hasOwnProperty(orphanClassName)) {
+							_defineSync(orphanClassName, _orphans[className][orphanClassName]);
+							// delete _orphans[className][orphanClassName];
+						}
+					}
+				}
+Line 1014: for (var orphanClassName in _orphans[className]) {
+						if (_orphans[className].hasOwnProperty(orphanClassName)) {
+							_defineSync(orphanClassName, _orphans[className][orphanClassName]);
+							// delete _orphans[className][orphanClassName];
+						}
+					}
+Line 1015: {
+							_defineSync(orphanClassName, _orphans[className][orphanClassName]);
+							// delete _orphans[className][orphanClassName];
+						}
+Line 1016: _defineSync(orphanClassName, _orphans[className][orphanClassName])
+Line 1023: {
+				// Store as orphan until parent come
+				if (_orphans.hasOwnProperty(definition.extend) === false) {
+					_orphans[definition.extend] = {};
+				}
+				_orphans[definition.extend][className] = definition;
+			}
+Line 1025: {
+					_orphans[definition.extend] = {};
+				}
+Line 1026: _orphans[definition.extend] = {}
+Line 1028: _orphans[definition.extend][className] = definition
+Line 1036: window['Bs'] = Bs
+
+// File: src/Bs/Collection.js
+// ======================================================================
+Line 11: {
+
+		/**
+		 *
+		 * @param child
+		 * @param parent
+		 * @param options
+		 * @private
+		 */
+		var _extend = function (child, parent, options) {
+			options = options || {};
+			child.items = [];
+			child.apiParams = $.extend(true, {}, parent.apiParams, options.apiParams);
+
+			for (var key in options) {
+				if (options.hasOwnProperty(key) === false) {
+					continue;
+				}
+				if (key === "items") {
+					child.addList(options[key]);
+					continue;
+				}
+
+				child[key] = options[key];
+
+			}
+		};
+
+		var Collection = function (options) {
+			this.initialize(options);
+		};
+
+		Collection.pool = {};
+
+		/**
+		 * Instances present in collection
+		 *
+		 * @type {[Model]}
+		 */
+		Collection.prototype.items = [];
+
+		/**
+		 * Number of instance derived from this class
+		 * Used to create unique id
+		 * @type {number}
+		 */
+		Collection.prototype.nbInstances = 0;
+
+		/**
+		 * Name Of the module, id will be generated from this property (id-1)
+		 * @type {string}
+		 */
+		Collection.prototype.id = 'colle...
+Line 20: {
+			options = options || {};
+			child.items = [];
+			child.apiParams = $.extend(true, {}, parent.apiParams, options.apiParams);
+
+			for (var key in options) {
+				if (options.hasOwnProperty(key) === false) {
+					continue;
+				}
+				if (key === "items") {
+					child.addList(options[key]);
+					continue;
+				}
+
+				child[key] = options[key];
+
+			}
+		}
+Line 22: child.items = []
+Line 25: for (var key in options) {
+				if (options.hasOwnProperty(key) === false) {
+					continue;
+				}
+				if (key === "items") {
+					child.addList(options[key]);
+					continue;
+				}
+
+				child[key] = options[key];
+
+			}
+Line 29: {
+					child.addList(options[key]);
+					continue;
+				}
+Line 30: child.addList(options[key])
+Line 34: child[key] = options[key]
+Line 50: Collection.prototype.items = []
+Line 163: this.each(function (model) {
+				model.setNew(bool);
+			})
+Line 173: {
+			this.items = [];
+			return this;
+		}
+Line 174: this.items = []
+Line 192: me.items.push(item)
+Line 211: {
+			var me = this;
+			if (item instanceof Bs.Model === false) {
+				item = Bs.create(me.model, item);
+			}
+			me.items[index] = item;
+
+			item.getCollection = function () {
+				return me;
+			};
+			item.getIndex = function () {
+				return this.getCollection().items.indexOf(this)
+			};
+
+			return item;
+		}
+Line 216: me.items[index] = item
+Line 290: {
+			this.apiParams[name] = value;
+
+			return this;
+		}
+Line 291: this.apiParams[name] = value
+Line 300: {
+			Collection.pool[this.buildSignature()] = this;
+		}
+Line 301: Collection.pool[this.buildSignature()] = this
+Line 317: {
+			//noinspection JSDuplicatedDeclaration
+			var me = this,
+				url,
+				callback = Bs.Api.buildCallback(options),
+				item,
+				options = options || {},
+				page = options.page || 1,
+				limit = options.limit || Bs.Collection.PAGE_SIZE,
+				sort = options.sort || false,
+				filter = options.filter || false,
+				apiParams = options.apiParams || me.apiParams,
+				apiMethod = options.apiMethod || me.apiMethod,
+				apiAction = options.apiAction || me.apiAction,
+				apiResource = options.apiResource || me.apiResource,
+				apiRoute = options.apiRoute || me.apiRoute,
+				apiHeaders = options.apiHeaders || me.apiHeaders,
+				apiResponseHandler = options.apiResponseHandler || me.apiResponseHandler,
+				updateModelPool = options.updateModelPool || me.updateModelPoolOnFetch;
+
+
+			apiAction = apiAction ? '/' + apiAction : apiAction;
+			url = apiRoute || (apiResource + apiAction);
+			apiParams = $.extend(true, apiParams, {page: page, limit: limit});
+			apiParams.sort = sort || null;
+			apiPar...
+Line 349: var promise = api[apiMethod.toLowerCase()](url, apiParams, callback)
+Line 352: promise.then(function (response) {
+					response = Bs.create(apiResponseHandler, response);
+					if (me.cache) {
+						me.addToPool();
+					}
+					me.reset();
+					me.local = false;
+					me.pagination = response.pagination();
+					var list = response.getData();
+					if (list) {
+						if (typeof list === "object") {
+							for (var i in list) {
+								if (list.hasOwnProperty(i) === false) {
+									continue;
+								}
+								item = me.add(list[i]);
+								item.setInitialData(list[i]);
+
+								if(updateModelPool) {
+									var signature = Bs.Model.buildSignature(me.model, list[i].id);
+									if (Bs.Model.isInPool(signature)) {
+										Bs.Model.pool[signature] = item;
+									}
+								}
+							}
+						}
+					}
+				})
+Line 363: for (var i in list) {
+								if (list.hasOwnProperty(i) === false) {
+									continue;
+								}
+								item = me.add(list[i]);
+								item.setInitialData(list[i]);
+
+								if(updateModelPool) {
+									var signature = Bs.Model.buildSignature(me.model, list[i].id);
+									if (Bs.Model.isInPool(signature)) {
+										Bs.Model.pool[signature] = item;
+									}
+								}
+							}
+Line 367: item = me.add(list[i])
+Line 368: item.setInitialData(list[i])
+Line 370: {
+									var signature = Bs.Model.buildSignature(me.model, list[i].id);
+									if (Bs.Model.isInPool(signature)) {
+										Bs.Model.pool[signature] = item;
+									}
+								}
+Line 371: var signature = Bs.Model.buildSignature(me.model, list[i].id)
+Line 372: {
+										Bs.Model.pool[signature] = item;
+									}
+Line 373: Bs.Model.pool[signature] = item
+Line 394: _iterator_2.next()
+Line 408: {
+			var me = this,
+				data = [];
+
+			me.each(function (model) {
+				data.push(model.toObject(withFnAndExtra));
+			});
+
+			return data;
+		}
+Line 409: var me = this,
+				data = [];
+Line 410: var data = []
+Line 412: me.each(function (model) {
+				data.push(model.toObject(withFnAndExtra));
+			})
+Line 413: data.push(model.toObject(withFnAndExtra))
+Line 419: {
+			options = options || {};
+			var me = this,
+				postList = [],
+				patchList = [],
+				deleteList = [],
+				patchDfd, postDfd, deleteDfd,
+				url,
+				callback = Bs.Api.buildCallback(options),
+				originalDoneCallback = callback.done,
+				apiParams = options.apiParams || {};
+
+			me.each(function (model) {
+
+				if (model.isSuppressed()) {
+					if (model.isNew() === false) {
+						deleteList.push(model.toObject());
+					}
+				}
+				else {
+					if (model.isNew()) {
+						postList.push(model.toObject());
+					}
+					else if (model.isModified()) {
+						patchList.push(model.toObject());
+					}
+				}
+			});
+
+			/**
+			 *
+			 * @param {Response} response
+			 */
+			callback.done = function (response) {
+
+				if (patchList.length > 0 || deleteList.length > 0) {
+					me.each(function (model, modelIndex) {
+						if (model.pk.length > 1) {
+							throw new Error('You must implement an auto-incremented PK or implement multiple PK handling for collection');
+						}
+
+						for (var i = 0, item;...
+Line 421: var me = this,
+				postList = [],
+				patchList = [],
+				deleteList = [],
+				patchDfd, postDfd, deleteDfd,
+				url,
+				callback = Bs.Api.buildCallback(options),
+				originalDoneCallback = callback.done,
+				apiParams = options.apiParams || {};
+Line 422: var postList = []
+Line 423: var patchList = []
+Line 424: var deleteList = []
+Line 431: me.each(function (model) {
+
+				if (model.isSuppressed()) {
+					if (model.isNew() === false) {
+						deleteList.push(model.toObject());
+					}
+				}
+				else {
+					if (model.isNew()) {
+						postList.push(model.toObject());
+					}
+					else if (model.isModified()) {
+						patchList.push(model.toObject());
+					}
+				}
+			})
+Line 433: model.isSuppressed()
+Line 435: deleteList.push(model.toObject())
+Line 440: postList.push(model.toObject())
+Line 443: patchList.push(model.toObject())
+Line 455: me.each(function (model, modelIndex) {
+						if (model.pk.length > 1) {
+							throw new Error('You must implement an auto-incremented PK or implement multiple PK handling for collection');
+						}
+
+						for (var i = 0, item; item = response.getData()[i]; i++) {
+							if (item[model.pk[0]] === model.getPK(true)) {
+								me.replaceAt(modelIndex, item)
+							}
+						}
+						model.modifiedFields = [];
+						model.local = false;
+					})
+Line 465: model.modifiedFields = []
+Line 471: me.each(function (model) {
+						model.modifiedFields = [];
+						model.local = false;
+					})
+Line 472: model.modifiedFields = []
+Line 477: originalDoneCallback.call(me, response)
+Line 490: Bs.Api.post(url, postListParams)
+Line 514: $.when(postDfd, patchDfd, deleteDfd).then(function (rPost, rPatch, rDelete) {
+					var r;
+					// Need to check existence of post response before extend
+					if (rPost) {
+						if (rPatch) {
+							$.extend(true, rPost[0].data, rPatch[0].data);
+						}
+						r = new Bs.Response(rPost[0]);
+					}
+					else {
+						if(rPatch) {
+							r = new Bs.Response(rPatch[0]);
+						} else if(rDelete){
+							r = new Bs.Response(rDelete[0]);
+						}
+					}
+
+					callback.done(r);
+					callback.always(r);
+				},
+				function () {
+					callback.fail();
+					callback.always();
+				}
+			)
+Line 517: {
+						if (rPatch) {
+							$.extend(true, rPost[0].data, rPatch[0].data);
+						}
+						r = new Bs.Response(rPost[0]);
+					}
+Line 518: {
+							$.extend(true, rPost[0].data, rPatch[0].data);
+						}
+Line 519: $.extend(true, rPost[0].data, rPatch[0].data)
+Line 521: r = new Bs.Response(rPost[0])
+Line 524: {
+							r = new Bs.Response(rPatch[0]);
+						}
+Line 525: r = new Bs.Response(rPatch[0])
+Line 526: {
+							r = new Bs.Response(rDelete[0]);
+						}
+Line 527: r = new Bs.Response(rDelete[0])
+Line 531: callback.done(r)
+Line 535: callback.fail()
+Line 556: callback(item, i)
+Line 638: me.removeAt(index)
+Line 642: model.suppress()
+Line 653: {
+			var me = this,
+				itemsToArray = [];
+
+			me.each(function (model) {
+				itemsToArray.push(model.toObject());
+			});
+
+			return itemsToArray;
+		}
+Line 654: var me = this,
+				itemsToArray = [];
+Line 655: var itemsToArray = []
+Line 657: me.each(function (model) {
+				itemsToArray.push(model.toObject());
+			})
+Line 658: itemsToArray.push(model.toObject())
+Line 673: me.items.sort(function(a,b) {
+				return (a.get(property) > b.get(property)) ? (desc ? -1 : 1) : ((b.get(property) > a.get(property)) ? (desc ? 1 : -1) : 0);
+			})
+Line 687: {
+			callback = callback || function () {};
+			var parent = this,
+				Surrogate = function Collection() {},
+				Collection = function Collection() {
+					return parent.apply(this, arguments);
+				},
+				apiResource, firstLetter;
+
+			Collection.define = parent.define;
+
+			Surrogate.prototype = parent.prototype;
+			Collection.prototype = new Surrogate;
+
+			apiResource = className.split('.');
+			apiResource = apiResource[apiResource.length - 1];
+			firstLetter = apiResource.charAt(0).toLowerCase();
+			Collection.prototype.apiResource = firstLetter + apiResource.substr(1);
+
+			_extend(Collection.prototype, parent.prototype, options);
+
+			var str = className.split('.');
+			str = str[str.length - 1];
+			firstLetter = str.charAt(0).toLowerCase();
+			Collection.prototype.nameAsAProperty = firstLetter + str.substr(1);
+
+			Collection.prototype.id = className.replace(/\./g, "-").toLowerCase();
+			callback(Collection, [Collection.prototype.model]);
+
+			return Collection;
+		}
+Line 702: apiResource = apiResource[apiResource.length - 1]
+Line 709: str = str[str.length - 1]
+Line 714: callback(Collection, [Collection.prototype.model])
+Line 729: Bs.register(className, Child)
+
+// File: src/Bs/DataBinder.js
+// ======================================================================
+Line 3: {
+
+	require: ['Bs.Collection'],
+
+	construct: function () {
+
+		var _tagsWithValue = ['INPUT', 'SELECT', 'TEXTAREA'];
+
+		var DataBinder = function () {
+			this.initialize && this.initialize.apply(this, arguments);
+		};
+
+		/**
+		 *
+		 * @type {View}
+		 */
+		DataBinder.prototype.view = null;
+
+		/**
+		 *
+		 * @type {boolean}
+		 */
+		DataBinder.prototype.autoBind = true;
+		/**
+		 * Attribute used to bind data
+		 * Can be 'name' or 'data-bind'
+		 * @type {string}
+		 */
+		DataBinder.prototype.bindAttribute = "name";
+
+		/**
+		 */
+		DataBinder.prototype.initialize = function (init) {
+			init = init || {};
+			var me = this;
+			$.extend(this, init);
+			if (me.view === null) {
+				throw new Error('You must create object with a view param');
+			}
+			if (!me.view.model || $.isEmptyObject(me.view.model)) {
+				throw new Error('No model used by ' + this.view.name);
+			}
+
+			if (me.autoBind) {
+				if (me.view.isRendered()) {
+					me.bind();
+				}
+				else {
+					me.view.one('beforeDataBind', function...
+Line 5: _tmp_0.require = ['Bs.Collection']
+Line 7: {
+
+		var _tagsWithValue = ['INPUT', 'SELECT', 'TEXTAREA'];
+
+		var DataBinder = function () {
+			this.initialize && this.initialize.apply(this, arguments);
+		};
+
+		/**
+		 *
+		 * @type {View}
+		 */
+		DataBinder.prototype.view = null;
+
+		/**
+		 *
+		 * @type {boolean}
+		 */
+		DataBinder.prototype.autoBind = true;
+		/**
+		 * Attribute used to bind data
+		 * Can be 'name' or 'data-bind'
+		 * @type {string}
+		 */
+		DataBinder.prototype.bindAttribute = "name";
+
+		/**
+		 */
+		DataBinder.prototype.initialize = function (init) {
+			init = init || {};
+			var me = this;
+			$.extend(this, init);
+			if (me.view === null) {
+				throw new Error('You must create object with a view param');
+			}
+			if (!me.view.model || $.isEmptyObject(me.view.model)) {
+				throw new Error('No model used by ' + this.view.name);
+			}
+
+			if (me.autoBind) {
+				if (me.view.isRendered()) {
+					me.bind();
+				}
+				else {
+					me.view.one('beforeDataBind', function () {
+						me.bind();
+					});
+				}
+			}
+		};
+
+		/**
+		...
+Line 9: var _tagsWithValue = ['INPUT', 'SELECT', 'TEXTAREA']
+Line 48: me.bind()
+Line 52: me.bind()
+Line 63: {
+			var value,
+				view = this.view,
+				$el,
+				tagName,
+				type,
+				selector = '[data-bind-model="' + model.getNameAsAProperty() + '"][data-bind-property="' + property + '"]';
+
+			if (property in model && typeof model[property] === "function") {
+				value = model[property].call(model);
+			}
+			else {
+				value = model.get(property)
+			}
+
+			$el = view.$el.find(selector);
+			if ($el.length) {
+				$el.each(function(){
+					var $this = $(this);
+					tagName = this.tagName;
+					type = $this.attr('type');
+					if (_tagsWithValue.indexOf(tagName) > -1) {
+						if (type === 'radio') {
+							$this.filter('[value="' + value + '"]').prop('checked', true)/*.change()*/;
+						}
+						else if (type === 'checkbox') {
+							$this.prop('checked', value)/*.change()*/;
+						}
+						else if (type === 'file') {
+							// Prevent InvalidStateError: Failed to set the 'value' property on 'HTMLInputElement': This input element accepts a filename, which may only be programmatically set to the empt...
+Line 64: var value,
+				view = this.view,
+				$el,
+				tagName,
+				type,
+				selector = '[data-bind-model="' + model.getNameAsAProperty() + '"][data-bind-property="' + property + '"]';
+Line 69: var selector = '[data-bind-model="' + model.getNameAsAProperty() + '"][data-bind-property="' + property + '"]'
+Line 71: {
+				value = model[property].call(model);
+			}
+Line 72: value = model[property].call(model)
+Line 78: $el = view.$el.find(selector)
+Line 80: $el.each(function(){
+					var $this = $(this);
+					tagName = this.tagName;
+					type = $this.attr('type');
+					if (_tagsWithValue.indexOf(tagName) > -1) {
+						if (type === 'radio') {
+							$this.filter('[value="' + value + '"]').prop('checked', true)/*.change()*/;
+						}
+						else if (type === 'checkbox') {
+							$this.prop('checked', value)/*.change()*/;
+						}
+						else if (type === 'file') {
+							// Prevent InvalidStateError: Failed to set the 'value' property on 'HTMLInputElement': This input element accepts a filename, which may only be programmatically set to the empty string.
+							$this.val("");
+						}
+						else {
+							$this.val(value)/*.change()*/;
+						}
+					}
+					else {
+						if($el.data('bindAttr')){
+							if($el.data('bindAttr') === 'class'){
+								$this.toggleClass(value);
+							}
+							else {
+								$this.attr($el.data('bindAttr'), value);
+							}
+						}
+						else {
+							if($el.data('bindHtml')) {
+								$this.html(value);
+							}
+				...
+Line 83: $this.attr('type')
+Line 85: {
+							$this.filter('[value="' + value + '"]').prop('checked', true)/*.change()*/;
+						}
+Line 86: $this.filter('[value="' + value + '"]').prop('checked', true)
+Line 89: $this.prop('checked', value)
+Line 100: $el.data('bindAttr')
+Line 101: $el.data('bindAttr')
+Line 105: $this.attr($el.data('bindAttr'), value)
+Line 109: $el.data('bindHtml')
+Line 110: $this.html(value)
+Line 114: $this.text(value)
+Line 126: {
+			var me = this,
+				view = me.view,
+				attr = this.bindAttribute,
+				modelsToChange = {},
+				selector = '[' + attr + '], [data-bind]';
+			view.$el.find(selector).each(function () {
+				var model;
+				var $elToBind = $(this);
+				if ($elToBind.hasClass('dataBind')) {
+					return true;
+				}
+				// Try to get property name from "name" (or other if modified) attribute
+				var property = $elToBind.attr("data-bind") || $elToBind.attr(attr);
+				if (property) {
+					// Set data-bind attribute
+					$elToBind.attr('data-bind', property);
+				}
+				else {
+					// Try to get property name from data-bind attribute
+					property = $elToBind.data('bind');
+				}
+				if (!property) {
+					return true;
+				}
+
+				var modelAndProperty = buildModelAndPropertyFromBindAttribute(property, view);
+				model = modelAndProperty.model;
+				if(model === null || $.isEmptyObject(model)){
+					// console.warn('Can\'t bind value of a null Model');
+					return true;
+				}
+				property = modelAndProperty.pro...
+Line 127: var me = this,
+				view = me.view,
+				attr = this.bindAttribute,
+				modelsToChange = {},
+				selector = '[' + attr + '], [data-bind]';
+Line 131: var selector = '[' + attr + '], [data-bind]'
+Line 132: view.$el.find(selector).each(function () {
+				var model;
+				var $elToBind = $(this);
+				if ($elToBind.hasClass('dataBind')) {
+					return true;
+				}
+				// Try to get property name from "name" (or other if modified) attribute
+				var property = $elToBind.attr("data-bind") || $elToBind.attr(attr);
+				if (property) {
+					// Set data-bind attribute
+					$elToBind.attr('data-bind', property);
+				}
+				else {
+					// Try to get property name from data-bind attribute
+					property = $elToBind.data('bind');
+				}
+				if (!property) {
+					return true;
+				}
+
+				var modelAndProperty = buildModelAndPropertyFromBindAttribute(property, view);
+				model = modelAndProperty.model;
+				if(model === null || $.isEmptyObject(model)){
+					// console.warn('Can\'t bind value of a null Model');
+					return true;
+				}
+				property = modelAndProperty.property;
+				$elToBind.attr('data-bind-model', model.getNameAsAProperty());
+				$elToBind.attr('data-bind-property', property);
+				$elToBind.addCl...
+Line 135: $elToBind.hasClass('dataBind')
+Line 139: $elToBind.attr("data-bind")
+Line 142: $elToBind.attr('data-bind', property)
+Line 146: $elToBind.data('bind')
+Line 159: $elToBind.attr('data-bind-model', model.getNameAsAProperty())
+Line 160: $elToBind.attr('data-bind-property', property)
+Line 161: $elToBind.addClass('dataBind')
+Line 164: {
+					modelsToChange[model.getNameAsAProperty()] = model;
+				}
+Line 165: modelsToChange[model.getNameAsAProperty()] = model
+Line 168: {
+					var $el = $(this),
+						property = $el.attr('data-bind'),
+						value,
+						tagName = $el[0].tagName,
+						type = $($el[0]).attr('type');
+
+					if (_tagsWithValue.indexOf(tagName) > -1) {
+						if (type === 'radio') {
+							var name = $el.attr("name");
+							value = view.$el.find("input[name='" + name + "']").filter(':checked').val();
+						}
+						else if (type === 'checkbox') {
+							value = $el.prop('checked');
+						}
+						else {
+							value = $el.val();
+						}
+					}
+					else {
+						value = $el.html();
+					}
+
+					var modelAndProperty = buildModelAndPropertyFromBindAttribute(property, view);
+					model = modelAndProperty.model;
+					property = modelAndProperty.property;
+					if (property in model && typeof model[property] === "function") {
+						model[property].call(model, value);
+						// value = model[property].call(model);
+					}
+					else {
+						model.set(property, value, true); // true to avoid binding loop
+						// value = model.get(property);
+					}
+	...
+Line 169: var $el = $(this),
+						property = $el.attr('data-bind'),
+						value,
+						tagName = $el[0].tagName,
+						type = $($el[0]).attr('type');
+Line 170: $el.attr('data-bind')
+Line 172: var tagName = $el[0].tagName
+Line 173: var type = $($el[0]).attr('type')
+Line 176: {
+							var name = $el.attr("name");
+							value = view.$el.find("input[name='" + name + "']").filter(':checked').val();
+						}
+Line 177: $el.attr("name")
+Line 178: value = view.$el.find("input[name='" + name + "']").filter(':checked').val()
+Line 181: $el.prop('checked')
+Line 188: $el.html()
+Line 194: {
+						model[property].call(model, value);
+						// value = model[property].call(model);
+					}
+Line 195: model[property].call(model, value)
+Line 210: _iterator_0.next()
+Line 215: {
+
+					var originalSetFn = modelsToChange[modelName].set;
+					var originalSetInitialDataFn = modelsToChange[modelName].setInitialData;
+
+					(function (previousSetFn, previousSetInitialDataFn) {
+						modelsToChange[modelName].set = function (property, value, fromView) {
+							fromView = fromView || false;
+							// Call only, why not use previous Set, loop ??
+							// Broken if set method is overriden in a model
+							this.constructor.prototype.set.call(this, property, value, fromView);
+							if (!fromView) {
+								me.modelToView(this, property);
+							}
+							return this;
+						};
+						modelsToChange[modelName].setInitialData = function (data) {
+							data = data || {};
+							previousSetInitialDataFn.call(this, data);
+							for (var key in data) {
+								if (data.hasOwnProperty(key) && this.has(key)) {
+									me.modelToView(this, key);
+								}
+							}
+						};
+
+					})(originalSetFn, originalSetInitialDataFn);
+
+				}
+Line 217: var originalSetFn = modelsToChange[modelName].set
+Line 218: var originalSetInitialDataFn = modelsToChange[modelName].setInitialData
+Line 220: {
+						modelsToChange[modelName].set = function (property, value, fromView) {
+							fromView = fromView || false;
+							// Call only, why not use previous Set, loop ??
+							// Broken if set method is overriden in a model
+							this.constructor.prototype.set.call(this, property, value, fromView);
+							if (!fromView) {
+								me.modelToView(this, property);
+							}
+							return this;
+						};
+						modelsToChange[modelName].setInitialData = function (data) {
+							data = data || {};
+							previousSetInitialDataFn.call(this, data);
+							for (var key in data) {
+								if (data.hasOwnProperty(key) && this.has(key)) {
+									me.modelToView(this, key);
+								}
+							}
+						};
+
+					}
+Line 221: modelsToChange[modelName].set = function (property, value, fromView) {
+							fromView = fromView || false;
+							// Call only, why not use previous Set, loop ??
+							// Broken if set method is overriden in a model
+							this.constructor.prototype.set.call(this, property, value, fromView);
+							if (!fromView) {
+								me.modelToView(this, property);
+							}
+							return this;
+						}
+Line 225: this.constructor.prototype.set.call(this, property, value, fromView)
+Line 231: modelsToChange[modelName].setInitialData = function (data) {
+							data = data || {};
+							previousSetInitialDataFn.call(this, data);
+							for (var key in data) {
+								if (data.hasOwnProperty(key) && this.has(key)) {
+									me.modelToView(this, key);
+								}
+							}
+						}
+Line 233: previousSetInitialDataFn.call(this, data)
+Line 234: _iterator_1.next()
+Line 252: view.getModel()
+Line 254: {
+				var parts = property.split('.');
+				property = parts.pop();
+				modelName = parts[0];
+				// Try to get Model directly in View from its modelPropertyName ...
+				model = view.getModel(modelName);
+				if (model === null) {
+					// Model not found, assume it's a child of main model
+					model = view.getModel().get(parts.join('.'));
+				} else {
+					// If we have no intermediate levels, just get this model
+					// Else, we want o subModel of this Model,
+					if (parts.length > 1) {
+						modelName = parts[parts.length - 1];
+						model = model.get(modelName)
+					}
+				}
+			}
+Line 257: modelName = parts[0]
+Line 259: view.getModel(modelName)
+Line 262: parts.join('.')
+Line 266: {
+						modelName = parts[parts.length - 1];
+						model = model.get(modelName)
+					}
+Line 267: modelName = parts[parts.length - 1]
+
+// File: src/Bs/Lang.js
+// ======================================================================
+Line 15: {
+
+    //noinspection JSMismatchedCollectionQueryUpdate
+    /**
+     *
+     * @type {Array}
+     * @private
+     */
+    var _loadedNamespaces = []
+
+    /**
+     *
+     * @type {string}
+     * @private
+     */
+    var _urlPattern = '/{{- ns}}/lng/{{lng}}.json'
+
+    /**
+     *
+     * @type {{lang: string, fallbackLng: boolean, fallbackToDefaultNS:
+     *   boolean, resGetPath: string}}
+     * @private
+     */
+    var _defaultConfig = {
+      fallbackLng: false,
+      load       : 'languageOnly',
+      ns         : 'Translation',
+      defaultNS  : 'Translation',
+      fallbackNS : 'Translation',
+      backend    : {
+        loadPath: Bs.getConfig().urlApp + _urlPattern,
+      },
+    }
+
+    var _bundles = []
+
+    return {
+
+      /**
+       * @namespace Bs.Lang.init
+       * @param config {Object}
+       * @param [callback]
+       */
+      init: function (config, callback) {
+        callback = callback || function () {}
+        config = $.extend(true, {}, _defaultConfig, config)
+       ...
+Line 23: var _loadedNamespaces = []
+Line 49: var _bundles = []
+Line 66: i18next.init(config, function () {
+          jqueryI18next.init(i18next, $, {
+            tName                       : 't',
+            i18nName                    : 'i18n',
+            handleName                  : 'i18n',
+            selectorAttr                : 'data-i18n',
+            targetAttr                  : 'i18n-target',
+            optionsAttr                 : 'i18n-options',
+            useOptionsAttr              : true,
+            parseDefaultValueFromContent: true,
+          })
+          for (var i = 0, bundle; bundle = _bundles[i]; i++) {
+            i18next.addResourceBundle(bundle.lng, bundle.ns, bundle.resource)
+          }
+          callback()
+        })
+Line 67: jqueryI18next.init(i18next, $, {
+            tName                       : 't',
+            i18nName                    : 'i18n',
+            handleName                  : 'i18n',
+            selectorAttr                : 'data-i18n',
+            targetAttr                  : 'i18n-target',
+            optionsAttr                 : 'i18n-options',
+            useOptionsAttr              : true,
+            parseDefaultValueFromContent: true,
+          })
+Line 80: callback()
+Line 91: _bundles.push({
+            lng: lng, ns: ns, resource: resource,
+          })
+Line 106: Bs.Lang.translateAll()
+Line 107: callback()
+Line 111: callback()
+Line 130: {
+        $el = $el || $('[data-i18n]')
+        $el.i18n()
+        return $el
+      }
+Line 131: $el = $el || $('[data-i18n]')
+Line 132: $el.i18n()
+Line 171: callback()
+Line 175: _loadedNamespaces.push(ns)
+Line 177: callback()
+Line 186: {
+
+        var nsToLoad = []
+        for (var i in nsList) {
+          if (nsList.hasOwnProperty(i) && _loadedNamespaces.indexOf(nsList[i]) >
+            -1) {
+            nsToLoad.push(nsList[i])
+          }
+        }
+
+        var nbToLoad = nsList.length
+
+        // Exit if nothing to load
+        if (nbToLoad === 0) {
+          callback()
+          return
+        }
+
+        var dfd = [], ns
+
+        for (var j in nsList) {
+          if (nsList.hasOwnProperty(j)) {
+            dfd[j] = $.Deferred()
+            ns = nsList[j];
+            (function (ns, dfd) {
+              return i18next.loadNamespaces(ns, function () {
+                _loadedNamespaces.push(ns)
+                dfd.resolve(true)
+              })
+            }(ns, dfd[j]))
+          }
+        }
+
+        $.when.apply($, dfd).then(function () {
+          callback()
+        })
+      }
+Line 188: var nsToLoad = []
+Line 189: _iterator_0.next()
+Line 191: {
+            nsToLoad.push(nsList[i])
+          }
+Line 192: nsToLoad.push(nsList[i])
+Line 200: callback()
+Line 204: var dfd = [], ns
+Line 206: _iterator_1.next()
+Line 207: {
+            dfd[j] = $.Deferred()
+            ns = nsList[j];
+            (function (ns, dfd) {
+              return i18next.loadNamespaces(ns, function () {
+                _loadedNamespaces.push(ns)
+                dfd.resolve(true)
+              })
+            }(ns, dfd[j]))
+          }
+Line 208: dfd[j] = $.Deferred()
+Line 209: ns = nsList[j]
+Line 210: function (ns, dfd) {
+              return i18next.loadNamespaces(ns, function () {
+                _loadedNamespaces.push(ns)
+                dfd.resolve(true)
+              })
+            }(ns, dfd[j])
+Line 212: _loadedNamespaces.push(ns)
+Line 215: dfd[j]
+Line 219: $.when.apply($, dfd).then(function () {
+          callback()
+        })
+Line 220: callback()
+
+// File: src/Bs/Model.js
+// ======================================================================
+Line 6: {
+    require: ['Bs.Api'],
+
+    /**
+     *
+     * @return {Model}
+     * @constructor
+     */
+    construct: function () {
+
+        var _buildSignatureFromClass = function (className) {
+            return className.replace(/\./g, '-').toLowerCase();
+        };
+
+        /**
+         *
+         * @constructor
+         */
+
+        var Model = function () {
+            this.initialize && this.initialize.apply(this, arguments);
+        };
+
+        /**
+         *
+         */
+        Model.pool = {};
+
+        /**
+         *
+         * @type {*[]}
+         */
+        Model.toObjectClasses = [];
+        /**
+         *
+         * @type {*[]}
+         */
+        Model.relationClassesSetted = [];
+        /**
+         * Number of instance derived from this class
+         * Used to create unique id
+         * @type {number}
+         */
+        Model.prototype.nbInstances = 0;
+        /**
+         * Name of the model
+         * @type {string}
+         */
+        Model.prototype.className = '';
+   ...
+Line 7: _tmp_0.require = ['Bs.Api']
+Line 14: {
+
+        var _buildSignatureFromClass = function (className) {
+            return className.replace(/\./g, '-').toLowerCase();
+        };
+
+        /**
+         *
+         * @constructor
+         */
+
+        var Model = function () {
+            this.initialize && this.initialize.apply(this, arguments);
+        };
+
+        /**
+         *
+         */
+        Model.pool = {};
+
+        /**
+         *
+         * @type {*[]}
+         */
+        Model.toObjectClasses = [];
+        /**
+         *
+         * @type {*[]}
+         */
+        Model.relationClassesSetted = [];
+        /**
+         * Number of instance derived from this class
+         * Used to create unique id
+         * @type {number}
+         */
+        Model.prototype.nbInstances = 0;
+        /**
+         * Name of the model
+         * @type {string}
+         */
+        Model.prototype.className = '';
+        /**
+         * Name of the model like a property
+         *
+         * e.g. if class name is Model.MyEntity => myEnt...
+Line 38: Model.toObjectClasses = []
+Line 43: Model.relationClassesSetted = []
+Line 105: Model.prototype.pk = ['id']
+Line 153: Model.prototype.modifiedFields = []
+Line 172: {
+            var me = this;
+            // var alreadyCreatedRelations = {name: true};
+            me.fieldsDefault = $.extend({}, me.fields);
+            me.fields = $.extend({}, me.fields);
+            me.modifiedFields = [];
+            me.initialData = {};
+            me.extraData = {};
+
+            // Create initial objects for relations
+            for (var key in me.relations) {
+                if (me.relations.hasOwnProperty(key) && !me.fields[key]) {
+                    var relationClass = me.relations[key];
+                    if (relationClass && typeof relationClass === 'object') {
+                        relationClass = relationClass.relationClass;
+                    }
+                    if (typeof data === 'object' && data !== null && 'caller' in data && relationClass ===
+                        data.caller) {
+                        continue; // Avoid recursion of a model who wants to instantiate same model as caller
+                    }
+                    me.set...
+Line 177: me.modifiedFields = []
+Line 182: _iterator_0.next()
+Line 183: {
+                    var relationClass = me.relations[key];
+                    if (relationClass && typeof relationClass === 'object') {
+                        relationClass = relationClass.relationClass;
+                    }
+                    if (typeof data === 'object' && data !== null && 'caller' in data && relationClass ===
+                        data.caller) {
+                        continue; // Avoid recursion of a model who wants to instantiate same model as caller
+                    }
+                    me.setRelation(key, { caller: me.className });
+                }
+Line 184: var relationClass = me.relations[key]
+Line 230: {
+                        var relation = this.relations[field];
+                        var fieldRelation = this.fields[field];
+                        //Check if the object is new (not previously fetched) or doesn't exist yet
+                        if (typeof relation === 'object' && (!fieldRelation || fieldRelation.isNew())) {
+                            var relationClass = relation.relationClass;
+                            var pkFieldName = relation.pkFieldName;
+                            if (this.has(pkFieldName)) {
+                                var signature = Model.buildSignature(relationClass, this.fields[pkFieldName]);
+                                if (Model.isInPool(signature)) {
+                                    this.fields[field] = Model.getFromPool(signature);
+                                }
+                            }
+                        }
+                    }
+Line 231: var relation = this.relations[field]
+Line 232: var fieldRelation = this.fields[field]
+Line 237: {
+                                var signature = Model.buildSignature(relationClass, this.fields[pkFieldName]);
+                                if (Model.isInPool(signature)) {
+                                    this.fields[field] = Model.getFromPool(signature);
+                                }
+                            }
+Line 238: var signature = Model.buildSignature(relationClass, this.fields[pkFieldName])
+Line 239: {
+                                    this.fields[field] = Model.getFromPool(signature);
+                                }
+Line 240: this.fields[field] = Model.getFromPool(signature)
+Line 267: {
+            var temp = [];
+            for (var i = 0, field; field = this.pk[i]; i++) {
+                temp.push(this.get(field));
+            }
+            return toString ? temp.join('-') : temp;
+        }
+Line 268: var temp = []
+Line 270: temp.push(this.get(field))
+Line 272: temp.join('-')
+Line 294: {
+            var modelSignature = this.getSignature();
+            //Don't set the relation back if it was already previously setted
+            if (Model.relationClassesSetted.indexOf(modelSignature) >= 0) {
+                return null;
+            }
+            Model.relationClassesSetted.push(modelSignature);
+
+            var className = this.relations[field], relation = this.fields[field];
+
+            if (!relation || $.isEmptyObject(relation)) {
+                var bsClass;
+                if (typeof className === 'object') {
+                    var relationClass = className.relationClass;
+                    var pkFieldName = className.pkFieldName;
+                    if (this.has(pkFieldName)) {
+                        var signature = Model.buildSignature(relationClass, this.fields[pkFieldName]);
+                        if (Model.isInPool(signature)) {
+                            bsClass = Model.getFromPool(signature);
+                        }
+                    }
+       ...
+Line 295: this.getSignature()
+Line 300: Model.relationClassesSetted.push(modelSignature)
+Line 302: var className = this.relations[field], relation = this.fields[field];
+Line 304: {
+                var bsClass;
+                if (typeof className === 'object') {
+                    var relationClass = className.relationClass;
+                    var pkFieldName = className.pkFieldName;
+                    if (this.has(pkFieldName)) {
+                        var signature = Model.buildSignature(relationClass, this.fields[pkFieldName]);
+                        if (Model.isInPool(signature)) {
+                            bsClass = Model.getFromPool(signature);
+                        }
+                    }
+                    className = className.relationClass;
+                }
+                if (bsClass === undefined) {
+                    bsClass = Bs.create(className, value);
+                }
+                relation = this.fields[field] = bsClass;
+                _linkRelationToParent.call(this, relation, field);
+            }
+Line 309: {
+                        var signature = Model.buildSignature(relationClass, this.fields[pkFieldName]);
+                        if (Model.isInPool(signature)) {
+                            bsClass = Model.getFromPool(signature);
+                        }
+                    }
+Line 310: var signature = Model.buildSignature(relationClass, this.fields[pkFieldName])
+Line 311: Model.isInPool(signature)
+Line 320: relation = this.fields[field] = bsClass
+Line 321: _linkRelationToParent.call(this, relation, field)
+Line 329: {
+                if (this.isInitializingData()) {
+                    value.setNew(this.isNew());
+                }
+                this.fields[field] = value;
+                return this;
+            }
+Line 333: this.fields[field] = value
+Line 354: throw new Error('[Bs.Model] Unknown relation type for \'' + field + '\' in \'' + this.className + '\'');
+Line 371: value.trim()
+Line 378: {
+                    this.fields[objectName].set(objectFieldName, value);
+                    return this;
+                }
+Line 379: this.fields[objectName].set(objectFieldName, value)
+Line 382: this.fields[objectName] && typeof this.fields[objectName] === 'object' &&
+                    this.fields[objectName].hasOwnProperty(objectFieldName)
+Line 383: {
+                    this.fields[objectName][objectFieldName] = value;
+                }
+Line 384: this.fields[objectName][objectFieldName] = value
+Line 393: {
+                    this.fields[field] = value;
+                }
+Line 394: this.fields[field] = value
+Line 413: this.addModifiedField(field)
+Line 426: this.modifiedFields.push(field)
+Line 436: _iterator_1.next()
+Line 437: {
+                    this.set(key, data[key]);
+                }
+Line 438: this.set(key, data[key])
+Line 444: this.getSignature()
+Line 468: {
+                delete Model.pool[signature];
+            }
+Line 469: delete Model.pool[signature]
+Line 485: Model.isInPool(signature)
+Line 487: callback.call(item, item)
+Line 495: callback.call(item, item)
+Line 506: {
+            data = data || {};
+            this.modifiedFields = [];
+            this.setNew(fromLocal);
+            this.setInitializingData(true);
+            for (var key in data) {
+                if (data.hasOwnProperty(key) && this.has(key)) {
+                    this.initialData[key] = data[key];
+                    this.set(key, data[key]);
+                }
+            }
+            this.setInitializingData(false);
+        }
+Line 508: this.modifiedFields = []
+Line 511: _iterator_2.next()
+Line 512: {
+                    this.initialData[key] = data[key];
+                    this.set(key, data[key]);
+                }
+Line 513: this.initialData[key] = data[key]
+Line 514: this.set(key, data[key])
+Line 660: promise.then(function (response) {
+                response = new Bs.Response(response);
+                var data = response.getData();
+                if (data) {
+                    me.setInitialData(data);
+                }
+                Model.addToPool(me.getSignature(), me);
+            })
+Line 666: me.getSignature()
+Line 684: me.getSignature()
+Line 685: originalDoneCallback.call(me, response)
+Line 707: originalDoneCallback.call(me, response)
+Line 720: this.toObject()
+Line 721: Bs.Api.post(url, data, callback)
+Line 726: this.toModifiedObject()
+Line 754: this.getSignature()
+Line 758: Model.toObjectClasses.push(signature)
+Line 761: _iterator_3.next()
+Line 764: {
+                        o = this.get(field);
+                        temp[field] = o && o.toObject && o.toObject(withFnAndExtra) || null;
+                    }
+Line 766: temp[field] = o && o.toObject && o.toObject(withFnAndExtra) || null
+Line 768: {
+                        temp[field] = this.get(field, false);
+                    }
+Line 769: temp[field] = this.get(field, false)
+Line 775: _iterator_4.next()
+Line 777: {
+                            fnList[fnName] = function () {
+                                return me.fn[fnName].apply(me, arguments);
+                            };
+                        }
+Line 778: fnList[fnName] = function () {
+                                return me.fn[fnName].apply(me, arguments);
+                            }
+Line 784: this.getExtraData()
+Line 813: {
+            this.extraData[name] = value;
+            return this;
+        }
+Line 814: this.extraData[name] = value
+Line 828: {
+                    o = this.get(field);
+                    temp[field] = o && o.toObject && o.toObject() || null;
+                }
+Line 830: temp[field] = o && o.toObject && o.toObject() || null
+Line 832: {
+                    temp[field] = this.get(field);
+                }
+Line 833: temp[field] = this.get(field)
+Line 844: this.toObject()
+Line 864: {
+                me.triggeredEvents[event].unshift(new CustomEvent(event));
+                callback.apply(me, me.triggeredEvents[event]);
+                delete me.triggeredEvents[event];
+            }
+Line 865: me.triggeredEvents[event].unshift(new CustomEvent(event))
+Line 866: callback.apply(me, me.triggeredEvents[event])
+Line 867: delete me.triggeredEvents[event]
+Line 873: {
+                    delete this.triggeredEvents[event];
+                }
+Line 874: delete this.triggeredEvents[event]
+Line 892: {
+                me.triggeredEvents[event].unshift(new CustomEvent(event));
+                callback.apply(me, me.triggeredEvents[event]);
+                delete me.triggeredEvents[event];
+            }
+Line 893: me.triggeredEvents[event].unshift(new CustomEvent(event))
+Line 894: callback.apply(me, me.triggeredEvents[event])
+Line 895: delete me.triggeredEvents[event]
+Line 901: {
+                    delete this.triggeredEvents[event];
+                }
+Line 902: delete this.triggeredEvents[event]
+Line 912: {
+                delete this.triggeredEvents[event];
+            }
+Line 913: delete this.triggeredEvents[event]
+Line 923: {
+            if (!Array.isArray(params)) {
+                params = [params];
+            }
+            this.triggeredEvents[event] = params;
+            $(this).trigger(event, params);
+
+            return this;
+        }
+Line 924: {
+                params = [params];
+            }
+Line 925: _tmp_78.push(params)
+Line 927: this.triggeredEvents[event] = params
+Line 938: {
+            if (!Array.isArray(params)) {
+                params = [params];
+            }
+            this.triggeredEvents[event] = params;
+            $(this).triggerHandler(event, params);
+
+            return this;
+        }
+Line 939: {
+                params = [params];
+            }
+Line 940: _tmp_80.push(params)
+Line 942: this.triggeredEvents[event] = params
+Line 948: {
+
+            child.fields = $.extend(true, {}, parent.fields, options.fields);
+            child.fn = $.extend(true, {}, parent.fn, options.fn);
+            child.relations = $.extend(true, {}, parent.relations, options.relations);
+            child.triggeredEvents = {};
+            // Prevent loop below to erase values
+            options.fields = undefined;
+            options.relations = undefined;
+
+            for (var key in options) {
+                if (options.hasOwnProperty(key) === false || options[key] === undefined) {
+                    continue;
+                }
+
+                if (typeof options[key] === 'function') {
+                    child.fn[key] = options[key];
+                }
+                child[key] = options[key];
+            }
+
+            child.modifiedFields = [];
+            child.initialData = {};
+
+            child.pk = Bs.Util.arrayFromString(child.pk);
+
+        }
+Line 958: for (var key in options) {
+                if (options.hasOwnProperty(key) === false || options[key] === undefined) {
+                    continue;
+                }
+
+                if (typeof options[key] === 'function') {
+                    child.fn[key] = options[key];
+                }
+                child[key] = options[key];
+            }
+Line 963: {
+                    child.fn[key] = options[key];
+                }
+Line 964: child.fn[key] = options[key]
+Line 966: child[key] = options[key]
+Line 969: child.modifiedFields = []
+Line 985: {
+            callback = callback || function () {};
+            options.fields = options.fields || {};
+            var parent = this, relationList, Surrogate = function Model () {}, Model = function Model () {
+                return parent.apply(this, arguments);
+            };
+
+            Model.define = parent.define;
+
+            Surrogate.prototype = parent.prototype;
+            Model.prototype = new Surrogate;
+
+            _extend(Model.prototype, parent.prototype, options);
+            Model.prototype.id = _buildSignatureFromClass(className);
+            Model.prototype.className = className;
+
+            var str = className.split('.');
+            str = str[str.length - 1];
+            var f = str.charAt(0).toLowerCase();
+            Model.prototype.nameAsAProperty = f + str.substr(1);
+
+            if (options.apiResource) {
+                Model.prototype.apiResource = options.apiResource;
+            }
+            else {
+                if (!Model.prototype.apiResource) {...
+Line 1002: str = str[str.length - 1]
+Line 1015: relationList = []
+Line 1016: _iterator_6.next()
+Line 1017: {
+                    var relation = Model.prototype.relations[name];
+                    if (typeof relation === 'object') {
+                        relation = relation.relationClass;
+                    }
+                    relationList.push(relation);
+                }
+Line 1018: var relation = Model.prototype.relations[name]
+Line 1022: relationList.push(relation)
+Line 1025: callback(Model, relationList)
+
+// File: src/Bs/Response.js
+// ======================================================================
+Line 63: parseInt(this.response.error.code)
+Line 136: callback(me.response.loadComponent)
+Line 140: callback(null, me.response, me.request)
+Line 251: _iterator_0.next()
+Line 252: {
+					me.response[line] = response[line];
+				}
+Line 253: me.response[line] = response[line]
+Line 259: _iterator_1.next()
+Line 260: {
+						me.response.error[line] = response.error[line];
+					}
+Line 261: me.response.error[line] = response.error[line]
+Line 285: callback(Response)
+
+// File: src/Bs/Storage.js
+// ======================================================================
+Line 28: {
+				this.store[key] = value;
+			}
+Line 29: this.store[key] = value
+Line 50: {
+				this.store[key] = undefined;
+			}
+Line 51: this.store[key] = undefined
+Line 141: console.warn('Your device does not support localStorage. Some features will be disabled and you will need to sign in again if you reload the page. On iOS (iPhone, iPad) you can disable "Private browsing" in Safari to enable all the application features')
+
+// File: src/Bs/Stylesheet.js
+// ======================================================================
+Line 15: {
+
+		var count = 0;
+
+		var loadedUrls = [];
+
+		var head = document.getElementsByTagName('head')[0];
+
+		var engine = window.navigator.userAgent.match(/Trident\/([^ ;]*)|AppleWebKit\/([^ ;]*)|Opera\/([^ ;]*)|rv\:([^ ;]*)(.*?)Gecko\/([^ ;]*)|MSIE\s([^ ;]*)|AndroidWebKit\/([^ ;]*)/) || 0;
+
+		// use <style> @import load method (IE < 9, Firefox < 18)
+		var useImportLoad = false;
+
+		// set to false for explicit <link> load checking when onload doesn't work perfectly (webkit)
+		var useOnload = true;
+
+		// trident / msie
+		if (engine[1] || engine[7])
+			useImportLoad = parseInt(engine[1]) < 6 || parseInt(engine[7]) <= 9;
+		// webkit
+		else if (engine[2] || engine[8])
+			useOnload = false;
+		// gecko
+		else if (engine[4])
+			useImportLoad = parseInt(engine[4]) < 18;
+
+		//main api object
+		var Stylesheet = {};
+
+		// <style> @import load method
+		var curStyle, curSheet;
+		/**
+		 *
+		 * @param count
+		 */
+		var createStyle = function (count) {
+			curStyle = document.createElement('style');
+			he...
+Line 19: var loadedUrls = []
+Line 21: var head = document.getElementsByTagName('head')[0]
+Line 23: var engine = window.navigator.userAgent.match(/Trident\/([^ ;]*)|AppleWebKit\/([^ ;]*)|Opera\/([^ ;]*)|rv\:([^ ;]*)(.*?)Gecko\/([^ ;]*)|MSIE\s([^ ;]*)|AndroidWebKit\/([^ ;]*)/) || 0
+Line 33: parseInt(engine[7])
+Line 39: parseInt(engine[4])
+Line 50: {
+			curStyle = document.createElement('style');
+			head.appendChild(curStyle);
+			curStyle.id = 'stylesheet-' + count;
+			curSheet = curStyle.styleSheet || curStyle.sheet;
+		}
+Line 52: head.appendChild(curStyle)
+Line 57: var ieLoads = []
+Line 71: {
+			ieCurCallback();
+
+			var nextLoad = ieLoads.shift();
+
+			if (!nextLoad) {
+				ieCurCallback = null;
+				return;
+			}
+
+			ieCurCallback = nextLoad[1];
+			createIeLoad(nextLoad[0]);
+		}
+Line 81: ieCurCallback = nextLoad[1]
+Line 82: createIeLoad(nextLoad[0])
+Line 92: {
+					ieLoads.push([url, callback]);
+				}
+Line 93: ieLoads.push([url, callback])
+Line 96: createIeLoad(url, count)
+Line 100: {
+				// old Firefox
+				curStyle.textContent = '@import "' + url + '";';
+
+				var loadInterval = setInterval(function () {
+					try {
+						curStyle.sheet.cssRules;
+						clearInterval(loadInterval);
+						callback();
+					} catch (e) {}
+				}, 10);
+			}
+Line 102: curStyle.textContent = '@import "' + url + '";'
+Line 104: var loadInterval = setInterval(function () {
+					try {
+						curStyle.sheet.cssRules;
+						clearInterval(loadInterval);
+						callback();
+					} catch (e) {}
+				}, 10)
+Line 108: callback()
+Line 121: {
+			var link = document.createElement('link');
+			link.id = 'stylesheet-' + count;
+			link.type = 'text/css';
+			link.rel = 'stylesheet';
+			if (useOnload)
+				link.onload = function () {
+					link.onload = function () {};
+					// for style dimensions queries, a short delay can still be necessary
+					setTimeout(callback, 7);
+				};
+			else
+				var loadInterval = setInterval(function () {
+					for (var i = 0; i < document.styleSheets.length; i++) {
+						var sheet = document.styleSheets[i];
+						if (sheet.href == link.href) {
+							clearInterval(loadInterval);
+							return callback();
+						}
+					}
+				}, 10);
+			link.href = url;
+			head.appendChild(link);
+		}
+Line 127: {
+					link.onload = function () {};
+					// for style dimensions queries, a short delay can still be necessary
+					setTimeout(callback, 7);
+				}
+Line 130: setTimeout(callback, 7)
+Line 134: {
+						var sheet = document.styleSheets[i];
+						if (sheet.href == link.href) {
+							clearInterval(loadInterval);
+							return callback();
+						}
+					}
+Line 135: var sheet = document.styleSheets[i]
+Line 138: callback()
+Line 143: head.appendChild(link)
+Line 153: {
+			var dfd = new $.Deferred(),
+				index = loadedUrls.indexOf(url);
+
+			if (index > -1) {
+				$('#stylesheet-' + index).remove();
+            }
+			++count;
+			loadedUrls[count] = url;
+			(useImportLoad ? importLoad : linkLoad)(url, count, function () {
+				dfd.resolve();
+			});
+
+			return dfd;
+		}
+Line 161: loadedUrls[count] = url
+
+// File: src/Bs/Template.js
+// ======================================================================
+Line 15: {
+
+		var _scriptRegex = /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi;
+
+		var _supportedTplTypeAttr = [
+			'text/x-handlebars-template',
+			'text/x-handlebars',
+			'text/html'
+		];
+		var _supportedPartialTypeAttr = 'text/x-handlebars-partial';
+
+		var _getAllMatches = function getAllMatches(html) {
+			if (_scriptRegex.constructor !== RegExp) {
+				throw new Error('not RegExp');
+			}
+			var res = [];
+			var match = null;
+			if (_scriptRegex.global) {
+				while (match = _scriptRegex.exec(html)) {
+					res.push(match);
+				}
+			}
+			else {
+				if (match = _scriptRegex.exec(html)) {
+					res.push(match);
+				}
+			}
+			return res;
+		};
+
+		var _registerPartial = function ($script, viewName) {
+			var partialElId = $script.attr('id'),
+				partialId;
+			if (!partialElId) {
+				partialElId = viewName;
+			}
+			partialId = partialElId.indexOf('Tpl') > -1 ? partialElId.substring(0, partialElId.indexOf('Tpl')) : partialElId;
+			Handlebars.registerPartial(partialId, $script.html());
+		};
+
+	...
+Line 17: var _scriptRegex = /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi
+Line 20: _tmp_1.push("text/x-handlebars-template")
+Line 21: _tmp_1.push("text/x-handlebars")
+Line 22: _tmp_1.push("text/html")
+Line 26: {
+			if (_scriptRegex.constructor !== RegExp) {
+				throw new Error('not RegExp');
+			}
+			var res = [];
+			var match = null;
+			if (_scriptRegex.global) {
+				while (match = _scriptRegex.exec(html)) {
+					res.push(match);
+				}
+			}
+			else {
+				if (match = _scriptRegex.exec(html)) {
+					res.push(match);
+				}
+			}
+			return res;
+		}
+Line 30: var res = []
+Line 33: match = _scriptRegex.exec(html)
+Line 34: res.push(match)
+Line 38: match = _scriptRegex.exec(html)
+Line 39: res.push(match)
+Line 46: $script.attr('id')
+Line 52: $script.html()
+Line 62: $.get(Bs._getVersionedUrl(url))
+				.done(function (tplHtml) {
+					Handlebars.templates[tplName] = Handlebars.compile(tplHtml);
+					// Bs.Template.registerLoadedTemplate(tplHtml, viewName, additionalScriptsOnly);
+					dfd.resolve();
+				})
+				.fail(function () {
+					console.error('Template "' + tplName + '" cannot be loaded @ "' + url + '".');
+				})
+Line 63: {
+					Handlebars.templates[tplName] = Handlebars.compile(tplHtml);
+					// Bs.Template.registerLoadedTemplate(tplHtml, viewName, additionalScriptsOnly);
+					dfd.resolve();
+				}
+Line 64: Handlebars.templates[tplName] = Handlebars.compile(tplHtml)
+Line 77: $.get(Bs._getVersionedUrl(url))
+				.done(function (tplHtml) {
+					Handlebars.registerPartial(tplName, tplHtml);
+					dfd.resolve();
+				})
+				.fail(function () {
+					console.error('Partial "' + tplName + '" cannot be loaded @ "' + url + '".');
+				})
+Line 89: {
+			// TODO, use HTMl Parser instead of regex ?
+			var res = _getAllMatches(tplHtml),
+				tplHtmlWithoutScript = tplHtml.replace(_scriptRegex, ""),
+				$script;
+
+			for (var i = 0, script; script = res[i]; i++) {
+				$script = $('<div></div>').html(script).find('script');
+				if (_supportedTplTypeAttr.indexOf($script.attr('type')) === -1) {
+					if ($script.attr('type') === _supportedPartialTypeAttr) {
+						_registerPartial($script, viewName);
+					}
+					continue;
+				}
+				var tplElId = $script.attr('id');
+
+				if (!tplElId) {
+					continue;
+				}
+				var tplId = tplElId.indexOf('Tpl') > -1 ? tplElId.substring(0, tplElId.indexOf('Tpl')) : tplElId;
+				Bs.View.compiledTpl[tplId] = Handlebars.compile($script.html());
+			}
+
+			Template.cachedTpl[viewName] = Handlebars.compile(tplHtmlWithoutScript);
+			if (!additionalScriptsOnly) {
+				Handlebars.registerPartial(viewName, tplHtmlWithoutScript);
+			}
+		}
+Line 95: {
+				$script = $('<div></div>').html(script).find('script');
+				if (_supportedTplTypeAttr.indexOf($script.attr('type')) === -1) {
+					if ($script.attr('type') === _supportedPartialTypeAttr) {
+						_registerPartial($script, viewName);
+					}
+					continue;
+				}
+				var tplElId = $script.attr('id');
+
+				if (!tplElId) {
+					continue;
+				}
+				var tplId = tplElId.indexOf('Tpl') > -1 ? tplElId.substring(0, tplElId.indexOf('Tpl')) : tplElId;
+				Bs.View.compiledTpl[tplId] = Handlebars.compile($script.html());
+			}
+Line 96: $script = $('<div></div>').html(script).find('script')
+Line 97: $script.attr('type')
+Line 98: $script.attr('type')
+Line 103: $script.attr('id')
+Line 109: Bs.View.compiledTpl[tplId] = Handlebars.compile($script.html())
+Line 112: Template.cachedTpl[viewName] = Handlebars.compile(tplHtmlWithoutScript)
+
+// File: src/Bs/Util/Browser.js
+// ======================================================================
+Line 19: {
+					var dataString = data[i].string;
+					var dataProp = data[i].prop;
+					_versionSearchString = data[i].versionSearch || data[i].identity;
+					if (dataString) {
+						if (dataString.indexOf(data[i].subString) != -1)
+							return data[i].identity;
+					}
+					else if (dataProp)
+						return data[i].identity;
+				}
+Line 20: var dataString = data[i].string
+Line 21: var dataProp = data[i].prop
+Line 22: _versionSearchString = data[i].versionSearch || data[i].identity
+Line 39: _tmp_1.push({
+					string   : navigator.userAgent,
+					subString: "Chrome",
+					identity : "Chrome"
+				})
+Line 44: _tmp_1.push({
+					string       : navigator.userAgent,
+					subString    : "OmniWeb",
+					versionSearch: "OmniWeb/",
+					identity     : "OmniWeb"
+				})
+Line 50: _tmp_1.push({
+					string       : navigator.vendor,
+					subString    : "Apple",
+					identity     : "Safari",
+					versionSearch: "Version"
+				})
+Line 56: _tmp_1.push({
+					prop         : window.opera,
+					identity     : "Opera",
+					versionSearch: "Version"
+				})
+Line 61: _tmp_1.push({
+					string   : navigator.vendor,
+					subString: "iCab",
+					identity : "iCab"
+				})
+Line 66: _tmp_1.push({
+					string   : navigator.vendor,
+					subString: "KDE",
+					identity : "Konqueror"
+				})
+Line 71: _tmp_1.push({
+					string   : navigator.userAgent,
+					subString: "Firefox",
+					identity : "Firefox"
+				})
+Line 76: _tmp_1.push({
+					string   : navigator.vendor,
+					subString: "Camino",
+					identity : "Camino"
+				})
+Line 81: _tmp_1.push({		// for newer Netscapes (6+)
+					string   : navigator.userAgent,
+					subString: "Netscape",
+					identity : "Netscape"
+				})
+Line 86: _tmp_1.push({
+					string       : navigator.userAgent,
+					subString    : "MSIE",
+					identity     : "Explorer",
+					versionSearch: "MSIE"
+				})
+Line 92: _tmp_1.push({
+					string       : navigator.userAgent,
+					subString    : "Gecko",
+					identity     : "Mozilla",
+					versionSearch: "rv"
+				})
+Line 98: _tmp_1.push({ 		// for older Netscapes (4-)
+					string       : navigator.userAgent,
+					subString    : "Mozilla",
+					identity     : "Netscape",
+					versionSearch: "Mozilla"
+				})
+Line 104: _tmp_1.push({ 		// IE11
+					string       : navigator.userAgent,
+					subString    : "Trident",
+					identity     : "Explorer",
+					versionSearch: "rv:"
+				})
+Line 110: _tmp_1.push({ 		// Edge
+					string       : navigator.userAgent,
+					subString    : "Edge",
+					identity     : "Explorer",
+					versionSearch: "Edge/"
+				})
+Line 119: _tmp_16.push({
+					string   : navigator.platform,
+					subString: "Win",
+					identity : "Windows"
+				})
+Line 124: _tmp_16.push({
+					string   : navigator.platform,
+					subString: "Mac",
+					identity : "Mac"
+				})
+Line 129: _tmp_16.push({
+					string   : navigator.userAgent,
+					subString: "iPhone",
+					identity : "iPhone/iPod"
+				})
+Line 134: _tmp_16.push({
+					string   : navigator.platform,
+					subString: "Linux",
+					identity : "Linux"
+				})
+
+// File: src/Bs/Util/CallbackBuilder.js
+// ======================================================================
+Line 26: {
+				if (!(action in this.callbackList)) {
+					// Create main "action" key ig not already exists
+					this.callbackList[action] = [];
+				}
+				this.callbackList[action].push(data);
+				return this;
+			}
+Line 27: {
+					// Create main "action" key ig not already exists
+					this.callbackList[action] = [];
+				}
+Line 29: this.callbackList[action] = []
+Line 31: this.callbackList[action].push(data)
+
+// File: src/Bs/Util/Cookie.js
+// ======================================================================
+Line 18: {
+				var c = ca[i];
+				while (c.charAt(0) === ' ') {
+					c = c.substring(1, c.length);
+				}
+				if (c.indexOf(nameEQ) === 0) {
+					return c.substring(nameEQ.length, c.length);
+				}
+			}
+Line 19: var c = ca[i]
+
+// File: src/Bs/Util/UrlParser.js
+// ======================================================================
+Line 7: this.initialize.call(this, options)
+Line 41: var default_options = {
+					'url'        : window.location.href,
+					'unescape'   : true,
+					'convert_num': true
+				}
+Line 50: _iterator_0.next()
+Line 52: {
+							options[option_key] = default_options[option_key];
+						}
+Line 53: options[option_key] = default_options[option_key]
+Line 64: {
+					get_param = url_search_arr[i].split("=");
+
+					if (options.unescape) {
+						key = decodeURI(get_param[0]);
+						val = decodeURI(get_param[1]);
+					} else {
+						key = get_param[0];
+						val = get_param[1];
+					}
+
+					if (options.convert_num) {
+						if (val.match(/^\d+$/)) {
+							val = parseInt(val, 10);
+						} else if (val.match(/^\d+\.\d+$/)) {
+							val = parseFloat(val);
+						}
+					}
+
+					if (url_get_params[key] === undefined) {
+						url_get_params[key] = val;
+					} else if (typeof url_get_params[key] === "string") {
+						url_get_params[key] = [url_get_params[key], val];
+					} else {
+						url_get_params[key].push(val);
+					}
+
+					get_param = [];
+				}
+Line 65: get_param = url_search_arr[i].split("=")
+Line 67: {
+						key = decodeURI(get_param[0]);
+						val = decodeURI(get_param[1]);
+					}
+Line 68: key = decodeURI(get_param[0])
+Line 69: val = decodeURI(get_param[1])
+Line 70: {
+						key = get_param[0];
+						val = get_param[1];
+					}
+Line 71: key = get_param[0]
+Line 72: val = get_param[1]
+Line 77: parseInt(val, 10)
+Line 83: {
+						url_get_params[key] = val;
+					}
+Line 84: url_get_params[key] = val
+Line 85: {
+						url_get_params[key] = [url_get_params[key], val];
+					}
+Line 86: url_get_params[key] = [url_get_params[key], val]
+Line 87: {
+						url_get_params[key].push(val);
+					}
+Line 88: url_get_params[key].push(val)
+Line 91: get_param = []
+Line 112: this.getParam(paramName, defaultValue)
+Line 139: {
+			this.params[paramName] = paramValue;
+			var url = window.location.href,
+				newParam = paramName + "=" + paramValue,
+				uriReplaced = url.replace(new RegExp("(&|\\?)" + paramName + "=[^\&|#]*"), '$1' + newParam);
+
+			if (uriReplaced === url) {
+				uriReplaced = (url.indexOf("?") != -1 ? url.split("?")[0] + "?" + newParam + "&" + url.split("?")[1]
+					: (url.indexOf("#") != -1 ? url.split("#")[0] + "?" + newParam + "#" + url.split("#")[1]
+						: url + '?' + newParam));
+			}
+
+			history.replaceState(null, null, uriReplaced);
+
+			return this;
+		}
+Line 140: this.params[paramName] = paramValue
+Line 141: var url = window.location.href,
+				newParam = paramName + "=" + paramValue,
+				uriReplaced = url.replace(new RegExp("(&|\\?)" + paramName + "=[^\&|#]*"), '$1' + newParam);
+Line 143: var uriReplaced = url.replace(new RegExp("(&|\\?)" + paramName + "=[^\&|#]*"), '$1' + newParam)
+Line 145: {
+				uriReplaced = (url.indexOf("?") != -1 ? url.split("?")[0] + "?" + newParam + "&" + url.split("?")[1]
+					: (url.indexOf("#") != -1 ? url.split("#")[0] + "?" + newParam + "#" + url.split("#")[1]
+						: url + '?' + newParam));
+			}
+Line 146: uriReplaced = (url.indexOf("?") != -1 ? url.split("?")[0] + "?" + newParam + "&" + url.split("?")[1]
+					: (url.indexOf("#") != -1 ? url.split("#")[0] + "?" + newParam + "#" + url.split("#")[1]
+						: url + '?' + newParam))
+Line 147: url.indexOf("#") != -1 ? url.split("#")[0] + "?" + newParam + "#" + url.split("#")[1] : url + '?' + newParam
+Line 151: history.replaceState(null, null, uriReplaced)
+
+// File: src/Bs/View/Alert/Alert.js
+// ======================================================================
+Line 66: $('<div></div>').html(me.options.msg).html()
+Line 70: {
+					me.options.msg = me.options.msg[0].urlPath + ':' + me.options.msg[1]
+				}
+Line 71: me.options.msg = me.options.msg[0].urlPath + ':' + me.options.msg[1]
+Line 83: {
+			me.options.title = me.options.title[0].urlPath + ':' + me.options.title[1]
+		}
+Line 84: me.options.title = me.options.title[0].urlPath + ':' + me.options.title[1]
+Line 91: me.$el.hide()
+Line 94: {
+				var view,
+					viewOptions = me.options.viewOptions || {};
+
+				viewOptions.renderTo = me.$el.find('.content');
+				view = new View(viewOptions);
+				me.renderCallback();
+				view.on('close', function () {
+					me.trigger('close');
+				});
+			}
+Line 98: viewOptions.renderTo = me.$el.find('.content')
+Line 116: me.$el.find('.alert-icon')
+Line 118: {
+			if(me.data.idTimeout) {
+				clearTimeout(me.data.idTimeout)
+			}
+			me.data.idTimeout = setTimeout(function () {
+				me.close();
+			}, me.options.delay)
+			if(me.options.cancelDismissOnHover) {
+				me.$el.on('mouseover', function() {
+					if(me.data.idTimeout) {
+            clearTimeout(me.data.idTimeout)
+            me.data.idTimeout = null;
+          }
+				})
+			}
+		}
+Line 120: clearTimeout(me.data.idTimeout)
+Line 122: me.data.idTimeout = setTimeout(function () {
+				me.close();
+			}, me.options.delay)
+Line 128: clearTimeout(me.data.idTimeout)
+Line 142: me.$el.find('.alert-icon').hide()
+
+// File: src/Bs/View/Alert/Toast/Toast.js
+// ======================================================================
+Line 9: {
+		var me = this,
+			$body,
+			$container;
+
+		me.callParent('initialize');
+		$body = $('body');
+
+		$container = $body.find('#toast-container');
+		if ($container.length === 0) {
+			$container = $('<div id="toast-container"></div>').appendTo($body);		}
+
+		if(me.options.single){
+			$container.empty();
+		}
+
+		this.renderTo = $container;
+		this.options.autoDismissible = true;
+	}
+Line 17: $container = $body.find('#toast-container')
+Line 19: $('<div id="toast-container"></div>').appendTo($body)
+
+// File: src/Bs/View/Collection/Collection.js
+// ======================================================================
+Line 6: _tmp_1.push("Bs.View.Modal.Alert")
+Line 99: {
+        var me = this, dfd = new $.Deferred(), dfdCollection = new $.Deferred(), dfdView = new $.Deferred();
+
+        me.items = [];
+        me.itemsByInternalId = {};
+        if (typeof me.collection === 'string') {
+            Bs.require(Bs.Util.addPrefixIfMissing('Collection', me.collection), function (createCollection) {
+                me.collection = createCollection(me.collectionOptions);
+                if (me.collectionCache) {
+                    me.collection.cache = true;
+                }
+                dfdCollection.resolve();
+            });
+        }
+        else {
+            dfdCollection.resolve();
+        }
+
+        if (!me.itemView) {
+            throw new Error('No item view defined');
+        }
+        Bs.require(Bs.Util.addPrefixIfMissing('View', me.itemView), function () {
+            dfdView.resolve();
+        });
+
+        $.when(dfdCollection, dfdView).then(function () {
+            if (me.autoFetch) {
+                me.bindData = true;
+               ...
+Line 102: me.items = []
+Line 106: createCollection(me.collectionOptions)
+Line 124: $.when(dfdCollection, dfdView).then(function () {
+            if (me.autoFetch) {
+                me.bindData = true;
+                me.fetch().then(function () {
+                    dfd.resolve();
+                });
+            }
+            else {
+                dfd.resolve();
+            }
+        })
+Line 127: me.fetch().then(function () {
+                    dfd.resolve();
+                })
+Line 142: fetchOptions = fetchOptions || {}
+Line 147: {
+                me.destroy();
+                Bs.View.Modal.Alert.Error('danger.msg.notFetched');
+                throw new Error('Unable to autoFetch collection');
+            }
+Line 148: me.destroy()
+Line 155: me.getCollection().isInPool()
+Line 175: {
+            me.bindData = bindDataItems;
+
+            me.data.$elCollection = me.$el.find('[data-collection]');
+            me.data.$elEmptyCollection = me.$el.find('[data-empty-collection]');
+
+            // Determine elCollection and empty it
+            if (!me.data.$elCollection.length) {
+                me.data.$elCollection = me.$el;
+            }
+
+            // Determine elEmptyCollection and empty it if exists
+            if (!me.data.$elEmptyCollection.length) {
+                me.data.$elEmptyCollection = me.data.$elCollection;
+            }
+
+            if(callbackAfterRenderBaseView) {
+                callbackAfterRenderBaseView();
+            }
+
+            me.renderCollection().then(function () {
+                // Override default add/remove behavior for bound collections
+                if (me.bindData) {
+                    var previousAddFn = me.getCollection().add;
+                    me.collection.add = function (data) {
+                        var item = prev...
+Line 178: me.data.$elCollection = me.$el.find('[data-collection]')
+Line 179: me.data.$elEmptyCollection = me.$el.find('[data-empty-collection]')
+Line 195: me.renderCollection().then(function () {
+                // Override default add/remove behavior for bound collections
+                if (me.bindData) {
+                    var previousAddFn = me.getCollection().add;
+                    me.collection.add = function (data) {
+                        var item = previousAddFn.call(me.collection, data);
+                        if (me.rendered && item.isNew() === false) {
+                            me.renderOne(item);
+                        }
+                        return item;
+                    };
+
+                    var previousRemoveFn = me.getCollection().remove;
+                    me.collection.remove = function (model) {
+                        var view = me.itemsByInternalId[model.id];
+                        view.destroy();
+                        delete me.itemsByInternalId[model.id];
+                        var index = me.items.indexOf(view);
+                        if(index > -1) {
+                            me.items.s...
+Line 200: previousAddFn.call(me.collection, data)
+Line 208: {
+                        var view = me.itemsByInternalId[model.id];
+                        view.destroy();
+                        delete me.itemsByInternalId[model.id];
+                        var index = me.items.indexOf(view);
+                        if(index > -1) {
+                            me.items.splice(index, 1);
+                        }
+                        previousRemoveFn.call(me.collection, model);
+
+                        return model;
+                    }
+Line 209: var view = me.itemsByInternalId[model.id]
+Line 210: view.destroy()
+Line 211: delete me.itemsByInternalId[model.id]
+Line 216: previousRemoveFn.call(me.collection, model)
+Line 264: {
+        var me = this, view;
+        view = me.itemsByInternalId[model.id];
+        me.getCollection().remove(model);
+        return view;
+    }
+Line 266: view = me.itemsByInternalId[model.id]
+Line 280: view.edit()
+Line 304: me.items.push(view)
+Line 305: {
+            me.itemsByInternalId[model.id] = view;
+        }
+Line 306: me.itemsByInternalId[model.id] = view
+Line 316: me.data.$elEmptyCollection.html(me.emptyCollectionTemplate)
+Line 318: callback()
+Line 328: callback()
+Line 344: callback()
+Line 355: me.items.push(view)
+Line 356: {
+                me.itemsByInternalId[model.id] = view;
+            }
+Line 357: me.itemsByInternalId[model.id] = view
+Line 364: {
+            me.items = [];
+            me.itemsByInternalId = {};
+            me.data.$elCollection.empty();
+            me.data.$elEmptyCollection.empty();
+        }
+Line 365: me.items = []
+Line 377: dfd.progress(function () {
+                ++progress;
+                if (progress === total) {
+                    dfd.resolve();
+                }
+                else {
+                    createView(me.getCollection().getAt(progress));
+                }
+            })
+Line 422: callback(item, i)
+
+// File: src/Bs/View/Collection/Item/Edit/Edit.js
+// ======================================================================
+Line 12: {
+		var me = this, model = me.getModel();
+		model.reset(); // restore values if changed
+		me.destroy(); // remove Edit view
+		if (model.isNew()) {
+			me.itemView.destroy(); // remove Item view if it is temporary
+		}
+		me.itemView.$el.show(); // restore Item View
+		me.afterAlways();
+	}
+Line 13: me.getModel()
+Line 15: me.destroy()
+Line 16: {
+			me.itemView.destroy(); // remove Item view if it is temporary
+		}
+Line 17: me.itemView.destroy()
+Line 19: me.itemView.$el.show()
+Line 25: me.getModel()
+Line 31: me.getModel().save({
+			apiAction : "?useSlim=1",
+			done  : function () {
+				if (isNew) {
+					viewCollection.addItem(model);
+				}
+				else{
+					me.itemView.$el.show().data("view").reset()
+				}
+				me.destroy();
+				me.afterDone(model);
+			},
+			fail  : function (r) {
+				me.afterFailed(r);
+			},
+			always: function () {
+				me.enableInputs();
+				me.afterAlways();
+			}
+		})
+Line 33: {
+				if (isNew) {
+					viewCollection.addItem(model);
+				}
+				else{
+					me.itemView.$el.show().data("view").reset()
+				}
+				me.destroy();
+				me.afterDone(model);
+			}
+Line 38: me.itemView.$el.show().data("view")
+Line 40: me.destroy()
+Line 47: me.enableInputs()
+
+// File: src/Bs/View/Collection/Item/Item.js
+// ======================================================================
+Line 39: me.getModel()
+Line 47: me.$el.hide()
+Line 55: this.getModel()
+Line 68: me.mask()
+Line 69: me.getModel()
+Line 85: me.getModel().suppress()
+
+// File: src/Bs/View/Loading/Loading.js
+// ======================================================================
+Line 16: this.options.text.html()
+
+// File: src/Bs/View/Modal/Alert/Alert.js
+// ======================================================================
+Line 2: Bs.define('Bs.View.Modal.Alert', {
+	extend         : 'Bs.View.Modal',
+	require        : ['Bs.View.Alert'],
+	templatePath   : 'inherit',
+	translationPath: 'inherit',
+	options        : {
+		type     : 'info',
+		title    : 'info.title',
+		msg      : "",
+		translate: true
+	},
+	initialize     : function () {
+		var me = this;
+		me.options.dismissible = false;
+		me.options.viewOptions = $.extend(true, {}, me.options);
+		me.options.title = null;
+		me.options.view = 'Bs.View.Alert';
+	}
+}, function () {
+
+	Bs.View.Modal.Alert.errorPage = function (msg, translated) {
+		$('body').empty().addClass('bootstrap');
+		return new Bs.View.Modal.Alert({
+			type     : 'danger',
+			title    : 'danger.title',
+			msg      : msg,
+			translate: !translated
+		});
+	};
+
+	Bs.View.Modal.Alert.Error = function (msg, translated) {
+		return new Bs.View.Modal.Alert({
+			type     : 'danger',
+			title    : 'danger.title',
+			msg      : msg,
+			translate: !translated
+		})
+	};
+
+	Bs.View.Modal.Alert.Warning = function (msg, ...
+Line 4: _tmp_0.require = ['Bs.View.Alert']
+Line 23: $('body').empty().addClass('bootstrap')
+
+// File: src/Bs/View/Modal/Modal.js
+// ======================================================================
+Line 12: {
+	extend        : 'Bs.View',
+	autoRender    : true,
+	elClass       : 'bootstrap',
+	hasTranslation: false,
+	autoMask      : false,
+	options       : {
+		content        : '',
+		view           : '',
+		viewOptions    : null,
+		title          : '',
+		subTitle       : "",
+		icon           : '',
+		autofocus      : true,
+		/**
+		 * Available sizes are "sm" and "lg" and "max"
+		 */
+		size           : 'default',
+		bodyPadding    : true,
+		closable       : true,
+		backdrop       : 'static',
+		cancelBtnBefore: '[type=submit]',
+		movable        : true,
+		mediaInfo      : false // or string, name of partial
+	},
+	data          : {
+		readyArgs: []
+	},
+
+	initialize: function () {
+		var me = this;
+
+		if (me.options.movable && !$.fn.draggable) {
+			me.options.movable = false;
+		}
+
+		if (me.options.mediaInfo) {
+			return me.getPartial(me.options.mediaInfo);
+		}
+	},
+
+	getTplData: function () {
+		var me = this;
+		return {
+			options            : me.options,
+			getMediaInfoPartial: function () {
+				retur...
+Line 18: _tmp_0.options = {
+		content        : '',
+		view           : '',
+		viewOptions    : null,
+		title          : '',
+		subTitle       : "",
+		icon           : '',
+		autofocus      : true,
+		/**
+		 * Available sizes are "sm" and "lg" and "max"
+		 */
+		size           : 'default',
+		bodyPadding    : true,
+		closable       : true,
+		backdrop       : 'static',
+		cancelBtnBefore: '[type=submit]',
+		movable        : true,
+		mediaInfo      : false // or string, name of partial
+	}
+Line 33: _tmp_1.cancelBtnBefore = "[type=submit]"
+Line 60: me.getModel()
+Line 64: {
+		var me = this, $modal = me.$el.find('.modal'), model;
+
+		// Prepare Modal
+		$modal.one('hidden.bs.modal', function () {
+			me.destroy();
+		});
+		var dfd = me.mask();
+		$modal.one('show.bs.modal', function () {
+			dfd.then(function(){
+				me.unmask();
+			});
+		});
+		$modal.one('shown.bs.modal', function () {
+			// Use our trigger mechanism, it allows to "listen after a trigger"
+			me.trigger('shown.bs.modal');
+		});
+		$modal.modal({
+			backdrop: me.options.backdrop,
+			keyboard: me.options.closable
+		}).css({ 'z-index': 1051 + me.zIndex });
+		$modal.data('bs.modal').$backdrop.css({ 'z-index': 1050 + me.zIndex });
+
+		if (me.options.viewOptions !== null && 'model' in me.options.viewOptions && me.options.viewOptions.model) {
+			model = me.options.viewOptions.model;
+		}
+		else {
+			model = me.getModel();
+		}
+
+		if (me.options.view) {
+			var options = $.extend(true, {}, me.options.viewOptions, {
+				'model'            : model,
+				'onbeforeDestroy'  : function () {
+					// Before dest...
+Line 65: var me = this, $modal = me.$el.find('.modal'), model;
+Line 68: {
+			me.destroy();
+		}
+Line 69: me.destroy()
+Line 71: me.mask()
+Line 73: dfd.then(function(){
+				me.unmask();
+			})
+Line 85: $modal.data('bs.modal')
+Line 91: me.getModel()
+Line 94: {
+			var options = $.extend(true, {}, me.options.viewOptions, {
+				'model'            : model,
+				'onbeforeDestroy'  : function () {
+					// Before destroying the subview, hide th modal container
+					$modal.modal('hide');
+				}
+			}, me.options.viewOptions);
+
+			$modal.find('.view-content')
+				.attr('data-create', me.options.view)
+				.data('create', me.options.view)
+				.data('options', options);
+		}
+Line 103: $modal.find('.view-content')
+				.attr('data-create', me.options.view)
+				.data('create', me.options.view)
+				.data('options', options)
+Line 108: {
+			$modal.find('.view-content').html(me.options.content)
+		}
+Line 109: $modal.find('.view-content').html(me.options.content)
+Line 118: {
+				me.$el.find('.view-content').find(':input:not([readonly]):not([disabled])').first().trigger('focus').trigger('select');
+			}
+Line 119: me.$el.find('.view-content').find(':input:not([readonly]):not([disabled])').first().trigger('focus').trigger('select')
+Line 122: {
+				$(me.$el.find('.modal-content')).draggable({
+					handle: '.modal-header'
+				});
+			}
+Line 123: $(me.$el.find('.modal-content')).draggable({
+					handle: '.modal-header'
+				})
+Line 134: Bs.View.prototype.mask.call(this, text, this.$el.find('.modal-body'))
+Line 138: Bs.View.prototype.unmask.call(this, this.$el.find('.modal-body'), noFade, callback)
+Line 142: this.$el.find('.modal')
+Line 149: me.$el.find(me.options.cancelBtnBefore)
+
+// File: src/Bs/View/View.js
+// ======================================================================
+Line 8: _tmp_1.push("Bs.View.Loading")
+Line 14: {
+        /**
+         * @class View
+         */
+        var View = function (config) {
+            var me = this, callback = function () {
+                me.trigger('afterInitialize');
+                if (me.autoRender) {
+                    me.render();
+                }
+            };
+            _initialize.call(me, config).then(function () {
+                var init;
+                $(me).one('ready', function () {
+                    me.$el.addClass('bs-view-ready');
+                });
+                init = me.initialize(config);
+                if (init && 'then' in init) {
+                    init.fail(function () {
+                        me.initializeFail.apply(me, arguments);
+                    }).then(function () {
+                        callback();
+                    });
+                }
+                else {
+                    callback();
+                }
+            });
+        };
+
+        /**
+         * Number of instance derived from this class
+         * ...
+Line 21: {
+                    me.render();
+                }
+Line 22: me.render()
+Line 25: _initialize.call(me, config).then(function () {
+                var init;
+                $(me).one('ready', function () {
+                    me.$el.addClass('bs-view-ready');
+                });
+                init = me.initialize(config);
+                if (init && 'then' in init) {
+                    init.fail(function () {
+                        me.initializeFail.apply(me, arguments);
+                    }).then(function () {
+                        callback();
+                    });
+                }
+                else {
+                    callback();
+                }
+            })
+Line 28: me.$el.addClass('bs-view-ready')
+Line 32: init.fail(function () {
+                        me.initializeFail.apply(me, arguments);
+                    }).then(function () {
+                        callback();
+                    })
+Line 35: callback()
+Line 39: callback()
+Line 224: View.prototype.require = []
+Line 283: {
+            this.options[key] = value;
+            return this;
+        }
+Line 284: this.options[key] = value
+Line 294: {
+            config = config || {};
+            var me = this, model, modelListToRequire = [], dfdRequire = new $.Deferred(),
+                dfdInitialize = new $.Deferred();
+
+            ++View.nbInstances;
+            me.id += '-' + (View.nbInstances);
+            me.zIndex = View.nbInstances;
+
+            // Extend view with options object
+            _extend(me, me, config, false);
+
+            // Add view id to options
+            me.options.id = me.id;
+
+            // Store component in Bs
+            Bs.storeCmp(me);
+            // Prepare HTML element
+            me.$el = $('<' + me.elTag + ' />', {
+                'id'   : me.id,
+                'class': me.elClass + ' bs-view'
+            });
+
+            if (me.elStyle) {
+                me.$el.css(me.elStyle);
+            }
+
+            // Add dependencies
+            // if (me.bindData) {
+            // 	me.require.push('Bs.DataBinder'); // removed because of async loading issue on collection rendering
+            // ...
+Line 296: var me = this, model, modelListToRequire = [], dfdRequire = new $.Deferred(),
+                dfdInitialize = new $.Deferred();
+Line 310: Bs.storeCmp(me)
+Line 328: _iterator_0.next()
+Line 334: modelListToRequire.push(modelName)
+Line 335: me.require.push(modelName)
+Line 347: $.when(dfdRequire).then(function () {
+                for (var modelProp in me.model) {
+                    if (me.model.hasOwnProperty(modelProp) === false) {
+                        continue;
+                    }
+                    model = me.model[modelProp];
+                    if (model instanceof Bs.Model === false) {
+                        var modelInstance = Bs.create(model);
+                        delete me.model[model];
+                        modelInstance.createdByView = true;
+                        model = modelInstance;
+                    }
+                    me.model[model.getNameAsAProperty()] = model;
+                }
+
+                // main model only (modelPK is not an array for now)
+                if (me.modelPK && me.getModel().createdByView) {
+                    $.when(me.fetchModel(me.modelPK)).then(function () {
+                        dfdInitialize.resolve();
+                    });
+                }
+                else {
+                    dfdI...
+Line 348: for (var modelProp in me.model) {
+                    if (me.model.hasOwnProperty(modelProp) === false) {
+                        continue;
+                    }
+                    model = me.model[modelProp];
+                    if (model instanceof Bs.Model === false) {
+                        var modelInstance = Bs.create(model);
+                        delete me.model[model];
+                        modelInstance.createdByView = true;
+                        model = modelInstance;
+                    }
+                    me.model[model.getNameAsAProperty()] = model;
+                }
+Line 352: model = me.model[modelProp]
+Line 353: {
+                        var modelInstance = Bs.create(model);
+                        delete me.model[model];
+                        modelInstance.createdByView = true;
+                        model = modelInstance;
+                    }
+Line 355: delete me.model[model]
+Line 359: me.model[model.getNameAsAProperty()] = model
+Line 363: me.getModel()
+Line 364: $.when(me.fetchModel(me.modelPK)).then(function () {
+                        dfdInitialize.resolve();
+                    })
+Line 384: me.getModel()
+Line 385: {
+                model = Bs.Model.getFromPool(signature);
+                me.model[model.getNameAsAProperty()] = model;
+                dfd.resolve();
+            }
+Line 387: me.model[model.getNameAsAProperty()] = model
+Line 391: me.getModel()
+Line 412: {
+            this.model[model.getNameAsAProperty()] = model;
+            this.model[model.className] = model;
+
+            return this;
+        }
+Line 413: this.model[model.getNameAsAProperty()] = model
+Line 414: this.model[model.className] = model
+Line 429: {
+                me.triggeredEvents[event].unshift(new CustomEvent(event));
+                callback.apply(me, me.triggeredEvents[event]);
+                delete me.triggeredEvents[event];
+            }
+Line 430: me.triggeredEvents[event].unshift(new CustomEvent(event))
+Line 431: callback.apply(me, me.triggeredEvents[event])
+Line 432: delete me.triggeredEvents[event]
+Line 438: {
+                    delete this.triggeredEvents[event];
+                }
+Line 439: delete this.triggeredEvents[event]
+Line 457: {
+                me.triggeredEvents[event].unshift(new CustomEvent(event));
+                callback.apply(me, me.triggeredEvents[event]);
+                delete me.triggeredEvents[event];
+            }
+Line 458: me.triggeredEvents[event].unshift(new CustomEvent(event))
+Line 459: callback.apply(me, me.triggeredEvents[event])
+Line 460: delete me.triggeredEvents[event]
+Line 466: {
+                    delete this.triggeredEvents[event];
+                }
+Line 467: delete this.triggeredEvents[event]
+Line 477: {
+                delete this.triggeredEvents[event];
+            }
+Line 478: delete this.triggeredEvents[event]
+Line 488: {
+            if (!Array.isArray(params)) {
+                params = [params];
+            }
+            this.triggeredEvents[event] = params;
+            $(this).trigger(event, params);
+
+            return this;
+        }
+Line 489: {
+                params = [params];
+            }
+Line 490: _tmp_45.push(params)
+Line 492: this.triggeredEvents[event] = params
+Line 503: {
+            if (!Array.isArray(params)) {
+                params = [params];
+            }
+            this.triggeredEvents[event] = params;
+            $(this).triggerHandler(event, params);
+
+            return this;
+        }
+Line 504: {
+                params = [params];
+            }
+Line 505: _tmp_47.push(params)
+Line 507: this.triggeredEvents[event] = params
+Line 521: _iterator_2.next()
+Line 575: Bs.Template.loadPartial(urlTemplate, fullName).then(function () {
+                    dfd.resolve();
+                })
+Line 580: dfd.then(function () {
+                if (!Handlebars.partials[fullName]) {
+                    throw Error('Partial "' + fullName + '" Not found');
+                }
+            })
+Line 606: Bs.Template.load(urlTemplate, fullName).then(function () {
+                    dfd.resolve();
+                })
+Line 611: dfd.then(function () {
+                if (!data) {
+                    data = {};
+                }
+                else {
+                    data = _convertTplData(data);
+                }
+
+                if (!Handlebars.templates[fullName]) {
+                    throw Error('Template "' + fullName + '" Not found');
+                }
+                _prepareTranslation.call(me, Handlebars.templates[fullName](data), function (htmlAfterNs) {
+                    var $htmlTranslated = Bs.Lang.translateAll($(htmlAfterNs));
+                    dfdFinal.resolve($htmlTranslated);
+                });
+            })
+Line 622: _prepareTranslation.call(me, Handlebars.templates[fullName](data), function (htmlAfterNs) {
+                    var $htmlTranslated = Bs.Lang.translateAll($(htmlAfterNs));
+                    dfdFinal.resolve($htmlTranslated);
+                })
+Line 623: Bs.Lang.translateAll($(htmlAfterNs))
+Line 638: Bs.Template.load(urlTemplate, templateName).then(function () {
+                    dfd.resolve();
+                })
+Line 654: {
+                // No data
+                if (typeof data === 'function') {
+                    callback = data;
+                    data = {};
+                }
+                else if (!data) {
+                    data = {};
+                }
+                else {
+                    data = _convertTplData(data);
+                }
+                callback = callback || function () { };
+                tplFn = Handlebars.templates[templateName];
+                if (!tplFn) {
+                    throw Error('Template "#' + compiledTplId + 'Tpl" not found in "' + me.name + '" view');
+                }
+                htmlBeforeNs = tplFn(data);
+                return _prepareTranslation.call(me, htmlBeforeNs, function (htmlAfterNs) {
+                    var $htmlTranslated = Bs.Lang.translateAll($(htmlAfterNs));
+                    /**
+                     * @callback afterTranslate
+                     * @param {jQuery} $el jQuery selector of rendered and translated template
+   ...
+Line 667: tplFn = Handlebars.templates[templateName]
+Line 672: _prepareTranslation.call(me, htmlBeforeNs, function (htmlAfterNs) {
+                    var $htmlTranslated = Bs.Lang.translateAll($(htmlAfterNs));
+                    /**
+                     * @callback afterTranslate
+                     * @param {jQuery} $el jQuery selector of rendered and translated template
+                     */
+                    callback($htmlTranslated);
+                    dfdFinal.resolve();
+                })
+Line 673: Bs.Lang.translateAll($(htmlAfterNs))
+Line 678: callback($htmlTranslated)
+Line 690: _prepareTranslation.call(me, tpl, function (tplHtml) {
+                callback(tplHtml);
+            })
+Line 691: callback(tplHtml)
+Line 701: console.warn('View "' + me.name + '" is already rendered')
+Line 706: console.info($renderTo)
+Line 710: switch (me.renderMode) {
+                case 'before':
+                    me.$el.insertBefore($renderTo);
+                    break;
+                case 'prepend':
+                    me.$el.prependTo($renderTo);
+                    break;
+                case 'after':
+                    me.$el.insertAfter($renderTo);
+                    break;
+                case 'append':
+                default:
+                    me.$el.appendTo($renderTo);
+                    break;
+            }
+Line 712: me.$el.insertBefore($renderTo)
+Line 722: me.$el.appendTo($renderTo)
+Line 726: me.$el.attr('data-view', true)
+Line 727: me.$el.data('view', me)
+Line 733: me.mask().then(function(){
+                    dfdMask.resolve()
+                })
+Line 741: dfdMask.then(function(){
+                me.getTemplateHtml(function (tplHtml) {
+                    me.$el.append(tplHtml);
+                    // Register events
+                    me.addEvents(me.events);
+                    me.translate();
+                    me.trigger('beforeCreateSubView');
+                    me.createSubViews(function () {
+                        // TODO manage rendered with Deferred in subViews
+                        me.rendered = true;
+                        if (me.bindData) {
+                            me.trigger('beforeDataBind');
+                            me.dataBinder = Bs.create('Bs.DataBinder', { view: me });
+                        }
+                        if (me.autoMask) {
+                            me.unmask();
+                        }
+                        dfd.resolve();
+                    });
+                });
+            })
+Line 777: _renderer.call(this, me.renderTo).then(function () {
+                if(callback){
+                    callback();
+                }
+                me.trigger('afterRender');
+            })
+Line 779: callback()
+Line 791: me.$el.html(tplHtml)
+Line 816: Bs.Lang.translateAll(me.$el)
+Line 827: {
+            callback = callback || function () { };
+            var me = this, $container, className, $subViews, require = [], options = [], initialOptions, queue = 0;
+
+            $subViews = this.$el.find('[data-create]');
+
+            if ($subViews.length === 0) {
+                callback();
+                return;
+            }
+
+            $subViews.each(function (index, el) {
+                $container = $(el);
+                className = $container.data('create');
+                if (!className) {
+                    return true;
+                }
+
+                initialOptions = me.getSubViewOptions(className);
+                initialOptions.renderTo = $container;
+
+                // Build id of subView, automatically or specified by dev
+                if ($container.data('id')) {
+                    initialOptions['id'] = $container.data('id');
+                }
+
+                // Model
+                var dataModel = $container.data('model');
+                if (dataM...
+Line 829: var me = this, $container, className, $subViews, require = [], options = [], initialOptions, queue = 0;
+Line 831: $subViews = this.$el.find('[data-create]')
+Line 834: callback()
+Line 838: $subViews.each(function (index, el) {
+                $container = $(el);
+                className = $container.data('create');
+                if (!className) {
+                    return true;
+                }
+
+                initialOptions = me.getSubViewOptions(className);
+                initialOptions.renderTo = $container;
+
+                // Build id of subView, automatically or specified by dev
+                if ($container.data('id')) {
+                    initialOptions['id'] = $container.data('id');
+                }
+
+                // Model
+                var dataModel = $container.data('model');
+                if (dataModel) {
+                    if (dataModel === true) {
+                        initialOptions['model'] = me.getModel();
+                    }
+                    else {
+                        initialOptions['model'] = me.getModel().get(dataModel);
+                    }
+                }
+
+                // ModelPK
+                var dataModelPK =...
+Line 840: $container.data('create')
+Line 849: {
+                    initialOptions['id'] = $container.data('id');
+                }
+Line 850: initialOptions['id'] = $container.data('id')
+Line 854: $container.data('model')
+Line 856: {
+                        initialOptions['model'] = me.getModel();
+                    }
+Line 857: initialOptions['model'] = me.getModel()
+Line 859: {
+                        initialOptions['model'] = me.getModel().get(dataModel);
+                    }
+Line 860: initialOptions['model'] = me.getModel().get(dataModel)
+Line 865: $container.data('modelpk')
+Line 866: {
+                    initialOptions['modelPK'] = dataModelPK;
+                }
+Line 867: initialOptions['modelPK'] = dataModelPK
+Line 874: $container.data('options')
+Line 875: options.push($.extend({}, $container.data('options'), initialOptions))
+Line 878: options.push(initialOptions)
+Line 880: require.push(className)
+Line 883: queue = require.length
+Line 887: {
+                        (function(view, options){
+                            var subView, ready = false;
+                            var cb = function(){
+                                if(ready === false) {
+                                    ready = true;
+                                    --queue;
+                                    if (queue === 0) {
+                                        dfd.resolve();
+                                    }
+                                }
+                            };
+                            subView = Bs.create(view, options);
+                            subView.on('afterRender', function () {
+                                setTimeout(function(){
+                                    if(ready === false){
+                                        console.warn('The subview "' + view + '" did not fire "ready" event in 1.5 second. (Called by "'+ me.name +'")');
+                                        subView.triggerHandler('ready');
+       ...
+Line 888: {
+                            var subView, ready = false;
+                            var cb = function(){
+                                if(ready === false) {
+                                    ready = true;
+                                    --queue;
+                                    if (queue === 0) {
+                                        dfd.resolve();
+                                    }
+                                }
+                            };
+                            subView = Bs.create(view, options);
+                            subView.on('afterRender', function () {
+                                setTimeout(function(){
+                                    if(ready === false){
+                                        console.warn('The subview "' + view + '" did not fire "ready" event in 1.5 second. (Called by "'+ me.name +'")');
+                                        subView.triggerHandler('ready');
+                                    }
+                   ...
+Line 900: {
+                                setTimeout(function(){
+                                    if(ready === false){
+                                        console.warn('The subview "' + view + '" did not fire "ready" event in 1.5 second. (Called by "'+ me.name +'")');
+                                        subView.triggerHandler('ready');
+                                    }
+                                }, 1500)
+                            }
+Line 901: setTimeout(function(){
+                                    if(ready === false){
+                                        console.warn('The subview "' + view + '" did not fire "ready" event in 1.5 second. (Called by "'+ me.name +'")');
+                                        subView.triggerHandler('ready');
+                                    }
+                                }, 1500)
+Line 903: console.warn('The subview "' + view + '" did not fire "ready" event in 1.5 second. (Called by "'+ me.name +'")')
+Line 909: me.subViewList[options.id || view] = subView
+Line 910: options[i]
+Line 912: $.when(dfd).then(function () {
+                        callback();
+                    })
+Line 913: callback()
+Line 918: callback()
+Line 930: _iterator_3.next()
+Line 990: {
+            var me = this, dfd = new $.Deferred();
+
+            $el = $el ? me.$el.find($($el)) : me.$el;
+
+            if ($el.length === 0) {
+                dfd.resolve();
+                return dfd;
+            }
+
+            // Remove previous mask, usefull in case you re-mask with new text
+            $el.find('.bs-view-loading').remove();
+            Bs.create('Bs.View.Loading', {
+                text    : text,
+                renderTo: $el
+            }).on('ready', function(){
+                dfd.resolve();
+            });
+            return dfd;
+        }
+Line 993: $el = $el ? me.$el.find($($el)) : me.$el
+Line 1001: $el.find('.bs-view-loading')
+Line 1018: {
+            var me = this;
+            $el = $el ? me.$el.find($($el)) : me.$el;
+
+            if (noFade) {
+                $el.find('.bs-view-loading').remove();
+                if (callback) {
+                    callback();
+                }
+            }
+            else {
+                $el.find('.bs-view-loading').fadeOut(function () {
+                    $(this).remove();
+                    if (callback) {
+                        callback();
+                    }
+                });
+            }
+            return me;
+        }
+Line 1020: $el = $el ? me.$el.find($($el)) : me.$el
+Line 1023: $el.find('.bs-view-loading')
+Line 1025: callback()
+Line 1028: {
+                $el.find('.bs-view-loading').fadeOut(function () {
+                    $(this).remove();
+                    if (callback) {
+                        callback();
+                    }
+                });
+            }
+Line 1029: $el.find('.bs-view-loading').fadeOut(function () {
+                    $(this).remove();
+                    if (callback) {
+                        callback();
+                    }
+                })
+Line 1032: callback()
+Line 1039: {
+            this.destroy();
+        }
+Line 1040: this.destroy()
+Line 1052: me.getModel()
+Line 1059: {
+                me.$el.find('[data-view]').each(function () {
+                    if (me === $(this).parent().closest('[data-view]').data('view')) {
+                        subView = $(this).data('view');
+                        subView.destroy.call(subView);
+                    }
+                });
+            }
+Line 1060: me.$el.find('[data-view]').each(function () {
+                    if (me === $(this).parent().closest('[data-view]').data('view')) {
+                        subView = $(this).data('view');
+                        subView.destroy.call(subView);
+                    }
+                })
+Line 1061: $(this).parent().closest('[data-view]').data('view')
+Line 1062: $(this).data('view')
+Line 1063: subView.destroy.call(subView)
+Line 1076: callback()
+Line 1082: $.each(a, function () {
+                if (o[this.name] !== undefined) {
+                    if (!o[this.name].push) {
+                        o[this.name] = [o[this.name]];
+                    }
+                    o[this.name].push(this.value || '');
+                }
+                else {
+                    o[this.name] = this.value || '';
+                }
+            })
+Line 1083: {
+                    if (!o[this.name].push) {
+                        o[this.name] = [o[this.name]];
+                    }
+                    o[this.name].push(this.value || '');
+                }
+Line 1084: {
+                        o[this.name] = [o[this.name]];
+                    }
+Line 1085: o[this.name] = [o[this.name]]
+Line 1087: o[this.name].push(this.value || '')
+Line 1089: {
+                    o[this.name] = this.value || '';
+                }
+Line 1090: o[this.name] = this.value || ''
+Line 1108: console.warn('checkValidity is not supported by browser, todo implement manual check')
+Line 1114: $('<input type="submit">').hide().appendTo($(form))
+Line 1122: this.$el.find(':input').prop('disabled', true).addClass('disabled')
+Line 1126: this.$el.find(':input').prop('disabled', false)
+Line 1132: window.getSelection()
+Line 1136: selection.addRange(range)
+Line 1152: {
+                if (!events.hasOwnProperty(key)) {
+                    continue;
+                }
+                fnName = events[key];
+                event = key.substr(0, key.indexOf(' '));
+                target = key.substr(key.indexOf(' ') + 1);
+
+                fn = (typeof fnName === 'function') ? fnName : view[fnName];
+                if (typeof fn !== 'function') {
+                    console.warn('Unable to register function ' + fnName);
+                    console.trace();
+                    throw Error('Unable to register function ' + fnName);
+                }
+                // View event
+                if (!event) { // If event is empty, assume elSelector will contains event name
+                    event = target;
+                    target = null;
+                    origin = $(this);
+                }
+                // DOM event
+                else {
+                    origin = this.$el;
+                }
+
+                (function (view, event, fn, target...
+Line 1156: fnName = events[key]
+Line 1160: fn = (typeof fnName === 'function') ? fnName : view[fnName]
+Line 1162: console.warn('Unable to register function ' + fnName)
+Line 1180: Array.prototype.slice.call(arguments)
+Line 1181: args.push(this)
+Line 1209: {
+
+            // TODO un truc qui marche
+            // var parentClass, childMethod,parentMethod, cleanArgs;
+            //
+            // childMethod = this[method];
+            // parentClass = Bs.getClass(this.extend);
+            // parentMethod = parentClass.prototype[method];
+            //
+            // // PAS BON
+            // if(this.extend === "Bs.View"){
+            // 	console.log("VIEW")
+            // 	return new $.Deferred().resolve();
+            // }
+            //
+            //
+            // while(_isSameMethodAsParent(childMethod, parentMethod)){
+            // 	// return;
+            // 	childMethod = parentMethod;
+            // 	parentClass = Bs.getClass(parentClass.prototype.extend);
+            // 	// PAS BON
+            // 	// if(this.extend === "Bs.View"){
+            // 	// 	console.log("VIEW")
+            // 	// 	return new $.Deferred().resolve();
+            // 	// }
+            // 	parentMethod = parentClass.prototype[method]
+            // }
+    ...
+Line 1250: Bs.getClass(_currentParentCallContext)
+Line 1257: Array.prototype.slice.call(arguments, 1)
+Line 1258: result = Bs.getClass(_currentParentCallContext).prototype[method].apply(this, cleanArgs)
+Line 1261: result.then(function () {
+                    _currentParentCallContext = null;
+                })
+Line 1282: Bs.Template.load(urlTemplate, me.fullCamelName, true)
+Line 1290: {
+            var me = this;
+            me.subViewOptions[subView] = options;
+            return me;
+        }
+Line 1292: me.subViewOptions[subView] = options
+Line 1313: {
+            callback = callback || function () {};
+            var parent = this, Surrogate = function View () { }, View = function View () {
+                return parent.apply(this, arguments);
+            };
+
+            View.define = parent.define;
+            Surrogate.prototype = parent.prototype;
+            View.prototype = new Surrogate;
+
+            if (options.abstract) {
+                View.prototype.hasStylesheet = false;
+                View.prototype.hasTranslation = false;
+                View.prototype.hasTemplate = false;
+            }
+
+            _extend(View.prototype, parent.prototype, options);
+
+            // View.prototype.model =  $.extend(true, {}, parent.prototype.model, options.model);
+            View.prototype.name = className;
+            View.prototype.fullCamelName = _classNameToCamelCase(className);
+            View.prototype.urlPath = View.prototype.name.replace(/\./g, '/');
+            View.prototype.id = View.prototype.name.replace(/\./g, '-'...
+Line 1338: View.prototype.fileName = file[file.length - 1]
+Line 1339: View.prototype.urlRoot = (file[0] === 'Bs') ? Bs.getConfig().urlCore : Bs.getConfig().urlApp
+Line 1377: _loadMainTemplate.call(View.prototype)
+Line 1380: _loadTranslation.call(View.prototype)
+Line 1381: _loadStylesheet.call(View.prototype)
+Line 1382: $.when(dfdTranslation, dfdTemplate, dfdStylesheet).then(function () {
+                    View.prototype.hasTranslation = true;
+                    View.prototype.hasTemplate = true;
+                    View.prototype.hasStylesheet = true;
+                    callback(View);
+                })
+Line 1386: callback(View)
+Line 1403: {
+                    View.prototype.tpl = Handlebars.templates[tplName];
+                }
+Line 1404: View.prototype.tpl = Handlebars.templates[tplName]
+Line 1417: {
+                if (typeof parent.model === 'object' && parent.model !== null &&
+                    parent.model.hasOwnProperty(model.getClassName())) {
+                    delete parent.model[model.getClassName()];
+                }
+                cleanModel[model.getNameAsAProperty()] = model;
+            }
+Line 1419: {
+                    delete parent.model[model.getClassName()];
+                }
+Line 1420: delete parent.model[model.getClassName()]
+Line 1422: cleanModel[model.getNameAsAProperty()] = model
+Line 1425: {
+                cleanModel[model] = model;
+            }
+Line 1426: cleanModel[model] = model
+Line 1437: {
+            var cloneConfig = $.extend({}, config);
+            if (typeof config.require === 'string') {
+                config.require = [config.require];
+            }
+
+            /// Transform config string/model into array
+            config.model = config.model || [];
+            if (Array.isArray(config.model) === false) {
+                config.model = [config.model];
+            }
+            if (config.model.length) {
+                child.model = {};
+            }
+            else {
+                // need to extend because some prototype sharing troubles (i.e. Collection.Item)
+                child.model = child.model ? $.extend(true, {}, child.model) : {};
+            }
+
+            // Transform simple array into object
+            for (var i = 0, modelName; modelName = config.model[i]; i++) {
+                // String or model ?
+                if (typeof modelName === 'object') {
+                    child.model[modelName.className] = modelName;
+                }
+  ...
+Line 1439: {
+                config.require = [config.require];
+            }
+Line 1440: config.require = [config.require]
+Line 1444: config.model = config.model || []
+Line 1445: {
+                config.model = [config.model];
+            }
+Line 1446: config.model = [config.model]
+Line 1459: {
+                    child.model[modelName.className] = modelName;
+                }
+Line 1460: child.model[modelName.className] = modelName
+Line 1462: {
+                    child.model[modelName] = modelName;
+                }
+Line 1463: child.model[modelName] = modelName
+Line 1472: child.require = Bs.Util.arrayUnion(parent.require, config.require)
+Line 1490: _iterator_5.next()
+Line 1495: {
+                        child.options[key] = $.extend(true, {}, child.options[key], cloneConfig[key]);
+                    }
+Line 1496: child.options[key] = $.extend(true, {}, child.options[key], cloneConfig[key])
+Line 1498: {
+                        child.options[key] = cloneConfig[key];
+                    }
+Line 1499: child.options[key] = cloneConfig[key]
+Line 1502: {
+                    child[key] = cloneConfig[key];
+                }
+Line 1503: child[key] = cloneConfig[key]
+Line 1514: {
+            callback = callback || function () {};
+
+            var dfd = new $.Deferred(), me = this, requiredNs = [], value, prefixPos, prefix = '', $el = $(el),
+                $wrapper = $('<div/>').html($el);
+
+            if (this.hasTranslation === false) {
+                callback($wrapper.html());
+                dfd.resolve();
+                return dfd;
+            }
+
+            $wrapper.find('[data-i18n]').each(function () {
+                prefix = '';
+                value = $(this).attr('data-i18n').split(';');
+
+                for (var i in value) {
+                    if (value.hasOwnProperty(i)) {
+                        if (value[i].indexOf(':') === -1) {
+
+                            var currentNsValue = value[i];
+                            prefixPos = currentNsValue.indexOf(']');
+                            if (prefixPos > -1) {
+                                prefixPos++;
+                                prefix = currentNsValue.substring(0, prefixPos);
+       ...
+Line 1517: var dfd = new $.Deferred(), me = this, requiredNs = [], value, prefixPos, prefix = '', $el = $(el),
+                $wrapper = $('<div/>').html($el);
+Line 1518: $('<div/>').html($el)
+Line 1521: callback($wrapper.html())
+Line 1526: $wrapper.find('[data-i18n]').each(function () {
+                prefix = '';
+                value = $(this).attr('data-i18n').split(';');
+
+                for (var i in value) {
+                    if (value.hasOwnProperty(i)) {
+                        if (value[i].indexOf(':') === -1) {
+
+                            var currentNsValue = value[i];
+                            prefixPos = currentNsValue.indexOf(']');
+                            if (prefixPos > -1) {
+                                prefixPos++;
+                                prefix = currentNsValue.substring(0, prefixPos);
+                                currentNsValue = currentNsValue.substring(prefixPos);
+                            }
+
+                            var currentNsToken = prefix + me.translationPath + ':' + currentNsValue;
+                            if (i > 0) {
+                                $(this).attr('data-i18n', $(this).attr('data-i18n') + ';' + currentNsToken);
+                            }
+    ...
+Line 1528: $(this).attr('data-i18n')
+Line 1530: _iterator_6.next()
+Line 1532: {
+
+                            var currentNsValue = value[i];
+                            prefixPos = currentNsValue.indexOf(']');
+                            if (prefixPos > -1) {
+                                prefixPos++;
+                                prefix = currentNsValue.substring(0, prefixPos);
+                                currentNsValue = currentNsValue.substring(prefixPos);
+                            }
+
+                            var currentNsToken = prefix + me.translationPath + ':' + currentNsValue;
+                            if (i > 0) {
+                                $(this).attr('data-i18n', $(this).attr('data-i18n') + ';' + currentNsToken);
+                            }
+                            else {
+                                $(this).attr('data-i18n', currentNsToken);
+                            }
+                        }
+Line 1534: var currentNsValue = value[i]
+Line 1544: $(this).attr('data-i18n', $(this).attr('data-i18n') + ';' + currentNsToken)
+Line 1547: $(this).attr('data-i18n', currentNsToken)
+Line 1550: {
+                            var ns = value[i].substring(0, value[i].indexOf(':'));
+                            prefixPos = ns.indexOf(']');
+                            if (prefixPos > -1) {
+                                prefixPos++;
+                                prefix = ns.substring(0, prefixPos);
+                                ns = ns.substring(prefixPos);
+                            }
+
+                            if (requiredNs.indexOf(ns) === -1) {
+                                requiredNs.push(ns);
+                            }
+                        }
+Line 1551: var ns = value[i].substring(0, value[i].indexOf(':'))
+Line 1560: requiredNs.push(ns)
+Line 1568: callback($wrapper.html())
+Line 1573: callback($wrapper.html())
+Line 1585: Bs.Stylesheet.load(url)
+Line 1618: {
+                    view.tpl = Handlebars.templates[tplName];
+                    dfd.resolve();
+                }
+Line 1619: view.tpl = Handlebars.templates[tplName]
+Line 1624: Bs.Template.load(urlTemplate, view.urlPath + '/' + view.camelName).then(function () {
+                        view.tpl = Handlebars.templates[tplName];
+                        dfd.resolve();
+                    })
+Line 1625: view.tpl = Handlebars.templates[tplName]
+Line 1651: data.toObject(true)
+Line 1655: _iterator_7.next()
+Line 1660: {
+                        convertedData[key] = data[key].toObject(true);
+                    }
+Line 1661: convertedData[key] = data[key].toObject(true)
+Line 1663: {
+                        convertedData[key] = data[key];
+                    }
+Line 1664: convertedData[key] = data[key]
+Line 1667: {
+                    convertedData[key] = data[key];
+                }
+Line 1668: convertedData[key] = data[key]

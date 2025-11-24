@@ -1,0 +1,175 @@
+// File: index.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const acorn = require('acorn')
+Line 3: const jsx = require('acorn-jsx')
+Line 8: {
+  const LANG = 'jsx';
+  const astExt = new AstExt;
+  const name = 'vite-plugin-lang-jsx';
+  // https://github.com/vitejs/vite/blob/e8c840abd2767445a5e49bab6540a66b941d7239/packages/vite/src/node/optimizer/scan.ts#L147
+  const scriptRE = /(<script\b(?:\s[^>]*>|>))(.*?)<\/script>/gims;
+  // https://github.com/vitejs/vite/blob/e8c840abd2767445a5e49bab6540a66b941d7239/packages/vite/src/node/optimizer/scan.ts#L151
+  const langRE = /\blang\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s'">]+))/im;
+
+  /**
+   * @type {import('vite').ResolveFn}
+   */
+  let resolve;
+  /**
+   * @type {Map<string, string>}
+   */
+  const jsxFileCache = new Map();
+  const toLangJsx = id => id.endsWith('.jsx') ? id : id + '?lang.jsx';
+
+  /**
+  * @type {import('vite').Plugin}
+  */
+  const plugin_for_js = {
+    name: `${name}:resolve`,
+    enforce: 'pre',
+    configResolved(config) {
+      resolve = config.createResolver({ preferRelative: true });
+    },
+    async resolveId(source, importer) {
+      if (source.startsWith('\0')...
+Line 13: const scriptRE = /(<script\b(?:\s[^>]*>|>))(.*?)<\/script>/gims
+Line 15: const langRE = /\blang\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s'">]+))/im
+Line 25: id.endsWith('.jsx')
+Line 30: const plugin_for_js = {
+    name: `${name}:resolve`,
+    enforce: 'pre',
+    configResolved(config) {
+      resolve = config.createResolver({ preferRelative: true });
+    },
+    async resolveId(source, importer) {
+      if (source.startsWith('\0')) return;
+      if (source.startsWith('/@fs/')) return;
+      if (source.startsWith('/@id/')) return;
+      if (source.startsWith('/@vite/')) return;
+
+      // #3
+      if (source.includes('node_modules')) return;
+      if (importer?.includes('node_modules')) return;
+
+      const jsxId = jsxFileCache.get(source);
+      if (jsxId) {
+        return jsxId;
+      }
+
+      try {
+        const resolved = await resolve(source, importer);
+
+        if (!resolved) return;
+        if (resolved.includes('node_modules')) return;
+
+        // At present, only `.js` files are supported.
+        if (resolved.endsWith('.js')) {
+          const code = fs.readFileSync(resolved, 'utf8');
+          const isJsx = await astExt.checkJSX(code, options.useAst);
+          i...
+Line 43: source.includes('node_modules')
+Line 52: const resolved = await resolve(source, importer)
+Line 55: resolved.includes('node_modules')
+Line 58: resolved.endsWith('.js')
+Line 59: const code = fs.readFileSync(resolved, 'utf8')
+Line 60: astExt.checkJSX(code, options.useAst)
+Line 77: const plugin_for_vue = {
+    name,
+    config(config) {
+      if (!config.optimizeDeps) config.optimizeDeps = {};
+      if (!config.optimizeDeps.esbuildOptions) config.optimizeDeps.esbuildOptions = {};
+      if (!config.optimizeDeps.esbuildOptions.plugins) config.optimizeDeps.esbuildOptions.plugins = [];
+
+      // for vite "Dependency Pre-Bundling"
+      config.optimizeDeps.esbuildOptions.plugins.push({
+        name,
+        async setup(build) {
+          build.onLoad({ filter: /\.vue$/ }, async args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            let js = '';
+            let loader = 'js';
+            let match = null;
+            scriptRE.lastIndex = 0;
+            // https://github.com/vitejs/vite/blob/e8c840abd2767445a5e49bab6540a66b941d7239/packages/vite/src/node/optimizer/scan.ts#L240
+            while (match = scriptRE.exec(raw)) {
+              const [, openTag, content] = match;
+              const langMatch = openTag.match(langRE);
+              cons...
+Line 85: config.optimizeDeps.esbuildOptions.plugins.push({
+        name,
+        async setup(build) {
+          build.onLoad({ filter: /\.vue$/ }, async args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            let js = '';
+            let loader = 'js';
+            let match = null;
+            scriptRE.lastIndex = 0;
+            // https://github.com/vitejs/vite/blob/e8c840abd2767445a5e49bab6540a66b941d7239/packages/vite/src/node/optimizer/scan.ts#L240
+            while (match = scriptRE.exec(raw)) {
+              const [, openTag, content] = match;
+              const langMatch = openTag.match(langRE);
+              const lang = langMatch && (langMatch[1] || langMatch[2] || langMatch[3]);
+              if (['ts', 'tsx', 'jsx'].includes(lang)) {
+                loader = lang;
+              } else if (await astExt.checkJSX(content, options.useAst)) {
+                loader = LANG;
+              }
+              js = content;
+            }
+
+            return {
+       ...
+Line 89: const raw = fs.readFileSync(args.path, 'utf8')
+Line 95: {
+              const [, openTag, content] = match;
+              const langMatch = openTag.match(langRE);
+              const lang = langMatch && (langMatch[1] || langMatch[2] || langMatch[3]);
+              if (['ts', 'tsx', 'jsx'].includes(lang)) {
+                loader = lang;
+              } else if (await astExt.checkJSX(content, options.useAst)) {
+                loader = LANG;
+              }
+              js = content;
+            }
+Line 96: const [, openTag, content] = match
+Line 98: const lang = langMatch && (langMatch[1] || langMatch[2] || langMatch[3])
+Line 99: ['ts', 'tsx', 'jsx'].includes(lang)
+Line 101: astExt.checkJSX(content, options.useAst)
+Line 115: {
+      scriptRE.lastIndex = 0; // 🐞
+      if (!(id.endsWith('.vue') && scriptRE.exec(code))) return;
+
+      let loader = 'js';
+      scriptRE.lastIndex = 0;
+      const match = scriptRE.exec(code);
+      const [, openTag, content] = match;
+      const langMatch = openTag.match(langRE);
+      const lang = langMatch && (langMatch[1] || langMatch[2] || langMatch[3]);
+      if (['ts', 'tsx', 'jsx'].includes(lang)) {
+        loader = lang;
+      } else if (await astExt.checkJSX(content, options.useAst)) {
+        loader = LANG;
+      }
+
+      return loader === 'js'
+        ? undefined
+        : code.replace(openTag, openTag.replace('>', ` lang="${loader}">`));
+    }
+Line 117: !(id.endsWith('.vue') && scriptRE.exec(code))
+Line 121: const match = scriptRE.exec(code)
+Line 122: const [, openTag, content] = match
+Line 124: const lang = langMatch && (langMatch[1] || langMatch[2] || langMatch[3])
+Line 125: ['ts', 'tsx', 'jsx'].includes(lang)
+Line 127: astExt.checkJSX(content, options.useAst)
+Line 162: _tmp_18.push(plugin_for_vue)
+Line 173: _iterator_0.next()
+Line 178: this.deepWalk(item, cb)
+Line 187: this.deepWalk(ast, node => {
+        if (['JSXElement', 'JSXFragment'].includes(node.type)) {
+          jsJSX = true;
+          return false;
+        }
+      })
+Line 188: ['JSXElement', 'JSXFragment'].includes(node.type)
+Line 198: /<[\s\/\w-$]*>/.test(content)

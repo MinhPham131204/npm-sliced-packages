@@ -1,0 +1,407 @@
+// File: lib/index.js
+// ======================================================================
+Line 2: const fs = require('fs')
+Line 3: const crypto = require('crypto')
+Line 6: const request = require('request-promise-native')
+Line 7: _tmp_0 = require('tough-cookie')
+Line 8: const isUrl = require('is-url')
+Line 9: const useragentFromSeed = require('useragent-from-seed')
+Line 11: const baseUrl = 'https://www.instagram.com'
+Line 17: {
+    this.credentials = {
+      username,
+      password
+    }
+
+    const jar = request.jar(cookieStore)
+    jar.setCookie(request.cookie('ig_cb=1'), baseUrl)
+    const { value: csrftoken } =
+      jar.getCookies(baseUrl).find(({ key }) => key === 'csrftoken') || {}
+
+    const userAgent = useragentFromSeed(username)
+    if (requestOptions === undefined) {
+      requestOptions = {}
+    }
+    requestOptions.baseUrl = baseUrl
+    requestOptions.uri = ''
+    requestOptions.headers = {
+      'User-Agent': userAgent,
+      'Accept-Language': language || 'en-US',
+      'X-Instagram-AJAX': 1,
+      'X-CSRFToken': csrftoken,
+      'X-Requested-With': 'XMLHttpRequest',
+      Referer: baseUrl
+    }
+    requestOptions.proxy = proxy
+    requestOptions.jar = jar
+    requestOptions.json = true
+    this.request = request.defaults(requestOptions)
+  }
+Line 25: const { value: csrftoken } =
+      jar.getCookies(baseUrl).find(({ key }) => key === 'csrftoken') || {}
+Line 26: jar.getCookies(baseUrl).find(({ key }) => key === 'csrftoken') || {}
+Line 45: request.defaults(requestOptions)
+Line 48: {
+    username = username || this.credentials.username
+    password = password || this.credentials.password
+
+    // Get CSRFToken from cookie before login
+    let value
+    await this.request('/', { resolveWithFullResponse: true }).then(res => {
+      const pattern = new RegExp(/(csrf_token":")\w+/)
+      const matches = res.toJSON().body.match(pattern)
+      value = matches[0].substring(13)
+    })
+
+    // Provide CSRFToken for login or challenge request
+    this.request = this.request.defaults({
+      headers: { 'X-CSRFToken': value }
+    })
+
+    // Temporary work around for https://github.com/jlobos/instagram-web-api/issues/118
+    const createEncPassword = pwd => {
+      return `#PWD_INSTAGRAM_BROWSER:0:${Date.now()}:${pwd}`
+    }
+
+    // Login
+    const res = await this.request.post('/accounts/login/ajax/', {
+      resolveWithFullResponse: true,
+      form: { username, enc_password: createEncPassword(password) }
+    })
+
+    if (!res.headers['set-cookie']) {
+      throw new Error...
+Line 54: this.request('/', { resolveWithFullResponse: true }).then(res => {
+      const pattern = new RegExp(/(csrf_token":")\w+/)
+      const matches = res.toJSON().body.match(pattern)
+      value = matches[0].substring(13)
+    })
+Line 57: value = matches[0].substring(13)
+Line 61: this.request.defaults({
+      headers: { 'X-CSRFToken': value }
+    })
+Line 71: this.request.post('/accounts/login/ajax/', {
+      resolveWithFullResponse: true,
+      form: { username, enc_password: createEncPassword(password) }
+    })
+Line 79: const cookies = res.headers['set-cookie'].map(Cookie.parse)
+Line 82: cookies
+      .find(({ key }) => key === 'csrftoken')
+Line 87: this.request.defaults({
+      headers: { 'X-CSRFToken': csrftoken }
+    })
+Line 107: this.request(url)
+      .then(
+        html => html.split('window._sharedData = ')[1].split(';</script>')[0]
+      )
+      .then(_sharedData => JSON.parse(_sharedData))
+Line 128: this.request('/graphql/query/', {
+      qs: {
+        query_hash: queryHash,
+        variables: JSON.stringify(variables)
+      }
+    }).then(data => data)
+Line 139: _tmp_41.variables = {
+        fetch_media_item_cursor: mediaItemCursor
+      }
+Line 146: this.request({
+      uri: `/${username}/?__a=1`,
+      headers: {
+        referer: baseUrl + '/' + username + '/',
+        'x-instagram-gis': await this._getGis(`/${username}/`)
+      }
+    }).then(data => data.graphql.user)
+Line 156: this.request('/graphql/query/', {
+      qs: {
+        query_hash: '60b755363b5c230111347a7a4e242001',
+        variables: JSON.stringify({
+          only_stories: onlyStories
+        })
+      }
+    })
+      .then(data => data.data.user.feed_reels_tray.edge_reels_tray_to_reel)
+      .then(edge_reels_tray_to_reel => edge_reels_tray_to_reel.edges)
+      .then(edges => edges.map(edge => edge.node))
+Line 175: this.request('/graphql/query/', {
+      qs: {
+        query_hash: '297c491471fff978fa2ab83c0673a618',
+        variables: JSON.stringify({
+          reel_ids: reelIds,
+          tag_names: tagNames,
+          location_ids: locationIds,
+          precomposed_overlay: precomposedOverlay
+        })
+      }
+    }).then(data => data.data.reels_media)
+Line 189: this.request('/graphql/query/', {
+      qs: {
+        query_hash: '6305d415e36c0a5f0abb6daba312f2dd',
+        variables: JSON.stringify({
+          id,
+          first,
+          after
+        })
+      }
+    }).then(data => data.data)
+Line 202: this.request('/graphql/query/', {
+      qs: {
+        query_hash: 'ded47faa9a1aaded10161a2ff32abb6b',
+        variables: JSON.stringify({
+          tag_name: hashtag,
+          first,
+          after
+        })
+      }
+    }).then(data => data.data)
+Line 224: {
+    const reels = await this.getStoryReels({ tagNames: [hashtag] })
+    if (reels.length === 0) return []
+    return reels[0].items
+  }
+Line 225: const reels = await this.getStoryReels({ tagNames: [hashtag] })
+Line 230: {
+    const reels = await this.getStoryReels({ locationIds: [locationId] })
+    if (reels.length === 0) return []
+    return reels[0].items
+  }
+Line 231: const reels = await this.getStoryReels({ locationIds: [locationId] })
+Line 236: {
+    const reels = await this.getStoryReels({ reelIds: [reelId] })
+    if (reels.length === 0) return []
+    return reels[0].items
+  }
+Line 237: const reels = await this.getStoryReels({ reelIds: [reelId] })
+Line 249: this.request.post('/stories/reel/seen', {
+      form: {
+        reelMediaId,
+        reelMediaOwnerId,
+        reelId,
+        reelMediaTakenAt,
+        viewSeenAt
+      }
+    })
+Line 261: this.request('/graphql/query/', {
+      qs: {
+        query_hash: queryHash,
+        variables: JSON.stringify(variables)
+      }
+    })
+      .then(data => data.data.user[fieldName])
+      .then(({ count, page_info, edges }) => ({
+        count,
+        page_info,
+        data: edges.map(edge => edge.node)
+      }))
+Line 300: this.request('/graphql/query/', {
+      qs: {
+        query_hash: '7c16654f22c819fb63d1183034a5162f',
+        variables: JSON.stringify({
+          user_id: userId,
+          include_chaining: true,
+          include_reel: false,
+          include_suggested_users: false,
+          include_logged_out_extras: false,
+          include_highlight_reels: false
+        })
+      }
+    })
+      .then(data => data.data.user.edge_chaining)
+      .then(({ edges }) => edges.map(edge => edge.node))
+Line 318: this.request('/accounts/activity/?__a=1').then(
+      data => data.graphql.user
+    )
+Line 324: this.request('/accounts/edit/?__a=1').then(data => data.form_data)
+Line 337: this.request.post('/accounts/edit/', {
+      form: {
+        first_name: name,
+        email,
+        username: username || this.credentials.username,
+        phone_number: phoneNumber,
+        gender,
+        biography,
+        external_url: website,
+        chaining_enabled: similarAccountSuggestions
+      }
+    })
+Line 352: this.request.post('/accounts/web_change_profile_picture/', {
+      formData: {
+        profile_pic: isUrl(photo) ? request(photo) : fs.createReadStream(photo)
+      }
+    })
+Line 353: _tmp_105.formData = {
+        profile_pic: isUrl(photo) ? request(photo) : fs.createReadStream(photo)
+      }
+Line 354: _tmp_106.profile_pic = isUrl(photo) ? request(photo) : fs.createReadStream(photo)
+Line 360: this.request.post(`/create/${mediaId}/delete/`)
+Line 363: {
+    // Warning! don't change anything bellow.
+    const uploadId = Date.now()
+
+    let file
+
+    // Needed to new method, if image is from url.
+    if (isUrl(photo)) {
+      // Enconding: null is required, only this way a Buffer is returned
+      file = await request.get({ url: photo, encoding: null })
+    } else {
+      file = await fs.readFileSync(photo)
+    }
+
+    const ruploadParams = {
+      media_type: 1,
+      upload_id: uploadId.toString(),
+      upload_media_height: 1080,
+      upload_media_width: 1080,
+      xsharing_user_ids: JSON.stringify([]),
+      image_compression: JSON.stringify({
+        lib_name: 'moz',
+        lib_version: '3.1.m',
+        quality: '80'
+      })
+    }
+
+    const nameEntity = `${uploadId}_0_${Math.random(1000000000, 9999999999)}`
+
+    const headersPhoto = {
+      'x-entity-type': 'image/jpeg',
+      offset: 0,
+      'x-entity-name': nameEntity,
+      'x-instagram-rupload-params': JSON.stringify(ruploadParams),
+      'x-entity-length': file.byteL...
+Line 372: file = await request.get({ url: photo, encoding: null })
+Line 374: file = await fs.readFileSync(photo)
+Line 377: const ruploadParams = {
+      media_type: 1,
+      upload_id: uploadId.toString(),
+      upload_media_height: 1080,
+      upload_media_width: 1080,
+      xsharing_user_ids: JSON.stringify([]),
+      image_compression: JSON.stringify({
+        lib_name: 'moz',
+        lib_version: '3.1.m',
+        quality: '80'
+      })
+    }
+Line 379: uploadId.toString()
+Line 382: _tmp_109.xsharing_user_ids = JSON.stringify([])
+Line 419: responseUpload = JSON.parse(responseUpload)
+Line 441: this.request
+      .post(
+        `/create/${post === 'feed' ? 'configure/' : 'configure_to_story/'}`,
+        {
+          form: {
+            upload_id: responseUpload.upload_id,
+            caption,
+            timezone_offset: offset,
+            date_time_original: now,
+            date_time_digitalized: now,
+            source_type: '4',
+            edits: {
+              crop_original_size: [1080, 1080],
+              crop_center: [0.0, -0.0],
+              crop_zoom: 1.0
+            }
+          }
+        }
+      )
+      .then(response => response)
+Line 444: {
+          form: {
+            upload_id: responseUpload.upload_id,
+            caption,
+            timezone_offset: offset,
+            date_time_original: now,
+            date_time_digitalized: now,
+            source_type: '4',
+            edits: {
+              crop_original_size: [1080, 1080],
+              crop_center: [0.0, -0.0],
+              crop_zoom: 1.0
+            }
+          }
+        }
+Line 445: _tmp_122.form = {
+            upload_id: responseUpload.upload_id,
+            caption,
+            timezone_offset: offset,
+            date_time_original: now,
+            date_time_digitalized: now,
+            source_type: '4',
+            edits: {
+              crop_original_size: [1080, 1080],
+              crop_center: [0.0, -0.0],
+              crop_zoom: 1.0
+            }
+          }
+Line 452: _tmp_123.edits = {
+              crop_original_size: [1080, 1080],
+              crop_center: [0.0, -0.0],
+              crop_zoom: 1.0
+            }
+Line 453: _tmp_124.crop_original_size = [1080, 1080]
+Line 454: _tmp_124.crop_center = [0.0, -0.0]
+Line 464: this.request(`/explore/locations/${locationId}/?__a=1`).then(
+      data => data.graphql.location
+    )
+Line 470: this.request(`/explore/tags/${hashtag}/?__a=1`).then(
+      data => data.graphql.hashtag
+    )
+Line 476: this.request('/location_search/', {
+      qs: { search_query: query, latitude, longitude, distance }
+    }).then(data => data.venues)
+Line 482: this.request(`/p/${shortcode}/?__a=1`).then(
+      data => data.graphql.shortcode_media
+    )
+Line 488: this.request('/graphql/query/', {
+      qs: {
+        query_hash: 'bc3296d1ce80a24b1b6e40b1e72903f5',
+        variables: JSON.stringify({ shortcode, first, after })
+      }
+    })
+      .then(response => response.data.shortcode_media || {})
+      .then(media => media.edge_media_to_parent_comment || {})
+      .then(({ count = 0, page_info = {}, edges = [] }) => ({
+        count,
+        page_info,
+        edges
+      }))
+Line 504: this.request('/graphql/query/', {
+      qs: {
+        query_hash: 'd5d763b1e2acf209d62d22d184488e57',
+        variables: JSON.stringify({
+          shortcode,
+          first,
+          after
+        })
+      }
+    })
+      .then(response => response.data.shortcode_media || {})
+      .then(media => media.edge_liked_by || {})
+      .then(({ count = 0, page_info = {}, edges = [] }) => ({
+        count,
+        page_info,
+        edges
+      }))
+Line 524: this.request.post(`/web/comments/${mediaId}/add/`, {
+      form: { comment_text: text, replied_to_comment_id: replyToCommentId }
+    })
+Line 530: this.request.post(`/web/comments/${mediaId}/delete/${commentId}/`)
+Line 541: this.request.post(url, {
+      headers: {
+        Referer: `${baseUrl}${challengeUrl}`
+      },
+      form
+    })
+Line 573: this.request.post(`/web/friendships/${userId}/approve/`)
+Line 577: this.request.post(`/web/friendships/${userId}/ignore/`)
+Line 581: this.request.post(`/web/friendships/${userId}/follow/`)
+Line 585: this.request.post(`/web/friendships/${userId}/unfollow/`)
+Line 589: this.request.post(`/web/friendships/${userId}/block/`)
+Line 593: this.request.post(`/web/friendships/${userId}/unblock/`)
+Line 597: this.request.post(`/web/likes/${mediaId}/like/`)
+Line 601: this.request.post(`/web/likes/${mediaId}/unlike/`)
+Line 605: this.request.post(`/web/save/${mediaId}/save/`)
+Line 609: this.request.post(`/web/save/${mediaId}/unsave/`)
+Line 629: this.request
+      .get('/graphql/query/', options)
+      .then(response => response.data.user)

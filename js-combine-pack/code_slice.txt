@@ -1,0 +1,575 @@
+// File: lib/pack-tool.js
+// ======================================================================
+Line 5: var config = require('./tool/config.js')
+Line 6: var findFiles = require('./tool/findFiles.js')
+Line 7: var lineStream = require('./tool/lineStream')
+Line 8: var depsStream = require('./tool/depsStream')
+Line 9: var findJsAllImport = require('./tool/findJsAllImport')
+Line 10: var findCssAllImport = require('./tool/findCssAllImport')
+Line 11: var getAllJsDeps = require('./tool/getAllJsDeps')
+
+// File: lib/tool/cssDepsStream.js
+// ======================================================================
+Line 3: var stream = require('stream').Stream
+Line 4: var util = require('util')
+Line 5: var path = require('path')
+Line 8: util.inherits(DepsStream,stream)
+Line 10: {
+	this.writable = true;
+	this.readable = true;
+	this.buffer = '';
+	this.depsList = [];
+}
+Line 14: this.depsList = []
+Line 18: this.emit('data',data)
+Line 20: {
+	var that = this;
+	var reg = /^\s*@import\s*(url\s*\()*\s*(['|"]?)([\w\-\.\:\/\\\s]+)\2\s*(\))*\s*;?/i;
+	function ondata(chunk){
+		var matches = reg.exec(chunk);
+		if(matches){
+			var uri = matches[3];
+			if(uri[0] != '/'){
+				uri = path.join(path.dirname(confFile), uri.split(path.sep).join(path.sep));
+			}
+
+			if(this.depsList.indexOf(uri) >= 0){
+				dest.write('\n');
+			}else{
+				this.depsList.push(uri);
+				if(cssMaps[uri]){
+					var code = cssMaps[uri].replace(/^\uFEFF/,'');
+					//import的文件中去掉charset
+					var r = /\@charset([^;]*);/ig;
+					code = code.replace(r,'');
+					dest.write('\n'+code);
+				}else{
+					dest.write('\n');
+				}
+			}
+		}else{
+			chunk = chunk.replace(/^\uFEFF/,'');
+			this.buffer += chunk + '\n';
+		}
+	}
+	function onend(){
+		var code = this.buffer;
+		if(callback){
+			callback(code);
+		}
+	}
+	that.on('end',onend);
+	that.on('data',ondata);
+}
+Line 22: var reg = /^\s*@import\s*(url\s*\()*\s*(['|"]?)([\w\-\.\:\/\\\s]+)\2\s*(\))*\s*;?/i
+Line 23: {
+		var matches = reg.exec(chunk);
+		if(matches){
+			var uri = matches[3];
+			if(uri[0] != '/'){
+				uri = path.join(path.dirname(confFile), uri.split(path.sep).join(path.sep));
+			}
+
+			if(this.depsList.indexOf(uri) >= 0){
+				dest.write('\n');
+			}else{
+				this.depsList.push(uri);
+				if(cssMaps[uri]){
+					var code = cssMaps[uri].replace(/^\uFEFF/,'');
+					//import的文件中去掉charset
+					var r = /\@charset([^;]*);/ig;
+					code = code.replace(r,'');
+					dest.write('\n'+code);
+				}else{
+					dest.write('\n');
+				}
+			}
+		}else{
+			chunk = chunk.replace(/^\uFEFF/,'');
+			this.buffer += chunk + '\n';
+		}
+	}
+Line 24: var matches = reg.exec(chunk)
+Line 25: {
+			var uri = matches[3];
+			if(uri[0] != '/'){
+				uri = path.join(path.dirname(confFile), uri.split(path.sep).join(path.sep));
+			}
+
+			if(this.depsList.indexOf(uri) >= 0){
+				dest.write('\n');
+			}else{
+				this.depsList.push(uri);
+				if(cssMaps[uri]){
+					var code = cssMaps[uri].replace(/^\uFEFF/,'');
+					//import的文件中去掉charset
+					var r = /\@charset([^;]*);/ig;
+					code = code.replace(r,'');
+					dest.write('\n'+code);
+				}else{
+					dest.write('\n');
+				}
+			}
+		}
+Line 26: var uri = matches[3]
+Line 28: path.join(path.dirname(confFile), uri.split(path.sep).join(path.sep))
+Line 31: {
+				dest.write('\n');
+			}
+Line 32: dest.write('\n')
+Line 34: this.depsList.push(uri)
+Line 35: {
+					var code = cssMaps[uri].replace(/^\uFEFF/,'');
+					//import的文件中去掉charset
+					var r = /\@charset([^;]*);/ig;
+					code = code.replace(r,'');
+					dest.write('\n'+code);
+				}
+Line 36: var code = cssMaps[uri].replace(/^\uFEFF/,'')
+Line 38: var r = /\@charset([^;]*);/ig
+Line 40: dest.write('\n'+code)
+Line 41: {
+					dest.write('\n');
+				}
+Line 42: dest.write('\n')
+Line 53: callback(code)
+Line 61: this.emit('end')
+
+// File: lib/tool/depsStream.js
+// ======================================================================
+Line 3: var stream = require('stream').Stream
+Line 4: var util = require('util')
+Line 5: var path = require('path')
+Line 7: {
+	this.writable = true;
+	this.readable = true;
+	this.buffer = '';
+	this.depsList = [];
+}
+Line 11: this.depsList = []
+Line 14: util.inherits(DepsStream,stream)
+Line 17: this.emit('data',data)
+Line 20: {
+	var that = this;
+	var reg = /^\s*\$import\s*\(\s*(['|"])([\w\-\.\/\_]*)\1\s*\)\s*;?/gi;
+	var uri;
+	function ondata(chunk){
+		var matches = reg.exec(chunk);
+//		console.log('Chunk:', chunk);
+		if(matches){
+			if(matches[2] !== '/'){
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				uri = path.join(uri.split(path.sep).join(path.sep));
+			}
+			if(this.depsList.indexOf(uri) >= 0){
+				dest.write('\n');
+			}else{
+				this.depsList.push(uri);
+				if(jsMaps[uri]){
+					var code = jsMaps[uri].replace(/^\uFEFF/,'');
+					dest.write('\n' + code);
+				}else{	
+					dest.write('\n');
+				}
+			}
+		}else{
+			chunk = chunk.replace(/^\uFEFF/,'');
+			this.buffer += chunk;
+		}
+	}
+	function onend(){
+		var code = this.buffer;
+		if(callback){
+			callback(code);
+		}
+	}
+	that.on('end',onend);
+	that.on('data',ondata);
+}
+Line 22: var reg = /^\s*\$import\s*\(\s*(['|"])([\w\-\.\/\_]*)\1\s*\)\s*;?/gi
+Line 24: {
+		var matches = reg.exec(chunk);
+//		console.log('Chunk:', chunk);
+		if(matches){
+			if(matches[2] !== '/'){
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				uri = path.join(uri.split(path.sep).join(path.sep));
+			}
+			if(this.depsList.indexOf(uri) >= 0){
+				dest.write('\n');
+			}else{
+				this.depsList.push(uri);
+				if(jsMaps[uri]){
+					var code = jsMaps[uri].replace(/^\uFEFF/,'');
+					dest.write('\n' + code);
+				}else{	
+					dest.write('\n');
+				}
+			}
+		}else{
+			chunk = chunk.replace(/^\uFEFF/,'');
+			this.buffer += chunk;
+		}
+	}
+Line 25: var matches = reg.exec(chunk)
+Line 28: {
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				uri = path.join(uri.split(path.sep).join(path.sep));
+			}
+Line 30: var matches2 = reg2.exec(matches[2])
+Line 31: {
+					uri = '/' + matches[2];
+				}
+Line 32: uri = '/' + matches[2]
+Line 33: {
+					uri = matches[2];
+				}
+Line 34: uri = matches[2]
+Line 36: path.join(uri.split(path.sep).join(path.sep))
+Line 38: {
+				dest.write('\n');
+			}
+Line 39: dest.write('\n')
+Line 41: this.depsList.push(uri)
+Line 42: {
+					var code = jsMaps[uri].replace(/^\uFEFF/,'');
+					dest.write('\n' + code);
+				}
+Line 43: var code = jsMaps[uri].replace(/^\uFEFF/,'')
+Line 44: dest.write('\n' + code)
+Line 45: {	
+					dest.write('\n');
+				}
+Line 46: dest.write('\n')
+Line 57: callback(code)
+Line 65: this.emit('end')
+
+// File: lib/tool/findCssAllImport.js
+// ======================================================================
+Line 10: var fs = require('fs')
+Line 11: var byline = require('./lineStream.js')
+Line 12: var dStream = require('./cssDepsStream.js')
+Line 14: {
+	var lineStream = new byline();
+	var depsStream  = new dStream();
+	var confFile = fs.readFileSync(singleFilepath, 'utf-8');
+	lineStream.pipe(depsStream);
+	depsStream.pipe(lineStream,singleFilepath, allFilesCon,callback);
+	lineStream.write(confFile);
+	lineStream.end();
+}
+Line 17: var confFile = fs.readFileSync(singleFilepath, 'utf-8')
+Line 18: lineStream.pipe(depsStream)
+Line 19: depsStream.pipe(lineStream,singleFilepath, allFilesCon,callback)
+Line 20: lineStream.write(confFile)
+Line 21: lineStream.end()
+
+// File: lib/tool/findFiles.js
+// ======================================================================
+Line 3: var walk = require('./utils/dirWalker.js')
+Line 4: var fs = require('fs')
+Line 5: var path = require('path')
+Line 7: var filesFunc = {
+	/**
+	 * Returns object has three properties js, css, other; property type is Array;
+	 * @function allFilesList
+	 * @param {String} url 
+	 * @returns {Object}  
+	 */
+	allFilesList : function(url){
+		return walk(url).js;
+	},
+	/**
+	 * Returns css files list
+	 * @function allCssFilesList
+	 * @param {String} url 
+	 * @returns {Array}  
+	 */
+	allCssFilesList: function(url){
+		var cssList = walk(url);
+		return cssList.css.concat(cssList.other);
+	},
+	/**
+	 * Returns object, key is file path, value is file content
+	 * @function allFilesCon
+	 * @param {String} list
+	 * @param {String} baseUrl
+	 * @returns {Object}  
+	 */
+	allFilesCon : function(list,baseUrl){
+		var jsMap = {};
+		list.forEach(function(value){
+			var v = value.replace(baseUrl,'');
+			jsMap[v] = fs.readFileSync(value,'utf-8');
+		});
+		return jsMap;
+	},
+	/**
+	 * Returns object, key is file path, value is file content
+	 * @function allCssFilesCon
+	 * @param {String} list
+	 * @param {String} baseUrl
+	 * @returns {Obj...
+Line 15: walk(url)
+Line 24: walk(url)
+Line 36: {
+			var v = value.replace(baseUrl,'');
+			jsMap[v] = fs.readFileSync(value,'utf-8');
+		}
+Line 38: jsMap[v] = fs.readFileSync(value,'utf-8')
+Line 52: {
+				cssMap[value] = fs.readFileSync(value,'utf-8');
+			}
+Line 53: cssMap[value] = fs.readFileSync(value,'utf-8')
+
+// File: lib/tool/findJsAllImport.js
+// ======================================================================
+Line 10: var fs = require('fs')
+Line 11: var byline = require('./lineStream.js')
+Line 12: var dStream = require('./depsStream.js')
+Line 14: {
+	var lineStream = new byline();
+	var depsStream  = new dStream();
+	var confFile = fs.readFileSync(singleFilepath, 'utf-8');
+	lineStream.pipe(depsStream);
+	depsStream.pipe(lineStream,singleFilepath, allFilesCon,callback);
+	lineStream.write(confFile);
+	lineStream.end();
+}
+Line 17: var confFile = fs.readFileSync(singleFilepath, 'utf-8')
+Line 18: lineStream.pipe(depsStream)
+Line 19: depsStream.pipe(lineStream,singleFilepath, allFilesCon,callback)
+Line 20: lineStream.write(confFile)
+Line 21: lineStream.end()
+
+// File: lib/tool/getAllJsDeps.js
+// ======================================================================
+Line 7: var fs = require('fs')
+Line 8: var byline = require('./lineStream.js')
+Line 74: {
+	// 添加分析过的文件
+	if (processedFile[configFilePath]) {
+		processedFile[configFilePath].parent = depObj;
+		depObj.leafs.push(processedFile[configFilePath]);
+		return;
+	}
+
+	var node = {file:configFilePath, leafs:[], parent: depObj};
+	if (depObj) {
+		depObj.leafs.push(node);
+	}
+
+	fileCount++;
+
+	var lineStream = new byline();
+	if (0 !== configFilePath.indexOf('/')) {
+		configFilePath = '/' + configFilePath;
+	}
+
+	var filePath = basepath+configFilePath;
+	if (!fs.existsSync(filePath)) {
+		console.error('[错误]：文件', filePath, ' 不存在');
+		fileCount --;
+		return;
+	}
+
+	var deps = [];
+	var confStream = fs.createReadStream(filePath);
+	confStream.pipe(lineStream);
+	// 按行读取文件，分析是否符合正则匹配
+	lineStream.on('data', function(chunk){
+
+		pathReg.lastIndex = 0;
+		var matches = pathReg.exec(chunk), uri;
+		if(matches){
+			if(matches[2] !== '/'){
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				if (isParent(n...
+Line 76: {
+		processedFile[configFilePath].parent = depObj;
+		depObj.leafs.push(processedFile[configFilePath]);
+		return;
+	}
+Line 77: processedFile[configFilePath].parent = depObj
+Line 78: depObj.leafs.push(processedFile[configFilePath])
+Line 82: var node = {file:configFilePath, leafs:[], parent: depObj}
+Line 84: depObj.leafs.push(node)
+Line 95: {
+		console.error('[错误]：文件', filePath, ' 不存在');
+		fileCount --;
+		return;
+	}
+Line 96: console.error('[错误]：文件', filePath, ' 不存在')
+Line 101: var deps = []
+Line 102: var confStream = fs.createReadStream(filePath)
+Line 103: confStream.pipe(lineStream)
+Line 105: {
+
+		pathReg.lastIndex = 0;
+		var matches = pathReg.exec(chunk), uri;
+		if(matches){
+			if(matches[2] !== '/'){
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				if (isParent(node, uri)) {
+					console.error('存在循环引用文件:', getStack(node, uri));
+				} else {
+					deps.push(uri);
+				}
+			}
+		}
+	}
+Line 108: var matches = pathReg.exec(chunk), uri;
+Line 110: {
+				var reg2 = /^\//i;
+				var matches2 = reg2.exec(matches[2]);
+				if(!matches2){
+					uri = '/' + matches[2];
+				}else{
+					uri = matches[2];
+				}
+				if (isParent(node, uri)) {
+					console.error('存在循环引用文件:', getStack(node, uri));
+				} else {
+					deps.push(uri);
+				}
+			}
+Line 112: var matches2 = reg2.exec(matches[2])
+Line 113: {
+					uri = '/' + matches[2];
+				}
+Line 114: uri = '/' + matches[2]
+Line 115: {
+					uri = matches[2];
+				}
+Line 116: uri = matches[2]
+Line 118: isParent(node, uri)
+Line 119: getStack(node, uri)
+Line 121: deps.push(uri)
+Line 126: {
+		processedFile[configFilePath] = node;
+		for (var i = 0, len = deps.length; i < len; i++) {
+			var file = deps[i];
+			getAllJsDeps(basepath, file, pathReg, callback, node);
+		}
+		fileCount--;
+		if (0 === fileCount) {
+			var rootNode = findRootNode(node);
+			callback(rootNode);
+		}
+		confStream.close();
+	}
+Line 127: processedFile[configFilePath] = node
+Line 128: {
+			var file = deps[i];
+			getAllJsDeps(basepath, file, pathReg, callback, node);
+		}
+Line 129: var file = deps[i]
+Line 130: getAllJsDeps(basepath, file, pathReg, callback, node)
+Line 134: findRootNode(node)
+Line 135: callback(rootNode)
+Line 146: isParent(node.parent, node.file)
+Line 150: {
+		var leaf = leafs[i];
+		if (leaf.file) {
+			if (0 < leaf.leafs.length) {
+				TreeWalker(leaf, cb, filter);
+			}
+			cb(leaf.file, leaf, node);
+		}
+
+	}
+Line 151: var leaf = leafs[i]
+Line 177: {
+	var imports=[], importsFile = {};
+	processedFile = {};
+	pathReg = pathReg || /^[ \t]*\$import\s*\(\s*(['|"])([\w\-\.\/\_]*)\1\s*\)\s*;?/gi;
+
+	getAllJsDeps(basepath, configFilePath, pathReg, function(depsTree){
+		TreeWalker(depsTree, function(file){
+			if (!importsFile[file]) {
+				importsFile[file] = 1;
+				imports.push(file);
+			}
+		}, filter);
+		callback(imports);
+	});
+}
+Line 178: var imports=[], importsFile = {};
+Line 180: pathReg = pathReg || /^[ \t]*\$import\s*\(\s*(['|"])([\w\-\.\/\_]*)\1\s*\)\s*;?/gi
+Line 182: getAllJsDeps(basepath, configFilePath, pathReg, function(depsTree){
+		TreeWalker(depsTree, function(file){
+			if (!importsFile[file]) {
+				importsFile[file] = 1;
+				imports.push(file);
+			}
+		}, filter);
+		callback(imports);
+	})
+Line 184: {
+				importsFile[file] = 1;
+				imports.push(file);
+			}
+Line 185: importsFile[file] = 1
+Line 186: imports.push(file)
+Line 189: callback(imports)
+
+// File: lib/tool/lineStream.js
+// ======================================================================
+Line 3: var Stream = require('stream').Stream
+Line 4: var util = require('util')
+Line 12: util.inherits(LineStream, Stream)
+Line 15: Buffer.isBuffer(data)
+Line 16: data.toString(encoding || 'utf8')
+Line 22: {
+		this.emit('data', parts[i]+'\n');
+	}
+Line 23: this.emit('data', parts[i]+'\n')
+Line 29: this.emit('data',this.buffer)
+Line 33: this.emit('end')
+
+// File: lib/tool/utils/dirWalker.js
+// ======================================================================
+Line 2: var fs = require('fs')
+Line 3: var path = require('path')
+Line 6: var stat = fs.lstatSync(uri)
+Line 13: files.js.push(uri)
+Line 16: files.css.push(uri)
+Line 19: files.other.push(uri)
+Line 23: (_tmp_3 = fs.readdirSync(uri))
+Line 24: walk(path.join(uri,part),filter,files)
+Line 32: path.basename(uri)
+Line 47: walk(rootDir,filter,files)
+
+// File: start.js
+// ======================================================================
+Line 7: exports.tool = require('./lib/pack-tool.js')

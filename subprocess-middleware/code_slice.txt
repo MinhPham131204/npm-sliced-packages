@@ -1,0 +1,282 @@
+// File: bufferio.js
+// ======================================================================
+Line 2: var stream = require('stream')
+Line 3: var util = require('util')
+Line 9: stream.Writable.call(this, options)
+Line 13: util.inherits(BufferIO, stream.Writable)
+Line 16: this.output.push(chunk)
+Line 17: this.outputEncodings.push(encoding)
+Line 18: done()
+Line 22: function (data, index) {
+    return Buffer.from(data, this.outputEncodings[index]);
+  }.bind(this)
+Line 23: Buffer.from(data, this.outputEncodings[index])
+Line 28: this.getValue().toString(encoding)
+Line 31: {
+  this.output = [];
+  this.outputEncodings = [];
+}
+Line 32: this.output = []
+Line 33: this.outputEncodings = []
+
+// File: http-parser.js
+// ======================================================================
+Line 7: var assert = require('assert')
+Line 41: HTTPParser.prototype.execute
+Line 51: {
+    var state = this.state;
+    this[state]();
+    if (!state_handles_increment[state]) {
+      this.offset++;
+    }
+  }
+Line 53: this[state]()
+Line 60: {
+  if (this.captureStart === undefined) {
+    this.captureStart = this.offset;
+  }
+  var byte = this.chunk[this.offset];
+  if (byte === 0x0d && this.lineState === "DATA") { // \r
+    this.captureEnd = this.offset;
+    this.lineState = "ENDING";
+    return;
+  }
+  if (this.lineState === "ENDING") {
+    this.lineState = "DATA";
+    if (byte !== 0x0a) {
+      return;
+    }
+    var line = this.chunk.toString("ascii", this.captureStart, this.captureEnd);
+    this.captureStart = undefined;
+    this.captureEnd = undefined;
+    return line;
+  }
+}
+Line 64: var byte = this.chunk[this.offset]
+Line 75: this.chunk.toString("ascii", this.captureStart, this.captureEnd)
+Line 83: {
+  var line = this.consumeLine();
+  if (line === undefined) {
+    return;
+  }
+  var match = requestExp.exec(line);
+  this.info.method = match[1];
+  this.info.url = match[2];
+  this.info.versionMajor = match[3];
+  this.info.versionMinor = match[4];
+  this.state = "HEADER";
+}
+Line 88: var match = requestExp.exec(line)
+Line 89: this.info.method = match[1]
+Line 90: this.info.url = match[2]
+Line 91: this.info.versionMajor = match[3]
+Line 92: this.info.versionMinor = match[4]
+Line 97: {
+  var line = this.consumeLine();
+  if (line === undefined) {
+    return;
+  }
+  var match = responseExp.exec(line);
+  var versionMajor = this.info.versionMajor = match[1];
+  var versionMinor = this.info.versionMinor = match[2];
+  var statusCode = this.info.statusCode = Number(match[3]);
+  this.info.statusMsg = match[4];
+  // Implied zero length.
+  if ((statusCode / 100 | 0) === 1 || statusCode === 204 || statusCode === 304) {
+    this.body_bytes = 0;
+  }
+  if (versionMajor === '1' && versionMinor === '0') {
+    this.connection = 'close';
+  }
+  this.state = "HEADER";
+}
+Line 102: var match = responseExp.exec(line)
+Line 103: var versionMajor = this.info.versionMajor = match[1]
+Line 104: var versionMinor = this.info.versionMinor = match[2]
+Line 105: var statusCode = this.info.statusCode = Number(match[3])
+Line 106: this.info.statusMsg = match[4]
+Line 122: {
+    var match = headerExp.exec(line);
+    var k = match && match[1];
+    var v = match && match[2];
+    if (k) { // skip empty string (malformed header)
+      if (!this.preserveCase) {
+        k = k.toLowerCase();
+      }
+      this.info.headers.push(k);
+      this.info.headers.push(v);
+      if (this.preserveCase) {
+        k = k.toLowerCase();
+      }
+      if (k === 'transfer-encoding') {
+        this.encoding = v;
+      } else if (k === 'content-length') {
+        this.body_bytes = parseInt(v, 10);
+      } else if (k === 'connection') {
+        this.connection = v;
+      }
+    }
+  }
+Line 123: var match = headerExp.exec(line)
+Line 124: var k = match && match[1]
+Line 125: var v = match && match[2]
+Line 130: this.info.headers.push(k)
+Line 131: this.info.headers.push(v)
+Line 138: parseInt(v, 10)
+Line 167: parseInt(line, 16)
+
+// File: http-stream.js
+// ======================================================================
+Line 3: var BufferIO = require('./bufferio')
+Line 4: var HTTPParser = require('./http-parser').HTTPParser
+Line 5: var Response = require('http').ServerResponse
+Line 6: var assert = require('assert')
+Line 7: var stream = require('stream')
+Line 8: var util = require('util')
+Line 25: stream.Transform.call(this, options)
+Line 27: this.onHeadersComplete.bind(this)
+Line 28: this.onBody.bind(this)
+Line 29: this.onMessageComplete.bind(this)
+Line 35: this.push.bind(this)
+Line 50: util.inherits(HTTPStream, stream.Transform)
+Line 52: {
+  var parser = this.parser;
+  assert.equal(encoding, 'buffer');
+  parser.execute(chunk, 0, chunk.length);
+
+  while (parser.state === "UNINITIALIZED") {
+    parser.reinitialize(HTTPParser.RESPONSE);
+    if (parser.offset < parser.end) {
+      parser.execute(parser.chunk, parser.offset, parser.end - parser.offset);
+    }
+  }
+
+  done();
+}
+Line 55: parser.execute(chunk, 0, chunk.length)
+Line 58: parser.reinitialize(HTTPParser.RESPONSE)
+Line 59: {
+      parser.execute(parser.chunk, parser.offset, parser.end - parser.offset);
+    }
+Line 60: parser.execute(parser.chunk, parser.offset, parser.end - parser.offset)
+Line 64: done()
+Line 84: {
+      name = headers[i];
+      value = headers[i + 1];
+      existing = res.getHeader(name);
+      switch (typeof existing) {
+        case 'string':
+          value = [existing, value];
+          break;
+        case 'object':
+          value = existing.push(value);
+          break;
+      }
+      res.setHeader(name, value);
+    }
+Line 85: name = headers[i]
+Line 86: value = headers[i + 1]
+Line 88: switch (typeof existing) {
+        case 'string':
+          value = [existing, value];
+          break;
+        case 'object':
+          value = existing.push(value);
+          break;
+      }
+Line 90: value = [existing, value]
+Line 93: existing.push(value)
+Line 113: {
+  var res = this.res;
+  if (res.headersSent) throw err;
+
+  // Ignore rest of connection
+  res.end = res.write = noop;
+  res.connection = {
+    _httpMessage: res,
+    write: noop,
+    writable: true
+  };
+
+  res = this.res = new Response({});
+  res.connection = this.connection;
+  this.connection._httpMessage = res;
+  this.connection.writable = true;
+  res.statusCode = 500;
+  var body = 'Transform error\n\n' + err.stack;
+  if (this._stdout) {
+    body += '\n\n--log--\n' + this._stdout.toString(); 
+  }
+  if (this._stderr) {
+    body += '\n\n--warn--\n' + this._stderr.toString(); 
+  }
+  body = Buffer.from(body);
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Content-Length', body.length);
+  res.end(body);
+}
+Line 132: this._stdout.toString()
+Line 135: this._stderr.toString()
+Line 137: Buffer.from(body)
+Line 141: res.end(body)
+Line 148: {
+    res.write(part);
+  }
+Line 149: res.write(part)
+Line 156: {
+    this.res.end();
+  }
+Line 157: this.res.end()
+Line 167: done()
+
+// File: index.js
+// ======================================================================
+Line 2: module.exports.HTTPStream = require('./http-stream').HTTPStream
+Line 3: module.exports.BufferIO = require('./bufferio')
+Line 4: module.exports.bufferedResponse = require('./middleware').bufferedResponse
+Line 5: module.exports.transformResponse = require('./middleware').transformResponse
+
+// File: middleware.js
+// ======================================================================
+Line 2: var assert = require('assert')
+Line 6: {
+    var output = [];
+    var write = res.write;
+    var end = res.end;
+
+    res.write = function(chunk, encoding) {
+      if (typeof chunk === 'string') {
+        chunk = Buffer.from(chunk, encoding);
+      }
+      output.push(chunk);
+      return true;
+    };
+
+    res.end = function(chunk, encoding) {
+      if (typeof chunk === 'string') {
+        chunk = Buffer.from(chunk, encoding);
+      }
+      if (!output.length) return end.call(this, chunk);
+      if (chunk) {
+        output.push(chunk);
+      }
+      res.write = write;
+      end.call(this, Buffer.concat(output));
+    };
+
+    next();
+  }
+Line 7: var output = []
+Line 13: Buffer.from(chunk, encoding)
+Line 15: output.push(chunk)
+Line 21: Buffer.from(chunk, encoding)
+Line 23: end.call(this, chunk)
+Line 25: output.push(chunk)
+Line 28: end.call(this, Buffer.concat(output))
+Line 31: next()
+Line 37: next()
+Line 44: bufferedResponse()
+Line 50: end.call(this)
+Line 51: res.removeHeader('Content-Length')
+Line 55: end.call(this, body)

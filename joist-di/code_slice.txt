@@ -1,0 +1,375 @@
+// File: src/lib.ts
+// ======================================================================
+Line 1: var _injector.js = require("./lib/injector.js")
+Line 2: var _provider.js = require("./lib/provider.js")
+Line 8: var _injectable.js = require("./lib/injectable.js")
+Line 9: var _inject.js = require("./lib/inject.js")
+Line 10: var _lifecycle.js = require("./lib/lifecycle.js")
+Line 11: var _dom-injector.js = require("./lib/dom/dom-injector.js")
+
+// File: src/lib/context/injector.ts
+// ======================================================================
+Line 1: var createContext = require("./protocol.js").createContext
+Line 3: var Injector = require("../injector.js").Injector
+
+// File: src/lib/dom/dom-injector.ts
+// ======================================================================
+Line 1: var INJECTOR_CTX = require("../context/injector.js").INJECTOR_CTX
+Line 2: var ContextRequestEvent = require("../context/protocol.js").ContextRequestEvent
+Line 3: var Injector = require("../injector.js").Injector
+Line 28: this.#element.addEventListener(
+      "context-request",
+      (event) => {
+        const e = event as ContextRequestEvent<UnknownContext>;
+
+        if (e.context === INJECTOR_CTX) {
+          if (e.target !== element) {
+            e.stopPropagation();
+
+            e.callback(this);
+          }
+        }
+      },
+      { signal: this.#controller.signal },
+    )
+Line 37: e.callback(this)
+
+// File: src/lib/dom/injectable-el.ts
+// ======================================================================
+Line 1: var INJECTOR_CTX = require("../context/injector.js").INJECTOR_CTX
+Line 2: var ContextRequestEvent = require("../context/protocol.js").ContextRequestEvent
+Line 3: var INJECTOR = require("../injector.js").INJECTOR
+Line 4: var Injector = require("../injector.js").Injector
+Line 5: var callLifecycle = require("../lifecycle.js").callLifecycle
+Line 6: var InjectableMetadata = require("../metadata.js").InjectableMetadata
+Line 7: var ConstructableToken = require("../provider.js").ConstructableToken
+Line 19: {
+        super();
+
+        const injector = this[INJECTOR];
+
+        this.addEventListener("context-request", (e) => {
+          if (e.target !== this && e.context === INJECTOR_CTX) {
+            e.stopPropagation();
+
+            e.callback(injector);
+          }
+        });
+
+        callLifecycle(this, injector, metadata?.onCreated);
+      }
+Line 22: const injector = this[INJECTOR]
+Line 24: this.addEventListener("context-request", (e) => {
+          if (e.target !== this && e.context === INJECTOR_CTX) {
+            e.stopPropagation();
+
+            e.callback(injector);
+          }
+        })
+Line 28: e.callback(injector)
+Line 35: {
+        this.dispatchEvent(
+          new ContextRequestEvent(INJECTOR_CTX, (ctx) => {
+            this[INJECTOR].parent = ctx;
+          }),
+        );
+
+        callLifecycle(this, this[INJECTOR], metadata?.onInjected);
+
+        if (super.connectedCallback) {
+          super.connectedCallback();
+        }
+      }
+Line 37: {
+            this[INJECTOR].parent = ctx;
+          }
+Line 38: this[INJECTOR].parent = ctx
+Line 42: callLifecycle(this, this[INJECTOR], metadata?.onInjected)
+Line 49: {
+        // super disconnect needs to be called first.
+        // If not the context could be different since the element will be removed from the injector chain.
+        // This leads to unexpected behaviors.
+        if (super.disconnectedCallback) {
+          super.disconnectedCallback();
+        }
+
+        this[INJECTOR].parent = undefined;
+      }
+Line 54: super.disconnectedCallback()
+Line 57: this[INJECTOR].parent = undefined
+
+// File: src/lib/inject.ts
+// ======================================================================
+Line 1: var Injector = require("./injector.js").Injector
+Line 2: var readInjector = require("./metadata.js").readInjector
+Line 3: var InjectionToken = require("./provider.js").InjectionToken
+Line 23: readInjector(this)
+
+// File: src/lib/injectable.ts
+// ======================================================================
+Line 1: var injectableEl = require("./dom/injectable-el.js").injectableEl
+Line 2: var Injector = require("./injector.js").Injector
+Line 3: var ConstructableToken = require("./provider.js").ConstructableToken
+Line 24: {
+          super(...args);
+
+          this[INJECTOR] = new Injector(opts);
+
+          this[INJECTOR].providers.set(Injector, {
+            factory: () => this[INJECTOR],
+          });
+
+          if (opts?.provideSelfAs) {
+            for (const token of opts.provideSelfAs) {
+              this[INJECTOR].providers.set(token, {
+                factory: () => this,
+              });
+            }
+          }
+        }
+Line 27: this[INJECTOR] = new Injector(opts)
+Line 29: this[INJECTOR].providers.set(Injector, {
+            factory: () => this[INJECTOR],
+          })
+Line 34: for (const token of opts.provideSelfAs) {
+              this[INJECTOR].providers.set(token, {
+                factory: () => this,
+              });
+            }
+Line 35: this[INJECTOR].providers.set(token, {
+                factory: () => this,
+              })
+Line 47: Object.prototype.isPrototypeOf.call(
+          HTMLElement.prototype,
+          Base.prototype,
+        )
+Line 52: injectableEl(def[Base.name], ctx)
+
+// File: src/lib/injector.ts
+// ======================================================================
+Line 1: var callLifecycle = require("./lifecycle.js").callLifecycle
+Line 2: var readMetadata = require("./metadata.js").readMetadata
+Line 3: var ProviderFactory = require("./provider.js").ProviderFactory
+Line 52: collection.push(this.inject<T>(token, { skipParent: true }))
+Line 67: readMetadata<T>(token)
+Line 68: readInjector(instance)
+Line 122: readInjector(instance)
+Line 143: readMetadata<T>(token)
+
+// File: src/lib/lifecycle.ts
+// ======================================================================
+Line 1: var Injector = require("./injector.js").Injector
+Line 2: var InjectableMetadata = require("./metadata.js").InjectableMetadata
+Line 13: {
+    const metadata: InjectableMetadata<T> = ctx.metadata;
+    metadata.onInjected ??= [];
+    metadata.onInjected.push({
+      callback: val,
+      condition,
+    });
+  }
+Line 15: metadata.onInjected ??= []
+Line 16: metadata.onInjected.push({
+      callback: val,
+      condition,
+    })
+Line 27: {
+    const metadata: InjectableMetadata<T> = ctx.metadata;
+    metadata.onCreated ??= [];
+    metadata.onCreated.push({
+      callback: val,
+      condition,
+    });
+  }
+Line 29: metadata.onCreated ??= []
+Line 30: metadata.onCreated.push({
+      callback: val,
+      condition,
+    })
+Line 43: _iterator_0.next()
+Line 50: callback.call(instance, injector)
+
+// File: src/lib/metadata.ts
+// ======================================================================
+Line 3: var Injector = require("./injector.js").Injector
+Line 4: var InjectionToken = require("./provider.js").InjectionToken
+Line 20: {
+  const metadata: InjectableMetadata<T> | null = target[Symbol.metadata];
+
+  return metadata;
+}
+Line 21: const metadata: InjectableMetadata<T> | null = target[Symbol.metadata]
+
+// File: src/lib/provider.ts
+// ======================================================================
+Line 1: var Injector = require("./injector.js").Injector
+Line 9: [Symbol.metadata] = null;
+Line 19: {
+    this.#name = name;
+    this.#factory = factory;
+  }
+
+// File: target/lib/context/injector.js
+// ======================================================================
+Line 1: var createContext = require("./protocol.js").createContext
+
+// File: target/lib/dom/dom-injector.js
+// ======================================================================
+Line 1: var INJECTOR_CTX = require("../context/injector.js").INJECTOR_CTX
+Line 2: var ContextRequestEvent = require("../context/protocol.js").ContextRequestEvent
+Line 3: var Injector = require("../injector.js").Injector
+Line 17: this.#element.addEventListener("context-request", (event) => {
+            const e = event;
+            if (e.context === INJECTOR_CTX) {
+                if (e.target !== element) {
+                    e.stopPropagation();
+                    e.callback(this);
+                }
+            }
+        }, { signal: this.#controller.signal })
+Line 22: e.callback(this)
+
+// File: target/lib/dom/injectable-el.js
+// ======================================================================
+Line 1: var INJECTOR_CTX = require("../context/injector.js").INJECTOR_CTX
+Line 2: var ContextRequestEvent = require("../context/protocol.js").ContextRequestEvent
+Line 3: var INJECTOR = require("../injector.js").INJECTOR
+Line 4: var callLifecycle = require("../lifecycle.js").callLifecycle
+Line 9: {
+                super();
+                const injector = this[INJECTOR];
+                this.addEventListener("context-request", (e) => {
+                    if (e.target !== this && e.context === INJECTOR_CTX) {
+                        e.stopPropagation();
+                        e.callback(injector);
+                    }
+                });
+                callLifecycle(this, injector, metadata?.onCreated);
+            }
+Line 11: const injector = this[INJECTOR]
+Line 12: this.addEventListener("context-request", (e) => {
+                    if (e.target !== this && e.context === INJECTOR_CTX) {
+                        e.stopPropagation();
+                        e.callback(injector);
+                    }
+                })
+Line 15: e.callback(injector)
+Line 20: {
+                this.dispatchEvent(new ContextRequestEvent(INJECTOR_CTX, (ctx) => {
+                    this[INJECTOR].parent = ctx;
+                }));
+                callLifecycle(this, this[INJECTOR], metadata?.onInjected);
+                if (super.connectedCallback) {
+                    super.connectedCallback();
+                }
+            }
+Line 21: {
+                    this[INJECTOR].parent = ctx;
+                }
+Line 22: this[INJECTOR].parent = ctx
+Line 24: callLifecycle(this, this[INJECTOR], metadata?.onInjected)
+Line 29: {
+                if (super.disconnectedCallback) {
+                    super.disconnectedCallback();
+                }
+                this[INJECTOR].parent = undefined;
+            }
+Line 31: super.disconnectedCallback()
+Line 33: this[INJECTOR].parent = undefined
+
+// File: target/lib/inject.js
+// ======================================================================
+Line 1: var readInjector = require("./metadata.js").readInjector
+Line 10: readInjector(this)
+
+// File: target/lib/injectable.js
+// ======================================================================
+Line 1: var injectableEl = require("./dom/injectable-el.js").injectableEl
+Line 2: var INJECTOR = require("./injector.js").INJECTOR
+Line 8: {
+                    super(...args);
+                    this[INJECTOR] = new Injector(opts);
+                    this[INJECTOR].providers.set(Injector, {
+                        factory: () => this[INJECTOR],
+                    });
+                    if (opts?.provideSelfAs) {
+                        for (const token of opts.provideSelfAs) {
+                            this[INJECTOR].providers.set(token, {
+                                factory: () => this,
+                            });
+                        }
+                    }
+                }
+Line 10: this[INJECTOR] = new Injector(opts)
+Line 11: this[INJECTOR].providers.set(Injector, {
+                        factory: () => this[INJECTOR],
+                    })
+Line 15: for (const token of opts.provideSelfAs) {
+                            this[INJECTOR].providers.set(token, {
+                                factory: () => this,
+                            });
+                        }
+Line 16: this[INJECTOR].providers.set(token, {
+                                factory: () => this,
+                            })
+Line 25: Object.prototype.isPrototypeOf.call(HTMLElement.prototype, Base.prototype)
+Line 26: injectableEl(def[Base.name], ctx)
+
+// File: target/lib/injector.js
+// ======================================================================
+Line 1: var callLifecycle = require("./lifecycle.js").callLifecycle
+Line 2: var readMetadata = require("./metadata.js").readMetadata
+Line 3: var StaticToken = require("./provider.js").StaticToken
+Line 17: collection.push(this.inject(token, { skipParent: true }))
+Line 26: readMetadata(token)
+Line 27: readInjector(instance)
+Line 60: readInjector(instance)
+Line 67: readMetadata(token)
+
+// File: target/lib/lifecycle.js
+// ======================================================================
+Line 2: {
+        const metadata = ctx.metadata;
+        metadata.onInjected ??= [];
+        metadata.onInjected.push({
+            callback: val,
+            condition,
+        });
+    }
+Line 4: metadata.onInjected ??= []
+Line 5: metadata.onInjected.push({
+            callback: val,
+            condition,
+        })
+Line 12: {
+        const metadata = ctx.metadata;
+        metadata.onCreated ??= [];
+        metadata.onCreated.push({
+            callback: val,
+            condition,
+        });
+    }
+Line 14: metadata.onCreated ??= []
+Line 15: metadata.onCreated.push({
+            callback: val,
+            condition,
+        })
+Line 23: _iterator_0.next()
+Line 30: callback.call(instance, injector)
+
+// File: target/lib/metadata.js
+// ======================================================================
+Line 2: var INJECTOR = require("./injector.js").INJECTOR
+Line 3: {
+    const metadata = target[Symbol.metadata];
+    return metadata;
+}
+Line 4: const metadata = target[Symbol.metadata]
+
+// File: target/lib/provider.js
+// ======================================================================
+Line 4: [Symbol.metadata] = null;
+Line 11: {
+        this.#name = name;
+        this.#factory = factory;
+    }

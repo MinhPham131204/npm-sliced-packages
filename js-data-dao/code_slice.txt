@@ -1,0 +1,653 @@
+// File: index.js
+// ======================================================================
+Line 3: _iterator_0.next()
+
+// File: lib/application.js
+// ======================================================================
+Line 3: const JSData = require("js-data")
+Line 4: const express = require("express")
+Line 5: const logger = require("morgan")
+Line 6: const cookieParser = require("cookie-parser")
+Line 7: const bodyParser = require("body-parser")
+Line 8: const passport = require('passport')
+Line 12: const Auth = require("./auth")
+Line 13: const error_router_1 = require("./routes/error-router")
+Line 25: this.handleEnableCORS(this.app)
+Line 26: this.handleJSData()
+Line 28: this.handleRoutes(this.app, this.store, this.passport)
+Line 32: bodyParser.json()
+Line 34: cookieParser()
+Line 50: next()
+Line 84: next(err)
+
+// File: lib/auth/index.js
+// ======================================================================
+Line 3: var jwtAuth_1 = require("./jwtAuth")
+Line 5: var passport_1 = require("./passport")
+
+// File: lib/auth/jwtAuth.js
+// ======================================================================
+Line 11: passport.authenticate(appConfig.jwtConfig.strategy, appConfig.jwtConfig.session, (err, user, info) => {
+        if (err || !user) {
+            /**
+             * prioridade maior para mensagem do erro é envio do classificador do erro e depois
+             * os detalhes da mensagem de erro.
+             * futuramente terá um fluxo normalizado dos tipos de erros
+             */
+            return res.status(401).json(info.name || info.message || info || err);
+        }
+        else {
+            req.user = user;
+            return next();
+        }
+    })
+Line 18: res.status(401).json(info.name || info.message || info || err)
+Line 22: next()
+
+// File: lib/auth/passport.js
+// ======================================================================
+Line 3: const services_1 = require("../services")
+Line 4: const Bluebird = require("bluebird")
+Line 6: const jwt = require("jsonwebtoken")
+Line 7: const _ = require("lodash")
+Line 8: const ExtractJwt = require('passport-jwt').ExtractJwt
+Line 9: const Strategy = require('passport-jwt').Strategy
+Line 16: store.findAll(appConfig.usersTable, { where: { id: token.id } })
+            .then((users) => {
+            if (!users.length) {
+                throw new services_1.APIError('Usuário não encontrado', 401);
+            }
+            let user = users[0];
+            if (!user.active) {
+                throw new services_1.APIError('Cliente ou usuário desabilitado', 401);
+            }
+            else {
+                let u = user;
+                u.isAdmin = u.companyAlias === appConfig.mainCompany;
+                return done(null, {
+                    id: u.id,
+                    name: u.name,
+                    companyAlias: u.companyAlias,
+                    email: u.email,
+                    username: u.username,
+                    isAdmin: u.isAdmin
+                });
+            }
+        })
+Line 17: {
+            if (!users.length) {
+                throw new services_1.APIError('Usuário não encontrado', 401);
+            }
+            let user = users[0];
+            if (!user.active) {
+                throw new services_1.APIError('Cliente ou usuário desabilitado', 401);
+            }
+            else {
+                let u = user;
+                u.isAdmin = u.companyAlias === appConfig.mainCompany;
+                return done(null, {
+                    id: u.id,
+                    name: u.name,
+                    companyAlias: u.companyAlias,
+                    email: u.email,
+                    username: u.username,
+                    isAdmin: u.isAdmin
+                });
+            }
+        }
+Line 21: let user = users[0]
+Line 28: done(null, {
+                    id: u.id,
+                    name: u.name,
+                    companyAlias: u.companyAlias,
+                    email: u.email,
+                    username: u.username,
+                    isAdmin: u.isAdmin
+                })
+Line 38: done(null, false, e.message)
+Line 41: done(null, user)
+Line 44: done(null, user)
+Line 56: (_tmp_13 = store.findAll(appConfig.usersTable, options)
+            .then((users) => {
+            let user = _.head(users);
+            if (!user) {
+                throw new services_1.APIError('O usuário não foi encontrado', 401);
+            }
+            else if (!user.active) {
+                throw new services_1.APIError('A conta foi desativada', 401);
+            }
+            let userParsed = JSON.parse(JSON.stringify(user));
+            return Bluebird.all([userParsed, services_1.ServiceLib.comparePassword(password, userParsed.password)]);
+        })
+            .then((resp) => {
+            let user = resp[0];
+            let encryptedPassword = resp[1];
+            if (encryptedPassword) {
+                delete user.password;
+                let days = appConfig.expirationDays ? appConfig.expirationDays.toString(10) : '3';
+                return res.status(200).json(`JWT ${jwt.sign(user, appConfig.jwtConfig.secret, { expiresIn: `${days} days` })}`);
+            }
+            thro...)
+Line 58: _.head(users)
+Line 65: let userParsed = JSON.parse(JSON.stringify(user))
+Line 66: _tmp_18.push(services_1.ServiceLib.comparePassword(password, userParsed.password))
+Line 68: {
+            let user = resp[0];
+            let encryptedPassword = resp[1];
+            if (encryptedPassword) {
+                delete user.password;
+                let days = appConfig.expirationDays ? appConfig.expirationDays.toString(10) : '3';
+                return res.status(200).json(`JWT ${jwt.sign(user, appConfig.jwtConfig.secret, { expiresIn: `${days} days` })}`);
+            }
+            throw new services_1.APIError('Senha inválida', 401);
+        }
+Line 69: let user = resp[0]
+Line 70: let encryptedPassword = resp[1]
+Line 73: appConfig.expirationDays.toString(10)
+Line 74: res.status(200).json(`JWT ${jwt.sign(user, appConfig.jwtConfig.secret, { expiresIn: `${days} days` })}`)
+Line 79: next(err)
+
+// File: lib/config/app-config.js
+// ======================================================================
+Line 3: const utils_1 = require("./utils")
+Line 4: const database_config_1 = require("./database-config")
+Line 5: const mail_config_1 = require("./mail-config")
+Line 19: Number.parseInt(utils_1.getEnv('EXPIRATION_DAYS'), 10)
+Line 21: this._signUpUrl = utils_1.getEnv('SIGNUP_URL') || 'http://foo.bar/auth/signup'
+Line 22: this._forgotUrl = utils_1.getEnv('FORGOT_URL') || 'http://foo.bar/auth/forgot'
+
+// File: lib/config/database-config.js
+// ======================================================================
+Line 3: const JSDataRethink = require("js-data-rethinkdb")
+Line 4: const utils_1 = require("./utils")
+Line 10: _tmp_3.push({ host: utils_1.getEnv('SERVER_RETHINKDB_HOST') || 'localhost', port: utils_1.getEnv('SERVER_RETHINKDB_PORT') || 28015 })
+
+// File: lib/config/index.js
+// ======================================================================
+Line 3: var app_config_1 = require("./app-config")
+
+// File: lib/config/mail-config.js
+// ======================================================================
+Line 3: const utils_1 = require("./utils")
+Line 4: const path = require("path")
+Line 12: Number.parseInt(utils_1.getEnv('EMAIL_PORT'), 10)
+
+// File: lib/config/utils.js
+// ======================================================================
+Line 5: console.warn(`a variavel ${key} não foi definida`)
+
+// File: lib/controllers/base-persist-controller.js
+// ======================================================================
+Line 3: const services_1 = require("../services")
+Line 9: this.collection.find(req.params.id, req.user)
+            .then((reg) => {
+            if (reg) {
+                delete reg.password;
+            }
+            else {
+                throw new services_1.APIError('registro não encontrado', 404, req.params);
+            }
+            res.status(200);
+            return reg;
+        })
+Line 22: this.collection.findAll(req.query, req.user)
+            .then((regs) => {
+            regs.map(reg => {
+                delete reg.password;
+                return reg;
+            });
+            res.status(200);
+            return regs;
+        })
+Line 33: this.collection.create(req.body, req.user)
+            .then((reg) => {
+            delete reg.password;
+            res.status(201);
+            return reg;
+        })
+Line 41: this.collection.update(req.params.id, req.user, req.body)
+            .then((reg) => {
+            delete reg.password;
+            res.status(200);
+            return reg;
+        })
+Line 49: this.collection.delete(req.params.id, req.user)
+            .then((isDeleted) => {
+            res.status(200);
+            return isDeleted;
+        })
+Line 56: this.collection.paginatedQuery(req.body, req.user, req.query.page, req.query.limit)
+            .then((result) => {
+            result.result.map(reg => {
+                delete reg.password;
+                return reg;
+            });
+            res.status(200);
+            return result;
+        })
+
+// File: lib/controllers/forgot-controller.js
+// ======================================================================
+Line 3: const forgot_dao_1 = require("../models/forgot-dao")
+Line 20: this.forgot.sendForgotMail(req.body, this.appConfig.forgotUrl)
+            .then(() => {
+            res.status(200);
+            return 'Email enviado';
+        })
+Line 37: this.forgot.validaToken(req.params)
+            .then((dados) => {
+            res.status(200);
+            return dados;
+        })
+Line 54: this.forgot.resetPassword(req.params, req.body)
+            .then((dados) => {
+            res.status(200);
+            return dados;
+        })
+
+// File: lib/controllers/index.js
+// ======================================================================
+Line 3: _iterator_0.next()
+
+// File: lib/controllers/signup-controller.js
+// ======================================================================
+Line 3: const signup_dao_1 = require("../models/signup-dao")
+Line 20: this.signUpDAO.sendSignUpMail(req.body, this.config.signUpUrl)
+            .then(() => {
+            res.status(200);
+            return 'Email enviado';
+        })
+Line 37: this.signUpDAO.validaToken(req.params)
+            .then((dados) => {
+            res.status(200);
+            return dados;
+        })
+Line 54: this.signUpDAO.registerPassword(req.params, req.body)
+            .then((dados) => {
+            res.status(200);
+            return dados;
+        })
+
+// File: lib/index.js
+// ======================================================================
+Line 3: const Config = require("./config")
+Line 5: const Controllers = require("./controllers")
+Line 7: const Interfaces = require("./interfaces")
+Line 9: const Models = require("./models")
+Line 11: const Routes = require("./routes")
+Line 13: const Auth = require("./auth")
+Line 15: const Services = require("./services")
+Line 17: const application_1 = require("./application")
+
+// File: lib/models/base-model.js
+// ======================================================================
+Line 3: const service_lib_1 = require("../services/service-lib")
+
+// File: lib/models/dao.js
+// ======================================================================
+Line 3: const services_1 = require("../services")
+Line 4: const JSData = require("js-data")
+Line 5: const _ = require("lodash")
+Line 27: DAO = lib/models/dao.js::program:DAO:<init>
+Line 38: {
+        if (!store) {
+            throw Error('store is not defined');
+        }
+        const mainSchemaProperties = {
+            id: {
+                description: 'The unique identifier for a register',
+                type: 'string'
+            },
+            active: {
+                description: 'the register is active?',
+                type: 'boolean'
+            },
+            createdAt: {
+                description: 'date of created time',
+                type: 'string'
+            },
+            updatedAt: {
+                description: 'date of last update',
+                type: ['string', 'null']
+            }
+        };
+        if (schema) {
+            let mainSchemaRequireds = ['id', 'active', 'createdAt'];
+            let newSchemaRequireds = (schema.required && Array.isArray(schema.required) && schema.required.length > 0) ? _.union(schema.required, mainSchemaRequireds) : mainSchemaRequireds;
+            let newSchemaProperties = Object.assign({}, mainSchemaPro...
+Line 42: const mainSchemaProperties = {
+            id: {
+                description: 'The unique identifier for a register',
+                type: 'string'
+            },
+            active: {
+                description: 'the register is active?',
+                type: 'boolean'
+            },
+            createdAt: {
+                description: 'date of created time',
+                type: 'string'
+            },
+            updatedAt: {
+                description: 'date of last update',
+                type: ['string', 'null']
+            }
+        }
+Line 55: _tmp_1.updatedAt = {
+                description: 'date of last update',
+                type: ['string', 'null']
+            }
+Line 57: _tmp_5.type = ['string', 'null']
+Line 60: {
+            let mainSchemaRequireds = ['id', 'active', 'createdAt'];
+            let newSchemaRequireds = (schema.required && Array.isArray(schema.required) && schema.required.length > 0) ? _.union(schema.required, mainSchemaRequireds) : mainSchemaRequireds;
+            let newSchemaProperties = Object.assign({}, mainSchemaProperties, schema.properties);
+            let objSchema = {
+                title: schema.title || this.collectionName,
+                description: schema.description || 'please add description',
+                type: schema.type || 'object',
+                properties: newSchemaProperties,
+                required: newSchemaRequireds
+            };
+            this.schema = new JSData.Schema(objSchema);
+        }
+Line 61: let mainSchemaRequireds = ['id', 'active', 'createdAt']
+Line 62: let newSchemaRequireds = (schema.required && Array.isArray(schema.required) && schema.required.length > 0) ? _.union(schema.required, mainSchemaRequireds) : mainSchemaRequireds
+Line 64: let objSchema = {
+                title: schema.title || this.collectionName,
+                description: schema.description || 'please add description',
+                type: schema.type || 'object',
+                properties: newSchemaProperties,
+                required: newSchemaRequireds
+            }
+Line 85: store.defineMapper(collectionName, opts)
+Line 118: this.collection.findAll(query, options || this.opts)
+            .then((records) => {
+            return records.map(d => d.toJSON(this.opts));
+        })
+Line 133: this.collection.find(id, options || this.opts)
+            .then((record) => {
+            if (record) {
+                return record.toJSON(this.opts);
+            }
+            else {
+                return null;
+            }
+        })
+Line 154: this.collection.create(this.parseModel(obj))
+                .then((record) => {
+                return record.toJSON(options || this.opts);
+            })
+Line 184: this.collection.update(id, obj)
+            .then((record) => {
+            return record.toJSON(this.opts);
+        })
+Line 203: this.collection.destroy(id)
+            .then((response) => true)
+Line 231: {
+        let _page = search.page || page || 1;
+        let _limit = search.limit || limit || 10;
+        let _order = search.orderBy || order || [];
+        let params = Object.assign({}, {
+            offset: _limit * (_page - 1),
+            limit: _limit,
+            orderBy: _order
+        }, search);
+        return this.collection.count(search.where || {})
+            .then((countResult) => {
+            return this.collection.findAll(params, options || this.opts)
+                .then((results) => {
+                return {
+                    page: _page,
+                    total: countResult.length,
+                    result: results.map(d => d.toJSON(options || this.opts))
+                };
+            });
+        });
+    }
+Line 234: let _order = search.orderBy || order || []
+Line 240: this.collection.count(search.where || {})
+            .then((countResult) => {
+            return this.collection.findAll(params, options || this.opts)
+                .then((results) => {
+                return {
+                    page: _page,
+                    total: countResult.length,
+                    result: results.map(d => d.toJSON(options || this.opts))
+                };
+            });
+        })
+Line 242: this.collection.findAll(params, options || this.opts)
+                .then((results) => {
+                return {
+                    page: _page,
+                    total: countResult.length,
+                    result: results.map(d => d.toJSON(options || this.opts))
+                };
+            })
+Line 260: required = required === void 0 ? __ecma.Array.factory() : required
+Line 262: required.some(key => {
+            const field = obj[key];
+            allCorrect = !!field || _.isArray(field) || _.isBoolean(field);
+            return !allCorrect;
+        })
+Line 263: const field = obj[key]
+
+// File: lib/models/forgot-dao.js
+// ======================================================================
+Line 3: const service_lib_1 = require("../services/service-lib")
+Line 4: const sendmail_1 = require("../services/sendmail")
+Line 5: const url = require("url")
+Line 6: const _ = require("lodash")
+Line 7: const moment = require("moment")
+Line 8: const api_error_1 = require("../services/api-error")
+Line 30: this.userDAO.findAll(filterEmail, null)
+                .then((users) => {
+                if (_.isEmpty(users)) {
+                    throw new api_error_1.APIError('Usuário não encontrado', 404);
+                }
+                let user = _.head(users);
+                let token = this.serviceLib.generateToken(obj.email);
+                return this.sendMail.sendForgotEmail(user.name, obj.email, url.resolve(appUrl, token));
+            })
+Line 35: _.head(users)
+Line 51: let data = JSON.parse(tokenDecrypted)
+Line 60: this.userDAO.findAll(filterUser, null)
+            .then((users) => {
+            let user = _.head(users);
+            if (_.isEmpty(user)) {
+                throw new api_error_1.APIError('Token inválido', 401);
+            }
+            else if (moment(data.expiration) < moment(today)) {
+                throw new api_error_1.APIError('O token expirou', 401);
+            }
+            else if (!user.active) {
+                throw new api_error_1.APIError('A conta foi desativada', 401);
+            }
+            delete user.password;
+            return user;
+        })
+Line 62: _.head(users)
+Line 86: let data = JSON.parse(this.serviceLib.decrypt(params.token))
+Line 95: this.userDAO.findAll(filterUser, null)
+            .then((users) => {
+            let user = _.head(users);
+            if (_.isEmpty(user)) {
+                throw new api_error_1.APIError('Token inválido', 401);
+            }
+            else if (moment(data.expiration) < moment(today)) {
+                throw new api_error_1.APIError('O token expirou', 401);
+            }
+            else if (!user.active) {
+                throw new api_error_1.APIError('A conta foi desativada', 401);
+            }
+            else if (!obj.password) {
+                throw new api_error_1.APIError('A nova senha não foi definida', 401);
+            }
+            else if (obj.password.length < 6) {
+                throw new api_error_1.APIError('A nova senha deve conter no mínimo 6 caracteres', 401);
+            }
+            user.password = service_lib_1.ServiceLib.hashPassword(obj.password);
+            return this.userDAO.update(user.id, null, user);
+        })
+            .then(() => true)
+Line 97: _.head(users)
+Line 113: service_lib_1.ServiceLib.hashPassword(obj.password)
+
+// File: lib/models/index.js
+// ======================================================================
+Line 3: var base_model_1 = require("./base-model")
+Line 5: var forgot_dao_1 = require("./forgot-dao")
+Line 7: var signup_dao_1 = require("./signup-dao")
+Line 9: var dao_1 = require("./dao")
+
+// File: lib/models/signup-dao.js
+// ======================================================================
+Line 3: const url = require("url")
+Line 4: const moment = require("moment")
+Line 5: const service_lib_1 = require("../services/service-lib")
+Line 6: const api_error_1 = require("../services/api-error")
+Line 7: const sendmail_1 = require("../services/sendmail")
+Line 8: const base_model_1 = require("../models/base-model")
+Line 64: let data = JSON.parse(tokenDecrypted)
+Line 85: let data = JSON.parse(this.serviceLib.decrypt(params.token))
+Line 95: this.userDAO.findAll(filterUser, null)
+                .then((users) => {
+                let user = this.userDAO.parseModel(obj);
+                user.email = data.email;
+                let errValidation = this.userDAO.schema.validate(user);
+                if (errValidation && errValidation.length) {
+                    throw new api_error_1.APIError('Erro de entrada', 400, errValidation);
+                }
+                else if (users.length) {
+                    throw new api_error_1.APIError('Usuário existente', 401);
+                }
+                else if (!user.password) {
+                    throw new api_error_1.APIError('A senha não foi definida', 401);
+                }
+                else if (user.password.length < 6) {
+                    throw new api_error_1.APIError('A senha deve conter no mínimo 6 caracteres', 401);
+                }
+                user.password = service_lib_1.ServiceLib.hashPassword(user.password);
+                return this.userDAO.crea...
+Line 99: this.userDAO.schema.validate(user)
+Line 112: service_lib_1.ServiceLib.hashPassword(user.password)
+
+// File: lib/routes/base-router.js
+// ======================================================================
+Line 3: const express_1 = require("express")
+Line 6: t
+            .catch((error) => {
+            return next(error);
+        })
+            .then((u) => {
+            if (u) {
+                return res.json(u);
+            }
+            else {
+                return next();
+            }
+        })
+Line 8: next(error)
+Line 12: res.json(u)
+Line 15: next()
+Line 34: ctrl.find(req, res, next)
+Line 36: this._router.post('/', (req, res, next) => this.respond(ctrl.create(req, res, next), res, next))
+Line 42: this._router.post('/query', (req, res, next) => this.respond(ctrl.query(req, res, next), res, next))
+
+// File: lib/routes/error-router.js
+// ======================================================================
+Line 3: const api_error_1 = require("../services/api-error")
+Line 18: res.status(_err.statusCode).json(_err.output)
+Line 34: res.status(_err.statusCode).json(_err.output)
+
+// File: lib/routes/forgot-router.js
+// ======================================================================
+Line 3: const express_1 = require("express")
+Line 4: const controllers_1 = require("../controllers")
+Line 5: const base_router_1 = require("./base-router")
+Line 15: this._router.post('/', (req, res, next) => this.respond(ctrl.controller.sendMail(req, res, next), res, next))
+Line 17: this._router.post('/:token', (req, res, next) => this.respond(ctrl.controller.resetPassword(req, res, next), res, next))
+
+// File: lib/routes/index.js
+// ======================================================================
+Line 3: var base_router_1 = require("./base-router")
+Line 6: var login_router_1 = require("./login-router")
+Line 8: var signup_router_1 = require("./signup-router")
+Line 10: var forgot_router_1 = require("./forgot-router")
+Line 12: var ping_router_1 = require("./ping-router")
+
+// File: lib/routes/login-router.js
+// ======================================================================
+Line 3: const express_1 = require("express")
+Line 4: const passport_1 = require("../auth/passport")
+Line 13: this._router.post('/', (req, res, next) => passport_1.jwtGenerator(this.store, this.appConfig)(req, res, next))
+
+// File: lib/routes/ping-router.js
+// ======================================================================
+Line 3: const express_1 = require("express")
+Line 10: res.json('pong')
+
+// File: lib/routes/signup-router.js
+// ======================================================================
+Line 3: const express_1 = require("express")
+Line 4: const controllers_1 = require("../controllers")
+Line 5: const base_router_1 = require("./base-router")
+Line 15: this._router.post('/', (req, res, next) => this.respond(ctrl.controller.sendMail(req, res, next), res, next))
+Line 17: this._router.post('/:token', (req, res, next) => this.respond(ctrl.controller.registerPassword(req, res, next), res, next))
+
+// File: lib/services/index.js
+// ======================================================================
+Line 3: var service_lib_1 = require("./service-lib")
+Line 5: var api_error_1 = require("./api-error")
+Line 7: var sendmail_1 = require("./sendmail")
+
+// File: lib/services/sendmail.js
+// ======================================================================
+Line 3: const nodemailer = require("nodemailer")
+Line 4: const smtpTransport = require("nodemailer-smtp-transport")
+Line 5: const handlebars = require("handlebars")
+Line 6: const path = require("path")
+Line 7: const fs = require("fs-extra-promise")
+Line 22: this.generateHtml(name, email, url, TpEMail.forgot)
+            .then((html) => {
+            return this.sendMail(email, 'Recuperação de senha', html);
+        })
+Line 24: this.sendMail(email, 'Recuperação de senha', html)
+Line 29: this.generateHtml('', email, url, TpEMail.confirmation)
+            .then((html) => {
+            return this.sendMail(email, 'Confirmação de Cadastro', html);
+        })
+Line 31: this.sendMail(email, 'Confirmação de Cadastro', html)
+Line 46: this.transporter.sendMail(options)
+Line 51: path.join(this.mailConfig.layoutPath, `confirmation.hbs`)
+Line 54: path.join(this.mailConfig.layoutPath, `forgot.hbs`)
+Line 57: fs.readFileAsync((chooseTemplate(type)), 'utf-8')
+            .then((html) => {
+            let template = handlebars.compile(html);
+            let result = template({ name: name, email: email, url: url });
+            return result;
+        })
+Line 58: {
+            let template = handlebars.compile(html);
+            let result = template({ name: name, email: email, url: url });
+            return result;
+        }
+Line 59: let template = handlebars.compile(html)
+Line 60: let result = template({ name: name, email: email, url: url })
+Line 67: {
+    TpEMail[TpEMail["confirmation"] = 0] = "confirmation";
+    TpEMail[TpEMail["forgot"] = 1] = "forgot";
+}
+Line 68: TpEMail[TpEMail["confirmation"] = 0] = "confirmation"
+Line 69: TpEMail[TpEMail["forgot"] = 1] = "forgot"
+
+// File: lib/services/service-lib.js
+// ======================================================================
+Line 3: const shortid = require("shortid")
+Line 4: const EmailValidator = require("email-validator")
+Line 5: const api_error_1 = require("../services/api-error")
+Line 6: const crypto = require("crypto")
+Line 41: shortid.generate()
+Line 50: EmailValidator.validate(email)
+Line 90: crypto.createCipher(this.config.cryptoAlgorithm, this.config.cryptoPassword)

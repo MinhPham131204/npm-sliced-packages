@@ -1,0 +1,1166 @@
+// File: index.ts
+// ======================================================================
+Line 1: var styleTransformer = require("./lib/styleTransform")
+Line 2: var Config = require("./lib/utils/types").Config
+Line 4: var _types = require("./lib/utils/types")
+Line 5: var _parseNodeToStaticValue = require("./lib/utils/parseNodeToStaticValue")
+Line 6: var _parseObjectToStaticValue = require("./lib/utils/parseObjectToStaticValue")
+Line 7: var _createObjectTransform = require("./lib/createObjectTransform")
+Line 8: var _createPropertyTransform = require("./lib/createPropertyTransform")
+Line 10: var _styleTransform = require("./lib/styleTransform")
+Line 11: var _handleCreateStencil = require("./lib/utils/handleCreateStencil")
+Line 12: var _webpackPlugin = require("./lib/webpackPlugin")
+
+// File: lib/createObjectTransform.ts
+// ======================================================================
+Line 1: var ObjectTransform = require("./utils/types").ObjectTransform
+
+// File: lib/createPropertyTransform.ts
+// ======================================================================
+Line 1: var PropertyTransform = require("./utils/types").PropertyTransform
+
+// File: lib/createTypeScriptWatchProgram.ts
+// ======================================================================
+Line 1: var path = require("node:path")
+Line 2: var ts = require("typescript")
+Line 53: _tmp_4.push(watch.getProgram())
+Line 67: ts.flattenDiagnosticMessageText(diagnostic.messageText, formatHost.getNewLine())
+Line 76: ts.formatDiagnostic(diagnostic, formatHost)
+
+// File: lib/styleTransform.ts
+// ======================================================================
+Line 2: var path = require("node:path")
+Line 3: var ts = require("typescript")
+Line 5: var getVariablesFromFiles = require("./utils/getCssVariables").getVariablesFromFiles
+Line 6: var handleCalc = require("./utils/handleCalc").handleCalc
+Line 7: var handleCreateStencil = require("./utils/handleCreateStencil").handleCreateStencil
+Line 8: var handleCreateStyles = require("./utils/handleCreateStyles").handleCreateStyles
+Line 9: var handleCreateVars = require("./utils/handleCreateVars").handleCreateVars
+Line 10: var handleCssVar = require("./utils/handleCssVar").handleCssVar
+Line 11: var handleInjectGlobal = require("./utils/handleInjectGlobal").handleInjectGlobal
+Line 12: var handleKeyframes = require("./utils/handleKeyframes").handleKeyframes
+Line 13: var handleParentModifier = require("./utils/handleParentModifier").handleParentModifier
+Line 14: var handlePx2Rem = require("./utils/handlePx2Rem").handlePx2Rem
+Line 15: var TransformerContext = require("./utils/types").TransformerContext
+Line 45: _tmp_8.push(handleKeyframes)
+Line 46: _tmp_8.push(handleCreateVars)
+Line 47: _tmp_8.push(handleCreateStyles)
+Line 48: _tmp_8.push(handleCreateStencil)
+Line 49: _tmp_8.push(handleInjectGlobal)
+Line 59: const files: string[] = fallbackFiles
+      .filter(file => file) // don't process empty files
+      .map(file => {
+        // Find the fully-qualified path name. This could error which should give "module not found" errors
+        return file.startsWith('.') ? path.resolve(process.cwd(), file) : require.resolve(file);
+      })
+      .map(file => {
+        console.log(`Loading CSS variable fallback file: ${file}`);
+        return ts.sys.readFile(file) || '';
+      })
+Line 67: ts.sys.readFile(file)
+Line 71: Object.keys(fallbackVars)
+Line 74: for (const key in fallbackVars) {
+      names[key] = fallbackVars[key];
+    }
+Line 75: names[key] = fallbackVars[key]
+Line 88: ts.isSourceFile(node) &&
+        node.fileName !== 'test.ts' &&
+        transformContext.styles[transformContext.getFileName(node.fileName)] &&
+        transformContext.extractCSS
+Line 90: transformContext.styles[transformContext.getFileName(node.fileName)]
+Line 92: {
+        ts.sys.writeFile(
+          transformContext.getFileName(transformContext.getFileName(node.fileName)),
+          (transformContext.styles[transformContext.getFileName(node.fileName)] || []).join('\n')
+        );
+      }
+Line 93: ts.sys.writeFile(
+          transformContext.getFileName(transformContext.getFileName(node.fileName)),
+          (transformContext.styles[transformContext.getFileName(node.fileName)] || []).join('\n')
+        )
+Line 95: (transformContext.styles[transformContext.getFileName(node.fileName)] || []).join('\n')
+Line 115: {
+    prefix: 'css',
+    getPrefix: path => input.prefix || 'css',
+    names: vars,
+    extractedNames,
+    styles,
+    cache,
+    checker,
+    seed: '',
+    extractCSS: false,
+    getFileName: path => path.replace(/\.tsx?/, '.css'),
+    objectTransforms: [] as ObjectTransform[],
+    transform: handleTransformers(transformers || defaultTransformers),
+    ...input,
+    propertyTransforms: [handleCalc, handlePx2Rem, handleCssVar, handleParentModifier].concat(
+      input.propertyTransforms || []
+    ),
+  } as TransformerContext
+Line 126: _tmp_20.objectTransforms = [] as ObjectTransform[]
+Line 129: _tmp_20.propertyTransforms = [handleCalc, handlePx2Rem, handleCssVar, handleParentModifier].concat(
+      input.propertyTransforms || []
+    )
+Line 130: input.propertyTransforms || []
+Line 143: {
+  const source =
+    program.getSourceFile(fileName) || ts.createSourceFile(fileName, '', ts.ScriptTarget.ES2019);
+
+  const printer = ts.createPrinter();
+
+  const transformers = [styleTransformer(program, options)];
+
+  return printer.printFile(
+    ts.transform(source, transformers).transformed.find(s => s.fileName === source.fileName) ||
+      source
+  );
+}
+Line 145: ts.createSourceFile(fileName, '', ts.ScriptTarget.ES2019)
+Line 149: const transformers = [styleTransformer(program, options)]
+Line 151: printer.printFile(
+    ts.transform(source, transformers).transformed.find(s => s.fileName === source.fileName) ||
+      source
+  )
+Line 152: ts.transform(source, transformers).transformed.find(s => s.fileName === source.fileName) ||
+      source
+
+// File: lib/utils/createStyleObjectNode.ts
+// ======================================================================
+Line 1: var serializedStylesEmotion = require("@emotion/serialize").serializeStyles
+Line 2: var crypto = require("node:crypto")
+Line 3: var serialize = require("stylis").serialize
+Line 4: var ts = require("typescript")
+Line 6: var generateUniqueId = require("@workday/canvas-kit-styling").generateUniqueId
+Line 8: var prettyStringify = require("./stylisFns").prettyStringify
+Line 9: var TransformerContext = require("./types").TransformerContext
+Line 28: _tmp_2.push(ts.factory.createPropertyAssignment(
+        ts.factory.createIdentifier('name'),
+        ts.factory.createStringLiteral(name || generateUniqueId()) // We might be using values that are resolved at runtime, but should still be static. We're only supporting the `cs` function running once per file, so a stable id based on a hash is not necessary
+      ))
+Line 29: ts.factory.createIdentifier('name')
+Line 30: generateUniqueId()
+Line 32: _tmp_2.push(ts.factory.createPropertyAssignment(
+        ts.factory.createIdentifier('styles'),
+        styleExpression // In the future we can extract CSS from here by running the `stylis` compiler directly. Emotion does this here: https://github.com/emotion-js/emotion/blob/f3b268f7c52103979402da919c9c0dd3f9e0e189/packages/cache/src/index.js#L188-L245
+      ))
+Line 33: ts.factory.createIdentifier('styles')
+Line 65: {
+  const {getFileName, styles, cache, names, extractedNames} = context;
+  const fileName = getFileName(node.getSourceFile().fileName);
+  const serialized = serializedStylesEmotion([input]);
+  const hash = getHash(node, context);
+  serialized.name = hash;
+
+  if (!cache[hash]) {
+    const styleOutput = compileCSS(
+      template.replace('%s', serialized.styles).replace('%n', serialized.name)
+    );
+
+    let extractedStyleOutput = styleOutput;
+
+    for (const key in names) {
+      if (extractedNames[names[key]]) {
+        // @ts-ignore replaceAll was added in es2021, but our lib versions don't go past es2019. replaceAll is available in node 15+
+        extractedStyleOutput = extractedStyleOutput.replaceAll(
+          names[key],
+          extractedNames[names[key]]
+        );
+      }
+    }
+    styles[fileName] = styles[fileName] || [];
+    styles[fileName].push(extractedStyleOutput);
+    cache[hash] = styleOutput;
+  }
+
+  return serialized;
+}
+Line 68: const serialized = serializedStylesEmotion([input])
+Line 72: {
+    const styleOutput = compileCSS(
+      template.replace('%s', serialized.styles).replace('%n', serialized.name)
+    );
+
+    let extractedStyleOutput = styleOutput;
+
+    for (const key in names) {
+      if (extractedNames[names[key]]) {
+        // @ts-ignore replaceAll was added in es2021, but our lib versions don't go past es2019. replaceAll is available in node 15+
+        extractedStyleOutput = extractedStyleOutput.replaceAll(
+          names[key],
+          extractedNames[names[key]]
+        );
+      }
+    }
+    styles[fileName] = styles[fileName] || [];
+    styles[fileName].push(extractedStyleOutput);
+    cache[hash] = styleOutput;
+  }
+Line 79: _iterator_0.next()
+Line 80: {
+        // @ts-ignore replaceAll was added in es2021, but our lib versions don't go past es2019. replaceAll is available in node 15+
+        extractedStyleOutput = extractedStyleOutput.replaceAll(
+          names[key],
+          extractedNames[names[key]]
+        );
+      }
+Line 82: extractedStyleOutput = extractedStyleOutput.replaceAll(
+          names[key],
+          extractedNames[names[key]]
+        )
+Line 83: names[key]
+Line 84: extractedNames[names[key]]
+Line 88: styles[fileName] = styles[fileName] || []
+Line 89: styles[fileName].push(extractedStyleOutput)
+Line 90: cache[hash] = styleOutput
+Line 100: node.getStart()
+Line 102: Number(
+    `0x${crypto.createHash('sha256').update(content).digest('hex').slice(0, 7)}`
+  ).toString(36)
+
+// File: lib/utils/getCssVariables.ts
+// ======================================================================
+Line 1: var Element = require("stylis").Element
+Line 4: {
+    extractVariables(compile(file));
+    return {...result, ...extractVariables(compile(file))};
+  }
+Line 5: extractVariables(compile(file))
+Line 6: extractVariables(compile(file))
+Line 27: {
+              result[child.props] = child.children;
+            }
+Line 28: result[child.props] = child.children
+
+// File: lib/utils/getErrorMessage.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 2: var TransformerContext = require("./types").TransformerContext
+Line 16: {
+  const sourceFile = node.getSourceFile();
+
+  const {line} = node.getSourceFile().getLineAndCharacterOfPosition(node.pos);
+  const lineStarts = sourceFile.getLineStarts();
+
+  const lineStartIndex = lineStarts.findIndex(s => s >= node.pos) - 1;
+
+  // get a whole line's text given a lineStarts index
+  function getLine(sourceFile: ts.SourceFile, startIndex: number) {
+    const lineStarts = sourceFile.getLineStarts();
+
+    return sourceFile.text.substring(
+      lineStarts[Math.max(0, startIndex)],
+      startIndex + 1 >= lineStarts.length ? undefined : lineStarts[startIndex + 1]
+    );
+  }
+
+  // Create a full context message with source code and highlighting
+  const lineBefore = getLine(sourceFile, lineStartIndex - 1);
+  const lineCurrent = getLine(sourceFile, lineStartIndex);
+  const lineAfter = getLine(sourceFile, lineStartIndex + 1);
+  const highlightedLine =
+    ''
+      .padStart(node.getStart() - lineStarts[lineStartIndex], ' ')
+      .padEnd(node.getStart() - lineStarts[lineSt...
+Line 28: sourceFile.text.substring(
+      lineStarts[Math.max(0, startIndex)],
+      startIndex + 1 >= lineStarts.length ? undefined : lineStarts[startIndex + 1]
+    )
+Line 29: lineStarts[Math.max(0, startIndex)]
+Line 30: startIndex + 1 >= lineStarts.length ? undefined : lineStarts[startIndex + 1]
+Line 38: const highlightedLine =
+    ''
+      .padStart(node.getStart() - lineStarts[lineStartIndex], ' ')
+      .padEnd(node.getStart() - lineStarts[lineStartIndex] + node.getWidth(), '=') + '\n'
+Line 39: ''
+      .padStart(node.getStart() - lineStarts[lineStartIndex], ' ')
+      .padEnd(node.getStart() - lineStarts[lineStartIndex] + node.getWidth(), '=') + '\n'
+Line 40: node.getStart() - lineStarts[lineStartIndex]
+Line 41: node.getStart() - lineStarts[lineStartIndex] + node.getWidth()
+Line 53: const character = node.getStart() - lineStarts[lineStartIndex]
+
+// File: lib/utils/getFallbackVariable.ts
+// ======================================================================
+Line 11: {
+  const variable = variableName.includes('var(') ? variableName : names[variableName];
+  if (variable && variable.includes('var(')) {
+    return variable.replace(
+      /(var\(([A-Za-z0-9\-_]+)\))/,
+      (
+        /** matched substring "var(--var-name)" */ _,
+        /** the full match of the first group "var(--var-name)" */ varMatch,
+        /** the variable name  - match of the second group "--var-name" */ cssVarName
+      ) => {
+        const value = names[cssVarName];
+        if (value && value.startsWith('var')) {
+          return getFallbackVariable(value, names);
+        }
+        return value || varMatch;
+      }
+    );
+  }
+  if (variable) {
+    return variable;
+  }
+
+  return;
+}
+Line 12: const variable = variableName.includes('var(') ? variableName : names[variableName]
+Line 13: variable.includes('var(')
+Line 20: {
+        const value = names[cssVarName];
+        if (value && value.startsWith('var')) {
+          return getFallbackVariable(value, names);
+        }
+        return value || varMatch;
+      }
+Line 21: const value = names[cssVarName]
+
+// File: lib/utils/getHash.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 2: var crypto = require("node:crypto")
+Line 4: var TransformerContext = require("./types").TransformerContext
+
+// File: lib/utils/getVarName.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 20: parts.join('.')
+Line 26: ts.isIdentifier((node as any).name)
+Line 28: _tmp_0.push(node as any.name.text)
+
+// File: lib/utils/handleCalc.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var calc = require("@workday/canvas-kit-styling").calc
+Line 4: var createPropertyTransform = require("../createPropertyTransform").createPropertyTransform
+Line 5: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 9: ts.isCallExpression(node)
+Line 11: ts.isIdentifier(node.expression.expression)
+Line 13: ts.isIdentifier(node.expression.name)
+Line 22: toStaticValue(args[1]).toString()
+Line 25: toStaticValue(args[0]).toString()
+Line 28: toStaticValue(args[0]).toString()
+
+// File: lib/utils/handleCreateStencil.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var slugify = require("@workday/canvas-kit-styling").slugify
+Line 5: var getVarName = require("./getVarName").getVarName
+Line 6: var parseObjectToStaticValue = require("./parseObjectToStaticValue").parseObjectToStaticValue
+Line 7: var createStyleObjectNode = require("./createStyleObjectNode").createStyleObjectNode
+Line 8: var getValueFromAliasedSymbol = require("./parseNodeToStaticValue").getValueFromAliasedSymbol
+Line 9: var TransformerContext = require("./types").TransformerContext
+Line 10: var isImportedFromStyling = require("./isImportedFromStyling").isImportedFromStyling
+Line 11: var getHash = require("./getHash").getHash
+Line 24: ts.isCallExpression(node)
+Line 25: ts.isIdentifier(node.expression)
+Line 28: {
+    const config = node.arguments[0];
+
+    // We need to keep track of stencil variables and values to automatically merge into the base
+    // styles
+    const stencilVariables: Record<string, string> = {};
+
+    // Stencil name is the variable name
+    const stencilName = getVarName(node.expression);
+    const stencilHash = getHash(node, context);
+
+    if (ts.isObjectLiteralExpression(config)) {
+      config.properties.forEach(property => {
+        if (
+          ts.isPropertyAssignment(property) &&
+          property.name &&
+          ts.isIdentifier(property.name) &&
+          property.name.text === 'extends' &&
+          ts.isIdentifier(property.initializer)
+        ) {
+          const className = getClassName(property.initializer.text, context);
+          const extendsStencilName = property.initializer.text;
+
+          if (
+            !Object.values(context.styles).some(fileStyles => {
+              return fileStyles.some(rule => rule.includes(`.${className}`));
+            ...
+Line 29: const config = node.arguments[0]
+Line 39: {
+      config.properties.forEach(property => {
+        if (
+          ts.isPropertyAssignment(property) &&
+          property.name &&
+          ts.isIdentifier(property.name) &&
+          property.name.text === 'extends' &&
+          ts.isIdentifier(property.initializer)
+        ) {
+          const className = getClassName(property.initializer.text, context);
+          const extendsStencilName = property.initializer.text;
+
+          if (
+            !Object.values(context.styles).some(fileStyles => {
+              return fileStyles.some(rule => rule.includes(`.${className}`));
+            })
+          ) {
+            // Process the extended stencil since those styles haven't been processed yet
+            getValueFromAliasedSymbol(property.initializer, '', context);
+          }
+
+          // attach all variables from extends stencil
+          Object.keys(names).forEach(key => {
+            if (key.startsWith(`${extendsStencilName}.`)) {
+              // We want to copy a new entry ...
+Line 42: ts.isPropertyAssignment(property)
+Line 44: ts.isIdentifier(property.name)
+Line 46: ts.isIdentifier(property.initializer)
+Line 48: getClassName(property.initializer.text, context)
+Line 52: Object.values(context.styles).some(fileStyles => {
+              return fileStyles.some(rule => rule.includes(`.${className}`));
+            })
+Line 53: fileStyles.some(rule => rule.includes(`.${className}`))
+Line 61: Object.keys(names)
+Line 62: {
+              // We want to copy a new entry into variables that is the extended stencil with the same variable name as the base variable name
+              names[key.replace(extendsStencilName, stencilName)] = names[key];
+            }
+Line 64: names[key.replace(extendsStencilName, stencilName)] = names[key]
+Line 71: const varsConfig = config.properties.find(property => {
+        return (
+          property.name &&
+          ts.isIdentifier(property.name) &&
+          property.name.text === 'vars' &&
+          ts.isPropertyAssignment(property)
+        );
+      }) as ts.PropertyAssignment | undefined
+Line 74: ts.isIdentifier(property.name)
+Line 76: ts.isPropertyAssignment(property)
+Line 81: {
+          if (ts.isObjectLiteralExpression(node.initializer)) {
+            return node.initializer.properties.map(extractNames);
+          }
+
+          const varName = getVarName(node.name);
+          const varValue = `--${getClassName(varName, context)}`;
+          names[varName] = `--${node.name.text}-${slugify(stencilName).replace(
+            '-stencil',
+            ''
+          )}-${stencilHash}`;
+
+          names[node.name.text] = names[varName];
+          extractedNames[names[varName]] = varValue;
+
+          // Evaluate the variable defaults
+          const value = parseNodeToStaticValue(node.initializer, context).toString();
+          if (value) {
+            // Only add the stencil variable if there's a value. An empty string means no default.
+            stencilVariables[names[varName]] = String(maybeWrapCSSVariables(value, names));
+          }
+        }
+Line 87: getClassName(varName, context)
+Line 88: names[varName] = `--${node.name.text}-${slugify(stencilName).replace(
+            '-stencil',
+            ''
+          )}-${stencilHash}`
+Line 93: names[node.name.text] = names[varName]
+Line 94: extractedNames[names[varName]] = varValue
+Line 97: parseNodeToStaticValue(node.initializer, context).toString()
+Line 98: {
+            // Only add the stencil variable if there's a value. An empty string means no default.
+            stencilVariables[names[varName]] = String(maybeWrapCSSVariables(value, names));
+          }
+Line 100: stencilVariables[names[varName]] = String(maybeWrapCSSVariables(value, names))
+Line 107: extractNames(variable)
+Line 112: ts.isIdentifier(property.name)
+Line 125: getClassName(getVarName(property.name), context)
+Line 136: ts.isPropertyAssignment(property)
+Line 140: ts.factory.updatePropertyAssignment(
+              property,
+              property.name,
+              ts.factory.updateObjectLiteralExpression(
+                property.initializer,
+                property.initializer.properties.map(modifierProperty => {
+                  if (
+                    ts.isPropertyAssignment(modifierProperty) &&
+                    modifierProperty.name &&
+                    ts.isIdentifier(modifierProperty.name) &&
+                    ts.isObjectLiteralExpression(modifierProperty.initializer)
+                  ) {
+                    // modifier value
+                    return ts.factory.updatePropertyAssignment(
+                      modifierProperty,
+                      modifierProperty.name,
+                      ts.factory.updateObjectLiteralExpression(
+                        modifierProperty.initializer,
+                        modifierProperty.initializer.properties.map(modifier => {
+                          const styleObj = parseStyleBlo...
+Line 147: ts.isPropertyAssignment(modifierProperty)
+Line 149: ts.isIdentifier(modifierProperty.name)
+Line 153: ts.factory.updatePropertyAssignment(
+                      modifierProperty,
+                      modifierProperty.name,
+                      ts.factory.updateObjectLiteralExpression(
+                        modifierProperty.initializer,
+                        modifierProperty.initializer.properties.map(modifier => {
+                          const styleObj = parseStyleBlock(
+                            modifier,
+                            context,
+                            getClassName(stencilName, context)
+                          );
+
+                          if (styleObj && modifier.name) {
+                            const stencilClassName = getClassName(stencilName, context);
+                            const fullModifierName = getClassName(
+                              getVarName(modifier.name),
+                              context
+                            );
+                            const className = `${stencilClassName}.${fullModifierName.replace(
+           ...
+Line 162: getClassName(stencilName, context)
+Line 166: getClassName(stencilName, context)
+Line 167: getClassName(
+                              getVarName(modifier.name),
+                              context
+                            )
+Line 211: ts.isPropertyAssignment(property)
+Line 212: ts.isArrayLiteralExpression(property.initializer)
+Line 214: ts.factory.updatePropertyAssignment(
+              property,
+              property.name,
+              ts.factory.updateArrayLiteralExpression(
+                property.initializer,
+                property.initializer.elements.map(element => {
+                  if (ts.isObjectLiteralExpression(element)) {
+                    const selectors: string[] = [];
+
+                    selectors.push(`.${getClassName(stencilName, context)}`);
+
+                    return ts.factory.updateObjectLiteralExpression(
+                      element,
+                      element.properties.map((compoundProperty, index, compoundProperties) => {
+                        /**
+                         * If the property is `modifiers`, we want to extract selectors from it. For
+                         * example,
+                         *
+                         * ```ts
+                         * const button = createStencil({
+                         *   // other config
+                         *   com...
+Line 217: ts.factory.updateArrayLiteralExpression(
+                property.initializer,
+                property.initializer.elements.map(element => {
+                  if (ts.isObjectLiteralExpression(element)) {
+                    const selectors: string[] = [];
+
+                    selectors.push(`.${getClassName(stencilName, context)}`);
+
+                    return ts.factory.updateObjectLiteralExpression(
+                      element,
+                      element.properties.map((compoundProperty, index, compoundProperties) => {
+                        /**
+                         * If the property is `modifiers`, we want to extract selectors from it. For
+                         * example,
+                         *
+                         * ```ts
+                         * const button = createStencil({
+                         *   // other config
+                         *   compound: {
+                         *     modifiers: { size: 'large', inverse: true },
+                   ...
+Line 220: {
+                    const selectors: string[] = [];
+
+                    selectors.push(`.${getClassName(stencilName, context)}`);
+
+                    return ts.factory.updateObjectLiteralExpression(
+                      element,
+                      element.properties.map((compoundProperty, index, compoundProperties) => {
+                        /**
+                         * If the property is `modifiers`, we want to extract selectors from it. For
+                         * example,
+                         *
+                         * ```ts
+                         * const button = createStencil({
+                         *   // other config
+                         *   compound: {
+                         *     modifiers: { size: 'large', inverse: true },
+                         *     styles: {}
+                         *   }
+                         * })
+                         * ```
+                         *
+                         * After this, `selectors` should con...
+Line 221: const selectors: string[] = []
+Line 223: selectors.push(`.${getClassName(stencilName, context)}`)
+Line 247: ts.isIdentifier(compoundProperty.name)
+Line 249: ts.isPropertyAssignment(compoundProperty)
+Line 253: ts.isPropertyAssignment(modifier)
+Line 255: ts.isIdentifier(modifier.name)
+Line 265: selectors.push(className)
+Line 274: ts.isIdentifier(compoundProperty.name)
+Line 290: selectors.join('.')
+Line 318: ts.factory.updateCallExpression(node, node.expression, undefined, [
+        ts.factory.updateObjectLiteralExpression(config, configProperties),
+        ts.factory.createStringLiteral(
+          `${slugify(stencilName).replace('-stencil', '')}-${stencilHash}`
+        ),
+      ])
+Line 319: _tmp_33.push(ts.factory.updateObjectLiteralExpression(config, configProperties))
+Line 320: _tmp_33.push(ts.factory.createStringLiteral(
+          `${slugify(stencilName).replace('-stencil', '')}-${stencilHash}`
+        ))
+Line 340: ts.isPropertyAssignment(property)
+Line 342: parseObjectToStaticValue(property.initializer, {
+        ...context,
+        nameScope: `${stencilName}.vars.`,
+      })
+Line 351: parseObjectToStaticValue(returnNode, {
+          ...context,
+          nameScope: `${stencilName}.vars.`,
+        })
+Line 362: parseObjectToStaticValue(returnNode, {
+        ...context,
+        nameScope: `${stencilName}.vars.`,
+      })
+Line 394: function isFunctionLikeDeclaration = function isFunctionLikeDeclaration(node: ts.Node): node is ts.FunctionLikeDeclaration {
+  return (node as Object).hasOwnProperty('body');
+}
+Line 403: {
+  const {names, extractedNames} = context;
+  const serialized = serializeStyles(node, styleObj, `.${className}{%s}`, context);
+
+  const varName = getVarName(node);
+  const value = `css-${serialized.name}`;
+  names[varName] = value;
+  extractedNames[value] = getClassName(varName, context);
+
+  return createStyleObjectNode(serialized.styles, serialized.name);
+}
+Line 409: names[varName] = value
+Line 410: extractedNames[value] = getClassName(varName, context)
+Line 437: ts.isPropertyAssignment(property)
+Line 438: ts.factory.updatePropertyAssignment(property, property.name, initializer)
+Line 441: ts.factory.createPropertyAssignment(property.name!, initializer)
+
+// File: lib/utils/handleCreateStyles.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var parseObjectToStaticValue = require("./parseObjectToStaticValue").parseObjectToStaticValue
+Line 4: var createStyleObjectNode = require("./createStyleObjectNode").createStyleObjectNode
+Line 5: var TransformerContext = require("./types").TransformerContext
+Line 6: var isImportedFromStyling = require("./isImportedFromStyling").isImportedFromStyling
+Line 7: var getVarName = require("./getVarName").getVarName
+Line 8: var slugify = require("@workday/canvas-kit-styling").slugify
+Line 45: ts.isCallExpression(node)
+Line 46: ts.isIdentifier(node.expression)
+Line 50: {
+    const cssClassName = `${prefix}-${slugify(getVarName(node.expression))
+      .replace('-styles', '')
+      .replace('-modifiers', '-')
+      .replace('-true', '')}`;
+
+    const newArguments = [...node.arguments].map(arg => {
+      // An `ObjectLiteralExpression` is an object like `{foo:'bar'}`:
+      // https://ts-ast-viewer.com/#code/MYewdgzgLgBFCmBbADjAvDA3gKBjAZiCAFwwDkARgIYBOZ2AvkA
+      if (ts.isObjectLiteralExpression(arg)) {
+        const styleObj = parseObjectToStaticValue(arg, context);
+        return createStyleReplacementNode(node, styleObj, cssClassName, context);
+      }
+      // An Identifier is a variable. It could come from anywhere - imports, earlier
+      // assignments, etc. The easiest thing to do is to ask the TypeScript type checker what
+      // the type representation is and go from there.
+      if (ts.isIdentifier(arg)) {
+        const type = checker.getTypeAtLocation(arg);
+
+        // `createStyles` accepts strings as class names. If the class name is...
+Line 56: const newArguments = [...node.arguments].map(arg => {
+      // An `ObjectLiteralExpression` is an object like `{foo:'bar'}`:
+      // https://ts-ast-viewer.com/#code/MYewdgzgLgBFCmBbADjAvDA3gKBjAZiCAFwwDkARgIYBOZ2AvkA
+      if (ts.isObjectLiteralExpression(arg)) {
+        const styleObj = parseObjectToStaticValue(arg, context);
+        return createStyleReplacementNode(node, styleObj, cssClassName, context);
+      }
+      // An Identifier is a variable. It could come from anywhere - imports, earlier
+      // assignments, etc. The easiest thing to do is to ask the TypeScript type checker what
+      // the type representation is and go from there.
+      if (ts.isIdentifier(arg)) {
+        const type = checker.getTypeAtLocation(arg);
+
+        // `createStyles` accepts strings as class names. If the class name is
+        if (type.isStringLiteral() || type.getFlags() & ts.TypeFlags.String) {
+          return arg;
+        }
+
+        // The type must be a object
+        const styleObj = parseSty...
+Line 60: parseObjectToStaticValue(arg, context)
+Line 66: ts.isIdentifier(arg)
+Line 70: type.getFlags()
+Line 82: ts.factory.updateCallExpression(node, node.expression, [], newArguments)
+
+// File: lib/utils/handleCreateVars.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var slugify = require("@workday/canvas-kit-styling").slugify
+Line 5: var getVarName = require("./getVarName").getVarName
+Line 6: var TransformerContext = require("./types").TransformerContext
+Line 7: var getHash = require("./getHash").getHash
+Line 14: ts.isCallExpression(node)
+Line 15: ts.isIdentifier(node.expression)
+Line 18: addNames(node, context)
+Line 20: ts.factory.updateCallExpression(
+      node,
+      node.expression,
+      [],
+      [
+        ts.factory.createObjectLiteralExpression(
+          [
+            ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('id'),
+              ts.factory.createStringLiteral(id)
+            ),
+            ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('args'),
+              ts.factory.createArrayLiteralExpression(
+                vars.map(val => ts.factory.createStringLiteral(val)),
+                false
+              )
+            ),
+          ],
+          false
+        ),
+      ]
+    )
+Line 25: _tmp_7.push(ts.factory.createObjectLiteralExpression(
+          [
+            ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('id'),
+              ts.factory.createStringLiteral(id)
+            ),
+            ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('args'),
+              ts.factory.createArrayLiteralExpression(
+                vars.map(val => ts.factory.createStringLiteral(val)),
+                false
+              )
+            ),
+          ],
+          false
+        ))
+Line 27: _tmp_9.push(ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('id'),
+              ts.factory.createStringLiteral(id)
+            ))
+Line 28: ts.factory.createIdentifier('id')
+Line 31: _tmp_9.push(ts.factory.createPropertyAssignment(
+              ts.factory.createIdentifier('args'),
+              ts.factory.createArrayLiteralExpression(
+                vars.map(val => ts.factory.createStringLiteral(val)),
+                false
+              )
+            ))
+Line 32: ts.factory.createIdentifier('args')
+Line 33: ts.factory.createArrayLiteralExpression(
+                vars.map(val => ts.factory.createStringLiteral(val)),
+                false
+              )
+Line 61: ts.isPropertyAssignment(property)
+Line 62: ts.isCallExpression(property.initializer)
+Line 63: ts.isIdentifier(property.initializer.expression)
+Line 66: addNames(property.initializer, context)
+Line 83: {
+    const varName = `${varNamePrefix}.${v}`;
+    names[varName] = `--${v}-${hash}`;
+    extractedNames[names[varName]] = `--${prefix}-${slugify(varName).replace('-vars', '')}`;
+  }
+Line 85: names[varName] = `--${v}-${hash}`
+Line 86: extractedNames[names[varName]] = `--${prefix}-${slugify(varName).replace('-vars', '')}`
+
+// File: lib/utils/handleCssVar.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var cssVar = require("@workday/canvas-kit-styling").cssVar
+Line 4: var createPropertyTransform = require("../createPropertyTransform").createPropertyTransform
+Line 5: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 9: ts.isCallExpression(node)
+Line 10: ts.isIdentifier(node.expression)
+
+// File: lib/utils/handleInjectGlobal.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var isImportedFromStyling = require("./isImportedFromStyling").isImportedFromStyling
+Line 4: var parseObjectToStaticValue = require("./parseObjectToStaticValue").parseObjectToStaticValue
+Line 5: var createStyleObjectNode = require("./createStyleObjectNode").createStyleObjectNode
+Line 6: var TransformerContext = require("./types").TransformerContext
+Line 7: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 14: ts.isIdentifier(node.tag)
+Line 18: parseNodeToStaticValue(node.template, context).toString()
+Line 20: ts.factory.createCallExpression(node.tag, undefined, [
+      createStyleReplacementNode(node, styleObj, context),
+    ])
+Line 21: _tmp_3.push(createStyleReplacementNode(node, styleObj, context))
+Line 26: ts.isCallExpression(node)
+Line 27: ts.isIdentifier(node.expression)
+Line 31: {
+      const styleObj = parseObjectToStaticValue(node.arguments[0], context);
+
+      return ts.factory.updateCallExpression(node, node.expression, undefined, [
+        createStyleReplacementNode(node, styleObj, context),
+      ]);
+    }
+Line 32: const styleObj = parseObjectToStaticValue(node.arguments[0], context)
+Line 34: ts.factory.updateCallExpression(node, node.expression, undefined, [
+        createStyleReplacementNode(node, styleObj, context),
+      ])
+Line 35: _tmp_5.push(createStyleReplacementNode(node, styleObj, context))
+
+// File: lib/utils/handleKeyframes.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var TransformerContext = require("./types").TransformerContext
+Line 4: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 5: var getVarName = require("./getVarName").getVarName
+Line 6: var createStyleObjectNode = require("./createStyleObjectNode").createStyleObjectNode
+Line 7: var isImportedFromStyling = require("./isImportedFromStyling").isImportedFromStyling
+Line 8: var parseObjectToStaticValue = require("./parseObjectToStaticValue").parseObjectToStaticValue
+Line 15: ts.isIdentifier(node.tag)
+Line 20: parseNodeToStaticValue(node.template, context).toString()
+Line 23: ts.factory.createCallExpression(node.tag, undefined, [
+      createStyleReplacementNode(node, styleObj, identifierName, context),
+    ])
+Line 24: _tmp_3.push(createStyleReplacementNode(node, styleObj, identifierName, context))
+Line 30: ts.isCallExpression(node)
+Line 31: ts.isIdentifier(node.expression)
+Line 35: {
+      const styleObj = parseObjectToStaticValue(node.arguments[0], context);
+      const identifierName = getVarName(node);
+
+      return ts.factory.updateCallExpression(node, node.expression, undefined, [
+        createStyleReplacementNode(node, styleObj, identifierName, context),
+      ]);
+    }
+Line 36: const styleObj = parseObjectToStaticValue(node.arguments[0], context)
+Line 39: ts.factory.updateCallExpression(node, node.expression, undefined, [
+        createStyleReplacementNode(node, styleObj, identifierName, context),
+      ])
+Line 40: _tmp_5.push(createStyleReplacementNode(node, styleObj, identifierName, context))
+Line 53: {
+  const serialized = serializeStyles(node, styleObj, `@keyframes animation-%n{%s}`, context);
+  const animationName = `animation-${serialized.name}`;
+
+  context.names[identifierName] = animationName;
+
+  return createStyleObjectNode(serialized.styles, serialized.name);
+}
+Line 57: context.names[identifierName] = animationName
+
+// File: lib/utils/handleParentModifier.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var parentModifier = require("@workday/canvas-kit-styling").parentModifier
+Line 4: var createPropertyTransform = require("../createPropertyTransform").createPropertyTransform
+Line 5: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 12: ts.isCallExpression(node.expression)
+Line 13: ts.isIdentifier(node.expression.expression)
+Line 15: {
+    const args = node.expression.arguments.map(arg => parseNodeToStaticValue(arg, context));
+    const hash = args[0].toString().replace('css-', 'm');
+
+    // add a mapping from `css-{hash}` to `{hash}` for extraction string replacement
+    names[args[0]] = hash;
+
+    // map the `{hash}` to the extracted CSS class name
+    extractedNames[hash] = extractedNames[args[0]];
+
+    return parentModifier(args[0].toString());
+  }
+Line 17: const hash = args[0].toString().replace('css-', 'm')
+Line 20: names[args[0]] = hash
+Line 23: extractedNames[hash] = extractedNames[args[0]]
+Line 25: args[0].toString()
+
+// File: lib/utils/handlePx2Rem.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var px2rem = require("@workday/canvas-kit-styling").px2rem
+Line 4: var createPropertyTransform = require("../createPropertyTransform").createPropertyTransform
+Line 5: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 9: ts.isCallExpression(node)
+Line 10: ts.isIdentifier(node.expression)
+Line 15: px2rem(
+      parseFloat(args[0] as string),
+      args[1] ? parseFloat(args[1] as string) : undefined
+    )
+Line 16: parseFloat(args[0] as string)
+Line 17: args[1] ? parseFloat(args[1] as string) : undefined
+
+// File: lib/utils/injectStyles.ts
+// ======================================================================
+Line 1: var TransformerContext = require("./types").TransformerContext
+Line 9: {
+    styles[fileName] = styles[fileName] || [];
+    styles[fileName].push(styleOutput);
+    cache[hash] = styleOutput;
+  }
+Line 10: styles[fileName] = styles[fileName] || []
+Line 11: styles[fileName].push(styleOutput)
+Line 12: cache[hash] = styleOutput
+
+// File: lib/utils/isImportedFromStyling.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 7: {
+  const symbol = checker.getSymbolAtLocation(node);
+  const declaration = symbol?.valueDeclaration || symbol?.declarations?.[0];
+
+  if (
+    declaration &&
+    ts.isImportSpecifier(declaration) &&
+    ts.isStringLiteral(declaration.parent.parent.parent.moduleSpecifier) &&
+    declaration.parent.parent.parent.moduleSpecifier.text === '@workday/canvas-kit-styling'
+  ) {
+    return true;
+  }
+
+  return false;
+}
+Line 9: const declaration = symbol?.valueDeclaration || symbol?.declarations?.[0]
+
+// File: lib/utils/parseNodeToStaticValue.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var getErrorMessage = require("./getErrorMessage").getErrorMessage
+Line 4: var TransformerContext = require("./types").TransformerContext
+Line 21: handlePropertyTransforms(node, context)
+Line 34: ts.isNumericLiteral(node)
+Line 42: ts.isNumericLiteral(node.operand)
+Line 48: ts.isIdentifier(node)
+Line 66: ts.isIdentifier(node.expression)
+Line 92: ts.isTemplateExpression(node.expression)
+Line 101: ts.isTemplateExpression(node)
+Line 109: ts.isIdentifier(node)
+Line 130: ts.isIdentifier(node)
+Line 147: checker.typeToString(type)
+Line 173: ts.isIdentifier(node.name)
+Line 174: ts.isIdentifier(node.expression)
+Line 194: ts.isTemplateExpression(node)
+Line 197: node.templateSpans.map(value => getStyleValueFromTemplateExpression(value, context)).join('')
+Line 201: ts.isTemplateMiddle(node)
+Line 226: ts.isIdentifier(node)
+Line 231: ts.isIdentifier(node.name)
+Line 246: symbol.getFlags()
+Line 249: checker.getAliasedSymbol(symbol)
+
+// File: lib/utils/parseObjectToStaticValue.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 2: var getFallbackVariable = require("./getFallbackVariable").getFallbackVariable
+Line 4: var parseNodeToStaticValue = require("./parseNodeToStaticValue").parseNodeToStaticValue
+Line 5: var TransformerContext = require("./types").TransformerContext
+Line 19: wrapStyleObj(styleObj, context)
+Line 26: _iterator_0.next()
+Line 27: {
+      const value = styleObj[key];
+      if (typeof value === 'object') {
+        styleObj[key] = wrapStyleObj(value, context);
+      }
+      if (typeof value === 'string') {
+        styleObj[key] = maybeWrapCSSVariables(value, context.names);
+      }
+    }
+Line 28: const value = styleObj[key]
+Line 29: {
+        styleObj[key] = wrapStyleObj(value, context);
+      }
+Line 30: styleObj[key] = wrapStyleObj(value, context)
+Line 32: {
+        styleObj[key] = maybeWrapCSSVariables(value, context.names);
+      }
+Line 33: styleObj[key] = maybeWrapCSSVariables(value, context.names)
+Line 71: parseObjectToStaticValue(node.expression, context)
+Line 75: ts.isPropertyAssignment(node)
+Line 76: ts.isIdentifier(node.name)
+Line 80: {
+        // nested
+        styleObj[key] = parseObjectToStaticValue(node.initializer, context);
+      }
+Line 82: styleObj[key] = parseObjectToStaticValue(node.initializer, context)
+Line 83: {
+        styleObj[key] = parseNodeToStaticValue(node.initializer, context);
+      }
+Line 84: styleObj[key] = parseNodeToStaticValue(node.initializer, context)
+Line 93: ts.isIdentifier(node.name)
+Line 95: parseNodeToStaticValue(node.name, context).toString()
+Line 97: {
+        // nested
+        styleObj[key] = parseObjectToStaticValue(node.type!, context);
+      }
+Line 99: styleObj[key] = parseObjectToStaticValue(node.type!, context)
+Line 100: {
+        styleObj[key] = parseNodeToStaticValue(node.type!, context).toString() || '';
+      }
+Line 101: styleObj[key] = parseNodeToStaticValue(node.type!, context).toString() || ''
+Line 109: {
+    const key = node.name.text;
+
+    styleObj[key] = parseNodeToStaticValue(node.name, context).toString() || '';
+
+    return styleObj;
+  }
+Line 112: styleObj[key] = parseNodeToStaticValue(node.name, context).toString() || ''
+Line 148: {
+      // This isn't a component variable, it is a static CSS variable
+      result[property.name] = propType.value;
+      return result;
+    }
+Line 150: result[property.name] = propType.value
+Line 154: {
+      result[property.name] = propType.value;
+      return result;
+    }
+Line 155: result[property.name] = propType.value
+
+// File: lib/utils/stylisFns.ts
+// ======================================================================
+Line 4: var DECLARATION = require("stylis").DECLARATION
+Line 20: {
+  switch (element.type) {
+    case LAYER:
+      if (element.children.length) {
+        break;
+      }
+    case IMPORT:
+    case DECLARATION:
+      return (element.return =
+        element.return ||
+        '  ' + element.value.replace(':', ': ') + (index === children.length - 1 ? '' : '\n'));
+    case COMMENT:
+      return `${element.value}\n`;
+    case KEYFRAMES:
+      return (
+        (element.return =
+          element.value +
+          ' {\n' +
+          serialize(element.children as Element[], callback)
+            .split('\n')
+            .map(i => `  ${i}`)
+            .join('\n') +
+          '}').replace(/\s\s\}$/, '}') + '\n'
+      );
+    case RULESET:
+      if (!strlen((element.value = (element.props as string[]).join(', ')))) {
+        return '';
+      }
+  }
+
+  const childStr = serialize(element.children as Element[], callback);
+  if (childStr) {
+    element.return = `${element.value} {\n${childStr}\n}\n\n`;
+    return element.return;
+  }
+  return '';
+}
+Line 35: (element.return =
+          element.value +
+          ' {\n' +
+          serialize(element.children as Element[], callback)
+            .split('\n')
+            .map(i => `  ${i}`)
+            .join('\n') +
+          '}').replace(/\s\s\}$/, '}') + '\n'
+Line 36: element.value +
+          ' {\n' +
+          serialize(element.children as Element[], callback)
+            .split('\n')
+            .map(i => `  ${i}`)
+            .join('\n') +
+          '}'
+Line 38: serialize(element.children as Element[], callback)
+            .split('\n')
+            .map(i => `  ${i}`)
+            .join('\n')
+Line 45: (element.props as string[]).join(', ')
+Line 50: const childStr = serialize(element.children as Element[], callback)
+
+// File: lib/utils/types.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+
+// File: lib/webpack-loader.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 8: {
+  const {builderProgram, transformers, postTransform} = this.getOptions();
+  const id = this.resourcePath;
+
+  const program = builderProgram.getProgram();
+
+  const sourceFile = program.getSourceFile(id);
+  if (!sourceFile) {
+    return source;
+  }
+
+  const printer = ts.createPrinter(program.getCompilerOptions());
+
+  const transformed = printer.printFile(
+    ts
+      .transform(sourceFile, transformers, program.getCompilerOptions())
+      .transformed.find(s => s.fileName === id) || sourceFile
+  );
+
+  return postTransform?.(transformed, id) || transformed;
+}
+Line 21: const transformed = printer.printFile(
+    ts
+      .transform(sourceFile, transformers, program.getCompilerOptions())
+      .transformed.find(s => s.fileName === id) || sourceFile
+  )
+Line 22: ts
+      .transform(sourceFile, transformers, program.getCompilerOptions())
+      .transformed.find(s => s.fileName === id) || sourceFile
+
+// File: lib/webpackPlugin.ts
+// ======================================================================
+Line 1: var ts = require("typescript")
+Line 3: var getCompilerOptions = require("./createTypeScriptWatchProgram").getCompilerOptions
+Line 4: var styleTransformer = require("./styleTransform")
+Line 36: {
+    const tsconfigPath = config.tsconfigPath ?? './tsconfig.json';
+
+    this.compilerOptions = getCompilerOptions(tsconfigPath);
+
+    const [_builderProgram, close] = startWatch(
+      this.compilerOptions,
+      tsconfigPath,
+      (builderProgram: ts.BuilderProgram) => {
+        this.builderProgram = builderProgram;
+        this.transformers = (config.transformers ?? [styleTransformer])
+          .filter(t => t !== undefined)
+          .map(t => t!(this.builderProgram.getProgram()));
+      }
+    );
+
+    this.close = close;
+    this.postTransform = config.postTransform;
+  }
+Line 41: const [_builderProgram, close] = startWatch(
+      this.compilerOptions,
+      tsconfigPath,
+      (builderProgram: ts.BuilderProgram) => {
+        this.builderProgram = builderProgram;
+        this.transformers = (config.transformers ?? [styleTransformer])
+          .filter(t => t !== undefined)
+          .map(t => t!(this.builderProgram.getProgram()));
+      }
+    )
+Line 44: {
+        this.builderProgram = builderProgram;
+        this.transformers = (config.transformers ?? [styleTransformer])
+          .filter(t => t !== undefined)
+          .map(t => t!(this.builderProgram.getProgram()));
+      }
+Line 46: this.transformers = (config.transformers ?? [styleTransformer])
+          .filter(t => t !== undefined)
+          .map(t => t!(this.builderProgram.getProgram()))
+
+// File: testing.ts
+// ======================================================================
+Line 1: var _createProgramFromSource = require("./spec/createProgramFromSource")
+Line 2: var _styleTransform = require("./lib/styleTransform")
+Line 3: var _findNodes = require("./spec/findNodes")

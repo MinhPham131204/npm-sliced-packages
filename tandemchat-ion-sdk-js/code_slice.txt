@@ -1,0 +1,413 @@
+// File: lib/client.js
+// ======================================================================
+Line 4: {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    }
+Line 5: step(generator.next(value))
+Line 6: function rejected = function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+Line 7: adopt(result.value).then(fulfilled, rejected)
+Line 8: step((generator = generator.apply(thisArg, _arguments || [])).next())
+Line 12: const events_1 = require("events")
+Line 13: const protoo_client_1 = require("protoo-client")
+Line 14: const uuid_1 = require("uuid")
+Line 15: const log = require("loglevel")
+Line 16: const stream_1 = require("./stream")
+Line 17: const transport_1 = require("./transport")
+Line 19: {
+        super();
+        this.isStreamIceConnected = (local) => {
+            let connected = true;
+            const failedStatuses = ["closed", "disconnected", "failed"];
+            const streams = local ? this.localStreams : Object.values(this.streams);
+            streams.forEach(stream => {
+                const state = stream.getIceConnectionState();
+                if (state) {
+                    connected = connected && !failedStatuses.includes(state);
+                }
+                else {
+                    log.warn("Ice connection state is invalid");
+                    connected = false;
+                }
+            });
+            return connected;
+        };
+        this.onRequest = (request) => {
+            log.debug('Handle request from server: [method:%s, data:%o]', request.method, request.data);
+        };
+        this.onNotification = (notification) => {
+            const { method, data } = notification;
+            log.info('Handle notification from serv...
+Line 21: {
+            let connected = true;
+            const failedStatuses = ["closed", "disconnected", "failed"];
+            const streams = local ? this.localStreams : Object.values(this.streams);
+            streams.forEach(stream => {
+                const state = stream.getIceConnectionState();
+                if (state) {
+                    connected = connected && !failedStatuses.includes(state);
+                }
+                else {
+                    log.warn("Ice connection state is invalid");
+                    connected = false;
+                }
+            });
+            return connected;
+        }
+Line 23: const failedStatuses = ["closed", "disconnected", "failed"]
+Line 28: failedStatuses.includes(state)
+Line 31: log.warn("Ice connection state is invalid")
+Line 37: {
+            log.debug('Handle request from server: [method:%s, data:%o]', request.method, request.data);
+        }
+Line 38: log.debug('Handle request from server: [method:%s, data:%o]', request.method, request.data)
+Line 40: {
+            const { method, data } = notification;
+            log.info('Handle notification from server: [method:%s, data:%o]', method, data);
+            switch (method) {
+                case 'peer-join': {
+                    const { uid, info } = data;
+                    this.emit('peer-join', uid, info);
+                    break;
+                }
+                case 'peer-leave': {
+                    const { uid } = data;
+                    this.emit('peer-leave', uid);
+                    break;
+                }
+                case 'stream-add': {
+                    const { mid, uid, info, tracks, description } = data;
+                    if (mid) {
+                        const trackMap = objToStrMap(tracks);
+                        this.knownStreams.set(mid, trackMap);
+                    }
+                    this.emit('stream-add', mid, uid, info, description);
+                    break;
+                }
+                case 'stream-remove': {
+                ...
+Line 42: log.info('Handle notification from server: [method:%s, data:%o]', method, data)
+Line 43: switch (method) {
+                case 'peer-join': {
+                    const { uid, info } = data;
+                    this.emit('peer-join', uid, info);
+                    break;
+                }
+                case 'peer-leave': {
+                    const { uid } = data;
+                    this.emit('peer-leave', uid);
+                    break;
+                }
+                case 'stream-add': {
+                    const { mid, uid, info, tracks, description } = data;
+                    if (mid) {
+                        const trackMap = objToStrMap(tracks);
+                        this.knownStreams.set(mid, trackMap);
+                    }
+                    this.emit('stream-add', mid, uid, info, description);
+                    break;
+                }
+                case 'stream-remove': {
+                    const { uid, mid } = data;
+                    const stream = this.streams[mid];
+                    this.emit('stream-remove', stream, uid);
+            ...
+Line 46: this.emit('peer-join', uid, info)
+Line 51: this.emit('peer-leave', uid)
+Line 60: this.emit('stream-add', mid, uid, info, description)
+Line 63: {
+                    const { uid, mid } = data;
+                    const stream = this.streams[mid];
+                    this.emit('stream-remove', stream, uid);
+                    stream.close();
+                    delete this.streams[mid];
+                    break;
+                }
+Line 65: const stream = this.streams[mid]
+Line 66: this.emit('stream-remove', stream, uid)
+Line 68: delete this.streams[mid]
+Line 73: this.emit('broadcast', uid, info)
+Line 87: url.toString()
+Line 88: log.setLevel(config.loglevel !== undefined ? config.loglevel : log.levels.WARN)
+Line 92: this.localStreams = []
+Line 98: log.info('Peer "open" event')
+Line 99: this.emit('transport-open')
+Line 102: log.info('Peer "disconnected" event')
+Line 103: this.emit('transport-disconnected')
+Line 106: log.info('Peer "close" event')
+Line 107: this.emit('transport-closed')
+Line 110: log.info('Peer "failed" event')
+Line 111: this.emit('transport-failed', currentAttempt)
+Line 127: log.info('join success: result => ' + JSON.stringify(data))
+Line 135: this.emit('stream-add', mid, uid, inf, description)
+Line 152: _a.push(stream)
+Line 166: {
+            if (!this.rid) {
+                throw new Error('You must join a room before subscribing.');
+            }
+            const tracks = this.knownStreams.get(mid);
+            if (!tracks) {
+                throw new Error('Subscribe mid is not known.');
+            }
+            const stream = yield stream_1.RemoteStream.getRemoteMedia(this.rid, mid, tracks, this.roomToken);
+            this.streams[mid] = stream;
+            return stream;
+        }
+Line 175: this.streams[mid] = stream
+Line 183: log.info('leave success: result => ' + JSON.stringify(data))
+Line 192: {
+            try {
+                yield Promise.all(this.localStreams.map((localStream) => __awaiter(this, void 0, void 0, function* () {
+                    if (localStream.mid) {
+                        localStream.close();
+                    }
+                })));
+                yield Promise.all(Object.values(this.streams).map((stream) => __awaiter(this, void 0, void 0, function* () {
+                    if (stream.mid) {
+                        stream.close();
+                    }
+                })));
+            }
+            catch (error) {
+                log.error('close error => ' + error);
+            }
+            this.localStreams = [];
+            this.streams = {};
+            this.knownStreams.clear();
+            this.removeAllListeners();
+            this.dispatch.close();
+        }
+Line 208: this.localStreams = []
+Line 216: this.isStreamIceConnected(false)
+Line 222: for (const k of Object.keys(obj)) {
+        strMap.set(k, obj[k]);
+    }
+Line 223: strMap.set(k, obj[k])
+
+// File: lib/index.js
+// ======================================================================
+Line 4: const client_1 = require("./client")
+Line 6: const stream_1 = require("./stream")
+
+// File: lib/stream.js
+// ======================================================================
+Line 4: {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    }
+Line 5: step(generator.next(value))
+Line 6: function rejected = function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+Line 7: adopt(result.value).then(fulfilled, rejected)
+Line 8: step((generator = generator.apply(thisArg, _arguments || [])).next())
+Line 13: const log = require("loglevel")
+Line 14: const transport_1 = require("./transport")
+Line 35: log.warn("Stream transport doesn't exist.")
+Line 62: navigator.mediaDevices.getUserMedia({
+                audio: options.audio,
+                video: options.video instanceof Object
+                    ? Object.assign(Object.assign({}, exports.VideoResolutions[options.resolution]), options.video) : options.video
+                    ? exports.VideoResolutions[options.resolution]
+                    : false,
+            })
+Line 64: _tmp_28.video = options.video instanceof Object ? Object.assign(Object.assign({}, exports.VideoResolutions[options.resolution]), options.video) : options.video ? exports.VideoResolutions[options.resolution] : false
+Line 65: Object.assign(Object.assign({}, exports.VideoResolutions[options.resolution]), options.video)
+Line 66: exports.VideoResolutions[options.resolution]
+Line 87: this.options.video instanceof Object ? Object.assign(Object.assign({}, exports.VideoResolutions[this.options.resolution]), this.options.video) : { video: this.options.video }
+Line 88: Object.assign(Object.assign({}, exports.VideoResolutions[this.options.resolution]), this.options.video)
+Line 91: {
+            this.options = Object.assign(Object.assign({}, this.options), { [kind]: this.options[kind] instanceof Object
+                    ? Object.assign(Object.assign({}, this.options[kind]), { deviceId }) : { deviceId } });
+            const stream = yield navigator.mediaDevices.getUserMedia({
+                [kind]: kind === 'video' ? Object.assign(Object.assign({}, this.getVideoConstraints()), { deviceId }) : { deviceId },
+            });
+            const track = stream.getTracks()[0];
+            let prev;
+            if (kind === 'audio') {
+                prev = this.getAudioTracks()[0];
+            }
+            else if (kind === 'video') {
+                prev = this.getVideoTracks()[0];
+            }
+            this.addTrack(track);
+            this.removeTrack(prev);
+            prev.stop();
+            // If published, replace published track with track from new device
+            if (this.transport) {
+                this.transport.getSenders().forEach((sender) =...
+Line 92: this.options = Object.assign(Object.assign({}, this.options), { [kind]: this.options[kind] instanceof Object
+                    ? Object.assign(Object.assign({}, this.options[kind]), { deviceId }) : { deviceId } })
+Line 93: Object.assign(Object.assign({}, this.options[kind]), { deviceId })
+Line 94: navigator.mediaDevices.getUserMedia({
+                [kind]: kind === 'video' ? Object.assign(Object.assign({}, this.getVideoConstraints()), { deviceId }) : { deviceId },
+            })
+Line 97: const track = stream.getTracks()[0]
+Line 99: {
+                prev = this.getAudioTracks()[0];
+            }
+Line 100: prev = this.getAudioTracks()[0]
+Line 102: {
+                prev = this.getVideoTracks()[0];
+            }
+Line 103: prev = this.getVideoTracks()[0]
+Line 105: this.addTrack(track)
+Line 107: prev.stop()
+Line 113: _b.stop()
+Line 114: sender.replaceTrack(track)
+Line 121: {
+            this.getAudioTracks()[0].enabled = false;
+        }
+Line 122: this.getAudioTracks()[0].enabled = false
+Line 124: {
+            this.getVideoTracks()[0].enabled = false;
+        }
+Line 125: this.getVideoTracks()[0].enabled = false
+Line 130: {
+                this.getAudioTracks()[0].enabled = true;
+            }
+Line 131: this.getAudioTracks()[0].enabled = true
+Line 133: {
+                this.getVideoTracks()[0].enabled = true;
+            }
+Line 134: this.getVideoTracks()[0].enabled = true
+Line 143: this.transport.addTrack(track, this)
+Line 163: this.transport.setRemoteDescription(result === null || result === void 0 ? void 0 : result.jsep)
+Line 168: log.info('negotiation needed')
+Line 177: this.onLocalConnectionStateChange(this.mid, true)
+Line 179: ["closed", "disconnected", "failed"].includes(state)
+Line 180: this.onLocalConnectionStateChange(this.mid, false)
+Line 192: log.info('unpublish rid => %s, mid => %s', this.rid, this.mid)
+Line 194: this.dispatch
+                .request('unpublish', Object.assign({ rid: this.rid, mid: this.mid }, (token ? { token } : {})))
+                .then(() => {
+                delete this.rid;
+                delete this.mid;
+            })
+Line 211: Array.from(tracks.values()).flat()
+Line 212: allTracks.map((t) => t.type.toLowerCase() === 'audio').includes(true)
+Line 213: allTracks.map((t) => t.type.toLowerCase() === 'video').includes(true)
+Line 241: log.info(`subscribe success => result(mid: ${props.subId})`)
+Line 243: transport.setRemoteDescription(result === null || result === void 0 ? void 0 : result.jsep)
+Line 252: {
+                                resolve(streams[0]);
+                            }
+Line 253: resolve(streams[0])
+Line 278: ["closed", "disconnected", "failed"].includes(state)
+Line 294: log.info('unsubscribe mid => %s, subId => %s', this.mid, this.props.subId)
+
+// File: lib/transport.js
+// ======================================================================
+Line 4: {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    }
+Line 5: step(generator.next(value))
+Line 6: function rejected = function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+Line 7: adopt(result.value).then(fulfilled, rejected)
+Line 8: step((generator = generator.apply(thisArg, _arguments || [])).next())
+Line 12: const sdp_transform_1 = require("sdp-transform")
+Line 13: const log = require("loglevel")
+Line 15: {
+    PayloadType[PayloadType["PCMU"] = 0] = "PCMU";
+    PayloadType[PayloadType["PCMA"] = 8] = "PCMA";
+    PayloadType[PayloadType["G722"] = 9] = "G722";
+    PayloadType[PayloadType["Opus"] = 111] = "Opus";
+    PayloadType[PayloadType["VP8"] = 96] = "VP8";
+    PayloadType[PayloadType["VP9"] = 98] = "VP9";
+    PayloadType[PayloadType["H264"] = 102] = "H264";
+}
+Line 16: PayloadType[PayloadType["PCMU"] = 0] = "PCMU"
+Line 17: PayloadType[PayloadType["PCMA"] = 8] = "PCMA"
+Line 18: PayloadType[PayloadType["G722"] = 9] = "G722"
+Line 19: PayloadType[PayloadType["Opus"] = 111] = "Opus"
+Line 20: PayloadType[PayloadType["VP8"] = 96] = "VP8"
+Line 21: PayloadType[PayloadType["VP9"] = 98] = "VP9"
+Line 22: PayloadType[PayloadType["H264"] = 102] = "H264"
+Line 28: _tmp_0.push({
+                    payload: PayloadType.H264,
+                    codec: 'H264',
+                    rate: 90000,
+                })
+Line 36: _tmp_2.push({
+                    payload: PayloadType.VP8,
+                    codec: 'VP8',
+                    rate: 90000,
+                })
+Line 44: _tmp_4.push({
+                    payload: PayloadType.VP9,
+                    codec: 'VP9',
+                    rate: 90000,
+                })
+Line 54: {
+    class WebRTCTransport {
+        constructor(codec) {
+            if (!WebRTCTransport.config) {
+                throw new Error('RTConfiguration not set.');
+            }
+            this.pc = new RTCPeerConnection(WebRTCTransport.config);
+            this.rtp = codec ? rtp(codec) : null;
+        }
+        static setRTCConfiguration(config) {
+            WebRTCTransport.config = config;
+        }
+        close() {
+            this.pc.ontrack = null;
+            this.pc.onicecandidate = null;
+            this.pc.onnegotiationneeded = null;
+            this.pc.oniceconnectionstatechange = null;
+            this.pc.getSenders().forEach((sender) => this.pc.removeTrack(sender));
+            this.pc.close();
+        }
+        addTrack(track, stream) {
+            return this.pc.addTrack(track, stream);
+        }
+        addTransceiver(kind) {
+            this.pc.addTransceiver(kind, { direction: 'recvonly' });
+        }
+        removeTrack(sender) {
+            this.pc.removeTrack(s...
+Line 75: this.pc.addTrack(track, stream)
+Line 90: this.pc.setRemoteDescription(desc)
+Line 96: {
+                const offer = yield this.pc.createOffer(options);
+                if (!this.rtp)
+                    return offer;
+                const session = sdp_transform_1.parse(offer.sdp);
+                const videoIdx = session.media.findIndex(({ type, ssrcGroups }) => type === 'video' && !!ssrcGroups);
+                if (videoIdx === -1)
+                    return offer;
+                const { payload } = this.rtp[0];
+                session.media[videoIdx].payloads = `${payload}`; // + " 97";
+                session.media[videoIdx].rtp = this.rtp;
+                const fmtp = [
+                // { "payload": 97, "config": "apt=" + payload }
+                ];
+                session.media[videoIdx].fmtp = fmtp;
+                const rtcpFB = [
+                    { payload, type: 'transport-cc', subtype: undefined },
+                    { payload, type: 'ccm', subtype: 'fir' },
+                    { payload, type: 'nack', subtype: undefined },
+                    { ...
+Line 104: const { payload } = this.rtp[0]
+Line 105: session.media[videoIdx].payloads = `${payload}`
+Line 106: session.media[videoIdx].rtp = this.rtp
+Line 110: session.media[videoIdx].fmtp = fmtp
+Line 112: _tmp_28.push({ payload, type: 'transport-cc', subtype: undefined })
+Line 113: _tmp_28.push({ payload, type: 'ccm', subtype: 'fir' })
+Line 114: _tmp_28.push({ payload, type: 'nack', subtype: undefined })
+Line 115: _tmp_28.push({ payload, type: 'nack', subtype: 'pli' })
+Line 117: session.media[videoIdx].rtcpFb = rtcpFB
+Line 118: const ssrcGroup = session.media[videoIdx].ssrcGroups[0]
+Line 120: const ssrc = parseInt(ssrcs.split(' ')[0], 10)
+Line 122: session.media[videoIdx].ssrcGroups = []
+Line 123: session.media[videoIdx].ssrcs = session.media[videoIdx].ssrcs.filter((item) => item.id === ssrc)
+Line 124: offer.sdp = sdp_transform_1.write(session)
+Line 144: WebRTCTransport.config = {
+        iceServers: [{ urls: 'stun:stun.stunprotocol.org:3478' }],
+    }
+Line 145: _tmp_34.iceServers = [{ urls: 'stun:stun.stunprotocol.org:3478' }]

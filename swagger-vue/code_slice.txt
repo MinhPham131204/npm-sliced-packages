@@ -1,0 +1,257 @@
+// File: example/create_api/index.js
+// ======================================================================
+Line 1: const jsonData = require('../api-docs.json')
+Line 2: const swaggerGen = require('../../index.js')
+Line 3: const fs = require('fs')
+Line 4: const path = require('path')
+Line 11: path.join(__dirname, '../dist/api.js')
+
+// File: example/create_md/index.js
+// ======================================================================
+Line 1: const Handlebars = require('handlebars')
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 4: const mdTemplate = fs.readFileSync(path.join(__dirname, 'template/md.hbs'), 'utf-8')
+Line 5: const method = fs.readFileSync(path.join(__dirname, 'template/method.hbs'), 'utf-8')
+Line 6: const jsonData = require('../api-docs.json')
+Line 7: const parse = require('../../lib/parse.js')
+Line 20: path.join(__dirname, '../dist/api.md')
+
+// File: example/create_yaml/index.js
+// ======================================================================
+Line 1: const Handlebars = require('handlebars')
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 4: const apiTemplate = fs.readFileSync(path.join(__dirname, 'template/api.hbs'), 'utf-8')
+Line 5: const method = fs.readFileSync(path.join(__dirname, 'template/method.hbs'), 'utf-8')
+Line 6: const jsonData = require('../api-docs.json')
+Line 7: const parse = require('../../lib/parse.js')
+Line 16: path.join(__dirname, '../dist/api.yaml')
+
+// File: index.js
+// ======================================================================
+Line 1: const parse = require('./lib/parse.js')
+Line 2: const codegen = require('./lib/codegen.js')
+
+// File: lib/codegen.js
+// ======================================================================
+Line 1: const Handlebars = require('handlebars')
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 4: const beautify = require('js-beautify').js_beautify
+Line 5: const apiTemplate = fs.readFileSync(path.join(__dirname, './template/api.hbs'), 'utf-8')
+Line 6: const methods = fs.readFileSync(path.join(__dirname, './template/methods.hbs'), 'utf-8')
+Line 7: const method = fs.readFileSync(path.join(__dirname, './template/method.hbs'), 'utf-8')
+Line 16: {
+  let template = Handlebars.compile(apiTemplate)(data)
+  template = beautify(template, {indent_size: 2, max_preserve_newlines: -1})
+  return template
+}
+Line 17: let template = Handlebars.compile(apiTemplate)(data)
+Line 18: beautify(template, {indent_size: 2, max_preserve_newlines: -1})
+
+// File: lib/parse.js
+// ======================================================================
+Line 2: let _ = require('lodash')
+Line 5: id.replace(/\.|\-|\{|\}/g, '_').split(" ").join("_")
+Line 19: {
+      segment = 'by' + segment[1].toUpperCase() + segment.substring(2, segment.length - 1)
+    }
+Line 20: segment = 'by' + segment[1].toUpperCase() + segment.substring(2, segment.length - 1)
+Line 22: result.push(segment)
+Line 24: segments.join('-')
+Line 28: {
+  let swagger = opts.swagger
+  let authorizedMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'COPY', 'HEAD', 'OPTIONS', 'LINK', 'UNLIK', 'PURGE', 'LOCK', 'UNLOCK', 'PROPFIND']
+  let data = {
+    description: swagger.info.description,
+    isSecure: swagger.securityDefinitions !== undefined,
+    moduleName: opts.moduleName,
+    className: opts.className,
+    imports: opts.imports,
+    domain: (swagger.schemes && swagger.schemes.length > 0 && swagger.host && swagger.basePath) ? swagger.schemes[0] + '://' + swagger.host + swagger.basePath.replace(/\/+$/g, '') : '',
+    methods: [],
+    definitions: []
+  }
+
+  _.forEach(swagger.paths, function (api, path) {
+    let globalParams = []
+    /**
+     * @param {Object} op - meta data for the request
+     * @param {string} m - HTTP method name - eg: 'get', 'post', 'put', 'delete'
+     */
+    _.forEach(api, function (op, m) {
+      if (m.toLowerCase() === 'parameters') {
+        globalParams = op
+      }
+    })
+    ...
+Line 30: let authorizedMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'COPY', 'HEAD', 'OPTIONS', 'LINK', 'UNLIK', 'PURGE', 'LOCK', 'UNLOCK', 'PROPFIND']
+Line 31: let data = {
+    description: swagger.info.description,
+    isSecure: swagger.securityDefinitions !== undefined,
+    moduleName: opts.moduleName,
+    className: opts.className,
+    imports: opts.imports,
+    domain: (swagger.schemes && swagger.schemes.length > 0 && swagger.host && swagger.basePath) ? swagger.schemes[0] + '://' + swagger.host + swagger.basePath.replace(/\/+$/g, '') : '',
+    methods: [],
+    definitions: []
+  }
+Line 36: _tmp_6.imports = opts.imports
+Line 37: _tmp_6.domain = swagger.schemes && swagger.schemes.length > 0 && swagger.host && swagger.basePath ? swagger.schemes[0] + '://' + swagger.host + swagger.basePath.replace(/\/+$/g, '') : ""
+Line 42: {
+    let globalParams = []
+    /**
+     * @param {Object} op - meta data for the request
+     * @param {string} m - HTTP method name - eg: 'get', 'post', 'put', 'delete'
+     */
+    _.forEach(api, function (op, m) {
+      if (m.toLowerCase() === 'parameters') {
+        globalParams = op
+      }
+    })
+    _.forEach(api, function (op, m) {
+      if (authorizedMethods.indexOf(m.toUpperCase()) === -1) {
+        return
+      }
+      let method = {
+        path: path,
+        className: opts.className,
+        methodName: op.operationId ? normalizeName(op.operationId) : getPathToMethodName(opts, m, path),
+        method: m.toUpperCase(),
+        isGET: m.toUpperCase() === 'GET',
+        isPOST: m.toUpperCase() === 'POST',
+        summary: op.description || op.summary,
+        tags: op.tags,
+        externalDocs: op.externalDocs,
+        isSecure: swagger.security !== undefined || op.security !== undefined,
+        parameters: [],
+        headers: []
+      }
+...
+Line 43: let globalParams = []
+Line 53: {
+      if (authorizedMethods.indexOf(m.toUpperCase()) === -1) {
+        return
+      }
+      let method = {
+        path: path,
+        className: opts.className,
+        methodName: op.operationId ? normalizeName(op.operationId) : getPathToMethodName(opts, m, path),
+        method: m.toUpperCase(),
+        isGET: m.toUpperCase() === 'GET',
+        isPOST: m.toUpperCase() === 'POST',
+        summary: op.description || op.summary,
+        tags: op.tags,
+        externalDocs: op.externalDocs,
+        isSecure: swagger.security !== undefined || op.security !== undefined,
+        parameters: [],
+        headers: []
+      }
+
+      if (op.produces) {
+        let headers = []
+        headers.value = []
+
+        headers.name = 'Accept'
+        headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+
+        method.headers.push(headers)
+      }
+
+      let consumes = op.consumes || swagger.consumes
+      if (consumes) {
+ ...
+Line 72: {
+        let headers = []
+        headers.value = []
+
+        headers.name = 'Accept'
+        headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+
+        method.headers.push(headers)
+      }
+Line 73: let headers = []
+Line 74: headers.value = []
+Line 77: headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+Line 79: method.headers.push(headers)
+Line 84: method.headers.push({ name: 'Content-Type', value: '\'' + consumes + '\'' })
+Line 87: let params = []
+Line 103: {
+          let segments = parameter.$ref.split('/')
+          parameter = swagger.parameters[segments.length === 1 ? segments[0] : segments[2]]
+        }
+Line 105: parameter = swagger.parameters[segments.length === 1 ? segments[0] : segments[2]]
+Line 108: {
+          parameter.isSingleton = true
+          parameter.singleton = parameter.enum[0]
+        }
+Line 110: parameter.singleton = parameter.enum[0]
+Line 117: {
+            parameter.isPatternType = true
+            parameter.pattern = parameter['x-name-pattern']
+          }
+Line 119: parameter.pattern = parameter['x-name-pattern']
+Line 127: parameter.cardinality = parameter.required ? '' : '?'
+Line 128: method.parameters.push(parameter)
+Line 130: data.methods.push(method)
+Line 135: data.definitions.push({
+      name: name
+    })
+Line 153: {
+      let method = {
+        path: api.path,
+        className: opts.className,
+        methodName: op.nickname,
+        method: op.method,
+        isGET: op.method === 'GET',
+        isPOST: op.method.toUpperCase() === 'POST',
+        summary: op.summary,
+        parameters: op.parameters,
+        headers: []
+      }
+
+      if (op.produces) {
+        let headers = []
+        headers.value = []
+
+        headers.name = 'Accept'
+        headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+
+        method.headers.push(headers)
+      }
+
+      op.parameters = op.parameters ? op.parameters : []
+      op.parameters.forEach(function (parameter) {
+        parameter.camelCaseName = _.camelCase(parameter.name)
+        if (parameter.enum && parameter.enum.length === 1) {
+          parameter.isSingleton = true
+          parameter.singleton = parameter.enum[0]
+        }
+        if (parameter.paramType === 'body') {
+      ...
+Line 166: {
+        let headers = []
+        headers.value = []
+
+        headers.name = 'Accept'
+        headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+
+        method.headers.push(headers)
+      }
+Line 167: let headers = []
+Line 168: headers.value = []
+Line 171: headers.value.push(op.produces.map(function (value) { return '\'' + value + '\'' }).join(', '))
+Line 173: method.headers.push(headers)
+Line 176: op.parameters = op.parameters ? op.parameters : []
+Line 179: {
+          parameter.isSingleton = true
+          parameter.singleton = parameter.enum[0]
+        }
+Line 181: parameter.singleton = parameter.enum[0]
+Line 188: {
+            parameter.isPatternType = true
+            parameter.pattern = parameter['x-name-pattern']
+          }
+Line 190: parameter.pattern = parameter['x-name-pattern']
+Line 199: data.methods.push(method)

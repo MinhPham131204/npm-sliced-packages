@@ -1,0 +1,176 @@
+// File: index.js
+// ======================================================================
+Line 1: module.exports = require("./build/conversion.js")
+
+// File: src/canvastoDataURL.ts
+// ======================================================================
+Line 1: var EImageType = require("@models").EImageType
+Line 2: var checkImageType = require("@utils").checkImageType
+
+// File: src/canvastoFile.ts
+// ======================================================================
+Line 1: var EImageType = require("@models").EImageType
+
+// File: src/dataURLtoFile.ts
+// ======================================================================
+Line 1: var EImageType = require("@models").EImageType
+Line 2: var checkImageType = require("@utils").checkImageType
+Line 12: {
+  const arr = dataURL.split(',');
+  let mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  if (checkImageType(type)) {
+    mime = type;
+  }
+  return new Blob([u8arr], {
+    type: mime,
+  });
+}
+Line 14: let mime = arr[0].match(/:(.*?);/)[1]
+Line 15: const bstr = atob(arr[1])
+Line 18: {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+Line 19: u8arr[n] = bstr.charCodeAt(n)
+Line 24: _tmp_3.push(u8arr)
+
+// File: src/downloadFile.ts
+// ======================================================================
+Line 7: {
+  const link = document.createElement('a');
+  link.href = window.URL.createObjectURL(file);
+  link.download = fileName || Date.now().toString(36);
+  document.body.appendChild(link);
+  const evt = document.createEvent('MouseEvents');
+  evt.initEvent('click', false, false);
+  link.dispatchEvent(evt);
+  document.body.removeChild(link);
+}
+Line 10: Date.now().toString(36)
+Line 11: document.body.appendChild(link)
+
+// File: src/imagetoCanvas.ts
+// ======================================================================
+Line 1: var Image2CanvasConfig = require("@models").Image2CanvasConfig
+Line 33: _iterator_0.next()
+Line 34: Object.prototype.hasOwnProperty.call(myConfig, i)
+Line 35: myConfig[i] = Number(myConfig[i])
+Line 49: [5, 6, 7, 8].some(i => i === myConfig.orientation)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var canvastoDataURL = require("./canvastoDataURL")
+Line 2: var canvastoFile = require("./canvastoFile")
+Line 3: var dataURLtoFile = require("./dataURLtoFile")
+Line 4: var dataURLtoImage = require("./dataURLtoImage")
+Line 5: var downloadFile = require("./downloadFile")
+Line 6: var filetoDataURL = require("./filetoDataURL")
+Line 7: var imagetoCanvas = require("./imagetoCanvas")
+Line 8: var urltoBlob = require("./urltoBlob")
+Line 9: var urltoImage = require("./urltoImage")
+Line 10: var checkImageType = require("@utils").checkImageType
+Line 11: var compressAccuratelyConfig = require("@models").compressAccuratelyConfig
+Line 31: {
+  if (!(file instanceof Blob)) {
+    throw new Error('compress(): First arg must be a Blob object or a File object.');
+  }
+  if (typeof config !== 'object') {
+    config = Object.assign({
+      quality: config,
+    });
+  }
+  config.quality = Number(config.quality);
+  if (Number.isNaN(config.quality)) {
+    return file;
+  }
+  const dataURL = await filetoDataURL(file);
+  let originalMime = dataURL.split(',')[0].match(/:(.*?);/)[1] as EImageType; // 原始图像图片类型
+  let mime = EImageType.JPEG; // 默认压缩类型
+  if (checkImageType(config.type)) {
+    mime = config.type;
+    originalMime = config.type;
+  }
+  const image = await dataURLtoImage(dataURL);
+  const canvas = await imagetoCanvas(image, Object.assign({}, config));
+  const compressDataURL = await canvastoDataURL(canvas, config.quality, mime);
+  const compressFile = await dataURLtoFile(compressDataURL, originalMime);
+  if (compressFile.size > file.size) {
+    return file;
+  }
+  return compressFile;
+}
+Line 45: let originalMime = dataURL.split(',')[0].match(/:(.*?);/)[1] as EImageType
+Line 84: {
+  if (!(file instanceof Blob)) {
+    throw new Error('compressAccurately(): First arg must be a Blob object or a File object.');
+  }
+  if (typeof config !== 'object') {
+    config = Object.assign({
+      size: config,
+    });
+  }
+  // 如果指定体积不是数字或者数字字符串，则不做处理
+  config.size = Number(config.size);
+  if (Number.isNaN(config.size)) {
+    return file;
+  }
+  // 如果指定体积大于原文件体积，则不做处理；
+  if (config.size * 1024 > file.size) {
+    return file;
+  }
+  config.accuracy = Number(config.accuracy);
+  if (!config.accuracy
+    || config.accuracy < 0.8
+    || config.accuracy > 0.99) {
+    config.accuracy = 0.95; // 默认精度0.95
+  }
+  const resultSize = {
+    max: config.size * (2 - config.accuracy) * 1024,
+    accurate: config.size * 1024,
+    min: config.size * config.accuracy * 1024,
+  };
+  const dataURL = await filetoDataURL(file);
+  let originalMime = dataURL.split(',')[0].match(/:(.*?);/)[1] as EImageType; // 原始图像图片类型
+  let mime = EImageType.JPEG;
+  if (checkImageType(config.type)) {
+    mime = config....
+Line 114: let originalMime = dataURL.split(',')[0].match(/:(.*?);/)[1] as EImageType
+Line 130: const tempDataURLs: string[] = [null, null]
+Line 141: {
+        compressDataURL = [compressDataURL, ...tempDataURLs]
+          .filter(i => i) // 去除null
+          .sort((a, b) => Math.abs(a.length * proportion - resultSize.accurate)
+            - Math.abs(b.length * proportion - resultSize.accurate))[0];
+      }
+Line 142: compressDataURL = [compressDataURL, ...tempDataURLs]
+          .filter(i => i) // 去除null
+          .sort((a, b) => Math.abs(a.length * proportion - resultSize.accurate)
+            - Math.abs(b.length * proportion - resultSize.accurate))[0]
+Line 149: {
+      tempDataURLs[1] = compressDataURL;
+      imageQuality -= 0.5 ** (x + 1);
+    }
+Line 150: tempDataURLs[1] = compressDataURL
+Line 152: {
+      tempDataURLs[0] = compressDataURL;
+      imageQuality += 0.5 ** (x + 1);
+    }
+Line 153: tempDataURLs[0] = compressDataURL
+
+// File: src/urltoBlob.ts
+// ======================================================================
+Line 9: fetch(url).then(response => response.blob())
+
+// File: src/utils/checkImageType.ts
+// ======================================================================
+Line 1: var EImageType = require("@models").EImageType
+Line 3: ['image/png', 'image/jpeg', 'image/gif'].some(i => i === type)
+
+// File: src/utils/index.ts
+// ======================================================================
+Line 1: var checkImageType = require("./checkImageType")

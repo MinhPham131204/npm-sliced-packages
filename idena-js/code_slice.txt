@@ -1,0 +1,300 @@
+// File: src/config.ts
+// ======================================================================
+Line 6: _tmp_0.rpc = "https://rpc.idena.dev"
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var Transaction = require("./models/Transaction")
+Line 2: var Operation = require("./models/Operation")
+Line 3: var Identity = require("./models/Identity")
+Line 4: var ProviderLocalKeyStore = require("./providers/ProviderLocalKeyStore")
+Line 5: var ProviderHDWallet = require("./providers/ProviderHDWallet")
+Line 6: var ProviderLedger = require("./providers/ProviderLedger")
+
+// File: src/models/Operation.ts
+// ======================================================================
+Line 1: var IdenaProvider = require("../providers/IdenaProvider")
+Line 13: {
+      let i = 15
+      const interval = setInterval(async () => {
+        if (i === 0) reject(new Error('Error timeout'))
+        const transaction = await this.provider.getTransactionByOperation(
+          this.hash
+        )
+        if (transaction.usedFee > 0) {
+          clearInterval(interval)
+          resolve(this)
+        }
+        i--
+      }, 5000)
+    }
+Line 15: const interval = setInterval(async () => {
+        if (i === 0) reject(new Error('Error timeout'))
+        const transaction = await this.provider.getTransactionByOperation(
+          this.hash
+        )
+        if (transaction.usedFee > 0) {
+          clearInterval(interval)
+          resolve(this)
+        }
+        i--
+      }, 5000)
+
+// File: src/models/Transaction.ts
+// ======================================================================
+Line 1: var IdenaProvider = require("../providers/IdenaProvider")
+Line 2: var Operation = require("./Operation")
+Line 3: const RLP = require('rlp')
+Line 56: this.provider.rpc.getMaxFeePerByte()
+Line 71: this.provider.rpc.getEpoch()
+Line 74: Buffer.from(this.payload).toString('hex')
+Line 82: Buffer.from(this.signature).toString('hex')
+Line 86: this.provider.rpc.getMaxFeePerByte()
+Line 91: _tmp_12.push(this.nonce)
+Line 92: _tmp_12.push(this.epoch)
+Line 93: _tmp_12.push(this.type || 0)
+Line 94: _tmp_12.push(this.to)
+Line 95: _tmp_12.push(Math.round(this.amount * 10 ** 18))
+Line 96: _tmp_12.push(Math.round(maxFee * 10 ** 18))
+Line 97: _tmp_12.push(Math.round((this.tips || 0) * 10 ** 18))
+Line 98: _tmp_12.push(payload)
+Line 99: _tmp_12.push(signature || this.signature)
+
+// File: src/providers/IdenaProvider.ts
+// ======================================================================
+Line 1: var TransactionParameters = require("../models/Transaction").TransactionParameters
+Line 2: var Rpc = require("../services/Rpc").Rpc
+Line 3: var Operation = require("../models/Operation")
+Line 4: var Identity = require("../models/Identity")
+Line 44: this.rpc.getIdentityByAddress(address)
+Line 67: this.rpc.getTransactionByHash(operation)
+Line 96: {
+    const nonce = await this.getNonceByIndex(indexAddress)
+    let ops: Operation[] = []
+    for (let i = 0; i < transactions.length; ++i) {
+      ops = [
+        ...ops,
+        await this.transferByIndex(
+          {
+            ...transactions[i],
+            nonce: nonce + i + 1
+          },
+          indexAddress
+        )
+      ]
+    }
+    return ops
+  }
+Line 98: let ops: Operation[] = []
+Line 99: {
+      ops = [
+        ...ops,
+        await this.transferByIndex(
+          {
+            ...transactions[i],
+            nonce: nonce + i + 1
+          },
+          indexAddress
+        )
+      ]
+    }
+Line 100: ops = [
+        ...ops,
+        await this.transferByIndex(
+          {
+            ...transactions[i],
+            nonce: nonce + i + 1
+          },
+          indexAddress
+        )
+      ]
+Line 101: _tmp_7.push(...ops)
+Line 102: _tmp_7.push(await this.transferByIndex(
+          {
+            ...transactions[i],
+            nonce: nonce + i + 1
+          },
+          indexAddress
+        ))
+Line 103: {
+            ...transactions[i],
+            nonce: nonce + i + 1
+          }
+Line 104: ...transactions[i]
+
+// File: src/providers/ProviderHDWallet.ts
+// ======================================================================
+Line 1: var IdenaProvider = require("./IdenaProvider")
+Line 2: var ProviderLocalKeyStore = require("../index").ProviderLocalKeyStore
+Line 3: var Rpc = require("../services/Rpc").Rpc
+Line 4: const HDWallet = require('ethereum-hdwallet')
+Line 14: uri = uri === void 0 ? "https://rpc.idena.dev" : uri
+Line 18: HDWallet.fromMnemonic(mnemonic)
+Line 44: this.wallet
+      .derive(derivation)
+      .getPrivateKey()
+      .toString('hex')
+
+// File: src/providers/ProviderLedger.ts
+// ======================================================================
+Line 1: var IdenaProvider = require("./IdenaProvider")
+Line 3: var ledgerUSBVendorId = require("@ledgerhq/devices").ledgerUSBVendorId
+Line 5: var listen = require("@ledgerhq/logs").listen
+Line 7: var TransportWebHID = require("@ledgerhq/hw-transport-webhid")
+Line 8: var decode = require("@stablelib/utf8").decode
+Line 9: var Rpc = require("../services/Rpc").Rpc
+Line 10: const struct = require('python-struct')
+Line 19: uri = uri === void 0 ? "https://rpc.idena.dev" : uri
+Line 31: {
+    const device = await this.getHID().requestDevice({
+      filters: [{ vendorId: ledgerUSBVendorId }]
+    })
+
+    if (device.length === 0) throw new Error('no device selected')
+
+    return device
+  }
+Line 32: const device = await this.getHID().requestDevice({
+      filters: [{ vendorId: ledgerUSBVendorId }]
+    })
+Line 33: _tmp_4.filters = [{ vendorId: ledgerUSBVendorId }]
+Line 43: _tmp_8.push(TransportWebHID.isSupported().then((supported: boolean) =>
+        supported ? 'hid' : null
+      ))
+Line 58: TransportWebHID.list()
+Line 73: this.transport.exchange(cmd)
+Line 74: Uint8Array.from(resp.slice(0, resp.length - 2))
+Line 77: {
+    if (path.length === 0) return new Uint8Array()
+    let result: Buffer[] = []
+    let elements = path.split('/')
+    elements.forEach(pathElement => {
+      const element = pathElement.split("'")
+      if (element.length === 1)
+        result = result.concat(struct.pack('>I', parseInt(element[0])))
+      else
+        result = result.concat(
+          struct.pack('>I', ~0x80000000 + 1 + parseInt(element[0]))
+        )
+    })
+    return Buffer.concat(result)
+  }
+Line 79: let result: Buffer[] = []
+Line 84: struct.pack('>I', parseInt(element[0]))
+Line 86: result = result.concat(
+          struct.pack('>I', ~0x80000000 + 1 + parseInt(element[0]))
+        )
+Line 87: struct.pack('>I', ~0x80000000 + 1 + parseInt(element[0]))
+Line 97: const cmd = Buffer.concat([
+      Buffer.from('e0040000', 'hex'),
+      Buffer.from(String.fromCharCode(donglePath.length + 1 + message.length)),
+      Buffer.from(String.fromCharCode(Math.floor(donglePath.length / 4))),
+      donglePath,
+      message
+    ])
+Line 98: _tmp_14.push(Buffer.from('e0040000', 'hex'))
+Line 99: _tmp_14.push(Buffer.from(String.fromCharCode(donglePath.length + 1 + message.length)))
+Line 100: _tmp_14.push(Buffer.from(String.fromCharCode(Math.floor(donglePath.length / 4))))
+Line 101: _tmp_14.push(donglePath)
+Line 102: _tmp_14.push(message)
+Line 104: this.exchange(cmd)
+Line 106: Buffer.from(signedMessage)
+Line 109: {
+    if (!this.transport) await this.connect()
+    if (this.address) return this.address
+    const donglePath = this.parseBip32Path(`44'/515'/0'/0/${index || 0}`)
+
+    const cmd = Buffer.concat([
+      Buffer.from('e0020100', 'hex'),
+      Buffer.from(String.fromCharCode(donglePath.length + 1)),
+      Buffer.from(String.fromCharCode(Math.floor(donglePath.length / 4))),
+      donglePath
+    ])
+
+    const resp = await this.exchange(cmd)
+    if (resp.length === 0) throw Error('Open idena-ledger app')
+    const offset = 1 + resp[0]
+    const address =
+      '0x' + decode(resp.slice(offset + 1, offset + 1 + resp[offset]))
+    this.address = address
+    this.addressIndex = index || 0
+    return address
+  }
+Line 114: const cmd = Buffer.concat([
+      Buffer.from('e0020100', 'hex'),
+      Buffer.from(String.fromCharCode(donglePath.length + 1)),
+      Buffer.from(String.fromCharCode(Math.floor(donglePath.length / 4))),
+      donglePath
+    ])
+Line 115: _tmp_15.push(Buffer.from('e0020100', 'hex'))
+Line 116: _tmp_15.push(Buffer.from(String.fromCharCode(donglePath.length + 1)))
+Line 117: _tmp_15.push(Buffer.from(String.fromCharCode(Math.floor(donglePath.length / 4))))
+Line 118: _tmp_15.push(donglePath)
+Line 121: this.exchange(cmd)
+Line 123: const offset = 1 + resp[0]
+Line 124: const address =
+      '0x' + decode(resp.slice(offset + 1, offset + 1 + resp[offset]))
+Line 125: '0x' + decode(resp.slice(offset + 1, offset + 1 + resp[offset]))
+
+// File: src/providers/ProviderLocalKeyStore.ts
+// ======================================================================
+Line 1: var IdenaProvider = require("./IdenaProvider")
+Line 2: var SigningKey = require("ethers/utils").SigningKey
+Line 3: var Wallet = require("ethers").Wallet
+Line 4: var Rpc = require("../services/Rpc").Rpc
+Line 10: uri = uri === void 0 ? "https://rpc.idena.dev" : uri
+Line 12: Wallet.createRandom()
+Line 23: Buffer.concat([
+      Buffer.from(sig.r.substr(2), 'hex'),
+      Buffer.from(sig.s.substr(2), 'hex'),
+      Buffer.from([sig.recoveryParam])
+    ])
+Line 24: _tmp_3.push(Buffer.from(sig.r.substr(2), 'hex'))
+Line 25: _tmp_3.push(Buffer.from(sig.s.substr(2), 'hex'))
+Line 26: _tmp_3.push(Buffer.from([sig.recoveryParam]))
+
+// File: src/services/Rpc.ts
+// ======================================================================
+Line 1: var request = require("request-promise")
+Line 2: var Identity = require("../models/Identity")
+Line 12: signedMessage.toString('hex')
+Line 13: _tmp_0.push(hexSignedMessage)
+Line 21: {
+    const { nonce } = await this.request('dna_getBalance', [address])
+    return nonce
+  }
+Line 22: const { nonce } = await this.request('dna_getBalance', [address])
+Line 28: {
+    const { balance, stake } = await this.request('dna_getBalance', [address])
+    return { balance, stake }
+  }
+Line 29: const { balance, stake } = await this.request('dna_getBalance', [address])
+Line 34: _tmp_6.push(hash)
+Line 37: {
+    let identity: any = this.request('dna_identity', [address])
+    identity.penalty = parseFloat(identity.penalty)
+    return identity
+  }
+Line 38: let identity: any = this.request('dna_identity', [address])
+Line 44: this.request('bcn_feePerGas')
+      .then(r => parseFloat(r) / 10 ** 18)
+      .then(r => r * 10)
+Line 50: request({
+      url: this.uri,
+      json: {
+        id: 1,
+        method,
+        params
+      },
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json'
+      }
+    }).then(r => {
+      if (!r) {
+        throw Error(`${method} could be blacklisted`)
+      }
+      if (r && r.error && r.error.message) throw Error(r.error.message)
+      if (!r.result) throw Error('unknown error')
+      return r.result
+    })

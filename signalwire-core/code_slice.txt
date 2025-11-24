@@ -1,0 +1,2755 @@
+// File: src/BaseClient.ts
+// ======================================================================
+Line 1: var destroyAction = require("./redux").destroyAction
+Line 2: var BaseClientOptions = require("./utils/interfaces").BaseClientOptions
+Line 3: var BaseComponent = require("./BaseComponent").BaseComponent
+Line 4: var EventEmitter = require("./utils/EventEmitter").EventEmitter
+Line 5: var getAuthStatus = require("./redux/features/session/sessionSelectors").getAuthStatus
+Line 20: this.store.getState()
+Line 23: this.store.dispatch(initAction())
+Line 33: this.store.dispatch(destroyAction())
+
+// File: src/BaseComponent.ts
+// ======================================================================
+Line 1: var Task = require("@redux-saga/types").Task
+Line 2: var validateEventsToSubscribe = require("./utils").validateEventsToSubscribe
+Line 3: var Action = require("./redux").Action
+Line 4: var ExecuteExtendedOptions = require("./utils/interfaces").ExecuteExtendedOptions
+Line 15: var EventEmitter = require("./utils/EventEmitter").EventEmitter
+Line 16: var SDKState = require("./redux/interfaces").SDKState
+Line 17: var makeCustomSagaAction = require("./redux/actions").makeCustomSagaAction
+Line 18: var BaseComponentContract = require("./types").BaseComponentContract
+Line 23: var getAuthorization = require("./redux/features/session/sessionSelectors").getAuthorization
+Line 28: var AuthError = require("./CustomErrors").AuthError
+Line 29: var executeActionWorker = require("./workers").executeActionWorker
+Line 44: uuid()
+Line 58: private _runningWorkers: Task[] = []
+Line 73: {
+    this.eventEmitter = new EventEmitter<EventTypes>()
+  }
+Line 118: this.emitter.once(event, fn)
+Line 159: this.emitter.emit(event, ...args)
+Line 191: uuid()
+Line 195: transformResolve(data)
+Line 210: uuid()
+Line 213: this.store.dispatch({
+        dispatchId,
+        ...makeCustomSagaAction(this.__uuid, action),
+      })
+Line 215: makeCustomSagaAction(this.__uuid, action)
+Line 231: {
+      actions[kind](payload)
+      this._customSagaTriggers.delete(dispatchId)
+    }
+Line 232: actions[kind](payload)
+Line 239: this.store.getState()
+Line 306: {
+      getLogger().warn(
+        `[runWorker] Worker with name ${name} has already been registerd.`
+      )
+    }
+Line 307: getLogger().warn(
+        `[runWorker] Worker with name ${name} has already been registerd.`
+      )
+Line 308: <operator>.formatString("[runWorker] Worker with name ", name, " has already been registerd.")
+Line 343: this._runningWorkers.push(task)
+Line 353: {
+    this._runningWorkers.forEach((task) => {
+      task.cancel()
+    })
+    this._runningWorkers = []
+  }
+Line 357: this._runningWorkers = []
+
+// File: src/BaseConsumer.ts
+// ======================================================================
+Line 1: var JSONRPCSubscribeMethod = require(".").JSONRPCSubscribeMethod
+Line 48: this.getSubscriptions()
+Line 61: this.getStateProperty('eventChannel')
+Line 75: {
+        await this.execute(execParams)
+        return resolve(undefined)
+      }
+Line 76: await this.execute(execParams)
+
+// File: src/BaseJWTSession.ts
+// ======================================================================
+Line 1: var RPCReauthenticateParams = require("./RPCMessages").RPCReauthenticateParams
+Line 7: var SessionOptions = require("./utils/interfaces").SessionOptions
+Line 8: var BaseSession = require("./BaseSession").BaseSession
+Line 9: var authExpiringAction = require("./redux/actions").authExpiringAction
+Line 10: var SWCloseEvent = require("./utils").SWCloseEvent
+Line 29: this._checkTokenExpiration.bind(this)
+Line 30: this.reauthenticate.bind(this)
+Line 87: this.retrieveSwAuthorizationState()
+Line 93: {
+      this._rpcConnectResult = await this.execute(RPCConnect(params))
+      await this.persistRelayProtocol()
+      await this._checkTokenExpiration()
+    }
+Line 94: this._rpcConnectResult = await this.execute(RPCConnect(params))
+Line 95: this.persistRelayProtocol()
+Line 103: this.removePrevCallId()
+Line 104: this.authenticate()
+Line 152: {
+      this._rpcConnectResult = await this.execute(RPCReauthenticate(params))
+    }
+Line 153: this._rpcConnectResult = await this.execute(RPCReauthenticate(params))
+Line 155: clearTimeout(this._checkTokenExpirationTimer)
+Line 161: clearTimeout(this._checkTokenExpirationTimer)
+Line 175: this.dispatch(authExpiringAction())
+Line 180: this.dispatch(reauthAction({ token }))
+Line 185: this.logger.warn('The token is going to expire!')
+Line 188: clearTimeout(this._checkTokenExpirationTimer)
+Line 189: {
+      this._checkTokenExpirationTimer = setTimeout(
+        this._checkTokenExpiration,
+        this._checkTokenExpirationDelay
+      )
+    }
+Line 190: this._checkTokenExpirationTimer = setTimeout(
+        this._checkTokenExpiration,
+        this._checkTokenExpirationDelay
+      )
+
+// File: src/BaseSession.ts
+// ======================================================================
+Line 1: var checkWebSocketHost = require("./utils").checkWebSocketHost
+Line 12: var SYMBOL_EXECUTE_CONNECTION_CLOSED = require("./utils/constants").SYMBOL_EXECUTE_CONNECTION_CLOSED
+Line 19: var DEFAULT_CONNECT_VERSION = require("./RPCMessages").DEFAULT_CONNECT_VERSION
+Line 27: var SessionRequestObject = require("./utils/interfaces").SessionRequestObject
+Line 41: var sessionReconnectingAction = require("./redux/actions").sessionReconnectingAction
+Line 48: var sessionActions = require("./redux/features/session/sessionSlice").sessionActions
+Line 49: var SwAuthorizationState = require(".").SwAuthorizationState
+Line 50: var SessionChannelAction = require("./redux/interfaces").SessionChannelAction
+Line 65: uuid()
+Line 114: this.logger.setLevel?.(logLevel)
+Line 116: this._onSocketOpen.bind(this)
+Line 117: this._onSocketError.bind(this)
+Line 118: this._onSocketClose.bind(this)
+Line 119: this._onSocketMessage.bind(this)
+Line 120: this.execute = this.execute.bind(this)
+Line 121: this.connect.bind(this)
+Line 224: this.logger.warn('Session already connected.')
+Line 269: this._socket.addEventListener('open', this.wsOpenHandler)
+Line 270: this._socket.addEventListener('close', this.wsCloseHandler)
+Line 271: this._socket.addEventListener('error', this.wsErrorHandler)
+Line 272: this._socket.addEventListener('message', this._onSocketMessage)
+Line 309: this.logger.warn(
+        'Reject request because the session is disconnecting',
+        msg
+      )
+Line 350: isConnectRequest(msg)
+Line 386: {
+    const params: RPCConnectParams = this._connectParams
+
+    if (this._relayProtocolIsValid()) {
+      params.protocol = this.relayProtocol
+    }
+    if (this.options.topics?.length) {
+      params.contexts = this.options.topics
+    } else if (this.options.contexts?.length) {
+      params.contexts = this.options.contexts
+    }
+    this._rpcConnectResult = await this.execute(RPCConnect(params))
+  }
+Line 397: this._rpcConnectResult = await this.execute(RPCConnect(params))
+Line 404: this.dispatch(authErrorAction({ error }))
+Line 419: this.authenticate()
+Line 423: this.dispatch(authSuccessAction())
+Line 446: {
+      this._status = 'reconnecting'
+      this.dispatch(sessionReconnectingAction())
+      this._clearTimers()
+      this._clearPendingRequests()
+      this._reconnectTimer = setTimeout(() => {
+        this.connect()
+      }, reconnectDelay())
+    }
+Line 448: this.dispatch(sessionReconnectingAction())
+Line 451: this._reconnectTimer = setTimeout(() => {
+        this.connect()
+      }, reconnectDelay())
+Line 459: clearTimeout(this._reconnectTimer)
+Line 479: parseRPCResponse({
+          response: payload,
+          request: rpcRequest,
+        })
+Line 489: this.logger.warn('Unknown request for', payload)
+Line 492: switch (payload.method) {
+      case 'signalwire.ping':
+        return this._pingHandler(payload)
+      case 'signalwire.disconnect': {
+        /**
+         * Set this._status = 'idle' because the server
+         * will close the connection soon.
+         */
+        this.execute(RPCDisconnectResponse(payload.id))
+          .catch((error) => {
+            this.logger.error('SwDisconnect Error', error)
+          })
+          .finally(() => {
+            this._status = 'idle'
+          })
+        break
+      }
+      default:
+        this._eventAcknowledgingHandler(payload).catch((error) =>
+          this.logger.error('Event Acknowledging Error', error)
+        )
+        // If it's not a response, trigger the dispatch.
+        this.dispatch(socketMessageAction(payload))
+    }
+Line 495: {
+        /**
+         * Set this._status = 'idle' because the server
+         * will close the connection soon.
+         */
+        this.execute(RPCDisconnectResponse(payload.id))
+          .catch((error) => {
+            this.logger.error('SwDisconnect Error', error)
+          })
+          .finally(() => {
+            this._status = 'idle'
+          })
+        break
+      }
+Line 500: this.execute(RPCDisconnectResponse(payload.id))
+          .catch((error) => {
+            this.logger.error('SwDisconnect Error', error)
+          })
+          .finally(() => {
+            this._status = 'idle'
+          })
+Line 514: this.dispatch(socketMessageAction(payload))
+Line 557: {
+    this.logger.wsTraffic({ type: 'send', payload: msg })
+    this._socket!.send(this.encode(msg))
+  }
+Line 559: this._socket!.send(this.encode(msg))
+Line 563: this.logger.warn('Request queued waiting for session to reconnect', msg)
+Line 572: this.logger.warn(`Session not ready to flush the queue.`)
+Line 585: clearTimeout(this._checkPingTimer)
+Line 588: {
+    this._clearCheckPingTimer()
+    this._checkPingTimer = setTimeout(() => {
+      // Possibly half-open connection so force close our side
+      this.logger.debug('Timeout waiting for ping')
+      this._closeConnection('reconnecting')
+    }, this._checkPingDelay)
+
+    await this.execute(RPCPingResponse(payload.id, payload?.params?.timestamp))
+  }
+Line 590: this._checkPingTimer = setTimeout(() => {
+      // Possibly half-open connection so force close our side
+      this.logger.debug('Timeout waiting for ping')
+      this._closeConnection('reconnecting')
+    }, this._checkPingDelay)
+Line 596: await this.execute(RPCPingResponse(payload.id, payload?.params?.timestamp))
+Line 604: this.execute(RPCEventAckResponse(id))
+Line 624: this.dispatch(sessionDisconnectedAction())
+Line 646: this.dispatch(
+      sessionActions.authStatus(
+        status === 'disconnected' ? 'unauthorized' : 'unknown'
+      )
+    )
+
+// File: src/RPCMessages/RPCConnect.ts
+// ======================================================================
+Line 1: var makeRPCRequest = require("./helpers").makeRPCRequest
+
+// File: src/RPCMessages/RPCDisconnect.ts
+// ======================================================================
+Line 1: var makeRPCResponse = require("./helpers").makeRPCResponse
+
+// File: src/RPCMessages/RPCEventAck.ts
+// ======================================================================
+Line 1: var makeRPCResponse = require("./helpers").makeRPCResponse
+
+// File: src/RPCMessages/RPCExecute.ts
+// ======================================================================
+Line 1: var makeRPCRequest = require("./helpers").makeRPCRequest
+Line 2: var JSONRPCMethod = require("../utils/interfaces").JSONRPCMethod
+
+// File: src/RPCMessages/RPCPing.ts
+// ======================================================================
+Line 1: var makeRPCResponse = require("./helpers").makeRPCResponse
+
+// File: src/RPCMessages/RPCReauthenticate.ts
+// ======================================================================
+Line 1: var makeRPCRequest = require("./helpers").makeRPCRequest
+
+// File: src/RPCMessages/VertoMessages.ts
+// ======================================================================
+Line 1: var makeRPCResponse = require("./helpers").makeRPCResponse
+Line 2: var VertoMethod = require("../utils/interfaces").VertoMethod
+Line 28: _iterator_0.next()
+Line 29: {
+        // @ts-ignore
+        dialogParams[tmpMap[key]] = dialogParams[key]
+        delete dialogParams[key]
+      }
+Line 31: dialogParams[tmpMap[key]] = dialogParams[key]
+Line 32: delete dialogParams[key]
+Line 50: buildVertoRPCMessage('verto.invite')
+Line 51: buildVertoRPCMessage('verto.bye')
+Line 52: buildVertoRPCMessage('verto.attach')
+Line 53: buildVertoRPCMessage('verto.modify')
+Line 54: buildVertoRPCMessage('verto.info')
+Line 55: buildVertoRPCMessage('verto.answer')
+Line 56: buildVertoRPCMessage('verto.subscribe')
+Line 57: buildVertoRPCMessage('verto.pong')
+
+// File: src/RPCMessages/helpers.ts
+// ======================================================================
+Line 1: var uuid = require("../utils").uuid
+Line 2: var JSONRPCMethod = require("../utils/interfaces").JSONRPCMethod
+Line 15: uuid()
+
+// File: src/RPCMessages/index.ts
+// ======================================================================
+Line 1: var _helpers = require("./helpers")
+Line 2: var _RPCConnect = require("./RPCConnect")
+Line 3: var _RPCReauthenticate = require("./RPCReauthenticate")
+Line 4: var _RPCPing = require("./RPCPing")
+Line 5: var _RPCExecute = require("./RPCExecute")
+Line 6: var _RPCDisconnect = require("./RPCDisconnect")
+Line 7: var _VertoMessages = require("./VertoMessages")
+Line 8: var _RPCEventAck = require("./RPCEventAck")
+
+// File: src/chat/BaseChat.ts
+// ======================================================================
+Line 1: var JSONRPCSubscribeMethod = require("..").JSONRPCSubscribeMethod
+Line 7: var BasePubSubConsumer = require("../pubSub").BasePubSubConsumer
+Line 8: var ChatMemberEventNames = require("../types/chat").ChatMemberEventNames
+Line 13: var PRODUCT_PREFIX_CHAT = require("../utils/constants").PRODUCT_PREFIX_CHAT
+Line 14: var ChatMember = require("./ChatMember").ChatMember
+Line 15: var ChatMessage = require("./ChatMessage").ChatMessage
+Line 16: var chatMethods = require("./methods")
+Line 17: var chatWorker = require("./workers/chatWorker").chatWorker
+
+// File: src/chat/ChatMember.ts
+// ======================================================================
+Line 1: var ChatMemberContract = require("..").ChatMemberContract
+
+// File: src/chat/ChatMessage.ts
+// ======================================================================
+Line 1: var ChatMessageContract = require("..").ChatMessageContract
+Line 2: var PubSubMessage = require("../pubSub").PubSubMessage
+
+// File: src/chat/applyCommonMethods.ts
+// ======================================================================
+Line 1: var InternalChatMessageEntity = require("../types").InternalChatMessageEntity
+Line 6: var toExternalJSON = require("../utils").toExternalJSON
+Line 7: var BaseRPCResult = require("../utils/interfaces").BaseRPCResult
+Line 8: var toInternalChatChannels = require("./utils").toInternalChatChannels
+Line 49: (_tmp_1 = this._client).execute
+Line 63: (_tmp_6 = this._client).execute
+Line 80: (_tmp_13 = this._client).execute
+Line 96: (_tmp_19 = this._client).execute
+
+// File: src/chat/index.ts
+// ======================================================================
+Line 1: var _methods = require("./methods")
+Line 2: var _BaseChat = require("./BaseChat")
+Line 3: var _ChatMessage = require("./ChatMessage")
+Line 4: var _ChatMember = require("./ChatMember")
+Line 5: var _applyCommonMethods = require("./applyCommonMethods")
+
+// File: src/chat/methods.ts
+// ======================================================================
+Line 1: var InternalChatMessageEntity = require("../types/chat").InternalChatMessageEntity
+Line 8: var PaginationCursor = require("../types/common").PaginationCursor
+Line 9: var BaseChatConsumer = require("./BaseChat").BaseChatConsumer
+Line 10: var ExecuteExtendedOptions = require("../utils/interfaces").ExecuteExtendedOptions
+Line 11: var toExternalJSON = require("../utils").toExternalJSON
+Line 12: var toInternalChatChannels = require("./utils").toInternalChatChannels
+Line 43: this.execute
+Line 70: this.execute
+Line 86: createChatMethod<BaseRPCResult, void>('chat.publish', {
+  transformResolve: baseCodeTransform,
+})
+Line 98: createChatMethod<
+  GetMessagesInput,
+  GetMessagesOutput
+>('chat.messages.get', {
+  transformResolve: (payload) => ({
+    messages: payload.messages.map((message) => toExternalJSON(message)),
+    cursor: payload.cursor,
+  }),
+})
+Line 114: createChatMethod<GetMembersInput, GetMembersOutput>(
+  'chat.members.get',
+  {
+    transformResolve: (payload) => ({
+      members: payload.members.map((member) => toExternalJSON(member)),
+    }),
+  }
+)
+
+// File: src/chat/utils/index.ts
+// ======================================================================
+Line 1: var _toInternalChatChannels = require("./toInternalChatChannels")
+
+// File: src/chat/utils/toInternalChatChannels.ts
+// ======================================================================
+Line 1: var InternalChatChannel = require("../..").InternalChatChannel
+Line 5: {
+  const list = !channels || Array.isArray(channels) ? channels : [channels]
+
+  if (Array.isArray(list)) {
+    return list.map((name) => {
+      return {
+        name,
+      }
+    })
+  }
+
+  return []
+}
+Line 6: const list = !channels || Array.isArray(channels) ? channels : [channels]
+
+// File: src/chat/workers/chatWorker.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/core").SagaIterator
+Line 2: var BaseChatConsumer = require("../BaseChat").BaseChatConsumer
+Line 3: var ChatMemberEventNames = require("../../index").ChatMemberEventNames
+Line 37: client.emit('message', chatMessage)
+Line 47: stripNamespacePrefix(type)
+Line 48: client.emit(event, chatMessage)
+Line 52: getLogger().warn(`Unknown chat event: "${type}"`)
+Line 60: sagaEffects.take(
+      swEventChannel,
+      isChatEvent
+    )
+Line 65: sagaEffects.fork(worker, action)
+
+// File: src/chat/workers/index.ts
+// ======================================================================
+Line 1: var _chatWorker = require("./chatWorker")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var validateEventsToSubscribe = require("./utils").validateEventsToSubscribe
+Line 30: var SYMBOL_EXECUTE_CONNECTION_CLOSED = require("./utils/constants").SYMBOL_EXECUTE_CONNECTION_CLOSED
+Line 35: var WEBRTC_EVENT_TYPES = require("./utils/common").WEBRTC_EVENT_TYPES
+Line 36: var BaseSession = require("./BaseSession").BaseSession
+Line 37: var BaseJWTSession = require("./BaseJWTSession").BaseJWTSession
+Line 38: var configureStore = require("./redux").configureStore
+Line 39: var BaseClient = require("./BaseClient").BaseClient
+Line 40: var BaseComponent = require("./BaseComponent").BaseComponent
+Line 41: var BaseConsumer = require("./BaseConsumer").BaseConsumer
+Line 42: var getEventEmitter = require("./utils/EventEmitter").getEventEmitter
+Line 43: var sessionSelectors = require("./redux/features/session/sessionSelectors")
+Line 44: var GLOBAL_VIDEO_EVENTS = require("./utils/constants").GLOBAL_VIDEO_EVENTS
+Line 45: var INTERNAL_MEMBER_UPDATED_EVENTS = require("./types/videoMember").INTERNAL_MEMBER_UPDATED_EVENTS
+Line 97: var _componentSlice = require("./redux/features/component/componentSlice")
+Line 98: var _sessionSlice = require("./redux/features/session/sessionSlice")
+Line 99: var _componentSelectors = require("./redux/features/component/componentSelectors")
+Line 100: var _RPCMessages = require("./RPCMessages")
+Line 101: var _interfaces = require("./utils/interfaces")
+Line 102: var _types = require("./types")
+Line 103: var _CustomErrors = require("./CustomErrors")
+Line 104: var _interfaces = require("./redux/interfaces")
+Line 114: var _redux = require("./redux")
+Line 115: var _utils = require("./utils")
+Line 116: var _actions = require("./redux/actions")
+Line 117: var _sagaHelpers = require("./redux/utils/sagaHelpers")
+Line 118: var _effects = require("@redux-saga/core/effects")
+Line 119: var _types = require("@redux-saga/types")
+Line 120: var _rooms = require("./rooms")
+Line 121: var _chat = require("./chat")
+Line 122: var _pubSub = require("./pubSub")
+Line 123: var _memberPosition = require("./memberPosition")
+Line 124: var _rooms = require("./rooms")
+Line 132: var _chat = require("./chat")
+Line 133: var _pubSub = require("./pubSub")
+Line 134: var _testUtils = require("./testUtils")
+
+// File: src/memberPosition/index.ts
+// ======================================================================
+Line 1: var _workers = require("./workers")
+
+// File: src/memberPosition/workers.ts
+// ======================================================================
+Line 1: var fork = require("@redux-saga/core/effects").fork
+Line 2: var InternalMemberUpdatedEventNames = require("..").InternalMemberUpdatedEventNames
+Line 31: stripNamespacePrefix(type)
+Line 32: instance.emit(event, payload)
+Line 56: {
+      mutateMemberCurrentPosition({
+        memberList,
+        memberId,
+        currentPosition: layer.position,
+      })
+      processedMembers[memberId] = true
+    }
+Line 62: processedMembers[memberId] = true
+Line 63: {
+      // Values marked as false won't be put to `pubSubChannel`
+      processedMembers[memberId] = false
+    }
+Line 65: processedMembers[memberId] = false
+Line 69: _iterator_0.next()
+Line 132: _iterator_1.next()
+Line 154: initializeMemberList(initialState)
+Line 169: sagaEffects.take(
+        swEventChannel,
+        (action: SDKActions) => {
+          const istargetEvent =
+            action.type === 'video.member.joined' ||
+            action.type === 'video.member.updated' ||
+            action.type === 'video.member.left' ||
+            action.type === 'video.layout.changed'
+
+          return istargetEvent
+        }
+      )
+Line 189: fork(memberUpdatedWorker, {
+            action,
+            channels,
+            memberList,
+            instance,
+            getSession,
+            instanceMap,
+            dispatcher,
+          })
+Line 206: fork(memberPositionLayoutChangedWorker, {
+            action,
+            channels,
+            memberList,
+            instance,
+            dispatcher,
+          })
+
+// File: src/pubSub/BasePubSub.ts
+// ======================================================================
+Line 1: var validateEventsToSubscribe = require("..").validateEventsToSubscribe
+Line 11: var getAuthorization = require("../redux/features/session/sessionSelectors").getAuthorization
+Line 12: var PubSubMessageEventName = require("../types/pubSub").PubSubMessageEventName
+Line 18: var PRODUCT_PREFIX_PUBSUB = require("../utils/constants").PRODUCT_PREFIX_PUBSUB
+Line 19: var PubSubMessage = require("./PubSubMessage").PubSubMessage
+Line 20: var pubSubWorker = require("./workers/pubSubWorker").pubSubWorker
+Line 66: {
+    const _channels =
+      !channels || Array.isArray(channels) ? channels : [channels]
+
+    if (!Array.isArray(_channels) || _channels.length === 0) {
+      throw new Error(
+        `Please specify one or more channels when calling .${method}()`
+      )
+    }
+
+    return {
+      channels: toInternalPubSubChannels(_channels),
+    }
+  }
+Line 67: const _channels =
+      !channels || Array.isArray(channels) ? channels : [channels]
+Line 68: !channels || Array.isArray(channels) ? channels : [channels]
+Line 77: toInternalPubSubChannels(_channels)
+Line 106: this.getSubscriptions()
+Line 108: this.logger.info(
+        'Subscribe was called before any listeners were attached. Move `.subscribe()` right after your event listeners to suppress this message.'
+      )
+Line 112: this.once('message', () => {})
+Line 145: this.getSubscriptions()
+Line 156: {
+          await this.execute(execParams)
+        }
+Line 157: await this.execute(execParams)
+Line 162: this.logger.warn(
+          '`unsubscribe()` was called without any listeners attached.'
+        )
+Line 176: this.session.once('session.auth_error', (error) => {
+        reject(error)
+      })
+Line 179: this.session.once('session.connected', () => {
+        resolve()
+      })
+Line 183: this.store.dispatch(actions.reauthAction({ token }))
+Line 188: this.execute
+
+// File: src/pubSub/PubSubMessage.ts
+// ======================================================================
+Line 1: var PubSubMessageContract = require("..").PubSubMessageContract
+
+// File: src/pubSub/index.ts
+// ======================================================================
+Line 1: var _BasePubSub = require("./BasePubSub")
+Line 2: var _PubSubMessage = require("./PubSubMessage")
+
+// File: src/pubSub/workers/index.ts
+// ======================================================================
+Line 1: var _pubSubWorker = require("./pubSubWorker")
+
+// File: src/pubSub/workers/pubSubWorker.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/core").SagaIterator
+Line 2: var BasePubSubConsumer = require("../BasePubSub").BasePubSubConsumer
+Line 3: var PRODUCT_PREFIX_PUBSUB = require("../../utils/constants").PRODUCT_PREFIX_PUBSUB
+Line 4: var PubSubEventAction = require("../../index").PubSubEventAction
+Line 45: client.emit('message', pubSubMessage)
+Line 49: getLogger().warn(`Unknown pubsub event: "${type}"`)
+Line 58: sagaEffects.take(
+      swEventChannel,
+      isPubSubEvent
+    )
+Line 63: sagaEffects.fork(worker, action)
+
+// File: src/redux/actions.ts
+// ======================================================================
+Line 1: var createAction = require("./toolkit").createAction
+Line 2: var SessionAuthError = require("../utils/interfaces").SessionAuthError
+Line 9: createAction('swSdk/init')
+Line 10: createAction('swSdk/destroy')
+Line 14: createAction<{ token: string }>('swSdk/reauth')
+Line 16: createAction<{ error: SessionAuthError }>(
+  'auth/error'
+)
+Line 19: createAction('auth/success')
+Line 20: createAction('auth/expiring')
+Line 22: createAction<JSONRPCRequest, string>(
+  'socket/message'
+)
+Line 26: createAction<void, SessionEvents>(
+  'session.disconnected'
+)
+Line 29: createAction<void, SessionEvents>(
+  'session.reconnecting'
+)
+Line 32: createAction<void, SessionActions>(
+  'session.forceClose'
+)
+
+// File: src/redux/connect.ts
+// ======================================================================
+Line 1: var SessionState = require("./interfaces").SessionState
+Line 2: var SDKStore = require("./").SDKStore
+Line 3: var getSession = require("./features/session/sessionSelectors").getSession
+Line 4: var BaseComponent = require("../BaseComponent").BaseComponent
+Line 5: var EventEmitter = require("../utils/EventEmitter").EventEmitter
+Line 30: {
+  const { sessionListeners = {}, store, Component, customSagas = [] } = options
+  const sessionKeys = Object.keys(sessionListeners) as ReduxSessionKeys[]
+
+  return (userOptions: any): TargetType => {
+    const instance = new Component({ ...userOptions, store })
+    const cacheMap = new Map<string, any>()
+    /**
+     * Stop the execution of the redux listeners if `destroyer`
+     * below was called in the meantime.
+     */
+    let run = true
+
+    const storeUnsubscribe = store.subscribe(() => {
+      const state = store.getState()
+
+      const session = getSession(state)
+      for (const reduxKey of sessionKeys) {
+        if (run === false) {
+          return
+        }
+        const cacheKey = `session.${reduxKey}`
+        const current = cacheMap.get(cacheKey)
+        const updatedValue = session[reduxKey]
+
+        if (updatedValue !== undefined && current !== updatedValue) {
+          cacheMap.set(cacheKey, updatedValue)
+          const fnName = sessionListeners[reduxKey]
+
+     ...
+Line 32: const sessionKeys = Object.keys(sessionListeners) as ReduxSessionKeys[]
+Line 44: store.getState()
+Line 47: for (const reduxKey of sessionKeys) {
+        if (run === false) {
+          return
+        }
+        const cacheKey = `session.${reduxKey}`
+        const current = cacheMap.get(cacheKey)
+        const updatedValue = session[reduxKey]
+
+        if (updatedValue !== undefined && current !== updatedValue) {
+          cacheMap.set(cacheKey, updatedValue)
+          const fnName = sessionListeners[reduxKey]
+
+          if (typeof fnName === 'string') {
+            // FIXME: proper types for fnName
+            // @ts-ignore
+            instance[fnName](session)
+          } else if (typeof fnName === 'function') {
+            fnName(session)
+          }
+        }
+      }
+Line 53: const updatedValue = session[reduxKey]
+Line 55: {
+          cacheMap.set(cacheKey, updatedValue)
+          const fnName = sessionListeners[reduxKey]
+
+          if (typeof fnName === 'string') {
+            // FIXME: proper types for fnName
+            // @ts-ignore
+            instance[fnName](session)
+          } else if (typeof fnName === 'function') {
+            fnName(session)
+          }
+        }
+Line 57: const fnName = sessionListeners[reduxKey]
+Line 59: {
+            // FIXME: proper types for fnName
+            // @ts-ignore
+            instance[fnName](session)
+          }
+Line 62: instance[fnName](session)
+Line 77: storeUnsubscribe()
+
+// File: src/redux/features/component/componentSaga.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/core").SagaIterator
+Line 2: var select = require("@redux-saga/core/effects").select
+Line 3: var componentActions = require("..").componentActions
+Line 4: var getComponentsToCleanup = require("./componentSelectors").getComponentsToCleanup
+Line 21: fork(componentCleanupSagaWorker)
+
+// File: src/redux/features/component/componentSelectors.ts
+// ======================================================================
+Line 1: var ReduxComponent = require("../../interfaces").ReduxComponent
+Line 11: {
+  const components = getComponentsById(state)
+
+  let toCleanup: Array<ReduxComponent['id']> = []
+  Object.keys(components).forEach((id) => {
+    if (components[id].responses || components[id].errors) {
+      toCleanup.push(id)
+    }
+  })
+
+  return toCleanup
+}
+Line 14: let toCleanup: Array<ReduxComponent['id']> = []
+Line 15: Object.keys(components)
+Line 17: toCleanup.push(id)
+
+// File: src/redux/features/component/componentSlice.ts
+// ======================================================================
+Line 1: var createDestroyableSlice = require("../../utils/createDestroyableSlice").createDestroyableSlice
+Line 2: var PayloadAction = require("../../toolkit").PayloadAction
+Line 3: var ReduxComponent = require("../../interfaces").ReduxComponent
+Line 4: var DeepReadonly = require("../../../types").DeepReadonly
+Line 21: {
+          ...state,
+          byId: {
+            ...state.byId,
+            [payload.id]: {
+              ...state.byId[payload.id],
+              ...payload,
+            },
+          },
+        }
+Line 23: _tmp_4.byId = {
+            ...state.byId,
+            [payload.id]: {
+              ...state.byId[payload.id],
+              ...payload,
+            },
+          }
+Line 25: _tmp_5._computed_object_property_0 = {
+              ...state.byId[payload.id],
+              ...payload,
+            }
+Line 26: ...state.byId[payload.id]
+Line 42: {
+        ...state,
+        byId: Object.entries(state.byId).reduce(
+          (reducer, [componentId, value]) => {
+            if (!payload.ids.includes(componentId)) {
+              reducer[componentId] = value
+            }
+
+            return reducer
+          },
+          {} as ComponentState['byId']
+        ),
+      }
+Line 44: _tmp_9.byId = Object.entries(state.byId).reduce(
+          (reducer, [componentId, value]) => {
+            if (!payload.ids.includes(componentId)) {
+              reducer[componentId] = value
+            }
+
+            return reducer
+          },
+          {} as ComponentState['byId']
+        )
+Line 46: {
+              reducer[componentId] = value
+            }
+Line 47: reducer[componentId] = value
+Line 52: {} as ComponentState['byId']
+
+// File: src/redux/features/index.ts
+// ======================================================================
+Line 1: var _componentSlice = require("./component/componentSlice")
+Line 2: var _sessionSlice = require("./session/sessionSlice")
+
+// File: src/redux/features/session/sessionSaga.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/core").SagaIterator
+Line 2: var fork = require("@redux-saga/core/effects").fork
+Line 3: var PayloadAction = require("../../toolkit").PayloadAction
+Line 4: var BaseSession = require("../../../BaseSession").BaseSession
+Line 5: var JSONRPCRequest = require("../../../utils/interfaces").JSONRPCRequest
+Line 6: var SwAuthorizationStateEvent = require("../../../types").SwAuthorizationStateEvent
+Line 12: var SwEventChannel = require("../../interfaces").SwEventChannel
+Line 13: var createCatchableSaga = require("../../utils/sagaHelpers").createCatchableSaga
+Line 14: var socketMessageAction = require("../../actions").socketMessageAction
+Line 15: var isWebrtcEventType = require("../../../utils").isWebrtcEventType
+Line 16: var sessionActions = require("./sessionSlice").sessionActions
+Line 41: {
+  getLogger().debug('sessionChannelWatcher [started]')
+
+  function* swEventWorker(broadcastParams: SwEventParams) {
+    yield put(swEventChannel, toInternalAction(broadcastParams))
+
+    if (isWebrtcEvent(broadcastParams) || isVideoEvent(broadcastParams)) {
+      /**
+       * Skip `webrtc.*` & `video.*` events.
+       * There are custom workers handling them through `swEventChannel`
+       */
+      return
+    }
+
+    /**
+     * After connecting to the SignalWire network, it sends the `authorization_state`
+     * through the `signalwire.authorization.state` event. We store this value in
+     * the browser storage for JWT and in Redux store for SAT since it is required for reconnect.
+     */
+    if (isSwAuthorizationStateEvent(broadcastParams)) {
+      session.onSwAuthorizationState(broadcastParams.params.authorization_state)
+      yield put(
+        sessionActions.updateAuthorizationState(
+          broadcastParams.params.authorization_state
+        )
+      )
+      return
+    }
+
+    ...
+Line 42: getLogger().debug('sessionChannelWatcher [started]')
+Line 45: toInternalAction(broadcastParams)
+Line 47: isVideoEvent(broadcastParams)
+Line 63: sessionActions.updateAuthorizationState(
+          broadcastParams.params.authorization_state
+        )
+Line 91: fork(swEventWorker, params as SwEventParams)
+Line 110: take(sessionChannel)
+Line 111: fork(sessionChannelWorkerCatchable, action)
+Line 115: {
+      getLogger().debug('sessionChannelWorker [finally]')
+    }
+Line 116: getLogger().debug('sessionChannelWorker [finally]')
+
+// File: src/redux/features/session/sessionSelectors.ts
+// ======================================================================
+Line 1: var SDKState = require("../../interfaces").SDKState
+
+// File: src/redux/features/session/sessionSlice.ts
+// ======================================================================
+Line 1: var PayloadAction = require("../../toolkit").PayloadAction
+Line 2: var SessionState = require("../../interfaces").SessionState
+Line 3: var SessionAuthStatus = require("../../../utils/interfaces").SessionAuthStatus
+Line 9: var SwAuthorizationState = require("../../../types").SwAuthorizationState
+Line 10: var createDestroyableSlice = require("../../utils/createDestroyableSlice").createDestroyableSlice
+Line 11: var authErrorAction = require("../../actions").authErrorAction
+Line 25: [initAction.type, reauthAction.type].includes(action.type)
+Line 33: {
+        ...state,
+        authStatus: 'authorized',
+        authorization: payload?.authorization,
+        authCount: state.authCount + 1,
+        protocol: payload?.protocol ?? '',
+        iceServers: payload?.ice_servers ?? [],
+      }
+Line 39: _tmp_5.iceServers = payload?.ice_servers ?? []
+
+// File: src/redux/index.ts
+// ======================================================================
+Line 1: var Store = require("redux").Store
+Line 2: var multicastChannel = require("@redux-saga/core").multicastChannel
+Line 8: var rtConfigureStore = require("./toolkit").configureStore
+Line 9: var rootReducer = require("./rootReducer").rootReducer
+Line 10: var rootSaga = require("./rootSaga")
+Line 11: var SwEventChannel = require("./interfaces").SwEventChannel
+Line 12: var connect = require("./connect").connect
+Line 13: var InternalUserOptions = require("../utils/interfaces").InternalUserOptions
+Line 18: var useSession = require("./utils/useSession").useSession
+Line 19: var useInstanceMap = require("./utils/useInstanceMap").useInstanceMap
+Line 42: createSagaMiddleware({
+    // @ts-expect-error For testing purposes only
+    sagaMonitor: userOptions.sagaMonitor,
+  })
+Line 46: multicastChannel()
+Line 56: rtConfigureStore({
+    devTools: userOptions?.devTools ?? true,
+    reducer: rootReducer,
+    preloadedState,
+    middleware: (getDefaultMiddleware) =>
+      // It is preferrable to use the chainable .concat(...) and
+      // .prepend(...) methods of the returned MiddlewareArray instead
+      // of the array spread operator, as the latter can lose valuable
+      // type information under some circumstances.
+      // @see https://redux-toolkit.js.org/api/getDefaultMiddleware#intended-usage
+      getDefaultMiddleware().concat(sagaMiddleware),
+  })
+Line 66: getDefaultMiddleware()
+Line 92: {
+    const saga = rootSaga({
+      initSession,
+      sessionEmitter,
+    })
+    sagaMiddleware.run(saga, { userOptions, channels })
+  }
+Line 93: rootSaga({
+      initSession,
+      sessionEmitter,
+    })
+Line 97: sagaMiddleware.run(saga, { userOptions, channels })
+Line 110: var _actions = require("./actions")
+Line 111: var _sagaHelpers = require("./utils/sagaHelpers")
+Line 112: var _toolkit = require("./toolkit")
+
+// File: src/redux/interfaces.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/types").SagaIterator
+Line 2: var MulticastChannel = require("@redux-saga/core").MulticastChannel
+Line 3: var PayloadAction = require("./toolkit").PayloadAction
+Line 4: var BaseConnectionState = require("../utils/interfaces").BaseConnectionState
+Line 14: var SwAuthorizationState = require("../types").SwAuthorizationState
+Line 26: var SDKRunSaga = require(".").SDKRunSaga
+
+// File: src/redux/rootReducer.ts
+// ======================================================================
+Line 1: var combineReducers = require("./toolkit").combineReducers
+Line 2: var componentReducer = require("./features").componentReducer
+
+// File: src/redux/rootSaga.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/types").SagaIterator
+Line 2: var cancelled = require("@redux-saga/core/effects").cancelled
+Line 3: var InternalUserOptions = require("../utils/interfaces").InternalUserOptions
+Line 8: var setDebugOptions = require("../utils").setDebugOptions
+Line 9: var BaseSession = require("../BaseSession").BaseSession
+Line 10: var sessionChannelWatcher = require("./features/session/sessionSaga").sessionChannelWatcher
+Line 11: var sessionDisconnectedAction = require("./actions").sessionDisconnectedAction
+Line 19: var sessionActions = require("./features").sessionActions
+Line 20: var authExpiringAction = require("./actions").authExpiringAction
+Line 25: var AuthError = require("../CustomErrors").AuthError
+Line 26: var SessionChannel = require("./interfaces").SessionChannel
+Line 27: var createRestartableSaga = require("./utils/sagaHelpers").createRestartableSaga
+Line 28: var EventEmitter = require("../utils/EventEmitter").EventEmitter
+Line 47: {
+  getLogger().debug('sessionSaga [started]')
+
+  const session = initSession()
+  /**
+   * Channel to broadcast all the events sent by the server
+   */
+  const swEventChannel = channels.swEventChannel
+  /**
+   * Channel to communicate with base session
+   */
+  const sessionChannel = channels.sessionChannel
+
+  /**
+   * Start all the custom workers on startup
+   */
+  let customTasks: Task[] = []
+  if (userOptions.workers?.length) {
+    try {
+      const effects = userOptions.workers.map((saga) => {
+        return call(createRestartableSaga(saga))
+      })
+      customTasks = yield all(effects)
+    } catch (error) {
+      getLogger().error('Error running custom workers', error)
+    }
+  }
+
+  const sessionChannelTask: Task = yield fork(sessionChannelWatcher, {
+    session,
+    sessionChannel,
+    swEventChannel,
+  })
+
+  /**
+   * Fork the watcher for the session status
+   */
+  const sessionStatusTask: Task = yield fork(sessionStatusWatcher, {
+    session,
+    sessionEmitter,
+    sessionCh...
+Line 48: getLogger().debug('sessionSaga [started]')
+Line 63: let customTasks: Task[] = []
+Line 67: call(createRestartableSaga(saga))
+Line 75: fork(sessionChannelWatcher, {
+    session,
+    sessionChannel,
+    swEventChannel,
+  })
+Line 84: fork(sessionStatusWatcher, {
+    session,
+    sessionEmitter,
+    sessionChannel,
+    userOptions,
+  })
+Line 93: take(destroyAction.type)
+Line 97: take(sessionDisconnectedAction.type)
+Line 98: sessionEmitter.emit('session.disconnected')
+Line 113: getLogger().debug('sessionSaga [ended]')
+Line 128: call(session.reauthenticate)
+Line 131: sessionEmitter.emit('session.connected')
+Line 139: {
+  getLogger().debug('sessionStatusWatcher [started]')
+  const { session, sessionEmitter } = options
+
+  try {
+    while (true) {
+      const action = yield take([
+        authSuccessAction.type,
+        authErrorAction.type,
+        authExpiringAction.type,
+        reauthAction.type,
+        sessionReconnectingAction.type,
+        sessionForceCloseAction.type,
+      ])
+
+      getLogger().debug('sessionStatusWatcher', action.type, action.payload)
+      switch (action.type) {
+        case authSuccessAction.type: {
+          yield put(sessionActions.connected(session.rpcConnectResult))
+          sessionEmitter.emit('session.connected')
+          break
+        }
+        case authErrorAction.type: {
+          yield fork(sessionAuthErrorSaga, {
+            ...options,
+            action,
+          })
+          break
+        }
+        case authExpiringAction.type: {
+          sessionEmitter.emit('session.expiring')
+          break
+        }
+        case reauthAction.type: {
+          yiel...
+Line 140: getLogger().debug('sessionStatusWatcher [started]')
+Line 145: take([
+        authSuccessAction.type,
+        authErrorAction.type,
+        authExpiringAction.type,
+        reauthAction.type,
+        sessionReconnectingAction.type,
+        sessionForceCloseAction.type,
+      ])
+Line 146: _tmp_9.push(authSuccessAction.type)
+Line 147: _tmp_9.push(authErrorAction.type)
+Line 148: _tmp_9.push(authExpiringAction.type)
+Line 149: _tmp_9.push(reauthAction.type)
+Line 150: _tmp_9.push(sessionReconnectingAction.type)
+Line 151: _tmp_9.push(sessionForceCloseAction.type)
+Line 158: sessionEmitter.emit('session.connected')
+Line 162: fork(sessionAuthErrorSaga, {
+            ...options,
+            action,
+          })
+Line 169: sessionEmitter.emit('session.expiring')
+Line 173: fork(reauthenticateWorker, {
+            session: session,
+            token: action.payload.token,
+            sessionEmitter,
+          })
+Line 181: sessionEmitter.emit('session.reconnecting')
+Line 191: {
+      getLogger().debug('sessionStatusWatcher [cancelled]')
+    }
+Line 192: getLogger().debug('sessionStatusWatcher [cancelled]')
+Line 202: {
+  getLogger().debug('sessionAuthErrorSaga [started]')
+
+  try {
+    const { action, sessionEmitter } = options
+    const { error: authError } = action.payload
+    const error = authError
+      ? new AuthError(authError.code, authError.message)
+      : new Error('Unauthorized')
+
+    sessionEmitter.emit('session.auth_error', error)
+  } finally {
+    if (yield cancelled()) {
+      getLogger().debug('sessionAuthErrorSaga [cancelled]')
+    }
+  }
+}
+Line 203: getLogger().debug('sessionAuthErrorSaga [started]')
+Line 212: sessionEmitter.emit('session.auth_error', error)
+Line 214: {
+      getLogger().debug('sessionAuthErrorSaga [cancelled]')
+    }
+Line 215: getLogger().debug('sessionAuthErrorSaga [cancelled]')
+Line 232: {
+    getLogger().debug('rootSaga [started]')
+
+    if (userOptions.logger) {
+      setLogger(userOptions.logger)
+    }
+    if (userOptions.debug) {
+      setDebugOptions(userOptions.debug)
+    }
+
+    while (true) {
+      /**
+       * Wait for an initAction to start
+       */
+      yield take(initAction.type)
+
+      /**
+       * Create Session and related sessionChannel to
+       * send/receive websocket messages
+       */
+      try {
+        yield call(sessionSaga, {
+          ...options,
+          userOptions,
+          channels,
+        })
+
+        /**
+         * Stop the Root Saga when the session is disconnected
+         */
+        break
+      } catch (error) {
+        getLogger().error('RootSaga Error:', error)
+      } finally {
+        if (yield cancelled()) {
+          getLogger().debug('rootSaga [cancelled]')
+        }
+        getLogger().debug('Reboot rootSaga')
+      }
+    }
+    getLogger().debug('rootSaga [finished]')
+  }
+Line 233: getLogger().debug('rootSaga [started]')
+Line 246: take(initAction.type)
+Line 253: call(sessionSaga, {
+          ...options,
+          userOptions,
+          channels,
+        })
+Line 266: {
+          getLogger().debug('rootSaga [cancelled]')
+        }
+Line 267: getLogger().debug('rootSaga [cancelled]')
+Line 272: getLogger().debug('rootSaga [finished]')
+
+// File: src/redux/toolkit/configureStore.ts
+// ======================================================================
+Line 1: var ReducersMapObject = require("redux").ReducersMapObject
+Line 13: var combineReducers = require("redux").combineReducers
+Line 14: var DevToolsOptions = require("./devtoolsExtension").EnhancerOptions
+Line 15: var composeWithDevTools = require("./devtoolsExtension").composeWithDevTools
+Line 17: var isPlainObject = require("./isPlainObject")
+Line 18: var CurriedGetDefaultMiddleware = require("./getDefaultMiddleware").CurriedGetDefaultMiddleware
+Line 22: var DispatchForMiddlewares = require("./tsHelpers").DispatchForMiddlewares
+Line 127: {
+  const curriedGetDefaultMiddleware = curryGetDefaultMiddleware<S>()
+
+  const {
+    reducer = undefined,
+    middleware = curriedGetDefaultMiddleware(),
+    devTools = true,
+    preloadedState = undefined,
+    enhancers = undefined,
+  } = options || {}
+
+  let rootReducer
+
+  if (typeof reducer === 'function') {
+    rootReducer = reducer
+  } else if (isPlainObject(reducer)) {
+    rootReducer = combineReducers(reducer)
+  } else {
+    throw new Error(
+      '"reducer" is a required argument, and must be a function or an object of functions that can be passed to combineReducers'
+    )
+  }
+
+  let finalMiddleware = middleware
+  if (typeof finalMiddleware === 'function') {
+    finalMiddleware = finalMiddleware(curriedGetDefaultMiddleware)
+
+    if (!IS_PRODUCTION && !Array.isArray(finalMiddleware)) {
+      throw new Error(
+        'when using a middleware builder function, an array of middleware must be returned'
+      )
+    }
+  }
+  if (
+    !IS_PRODUCTION &&
+    finalMiddleware.some((item...
+Line 162: finalMiddleware.some((item) => typeof item !== 'function')
+Line 181: let storeEnhancers: StoreEnhancer[] = [middlewareEnhancer]
+Line 183: {
+    storeEnhancers = [middlewareEnhancer, ...enhancers]
+  }
+Line 184: storeEnhancers = [middlewareEnhancer, ...enhancers]
+Line 189: finalCompose(...storeEnhancers)
+
+// File: src/redux/toolkit/createAction.ts
+// ======================================================================
+Line 1: var Action = require("redux").Action
+Line 2: var IsUnknownOrNonInferrable = require("./tsHelpers").IsUnknownOrNonInferrable
+
+// File: src/redux/toolkit/createReducer.ts
+// ======================================================================
+Line 1: var AnyAction = require("redux").AnyAction
+Line 2: var DeepReadonly = require("../../types").DeepReadonly
+Line 3: var executeReducerBuilderCallback = require("./mapBuilders").executeReducerBuilderCallback
+Line 4: var NoInfer = require("./tsHelpers").NoInfer
+Line 48: exports.NotFunction = NotFunction
+Line 58: function isStateFunction = function isStateFunction<S>(x: unknown): x is () => S {
+  return typeof x === 'function'
+}
+Line 84: {
+  let [actionsMap, finalActionMatchers, finalDefaultCaseReducer] =
+    typeof mapOrBuilderCallback === 'function'
+      ? executeReducerBuilderCallback(mapOrBuilderCallback)
+      : [mapOrBuilderCallback, actionMatchers, defaultCaseReducer]
+
+  // Ensure the initial state gets frozen either way
+  let getInitialState: () => S
+  if (isStateFunction(initialState)) {
+    getInitialState = () => initialState()
+  } else {
+    getInitialState = () => initialState
+  }
+
+  function reducer(state = getInitialState(), action: any): S {
+    let caseReducers = [
+      actionsMap[action.type],
+      ...finalActionMatchers
+        .filter(({ matcher }) => matcher(action))
+        .map(({ reducer }) => reducer),
+    ]
+    if (caseReducers.filter((cr) => !!cr).length === 0) {
+      caseReducers = [finalDefaultCaseReducer]
+    }
+
+    return caseReducers.reduce((previousState, caseReducer): S => {
+      if (caseReducer) {
+        return caseReducer(previousState, action) as S
+      }
+
+      return pre...
+Line 85: let [actionsMap, finalActionMatchers, finalDefaultCaseReducer] =
+    typeof mapOrBuilderCallback === 'function'
+      ? executeReducerBuilderCallback(mapOrBuilderCallback)
+      : [mapOrBuilderCallback, actionMatchers, defaultCaseReducer]
+Line 86: typeof mapOrBuilderCallback === 'function' ? executeReducerBuilderCallback(mapOrBuilderCallback) : [mapOrBuilderCallback, actionMatchers, defaultCaseReducer]
+Line 88: _tmp_3.push(mapOrBuilderCallback)
+Line 93: initialState()
+Line 98: {
+    let caseReducers = [
+      actionsMap[action.type],
+      ...finalActionMatchers
+        .filter(({ matcher }) => matcher(action))
+        .map(({ reducer }) => reducer),
+    ]
+    if (caseReducers.filter((cr) => !!cr).length === 0) {
+      caseReducers = [finalDefaultCaseReducer]
+    }
+
+    return caseReducers.reduce((previousState, caseReducer): S => {
+      if (caseReducer) {
+        return caseReducer(previousState, action) as S
+      }
+
+      return previousState
+    }, state)
+  }
+Line 99: let caseReducers = [
+      actionsMap[action.type],
+      ...finalActionMatchers
+        .filter(({ matcher }) => matcher(action))
+        .map(({ reducer }) => reducer),
+    ]
+Line 100: _tmp_0.push(actionsMap[action.type])
+Line 101: _tmp_0.push(...finalActionMatchers
+        .filter(({ matcher }) => matcher(action))
+        .map(({ reducer }) => reducer))
+Line 105: {
+      caseReducers = [finalDefaultCaseReducer]
+    }
+Line 106: caseReducers = [finalDefaultCaseReducer]
+
+// File: src/redux/toolkit/createSlice.ts
+// ======================================================================
+Line 1: var Reducer = require("redux").Reducer
+Line 2: var _ActionCreatorWithPreparedPayload = require(".")._ActionCreatorWithPreparedPayload
+Line 9: var DeepReadonly = require("../../types").DeepReadonly
+Line 10: var PayloadActionCreator = require("./createAction").PayloadActionCreator
+Line 11: var ReducerWithInitialState = require("./createReducer").ReducerWithInitialState
+Line 17: var executeReducerBuilderCallback = require("./mapBuilders").executeReducerBuilderCallback
+Line 21: var NoInfer = require("./tsHelpers").NoInfer
+Line 216: Object.keys(reducers)
+Line 222: {
+    const maybeReducerWithPrepare = reducers[reducerName]
+    const type = getType(name, reducerName)
+
+    let caseReducer: CaseReducer<DeepReadonly<State>, any>
+    let prepareCallback: PrepareAction<any> | undefined
+
+    if ('reducer' in maybeReducerWithPrepare) {
+      caseReducer = maybeReducerWithPrepare.reducer
+      prepareCallback = maybeReducerWithPrepare.prepare
+    } else {
+      caseReducer = maybeReducerWithPrepare
+    }
+
+    sliceCaseReducersByName[reducerName] = caseReducer
+    sliceCaseReducersByType[type] = caseReducer
+    actionCreators[reducerName] = prepareCallback
+      ? createAction(type, prepareCallback)
+      : createAction(type)
+  }
+Line 223: const maybeReducerWithPrepare = reducers[reducerName]
+Line 236: sliceCaseReducersByName[reducerName] = caseReducer
+Line 237: sliceCaseReducersByType[type] = caseReducer
+Line 238: actionCreators[reducerName] = prepareCallback
+      ? createAction(type, prepareCallback)
+      : createAction(type)
+Line 239: createAction(type, prepareCallback)
+Line 240: createAction(type)
+Line 243: {
+    const [
+      extraReducers = {},
+      actionMatchers = [],
+      defaultCaseReducer = undefined,
+    ] =
+      typeof options.extraReducers === 'function'
+        ? executeReducerBuilderCallback(options.extraReducers)
+        : [options.extraReducers]
+
+    const finalCaseReducers = { ...extraReducers, ...sliceCaseReducersByType }
+    return createReducer(
+      initialState,
+      finalCaseReducers as any,
+      actionMatchers,
+      defaultCaseReducer
+    )
+  }
+Line 244: const [
+      extraReducers = {},
+      actionMatchers = [],
+      defaultCaseReducer = undefined,
+    ] =
+      typeof options.extraReducers === 'function'
+        ? executeReducerBuilderCallback(options.extraReducers)
+        : [options.extraReducers]
+Line 245: extraReducers = _tmp_1[0] === void 0 ? {} : _tmp_1[0]
+Line 246: actionMatchers = _tmp_1[1] === void 0 ? __ecma.Array.factory() : _tmp_1[1]
+Line 247: defaultCaseReducer = _tmp_1[2] === void 0 ? undefined : _tmp_1[2]
+Line 249: typeof options.extraReducers === 'function' ? executeReducerBuilderCallback(options.extraReducers) : [options.extraReducers]
+Line 251: _tmp_0.push(options.extraReducers)
+Line 267: buildReducer()
+Line 274: buildReducer()
+
+// File: src/redux/toolkit/devtoolsExtension.ts
+// ======================================================================
+Line 1: var StoreEnhancer = require("redux").StoreEnhancer
+Line 2: var compose = require("redux").compose
+
+// File: src/redux/toolkit/getDefaultMiddleware.ts
+// ======================================================================
+Line 1: var Middleware = require("redux").Middleware
+Line 2: var MiddlewareArray = require("./utils").MiddlewareArray
+
+// File: src/redux/toolkit/index.ts
+// ======================================================================
+Line 10: var _redux = require("redux")
+Line 11: var _createAction = require("./createAction")
+Line 12: var _configureStore = require("./configureStore")
+
+// File: src/redux/toolkit/mapBuilders.ts
+// ======================================================================
+Line 1: var AnyAction = require("redux").AnyAction
+Line 2: var CaseReducer = require("./createReducer").CaseReducer
+Line 3: var ActionMatcherDescriptionCollection = require("./createReducer").ActionMatcherDescriptionCollection
+Line 47: exports.executeReducerBuilderCallback = executeReducerBuilderCallback
+Line 53: {
+  const actionsMap: CaseReducers<S, any> = {}
+  const actionMatchers: ActionMatcherDescriptionCollection<S> = []
+  let defaultCaseReducer: CaseReducer<S, AnyAction> | undefined
+  const builder = {
+    addCase(
+      typeOrActionCreator: string | TypedActionCreator<any>,
+      reducer: CaseReducer<S>
+    ) {
+      if (process.env.NODE_ENV !== 'production') {
+        /*
+         to keep the definition by the user in line with actual behavior,
+         we enforce `addCase` to always be called before calling `addMatcher`
+         as matching cases take precedence over matchers
+         */
+        if (actionMatchers.length > 0) {
+          throw new Error(
+            '`builder.addCase` should only be called before calling `builder.addMatcher`'
+          )
+        }
+        if (defaultCaseReducer) {
+          throw new Error(
+            '`builder.addCase` should only be called before calling `builder.addDefaultCase`'
+          )
+        }
+      }
+      const type =
+        typeof type...
+Line 55: const actionMatchers: ActionMatcherDescriptionCollection<S> = []
+Line 61: {
+      if (process.env.NODE_ENV !== 'production') {
+        /*
+         to keep the definition by the user in line with actual behavior,
+         we enforce `addCase` to always be called before calling `addMatcher`
+         as matching cases take precedence over matchers
+         */
+        if (actionMatchers.length > 0) {
+          throw new Error(
+            '`builder.addCase` should only be called before calling `builder.addMatcher`'
+          )
+        }
+        if (defaultCaseReducer) {
+          throw new Error(
+            '`builder.addCase` should only be called before calling `builder.addDefaultCase`'
+          )
+        }
+      }
+      const type =
+        typeof typeOrActionCreator === 'string'
+          ? typeOrActionCreator
+          : typeOrActionCreator.type
+      if (type in actionsMap) {
+        throw new Error(
+          'addCase cannot be called with two reducers for the same action type'
+        )
+      }
+      actionsMap[type] = reducer
+      return builder
+    }
+Line 88: actionsMap[type] = reducer
+Line 102: actionMatchers.push({ matcher, reducer })
+Line 116: _tmp_8.push(defaultCaseReducer)
+
+// File: src/redux/toolkit/tsHelpers.ts
+// ======================================================================
+Line 1: var Middleware = require("redux").Middleware
+
+// File: src/redux/toolkit/utils.ts
+// ======================================================================
+Line 1: var Middleware = require("redux").Middleware
+
+// File: src/redux/utils/createDestroyableSlice.ts
+// ======================================================================
+Line 1: var ValidateSliceCaseReducers = require("../toolkit/createSlice").ValidateSliceCaseReducers
+Line 6: var ActionReducerMapBuilder = require("../toolkit/mapBuilders").ActionReducerMapBuilder
+Line 7: var destroyAction = require("../actions").destroyAction
+
+// File: src/redux/utils/sagaHelpers.ts
+// ======================================================================
+Line 1: var Saga = require("@redux-saga/core").Saga
+Line 2: var spawn = require("@redux-saga/core/effects").spawn
+Line 3: var getLogger = require("../../utils").getLogger
+Line 6: {
+    spawn(function* () {
+      while (true) {
+        try {
+          getLogger().debug('Run a restartable saga')
+          yield call(saga)
+          getLogger().debug(
+            'One of the restartable saga has ended. Restarting..'
+          )
+        } catch (error) {
+          getLogger().error('Restartable Saga Error', error)
+        }
+      }
+    })
+  }
+Line 7: spawn(function* () {
+      while (true) {
+        try {
+          getLogger().debug('Run a restartable saga')
+          yield call(saga)
+          getLogger().debug(
+            'One of the restartable saga has ended. Restarting..'
+          )
+        } catch (error) {
+          getLogger().error('Restartable Saga Error', error)
+        }
+      }
+    })
+Line 11: call(saga)
+Line 32: call(saga, ...params)
+Line 34: errorHandler(error)
+Line 39: var _core = require("@redux-saga/core")
+
+// File: src/redux/utils/useInstanceMap.ts
+// ======================================================================
+Line 1: var InstanceMap = require("../../utils/interfaces").InstanceMap
+Line 27: Array.from(instanceMap.entries())
+
+// File: src/redux/utils/useSession.ts
+// ======================================================================
+Line 1: var BaseSession = require("../../BaseSession").BaseSession
+Line 2: var getLogger = require("../../utils").getLogger
+Line 3: var getEventEmitter = require("../../utils/EventEmitter").getEventEmitter
+Line 4: var InternalUserOptions = require("../../utils/interfaces").InternalUserOptions
+Line 9: var SessionChannel = require("../interfaces").SessionChannel
+Line 34: getLogger().warn('Session does not exist!')
+
+// File: src/rooms/RoomSessionPlayback.ts
+// ======================================================================
+Line 1: var connect = require("../redux").connect
+Line 2: var BaseComponent = require("../BaseComponent").BaseComponent
+Line 3: var BaseComponentOptionsWithPayload = require("../utils/interfaces").BaseComponentOptionsWithPayload
+Line 4: var VideoPlaybackEventParams = require("../types/videoPlayback").VideoPlaybackEventParams
+Line 92: {
+    await this.execute({
+      method: 'video.playback.pause',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 93: await this.execute({
+      method: 'video.playback.pause',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+Line 96: this.getStateProperty('roomSessionId')
+Line 97: this.getStateProperty('id')
+Line 102: {
+    await this.execute({
+      method: 'video.playback.resume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 103: await this.execute({
+      method: 'video.playback.resume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+Line 106: this.getStateProperty('roomSessionId')
+Line 107: this.getStateProperty('id')
+Line 112: {
+    await this.execute({
+      method: 'video.playback.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 113: await this.execute({
+      method: 'video.playback.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+      },
+    })
+Line 116: this.getStateProperty('roomSessionId')
+Line 117: this.getStateProperty('id')
+Line 122: {
+    await this.execute({
+      method: 'video.playback.set_volume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        volume,
+      },
+    })
+  }
+Line 123: await this.execute({
+      method: 'video.playback.set_volume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        volume,
+      },
+    })
+Line 126: this.getStateProperty('roomSessionId')
+Line 127: this.getStateProperty('id')
+Line 133: {
+    await this.execute({
+      method: 'video.playback.seek_absolute',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: Math.abs(timecode),
+      },
+    })
+  }
+Line 134: await this.execute({
+      method: 'video.playback.seek_absolute',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: Math.abs(timecode),
+      },
+    })
+Line 137: this.getStateProperty('roomSessionId')
+Line 138: this.getStateProperty('id')
+Line 144: {
+    await this.execute({
+      method: 'video.playback.seek_relative',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: Math.abs(offset),
+      },
+    })
+  }
+Line 145: await this.execute({
+      method: 'video.playback.seek_relative',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: Math.abs(offset),
+      },
+    })
+Line 148: this.getStateProperty('roomSessionId')
+Line 149: this.getStateProperty('id')
+Line 155: {
+    await this.execute({
+      method: 'video.playback.seek_relative',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: -Math.abs(offset),
+      },
+    })
+  }
+Line 156: await this.execute({
+      method: 'video.playback.seek_relative',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        playback_id: this.getStateProperty('id'),
+        position: -Math.abs(offset),
+      },
+    })
+Line 159: this.getStateProperty('roomSessionId')
+Line 160: this.getStateProperty('id')
+
+// File: src/rooms/RoomSessionRecording.ts
+// ======================================================================
+Line 1: var connect = require("../redux").connect
+Line 2: var BaseComponent = require("../BaseComponent").BaseComponent
+Line 3: var BaseComponentOptionsWithPayload = require("../utils/interfaces").BaseComponentOptionsWithPayload
+Line 4: var VideoRecordingEventParams = require("../types/videoRecording").VideoRecordingEventParams
+Line 77: {
+    await this.execute({
+      method: 'video.recording.pause',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 78: await this.execute({
+      method: 'video.recording.pause',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+Line 81: this.getStateProperty('roomSessionId')
+Line 82: this.getStateProperty('id')
+Line 87: {
+    await this.execute({
+      method: 'video.recording.resume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 88: await this.execute({
+      method: 'video.recording.resume',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+Line 91: this.getStateProperty('roomSessionId')
+Line 92: this.getStateProperty('id')
+Line 97: {
+    await this.execute({
+      method: 'video.recording.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 98: await this.execute({
+      method: 'video.recording.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        recording_id: this.getStateProperty('id'),
+      },
+    })
+Line 101: this.getStateProperty('roomSessionId')
+Line 102: this.getStateProperty('id')
+
+// File: src/rooms/RoomSessionStream.ts
+// ======================================================================
+Line 1: var connect = require("../redux").connect
+Line 2: var BaseComponent = require("../BaseComponent").BaseComponent
+Line 3: var BaseComponentOptionsWithPayload = require("../utils/interfaces").BaseComponentOptionsWithPayload
+Line 4: var VideoStreamEventParams = require("../types/videoStream").VideoStreamEventParams
+Line 79: {
+    await this.execute({
+      method: 'video.stream.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        stream_id: this.getStateProperty('id'),
+      },
+    })
+  }
+Line 80: await this.execute({
+      method: 'video.stream.stop',
+      params: {
+        room_session_id: this.getStateProperty('roomSessionId'),
+        stream_id: this.getStateProperty('id'),
+      },
+    })
+Line 83: this.getStateProperty('roomSessionId')
+Line 84: this.getStateProperty('id')
+
+// File: src/rooms/index.ts
+// ======================================================================
+Line 1: var BaseComponent = require("..").BaseComponent
+Line 11: var _methods = require("./methods")
+Line 12: var _RoomSessionRecording = require("./RoomSessionRecording")
+Line 13: var _RoomSessionPlayback = require("./RoomSessionPlayback")
+Line 14: var _RoomSessionStream = require("./RoomSessionStream")
+
+// File: src/rooms/methods.ts
+// ======================================================================
+Line 1: var createRoomSessionRecordingObject = require(".").createRoomSessionRecordingObject
+Line 10: var MemberCommandParams = require("../types").MemberCommandParams
+Line 15: var ExecuteExtendedOptions = require("../utils/interfaces").ExecuteExtendedOptions
+Line 54: this.execute
+Line 85: this.execute
+Line 102: createRoomMethod<{ layouts: string[] }>(
+  'video.list_available_layouts',
+  {
+    transformResolve: (payload) => ({ layouts: payload.layouts }),
+  }
+)
+Line 108: createRoomMethod<{ members: VideoMemberEntity[] }>(
+  'video.members.get',
+  {
+    transformResolve: (payload) => ({ members: payload.members }),
+  }
+)
+Line 118: createRoomMethod<BaseRPCResult, void>(
+  'video.set_layout',
+  {
+    transformResolve: baseCodeTransform,
+  }
+)
+Line 127: createRoomMethod<BaseRPCResult, void>(
+  'video.set_position',
+  {
+    transformResolve: baseCodeTransform,
+  }
+)
+Line 133: createRoomMethod<BaseRPCResult, void>(
+  'video.hide_video_muted',
+  {
+    transformResolve: baseCodeTransform,
+  }
+)
+Line 139: createRoomMethod<BaseRPCResult, void>(
+  'video.show_video_muted',
+  {
+    transformResolve: baseCodeTransform,
+  }
+)
+Line 145: createRoomMethod<BaseRPCResult, void>('video.lock', {
+  transformResolve: baseCodeTransform,
+})
+Line 148: createRoomMethod<BaseRPCResult, void>('video.unlock', {
+  transformResolve: baseCodeTransform,
+})
+Line 154: this.execute
+Line 175: {
+        const { recordings } = await this.execute<void, any>({
+          method: 'video.recording.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+
+        const recordingInstances: RoomSessionRecording[] = []
+        recordings.forEach((recording: any) => {
+          let recordingInstance = this.instanceMap.get<RoomSessionRecording>(
+            recording.id
+          )
+          if (!recordingInstance) {
+            recordingInstance = createRoomSessionRecordingObject({
+              store: this.store,
+              payload: {
+                room_id: this.roomId,
+                room_session_id: this.roomSessionId,
+                recording,
+              },
+            })
+          } else {
+            recordingInstance.setPayload({
+              room_id: this.roomId,
+              room_session_id: this.roomSessionId,
+              recording,
+            })
+          }
+          recordingInstances.push(recordingInstance)
+     ...
+Line 176: const { recordings } = await this.execute<void, any>({
+          method: 'video.recording.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+Line 183: const recordingInstances: RoomSessionRecording[] = []
+Line 189: createRoomSessionRecordingObject({
+              store: this.store,
+              payload: {
+                room_id: this.roomId,
+                room_session_id: this.roomSessionId,
+                recording,
+              },
+            })
+Line 204: recordingInstances.push(recordingInstance)
+Line 222: {
+        const { recording } = await this.execute<void, any>({
+          method: 'video.recording.start',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+
+        const recordingInstance = createRoomSessionRecordingObject({
+          store: this.store,
+          payload: {
+            room_id: this.roomId,
+            room_session_id: this.roomSessionId,
+            recording,
+          },
+        })
+        this.instanceMap.set<RoomSessionRecording>(
+          recordingInstance.id,
+          recordingInstance
+        )
+
+        resolve(recordingInstance)
+      }
+Line 223: const { recording } = await this.execute<void, any>({
+          method: 'video.recording.start',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+Line 230: createRoomSessionRecordingObject({
+          store: this.store,
+          payload: {
+            room_id: this.roomId,
+            room_session_id: this.roomSessionId,
+            recording,
+          },
+        })
+Line 258: {
+        const { playbacks } = await this.execute<void, any>({
+          method: 'video.playback.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+
+        const playbackInstances: RoomSessionPlayback[] = []
+        playbacks.forEach((playback: any) => {
+          let playbackInstance = this.instanceMap.get<RoomSessionPlayback>(
+            playback.id
+          )
+          if (!playbackInstance) {
+            playbackInstance = createRoomSessionPlaybackObject({
+              store: this.store,
+              payload: {
+                room_id: this.roomId,
+                room_session_id: this.roomSessionId,
+                playback,
+              },
+            })
+          } else {
+            playbackInstance.setPayload({
+              room_id: this.roomId,
+              room_session_id: this.roomSessionId,
+              playback,
+            })
+          }
+          playbackInstances.push(playbackInstance)
+          this.instanc...
+Line 259: const { playbacks } = await this.execute<void, any>({
+          method: 'video.playback.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+Line 266: const playbackInstances: RoomSessionPlayback[] = []
+Line 287: playbackInstances.push(playbackInstance)
+Line 317: {
+        const seek_position = seekPosition || currentTimecode
+        const { playback } = await this.execute<void, any>({
+          method: 'video.playback.start',
+          params: {
+            room_session_id: this.roomSessionId,
+            seek_position,
+            ...params,
+          },
+        })
+        const playbackInstance = createRoomSessionPlaybackObject({
+          store: this.store,
+          payload: {
+            room_id: this.roomId,
+            room_session_id: this.roomSessionId,
+            playback,
+          },
+        })
+        this.instanceMap.set<RoomSessionPlayback>(
+          playbackInstance.id,
+          playbackInstance
+        )
+        resolve(playbackInstance)
+      }
+Line 319: const { playback } = await this.execute<void, any>({
+          method: 'video.playback.start',
+          params: {
+            room_session_id: this.roomSessionId,
+            seek_position,
+            ...params,
+          },
+        })
+Line 350: createRoomMethod<BaseRPCResult, void, ParamsType>(method, {
+    transformResolve: baseCodeTransform,
+    transformParams: (params) => {
+      const { room_session_id, ...meta } = params
+      return { room_session_id, meta }
+    },
+  })
+Line 363: createRoomMethod<GetMetaOutput>('video.get_meta', {
+  transformResolve: ({ meta }) => ({ meta }),
+})
+Line 368: createRoomMetaMethod<SetMetaParams>('video.set_meta')
+Line 372: createRoomMetaMethod<UpdateMetaParams>('video.update_meta')
+Line 377: this.execute
+Line 394: {
+        const { streams } = await this.execute<void, any>({
+          method: 'video.stream.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+
+        const streamInstances: RoomSessionStream[] = []
+        streams.forEach((stream: any) => {
+          let streamInstance = this.instanceMap.get<RoomSessionStream>(
+            stream.id
+          )
+          if (!streamInstance) {
+            streamInstance = createRoomSessionStreamObject({
+              store: this.store,
+              payload: {
+                room_id: this.roomId,
+                room_session_id: this.roomSessionId,
+                stream,
+              },
+            })
+          } else {
+            streamInstance.setPayload({
+              room_id: this.roomId,
+              room_session_id: this.roomSessionId,
+              stream,
+            })
+          }
+          streamInstances.push(streamInstance)
+          this.instanceMap.set<RoomSessionStream>(
+     ...
+Line 395: const { streams } = await this.execute<void, any>({
+          method: 'video.stream.list',
+          params: {
+            room_session_id: this.roomSessionId,
+          },
+        })
+Line 402: const streamInstances: RoomSessionStream[] = []
+Line 423: streamInstances.push(streamInstance)
+Line 444: {
+        const { stream } = await this.execute<StartStreamParams, any>({
+          method: 'video.stream.start',
+          params: {
+            room_session_id: this.roomSessionId,
+            ...params,
+          },
+        })
+
+        const streamInstance = createRoomSessionStreamObject({
+          store: this.store,
+          payload: {
+            room_id: this.roomId,
+            room_session_id: this.roomSessionId,
+            stream,
+          },
+        })
+        this.instanceMap.set<RoomSessionStream>(
+          streamInstance.id,
+          streamInstance
+        )
+
+        resolve({ stream: streamInstance })
+      }
+Line 445: const { stream } = await this.execute<StartStreamParams, any>({
+          method: 'video.stream.start',
+          params: {
+            room_session_id: this.roomSessionId,
+            ...params,
+          },
+        })
+Line 476: this.execute
+Line 555: this.execute
+Line 606: this.execute
+Line 628: this.execute
+Line 661: this.execute
+Line 679: this.execute
+Line 753: this.execute
+
+// File: src/setupTests.ts
+// ======================================================================
+Line 1: jest.mock('./utils', () => {
+  return {
+    ...(jest.requireActual('./utils') as any),
+    logger: {
+      error: jest.fn(),
+      warn: jest.fn(),
+      log: jest.fn(),
+      info: jest.fn(),
+      debug: jest.fn(),
+      trace: jest.fn(),
+      levels: jest.fn(),
+      setLevel: jest.fn(),
+    },
+  }
+})
+
+// File: src/testUtils.ts
+// ======================================================================
+Line 1: var multicastChannel = require("@redux-saga/core").multicastChannel
+Line 2: var ConfigureStoreOptions = require("./redux").ConfigureStoreOptions
+Line 3: var SessionChannel = require("./redux/interfaces").SessionChannel
+Line 4: var BaseSession = require("./BaseSession").BaseSession
+Line 5: var InternalSDKLogger = require("./utils/interfaces").InternalSDKLogger
+Line 6: var EventEmitter = require("./utils/EventEmitter").EventEmitter
+Line 7: var actions = require(".").actions
+Line 55: _tmp_3.execute = jest.fn()
+Line 69: store.dispatch(actions.initAction())
+Line 70: store.dispatch(actions.authSuccessAction())
+Line 76: store.dispatch(actions.destroyAction())
+Line 81: {
+    setTimeout(resolve, ms)
+  }
+Line 82: setTimeout(resolve, ms)
+Line 86: const rpcConnectResultVRT: RPCConnectResult = {
+  identity:
+    'f3bc99df-2c3d-4fa4-b1dc-e8a8ffc579e6@e3fefa44-1bad-4be9-ad9b-1cbb9abd60c7.west-us',
+  authorization: {
+    type: 'video',
+    project_id: '8f0a119a-cda7-4497-a47d-c81493b824d4',
+    project: '8f0a119a-cda7-4497-a47d-c81493b824d4',
+    scopes: ['video'],
+    scope_id: '26675883-8499-4ee9-85eb-691c4aa209f8',
+    resource: '9c80f1e8-9430-4070-a043-937eb3a96b38',
+    join_as: 'member',
+    user_name: 'Joe',
+    room: {
+      name: 'lobby',
+      display_name: 'Lobby',
+      scopes: ['room.self.audio_mute', 'room.self.audio_unmute'],
+      meta: {},
+    },
+    signature:
+      'SGZtkRD9fvuBAOUp1UF56zESxdEvGT6qSGZtkRD9fvuBAOUp1UF56zESxdEvGT6q',
+    media_allowed: 'all',
+    audio_allowed: 'both',
+    video_allowed: 'both',
+    meta: {},
+  },
+  protocol:
+    'signalwire_SGZtkRD9fvuBAOUp1UF56zESxdEvGT6qSGZtkRD9fvuBAOUp1UF56zESxdEvGT6q_03e8c927-8ea3-4661-86d5-778c3e03296a_8f0a119a-cda7-4497-a47d-c81493b824d4',
+  ice_servers: [
+    {
+...
+Line 89: _tmp_10.authorization = {
+    type: 'video',
+    project_id: '8f0a119a-cda7-4497-a47d-c81493b824d4',
+    project: '8f0a119a-cda7-4497-a47d-c81493b824d4',
+    scopes: ['video'],
+    scope_id: '26675883-8499-4ee9-85eb-691c4aa209f8',
+    resource: '9c80f1e8-9430-4070-a043-937eb3a96b38',
+    join_as: 'member',
+    user_name: 'Joe',
+    room: {
+      name: 'lobby',
+      display_name: 'Lobby',
+      scopes: ['room.self.audio_mute', 'room.self.audio_unmute'],
+      meta: {},
+    },
+    signature:
+      'SGZtkRD9fvuBAOUp1UF56zESxdEvGT6qSGZtkRD9fvuBAOUp1UF56zESxdEvGT6q',
+    media_allowed: 'all',
+    audio_allowed: 'both',
+    video_allowed: 'both',
+    meta: {},
+  }
+Line 93: _tmp_11.scopes = ['video']
+Line 98: _tmp_11.room = {
+      name: 'lobby',
+      display_name: 'Lobby',
+      scopes: ['room.self.audio_mute', 'room.self.audio_unmute'],
+      meta: {},
+    }
+Line 101: _tmp_13.scopes = ['room.self.audio_mute', 'room.self.audio_unmute']
+Line 114: _tmp_17.push({
+      urls: 'turn.swire.io:443',
+      credential: 'sFTwvi8ShXcYNOcyYjFy3ATIUpQ=',
+      //@ts-expect-error
+      credentialType: 'password',
+      username: '1619521908:8f0a119a-cda7-4497-a47d-c81493b824d4',
+    })
+Line 124: multicastChannel()
+
+// File: src/types/cantina.ts
+// ======================================================================
+Line 1: var RoomUpdated = require(".").RoomUpdated
+Line 2: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 3: var CamelToSnakeCase = require("./utils").CamelToSnakeCase
+
+// File: src/types/chat.ts
+// ======================================================================
+Line 1: var OnlyFunctionProperties = require("..").OnlyFunctionProperties
+Line 7: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+Line 8: var PubSubPublishParams = require("./pubSub").PubSubPublishParams
+Line 14: var PaginationCursor = require("./common").PaginationCursor
+Line 15: var PRODUCT_PREFIX_CHAT = require("../utils/constants").PRODUCT_PREFIX_CHAT
+
+// File: src/types/conversation.ts
+// ======================================================================
+Line 1: var SwEvent = require("..").SwEvent
+
+// File: src/types/fabric.ts
+// ======================================================================
+Line 1: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+Line 2: var FabricLayoutEventParams = require("./fabricLayout").FabricLayoutEventParams
+Line 7: var FabricMemberEventParams = require("./fabricMember").FabricMemberEventParams
+Line 12: var FabricRoomEventParams = require("./fabricRoomSession").FabricRoomEventParams
+Line 18: var _fabricRoomSession = require("./fabricRoomSession")
+Line 19: var _fabricMember = require("./fabricMember")
+Line 20: var _fabricLayout = require("./fabricLayout")
+
+// File: src/types/fabricLayout.ts
+// ======================================================================
+Line 1: var SwEvent = require(".").SwEvent
+Line 2: var InternalVideoLayout = require("./videoLayout").InternalVideoLayout
+
+// File: src/types/fabricMember.ts
+// ======================================================================
+Line 1: var SwEvent = require(".").SwEvent
+Line 2: var toExternalJSON = require("..").toExternalJSON
+Line 3: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+Line 10: var MemberUpdatedEventNames = require("./videoMember").MemberUpdatedEventNames
+Line 73: Object.keys(
+  INTERNAL_FABRIC_MEMBER_UPDATABLE_PROPS
+)
+Line 91: Object.keys(
+  FABRIC_MEMBER_UPDATABLE_PROPS
+)
+
+// File: src/types/fabricRoomSession.ts
+// ======================================================================
+Line 1: var MemberCommandWithVolumeParams = require("..").MemberCommandWithVolumeParams
+
+// File: src/types/index.ts
+// ======================================================================
+Line 1: var EventEmitter = require("../utils/EventEmitter").EventEmitter
+Line 2: var VideoAPIEvent = require("./video").VideoAPIEvent
+Line 3: var UpdateMediaDirection = require("../utils/interfaces").UpdateMediaDirection
+Line 8: var VideoManagerEvent = require("./cantina").VideoManagerEvent
+Line 9: var ChatEvent = require("./chat").ChatEvent
+Line 10: var TaskEvent = require("./task").TaskEvent
+Line 11: var MessagingEvent = require("./messaging").MessagingEvent
+Line 12: var VoiceCallEvent = require("./voice").VoiceCallEvent
+Line 13: var ConversationEvent = require("..").ConversationEvent
+Line 332: var _video = require("./video")
+Line 333: var _utils = require("./utils")
+Line 334: var _cantina = require("./cantina")
+Line 335: var _chat = require("./chat")
+Line 336: var _common = require("./common")
+Line 337: var _pubSub = require("./pubSub")
+Line 338: var _task = require("./task")
+Line 339: var _messaging = require("./messaging")
+Line 340: var _voice = require("./voice")
+Line 341: var _fabric = require("./fabric")
+Line 342: var _fabricRoomSession = require("./fabricRoomSession")
+Line 343: var _fabricMember = require("./fabricMember")
+Line 344: var _fabricLayout = require("./fabricLayout")
+Line 345: var _conversation = require("./conversation")
+
+// File: src/types/messaging.ts
+// ======================================================================
+Line 1: var OnlyFunctionProperties = require("..").OnlyFunctionProperties
+Line 2: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+Line 3: var PRODUCT_PREFIX_MESSAGING = require("../utils/constants").PRODUCT_PREFIX_MESSAGING
+
+// File: src/types/pubSub.ts
+// ======================================================================
+Line 1: var ChatAuthorizationChannels = require("..").ChatAuthorizationChannels
+Line 9: var PRODUCT_PREFIX_PUBSUB = require("../utils/constants").PRODUCT_PREFIX_PUBSUB
+
+// File: src/types/task.ts
+// ======================================================================
+Line 1: var OnlyFunctionProperties = require("..").OnlyFunctionProperties
+
+// File: src/types/utils.ts
+// ======================================================================
+Line 28: exports.OnlyFunctionProperties = OnlyFunctionProperties
+
+// File: src/types/video.ts
+// ======================================================================
+Line 1: var InternalVideoRoomSessionEventNames = require("./videoRoomSession").InternalVideoRoomSessionEventNames
+Line 7: var InternalVideoMemberEventNames = require("./videoMember").InternalVideoMemberEventNames
+Line 13: var InternalVideoLayoutEventNames = require("./videoLayout").InternalVideoLayoutEventNames
+Line 18: var InternalVideoRecordingEventNames = require("./videoRecording").InternalVideoRecordingEventNames
+Line 23: var InternalVideoPlaybackEventNames = require("./videoPlayback").InternalVideoPlaybackEventNames
+Line 28: var InternalVideoStreamEventNames = require("./videoStream").InternalVideoStreamEventNames
+Line 33: var VideoRoomAudienceCountEvent = require(".").VideoRoomAudienceCountEvent
+Line 34: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 36: var _videoRoomSession = require("./videoRoomSession")
+Line 37: var _videoMember = require("./videoMember")
+Line 38: var _videoLayout = require("./videoLayout")
+Line 39: var _videoRecording = require("./videoRecording")
+Line 40: var _videoPlayback = require("./videoPlayback")
+Line 41: var _videoStream = require("./videoStream")
+Line 42: var _videoRoomDevice = require("./videoRoomDevice")
+
+// File: src/types/videoLayout.ts
+// ======================================================================
+Line 1: var SwEvent = require(".").SwEvent
+Line 2: var VideoPosition = require("..").VideoPosition
+Line 3: var ToInternalVideoEvent = require("./utils").ToInternalVideoEvent
+
+// File: src/types/videoMember.ts
+// ======================================================================
+Line 1: var PRODUCT_PREFIX_VIDEO = require("../utils/constants").PRODUCT_PREFIX_VIDEO
+Line 2: var toExternalJSON = require("../utils").toExternalJSON
+Line 3: var VideoPosition = require(".").VideoPosition
+Line 4: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+Line 12: var Rooms = require("../rooms")
+Line 13: var Authorization = require("..").Authorization
+Line 32: Object.keys(
+  INTERNAL_MEMBER_UPDATABLE_PROPS
+)
+Line 48: Object.keys(MEMBER_UPDATABLE_PROPS)
+
+// File: src/types/videoPlayback.ts
+// ======================================================================
+Line 1: var PlaybackUpdated = require(".").PlaybackUpdated
+Line 7: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 8: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/videoRecording.ts
+// ======================================================================
+Line 1: var RecordingStarted = require(".").RecordingStarted
+Line 7: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 8: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/videoRoomSession.ts
+// ======================================================================
+Line 1: var BaseConnectionContract = require(".").BaseConnectionContract
+Line 2: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+Line 9: var MemberCommandWithVolumeParams = require("./common").MemberCommandWithVolumeParams
+Line 14: var InternalVideoMemberEntity = require("./videoMember").InternalVideoMemberEntity
+Line 15: var Rooms = require("../rooms")
+Line 16: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+
+// File: src/types/videoStream.ts
+// ======================================================================
+Line 1: var SwEvent = require(".").SwEvent
+Line 2: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 3: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/voice.ts
+// ======================================================================
+Line 1: var PRODUCT_PREFIX_VOICE_CALL = require("../utils/constants").PRODUCT_PREFIX_VOICE_CALL
+Line 8: var _voiceCall = require("./voiceCall")
+Line 9: var _voicePlayback = require("./voicePlayback")
+Line 10: var _voiceRecording = require("./voiceRecording")
+Line 11: var _voiceDetect = require("./voiceDetect")
+Line 12: var _voiceTap = require("./voiceTap")
+Line 13: var _voiceCollect = require("./voiceCollect")
+Line 14: var _voicePrompt = require("./voicePrompt")
+Line 15: var _voiceSendDigits = require("./voiceSendDigits")
+Line 16: var _voiceConnect = require("./voiceConnect")
+
+// File: src/types/voiceCall.ts
+// ======================================================================
+Line 1: var VoiceCallPromptRingtoneMethodParams = require(".").VoiceCallPromptRingtoneMethodParams
+Line 64: var MapToPubSubShape = require("..").MapToPubSubShape
+Line 65: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/voiceCollect.ts
+// ======================================================================
+Line 1: var ToInternalVoiceEvent = require("..").ToInternalVoiceEvent
+Line 2: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/voiceConnect.ts
+// ======================================================================
+Line 1: var VoiceCallPhoneParams = require("..").VoiceCallPhoneParams
+
+// File: src/types/voiceDetect.ts
+// ======================================================================
+Line 1: var ToInternalVoiceEvent = require("..").ToInternalVoiceEvent
+Line 2: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/voicePlayback.ts
+// ======================================================================
+Line 1: var OnlyFunctionProperties = require(".").OnlyFunctionProperties
+Line 14: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+
+// File: src/types/voicePrompt.ts
+// ======================================================================
+Line 1: var CallingCallCollectEventParams = require("..").CallingCallCollectEventParams
+Line 13: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/types/voiceRecording.ts
+// ======================================================================
+Line 1: var OnlyFunctionProperties = require("..").OnlyFunctionProperties
+
+// File: src/types/voiceSendDigits.ts
+// ======================================================================
+Line 1: var ToInternalVoiceEvent = require("..").ToInternalVoiceEvent
+
+// File: src/types/voiceTap.ts
+// ======================================================================
+Line 1: var ToInternalVoiceEvent = require("..").ToInternalVoiceEvent
+Line 2: var OnlyFunctionProperties = require("./utils").OnlyFunctionProperties
+
+// File: src/utils/EventEmitter.ts
+// ======================================================================
+Line 1: var EventEmitter = require("eventemitter3")
+Line 4: _tmp_0.push("on")
+Line 5: _tmp_0.push("off")
+Line 6: _tmp_0.push("once")
+Line 7: _tmp_0.push("removeAllListeners")
+Line 8: _tmp_0.push("emit")
+
+// File: src/utils/asyncRetry.ts
+// ======================================================================
+Line 1: var getLogger = require("../utils/logger").getLogger
+Line 101: asyncCallable().then(resolve)
+Line 113: expectedErrorHandler?.(error)
+
+// File: src/utils/common.ts
+// ======================================================================
+Line 1: var WebRTCEventType = require("..").WebRTCEventType
+Line 16: _tmp_0.push("webrtc.message")
+Line 23: WEBRTC_EVENT_TYPES.includes(eventType)
+
+// File: src/utils/constants.ts
+// ======================================================================
+Line 38: _tmp_0.push("room.started")
+Line 41: _tmp_1.push(PRODUCT_PREFIX_VIDEO)
+Line 42: _tmp_1.push(PRODUCT_PREFIX_VIDEO_MANAGER)
+Line 43: _tmp_1.push(PRODUCT_PREFIX_CHAT)
+Line 44: _tmp_1.push(PRODUCT_PREFIX_PUBSUB)
+Line 45: _tmp_1.push(PRODUCT_PREFIX_TASK)
+Line 46: _tmp_1.push(PRODUCT_PREFIX_MESSAGING)
+Line 47: _tmp_1.push(PRODUCT_PREFIX_VOICE)
+Line 48: _tmp_1.push(PRODUCT_PREFIX_VOICE_CALL)
+
+// File: src/utils/debounce.ts
+// ======================================================================
+Line 26: clearTimeout(timeout)
+Line 38: call()
+Line 42: {
+    if (!wait) {
+      // @ts-expect-error
+      return fn.apply(this, arguments)
+    }
+
+    // @ts-expect-error
+    const context = this
+    const args = arguments
+    const callNow = callFirst && !timeout
+    clear()
+
+    // @ts-expect-error
+    debouncedFn = function () {
+      fn.apply(context, args)
+    }
+
+    timeout = setTimeout(function () {
+      timeout = null
+
+      if (!callNow) {
+        const call = debouncedFn
+        debouncedFn = null
+
+        return call?.()
+      }
+    }, wait)
+
+    if (callNow && debouncedFn) {
+      return debouncedFn()
+    }
+  }
+Line 59: timeout = setTimeout(function () {
+      timeout = null
+
+      if (!callNow) {
+        const call = debouncedFn
+        debouncedFn = null
+
+        return call?.()
+      }
+    }, wait)
+Line 66: call?.()
+
+// File: src/utils/eventUtils.ts
+// ======================================================================
+Line 14: items.join('.')
+
+// File: src/utils/extendComponent.ts
+// ======================================================================
+Line 1: var APIMethodsMap = require("./interfaces").APIMethodsMap
+Line 2: var ConstructableType = require("../types/utils").ConstructableType
+Line 8: Object.keys(methods)
+Line 9: {
+      throw new Error(`[extendComponent] Duplicated method name: ${methodName}`)
+    }
+Line 10: throw new Error(`[extendComponent] Duplicated method name: ${methodName}`)
+Line 14: Object.defineProperties(klass.prototype, methods)
+
+// File: src/utils/index.ts
+// ======================================================================
+Line 1: var SATAuthorization = require("..").SATAuthorization
+Line 7: var INTERNAL_GLOBAL_VIDEO_EVENTS = require("./constants").INTERNAL_GLOBAL_VIDEO_EVENTS
+Line 15: var _logger = require("./logger")
+Line 16: var _common = require("./common")
+Line 18: var _uuid = require("uuid")
+Line 19: var _parseRPCResponse = require("./parseRPCResponse")
+Line 20: var _toExternalJSON = require("./toExternalJSON")
+Line 21: var _toInternalEventName = require("./toInternalEventName")
+Line 22: var _toInternalAction = require("./toInternalAction")
+Line 23: var _toSnakeCaseKeys = require("./toSnakeCaseKeys")
+Line 24: var _extendComponent = require("./extendComponent")
+Line 25: var _debounce = require("./debounce")
+Line 26: var _SWCloseEvent = require("./SWCloseEvent")
+Line 27: var _eventUtils = require("./eventUtils")
+Line 28: var _asyncRetry = require("./asyncRetry")
+Line 47: PROTOCOL_PATTERN.test(host)
+Line 57: Promise.race<T>([
+    promise,
+    new Promise(
+      (_resolve, reject) => (timer = setTimeout(reject, time, exception))
+    ),
+  ])
+Line 58: _tmp_1.push(promise)
+Line 59: _tmp_1.push(new Promise(
+      (_resolve, reject) => (timer = setTimeout(reject, time, exception))
+    ))
+Line 62: clearTimeout(timer)
+Line 68: GLOBAL_VIDEO_EVENTS.includes(event)
+Line 74: INTERNAL_GLOBAL_VIDEO_EVENTS.includes(event)
+Line 78: event.includes(SYNTHETIC_EVENT_PREFIX)
+Line 82: event.includes('session.')
+Line 92: _tmp_3.push(...GLOBAL_VIDEO_EVENTS)
+Line 107: _tmp_4.push("video.member.updated")
+Line 108: _tmp_4.push("video.member.talking")
+Line 117: _tmp_5.push("video.room.joined")
+Line 118: _tmp_5.push("video.track")
+Line 119: _tmp_5.push("video.active")
+Line 120: _tmp_5.push("video.answering")
+Line 121: _tmp_5.push("video.destroy")
+Line 122: _tmp_5.push("video.early")
+Line 123: _tmp_5.push("video.hangup")
+Line 124: _tmp_5.push("video.held")
+Line 125: _tmp_5.push("video.new")
+Line 126: _tmp_5.push("video.purge")
+Line 127: _tmp_5.push("video.recovering")
+Line 128: _tmp_5.push("video.requesting")
+Line 129: _tmp_5.push("video.ringing")
+Line 130: _tmp_5.push("video.trying")
+Line 131: _tmp_5.push("video.media.connected")
+Line 132: _tmp_5.push("video.media.reconnecting")
+Line 133: _tmp_5.push("video.media.disconnected")
+Line 134: _tmp_5.push("video.microphone.updated")
+Line 135: _tmp_5.push("video.camera.updated")
+Line 136: _tmp_5.push("video.speaker.updated")
+Line 137: _tmp_5.push("video.microphone.disconnected")
+Line 138: _tmp_5.push("video.camera.disconnected")
+Line 139: _tmp_5.push("video.speaker.disconnected")
+Line 149: {
+      const event = cleanupEventNamespace(internalEvent)
+      if (
+        CLIENT_SIDE_EVENT_NAMES.includes(event) ||
+        isSyntheticEvent(event) ||
+        isLocalEvent(event) ||
+        isSessionEvent(event)
+      ) {
+        return null
+      }
+      const found = WITH_CUSTOM_EVENT_NAMES.find((withCustomName) => {
+        return event.startsWith(withCustomName)
+      })
+      return found || event
+    }
+Line 152: CLIENT_SIDE_EVENT_NAMES.includes(event)
+Line 153: isSyntheticEvent(event)
+Line 154: isLocalEvent(event)
+Line 159: const found = WITH_CUSTOM_EVENT_NAMES.find((withCustomName) => {
+        return event.startsWith(withCustomName)
+      })
+Line 168: Array.from(new Set(valid))
+Line 176: event.includes(LOCAL_EVENT_PREFIX)
+Line 179: {
+  const eventParts = event.split('.')
+  const prefix = eventParts[0]
+
+  return event
+    .split('.')
+    .reduce((reducer, item) => {
+      reducer.push(item)
+
+      if (item === prefix) {
+        reducer.push(LOCAL_EVENT_PREFIX)
+      }
+
+      return reducer
+    }, [] as string[])
+    .join('.') as T
+}
+Line 181: const prefix = eventParts[0]
+Line 183: (_tmp_8 = event
+    .split('.')
+    .reduce((reducer, item) => {
+      reducer.push(item)
+
+      if (item === prefix) {
+        reducer.push(LOCAL_EVENT_PREFIX)
+      }
+
+      return reducer
+    }, [] as string[])).join
+Line 186: reducer.push(item)
+Line 189: reducer.push(LOCAL_EVENT_PREFIX)
+Line 193: [] as string[]
+Line 197: {
+  const eventParts = event.split('.')
+  const prefix = eventParts[0]
+
+  return event
+    .split('.')
+    .reduce((reducer, item) => {
+      reducer.push(item)
+
+      if (item === prefix) {
+        reducer.push(SYNTHETIC_EVENT_PREFIX)
+      }
+
+      return reducer
+    }, [] as string[])
+    .join('.') as T
+}
+Line 199: const prefix = eventParts[0]
+Line 201: (_tmp_10 = event
+    .split('.')
+    .reduce((reducer, item) => {
+      reducer.push(item)
+
+      if (item === prefix) {
+        reducer.push(SYNTHETIC_EVENT_PREFIX)
+      }
+
+      return reducer
+    }, [] as string[])).join
+Line 204: reducer.push(item)
+Line 207: reducer.push(SYNTHETIC_EVENT_PREFIX)
+Line 211: [] as string[]
+Line 224: isJSONRPCRequest(e)
+Line 232: isJSONRPCRequest(e)
+Line 235: isJSONRPCRequest(e)
+
+// File: src/utils/interfaces.ts
+// ======================================================================
+Line 1: var SagaIterator = require("@redux-saga/types").SagaIterator
+Line 2: var BaseSession = require("../BaseSession").BaseSession
+Line 3: var SDKStore = require("../redux").SDKStore
+Line 4: var INTERNAL_GLOBAL_VIDEO_EVENTS = require("./constants").INTERNAL_GLOBAL_VIDEO_EVENTS
+Line 9: var SwEventChannel = require("../redux/interfaces").SwEventChannel
+Line 14: var NodeURL = require("node:url").URL
+Line 15: var MessagingJSONRPCMethod = require("..").MessagingJSONRPCMethod
+
+// File: src/utils/logger.ts
+// ======================================================================
+Line 1: var log = require("loglevel")
+Line 2: var InternalSDKLogger = require("..").InternalSDKLogger
+Line 17: datetime()
+Line 26: defaultLogger.getLevel()
+Line 27: defaultLogger.setLevel(defaultLoggerLevel)
+Line 67: logger.info(`${type.toUpperCase()}: \n`, msg, '\n')
+
+// File: src/utils/parseRPCResponse.ts
+// ======================================================================
+Line 1: var JSONRPCResponse = require("./interfaces").JSONRPCResponse
+Line 46: whitelistCodeRegex.test(code)
+
+// File: src/utils/storage/index.native.ts
+// ======================================================================
+Line 5: var AsyncStorage = require("@react-native-community/async-storage")
+Line 6: var mutateStorageKey = require("../").mutateStorageKey
+Line 10: mutateStorageKey(key)
+Line 21: mutateStorageKey(key)
+Line 25: mutateStorageKey(key)
+
+// File: src/utils/storage/index.ts
+// ======================================================================
+Line 2: var mutateStorageKey = require("../").mutateStorageKey
+Line 7: {
+  if (_inNode()) return null
+
+  const res = window[storageType].getItem(mutateStorageKey(key))
+  return safeParseJson(res)
+}
+Line 10: const res = window[storageType].getItem(mutateStorageKey(key))
+Line 18: {
+  if (_inNode()) return null
+
+  if (typeof value === 'object') {
+    value = JSON.stringify(value)
+  }
+  window[storageType].setItem(mutateStorageKey(key), value)
+}
+Line 24: window[storageType].setItem(mutateStorageKey(key), value)
+Line 30: mutateStorageKey(key)
+
+// File: src/utils/toExternalJSON.ts
+// ======================================================================
+Line 1: var ConverToExternalTypes = require("../types/utils").ConverToExternalTypes
+Line 27: _tmp_2.push("updated")
+Line 28: _tmp_2.push("layers")
+Line 29: _tmp_2.push("members")
+Line 30: _tmp_2.push("recordings")
+Line 31: _tmp_2.push("playbacks")
+Line 39: prop.endsWith('At')
+Line 74: fromSnakeToCamelCase(key)
+Line 84: {
+          reducer[prop] = value.map((v) => {
+            if (typeof v === 'string') {
+              return fromSnakeToCamelCase(v)
+            }
+            return toExternalJSON(v)
+          })
+        }
+Line 85: reducer[prop] = value.map((v) => {
+            if (typeof v === 'string') {
+              return fromSnakeToCamelCase(v)
+            }
+            return toExternalJSON(v)
+          })
+Line 87: fromSnakeToCamelCase(v)
+Line 91: {
+          reducer[prop] = value
+        }
+Line 92: reducer[prop] = value
+Line 94: {
+        reducer[prop] = toExternalJSON(value as T)
+      }
+Line 95: reducer[prop] = toExternalJSON(value as T)
+Line 98: {
+        reducer[prop] = toDateObject(value)
+      }
+Line 99: reducer[prop] = toDateObject(value)
+Line 100: {
+        reducer[prop] = value
+      }
+Line 101: reducer[prop] = value
+Line 114: input.includes('_')
+Line 118: part.trim()
+
+// File: src/utils/toInternalAction.ts
+// ======================================================================
+Line 1: var JSONRPCRequest = require("..").JSONRPCRequest
+Line 2: var MapToPubSubShape = require("../redux/interfaces").MapToPubSubShape
+Line 3: var isWebrtcEventType = require("./common").isWebrtcEventType
+
+// File: src/utils/toInternalEventName.ts
+// ======================================================================
+Line 1: var fromCamelToSnakeCase = require("./common").fromCamelToSnakeCase
+Line 2: var EVENT_NAMESPACE_DIVIDER = require("./constants").EVENT_NAMESPACE_DIVIDER
+Line 3: var EventEmitter = require("./EventEmitter").EventEmitter
+Line 25: fromCamelToSnakeCase<EventEmitter.EventNames<EventTypes>>(event)
+
+// File: src/utils/toSnakeCaseKeys.ts
+// ======================================================================
+Line 1: var CamelToSnakeCase = require("../types/utils").CamelToSnakeCase
+Line 2: var fromCamelToSnakeCase = require("./common").fromCamelToSnakeCase
+Line 23: Object.keys(obj)
+Line 24: fromCamelToSnakeCase(key)
+Line 26: {
+        result[newKey] = toSnakeCaseKeys(obj[key], transform, result[newKey])
+      }
+Line 27: result[newKey] = toSnakeCaseKeys(obj[key], transform, result[newKey])
+Line 28: {
+        result[newKey] = transform(obj[key])
+      }
+Line 29: result[newKey] = transform(obj[key])
+
+// File: src/workers/executeActionWorker.ts
+// ======================================================================
+Line 1: var call = require("@redux-saga/core/effects").call
+Line 2: var SagaIterator = require("@redux-saga/core").SagaIterator
+Line 3: var getLogger = require("../utils/logger").getLogger
+Line 4: var RPCExecute = require("../RPCMessages/RPCExecute").RPCExecute
+Line 5: var SDKWorker = require("../utils/interfaces").SDKWorker
+Line 6: var ExecuteActionParams = require("../redux/interfaces").ExecuteActionParams
+Line 11: exports.executeActionWorker = executeActionWorker
+Line 30: const response = yield call(session.execute, message)
+Line 33: getLogger().warn('Execute error: ', error)
+
+// File: src/workers/index.ts
+// ======================================================================
+Line 1: var _executeActionWorker = require("./executeActionWorker")

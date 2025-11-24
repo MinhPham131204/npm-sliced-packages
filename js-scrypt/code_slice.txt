@@ -1,0 +1,121 @@
+// File: index.js
+// ======================================================================
+Line 1: module.exports = {
+	hash: require('./lib/scrypt-async'),
+	hashSync: require('./lib/scrypt-sync')
+}
+Line 2: _tmp_0.hash = require('./lib/scrypt-async')
+Line 3: _tmp_0.hashSync = require('./lib/scrypt-sync')
+
+// File: lib/argument-scrubber.js
+// ======================================================================
+Line 4: {
+		password: cleanString(password),
+		salt: cleanString(salt),
+		options: cleanOptions(options),
+		callback: cleanCallback(arguments[arguments.length - 1])
+	}
+Line 7: cleanOptions(options)
+Line 8: _tmp_0.callback = cleanCallback(arguments[arguments.length - 1])
+
+// File: lib/scrypt-async-worker.js
+// ======================================================================
+Line 1: var scrypt_module_factory = require('./scrypt-module-factory')
+Line 7: {
+		//console.log('got message in worker', args);
+
+		var sm = scrypt_module_factory(args.options.maxmem);
+		var pass = Array.prototype.slice.apply(new Buffer(args.password,'base64'));
+		var salt = Array.prototype.slice.apply(new Buffer(args.salt, 'base64'));
+		var hash = sm.crypto_scrypt(pass, salt, args.options.cost, args.options.blockSize, args.options.parallel, args.options.size);
+
+		var ret = new Buffer(hash.length);
+		for (var i=0; i<hash.length; i++) ret[i] = hash[i];
+		process.send({ data:ret.toString('base64') });
+		return ret;
+	}
+Line 13: var hash = sm.crypto_scrypt(pass, salt, args.options.cost, args.options.blockSize, args.options.parallel, args.options.size)
+Line 17: process.send({ data:ret.toString('base64') })
+Line 19: catch(err) {
+		process.send({
+			error: {
+				message: err.message
+				,stack: err.stack
+			}
+		})
+	}
+Line 20: process.send({
+			error: {
+				message: err.message
+				,stack: err.stack
+			}
+		})
+
+// File: lib/scrypt-async.js
+// ======================================================================
+Line 1: var argScrubber = require('./argument-scrubber')
+Line 2: var fork = require('child_process').fork
+Line 3: var gp = require('generic-pool')
+Line 4: var cpu_count = require('os').cpus().length
+Line 10: {
+		var worker = fork(__dirname + '/scrypt-async-worker.js');
+		worker.controlledExit = false;
+		worker.on('exit',function(){
+			if (!worker.controlledExit) {
+				setImmediate(pool.destroy.bind(pool,worker));
+			}
+		});
+		callback(worker);
+	}
+Line 11: var worker = fork(__dirname + '/scrypt-async-worker.js')
+Line 15: setImmediate(pool.destroy.bind(pool,worker))
+Line 18: callback(worker)
+Line 39: args.password.toString('base64')
+Line 40: args.salt.toString('base64')
+Line 44: {
+		//console.log("got worker");
+
+		if (err) {
+			pool.release(worker);
+			return cb(err);
+		}
+
+		worker.once('message', function(response) {
+			var end = new Date();
+			//console.log("processed", end - start);
+			//console.log("got message from worker: " + response);
+
+			pool.release(worker); //done with child process
+			if (response.error) cb(response.error); //return error
+			cb(null, new Buffer(response.data, 'base64')); //return data
+		});
+
+		worker.send(args);
+	}
+Line 52: worker.once('message', function(response) {
+			var end = new Date();
+			//console.log("processed", end - start);
+			//console.log("got message from worker: " + response);
+
+			pool.release(worker); //done with child process
+			if (response.error) cb(response.error); //return error
+			cb(null, new Buffer(response.data, 'base64')); //return data
+		})
+Line 62: worker.send(args)
+
+// File: lib/scrypt-sync.js
+// ======================================================================
+Line 1: var scrypt_module_factory = require('./scrypt-module-factory')
+Line 2: var argScrubber = require('./argument-scrubber')
+Line 4: {
+	var args = argScrubber.apply(null,arguments);
+	var sm = scrypt_module_factory(args.options.maxmem);
+	var pass = Array.prototype.slice.apply(args.password);
+	var salt = Array.prototype.slice.apply(args.salt);
+	var hash = sm.crypto_scrypt(pass, salt, args.options.cost, args.options.blockSize, args.options.parallel, args.options.size);
+
+	var ret = new Buffer(hash.length);
+	for (var i=0; i<hash.length; i++) ret[i] = hash[i];
+	return ret;
+}
+Line 9: var hash = sm.crypto_scrypt(pass, salt, args.options.cost, args.options.blockSize, args.options.parallel, args.options.size)

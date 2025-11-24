@@ -1,0 +1,365 @@
+// File: lib/browser-caliper-service.js
+// ======================================================================
+Line 19: Object.getOwnPropertyDescriptor(m, k)
+Line 20: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 21: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 24: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 26: o[k2] = m[k]
+Line 30: {
+    o["default"] = v;
+}
+Line 31: o["default"] = v
+Line 33: var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})()
+Line 35: {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        }
+Line 36: var ar = []
+Line 37: Object.prototype.hasOwnProperty.call(o, k)
+Line 50: var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+}
+Line 55: const Sentry = __importStar(require("@sentry/browser"))
+Line 56: const lodash_1 = require("lodash")
+Line 57: const standard_http_error_1 = __importDefault(require("standard-http-error"))
+Line 58: const browser_storage_service_1 = __importDefault(require("./browser-storage-service"))
+Line 59: const caliper_service_1 = __importDefault(require("./caliper-service"))
+Line 73: var errorJson = JSON.parse(error.message)
+Line 83: Sentry.captureException(error)
+Line 100: mergeOptions(options)
+
+// File: lib/browser-storage-service.js
+// ======================================================================
+Line 17: var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+}
+Line 21: const local_storage_fallback_1 = __importDefault(require("local-storage-fallback"))
+Line 27: value = JSON.parse(value)
+
+// File: lib/caliper-service.js
+// ======================================================================
+Line 17: var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+}
+Line 21: const bluebird_1 = __importDefault(require("bluebird"))
+Line 22: const caliperjs_1 = __importDefault(require("caliperjs"))
+Line 23: const debug_1 = __importDefault(require("debug"))
+Line 24: const lodash_1 = require("lodash")
+Line 25: const moment_1 = __importDefault(require("moment"))
+Line 26: const standard_http_error_1 = __importDefault(require("standard-http-error"))
+Line 27: const uuid_1 = require("uuid")
+Line 30: {
+    var service = this;
+    // Local variables
+    var isInitialized = false;
+    var authToken = null;
+    var authTokenKey = 'studioKit:caliperService:token';
+    var queue = [];
+    var queueKey = 'studioKit:caliperService:queue';
+    var sendPromise = null;
+    var personKey = 'studioKit:caliperService:person';
+    var sessionKey = 'studioKit:caliperService:session';
+    var sessionExtensionsKey = 'studioKit:caliperService:sessionExtensions';
+    var lastActivityDateKey = 'studioKit:caliperService:lastActivityDate';
+    var lastKeepAliveDateKey = 'studioKit:caliperService:lastKeepAliveDate';
+    var shouldClearAutoSendOnceExpired = false;
+    var autoSendInterval;
+    var sessionEndTimeout;
+    // Persistent objects
+    var softwareApplication;
+    var person;
+    var session;
+    var sessionExtensions;
+    var lastActivityDate = null;
+    var lastKeepAliveDate = null;
+    // User-defined variables
+    var defaults = {
+        sensorId: null,
+        sensorOptions: null,
+     ...
+Line 36: var queue = []
+Line 144: resolveIfPromise([loadSavedData(), initializeQueue()], function () {
+            initializeSensor();
+            isInitialized = true;
+            logger('initialized');
+            handleSavedSession();
+            addActivityListeners();
+            startAutoSendInterval();
+            if (asyncLoadCallback) {
+                asyncLoadCallback();
+            }
+        })
+Line 145: initializeSensor()
+Line 149: addActivityListeners()
+Line 166: resolveIfPromise([_options.storageService.getItem(queueKey)], function (resolvedQueue) {
+            queue = resolvedQueue[0] || [];
+            _options.storageService.setItem(queueKey, queue);
+        })
+Line 167: queue = resolvedQueue[0] || []
+Line 175: resolveIfPromise([
+            _options.storageService.getItem(authTokenKey),
+            _options.storageService.getItem(personKey),
+            _options.storageService.getItem(sessionKey),
+            _options.storageService.getItem(sessionExtensionsKey),
+            _options.storageService.getItem(lastKeepAliveDateKey),
+            _options.storageService.getItem(lastActivityDateKey),
+            // backwards compatible with v1.0.10
+            _options.storageService.getItem('studioKit:caliperService:sessionPauseDate')
+        ], function (storageValues) {
+            authToken = storageValues[0] || null;
+            person = storageValues[1] || null;
+            session = storageValues[2] || null;
+            sessionExtensions = storageValues[3] || null;
+            lastKeepAliveDate = storageValues[4] || null;
+            lastActivityDate = storageValues[5] || storageValues[6] || null;
+        })
+Line 176: _tmp_21.push(_options.storageService.getItem(authTokenKey))
+Line 177: _tmp_21.push(_options.storageService.getItem(personKey))
+Line 178: _tmp_21.push(_options.storageService.getItem(sessionKey))
+Line 179: _tmp_21.push(_options.storageService.getItem(sessionExtensionsKey))
+Line 180: _tmp_21.push(_options.storageService.getItem(lastKeepAliveDateKey))
+Line 181: _tmp_21.push(_options.storageService.getItem(lastActivityDateKey))
+Line 183: _tmp_21.push(_options.storageService.getItem('studioKit:caliperService:sessionPauseDate'))
+Line 184: {
+            authToken = storageValues[0] || null;
+            person = storageValues[1] || null;
+            session = storageValues[2] || null;
+            sessionExtensions = storageValues[3] || null;
+            lastKeepAliveDate = storageValues[4] || null;
+            lastActivityDate = storageValues[5] || storageValues[6] || null;
+        }
+Line 185: authToken = storageValues[0] || null
+Line 186: person = storageValues[1] || null
+Line 187: session = storageValues[2] || null
+Line 188: sessionExtensions = storageValues[3] || null
+Line 189: lastKeepAliveDate = storageValues[4] || null
+Line 190: lastActivityDate = storageValues[5] || storageValues[6] || null
+Line 195: bluebird_1.default.all(values.map(function (possiblePromise) {
+                return bluebird_1.default.resolve(possiblePromise).reflect();
+            })).then(function (settledPromises) {
+                var resolvedValues = settledPromises.map(function (promiseInspection) {
+                    if (promiseInspection.isFulfilled()) {
+                        return promiseInspection.value();
+                    }
+                    else {
+                        return undefined;
+                    }
+                });
+                onComplete(resolvedValues);
+            })
+Line 228: clearSession()
+Line 236: (0, moment_1.default)().diff((0, moment_1.default)(lastActivityDate))
+Line 248: startSession(sessionExtensions)
+Line 298: initializeSensor()
+Line 308: (_tmp_44 = _options
+            .getToken()
+            .then(function (token) {
+            if ((0, lodash_1.isNil)(token)) {
+                throw new Error('Error with `getToken` response: A response is required.');
+            }
+            if ((0, lodash_1.isNil)(token.accessToken)) {
+                throw new Error('Error with `getToken` response: `token.accessToken` is required.');
+            }
+            if ((0, lodash_1.isNil)(token.expires)) {
+                throw new Error('Error with `getToken` response: `token.expires` is required.');
+            }
+            logger('GET Caliper EventStore Token Success', token);
+            _options.storageService.setItem(authTokenKey, token);
+            authToken = token;
+            updateSensorToken(authToken);
+            return authToken;
+        }))
+Line 335: hasAuthToken()
+Line 340: getAuthToken().then(resolve)
+Line 348: queue.push(item)
+Line 373: getOrRefreshAuthToken()
+            .catch(function (error) {
+            errorLogger('Caliper Token Error', error);
+            sendPromise = null;
+            if (shouldClearAutoSendOnceExpired) {
+                clearAutoSendInterval();
+            }
+            if (!(0, lodash_1.isNil)(options.onError)) {
+                _options.onError(error);
+            }
+            throw error;
+        })
+            .then(function () {
+            return caliperjs_1.default.Sensor.send(itemsToSend)
+                .then(function (response) {
+                logger('Caliper Items Saved', response);
+                // remove the saved items from the queue
+                queue = (0, lodash_1.difference)(queue, itemsToSend);
+                options.storageService.setItem(queueKey, queue);
+                sendPromise = null;
+            })
+                .catch(function (error) {
+                if (error instanceof standard_http_error_1.default) {
+                    if (error.code === 401)...
+Line 386: caliperjs_1.default.Sensor.send(itemsToSend)
+                .then(function (response) {
+                logger('Caliper Items Saved', response);
+                // remove the saved items from the queue
+                queue = (0, lodash_1.difference)(queue, itemsToSend);
+                options.storageService.setItem(queueKey, queue);
+                sendPromise = null;
+            })
+Line 420: {
+        if (!_options.autoSend) {
+            return;
+        }
+        clearAutoSendInterval();
+        autoSendInterval = setInterval(function () {
+            service.send().catch(function () {
+                // options.onError will receive all errors
+            });
+        }, _options.sendInterval);
+    }
+Line 425: autoSendInterval = setInterval(function () {
+            service.send().catch(function () {
+                // options.onError will receive all errors
+            });
+        }, _options.sendInterval)
+Line 426: service.send().catch(function () {
+                // options.onError will receive all errors
+            })
+Line 454: now.diff((0, moment_1.default)(lastActivityDate))
+Line 461: startSession(sessionExtensions)
+Line 471: now.diff((0, moment_1.default)(lastKeepAliveDate))
+Line 472: keepAliveSession()
+Line 482: window.addEventListener('click', onActivity)
+Line 483: window.addEventListener('mousemove', onActivity)
+Line 484: window.addEventListener('keydown', onActivity)
+Line 485: window.addEventListener('keypress', onActivity)
+Line 486: window.addEventListener('keyup', onActivity)
+Line 487: window.addEventListener('blur', onActivity)
+Line 488: window.addEventListener('focus', onActivity)
+Line 489: window.addEventListener('touchstart', onActivity)
+Line 490: window.addEventListener('touchmove', onActivity)
+Line 491: window.addEventListener('touchend', onActivity)
+Line 492: window.addEventListener('touchcancel', onActivity)
+Line 493: window.addEventListener('scroll', onActivity)
+Line 494: window.addEventListener('wheel', onActivity)
+Line 495: window.addEventListener('beforeunload', onActivity)
+Line 503: Array.prototype.slice.call(document.getElementsByTagName('video')).some(function (video) {
+            return video.currentTime > 0 && !video.paused && !video.ended && video.readyState > 2;
+        })
+Line 506: Array.prototype.slice.call(document.getElementsByTagName('audio')).some(function (audio) {
+            return audio.currentTime > 0 && !audio.paused && !audio.ended && audio.readyState > 2;
+        })
+Line 511: {
+        clearSessionEndTimeout();
+        logger('startSessionEndTimeout');
+        sessionEndTimeout = setTimeout(function () {
+            if (service.isMediaPlaying()) {
+                // call service method to enable test stubs
+                logger('media is playing');
+                onActivity();
+                return;
+            }
+            // end session, timed out
+            endSession(lastActivityDate, true);
+        }, _options.sessionTimeoutThreshold);
+    }
+Line 514: sessionEndTimeout = setTimeout(function () {
+            if (service.isMediaPlaying()) {
+                // call service method to enable test stubs
+                logger('media is playing');
+                onActivity();
+                return;
+            }
+            // end session, timed out
+            endSession(lastActivityDate, true);
+        }, _options.sessionTimeoutThreshold)
+Line 528: clearTimeout(sessionEndTimeout)
+Line 561: {
+        if (!(0, lodash_1.isNil)(session)) {
+            logger('Session already started, skipping `startSession` method.');
+            return;
+        }
+        if ((0, lodash_1.isNil)(person)) {
+            throw new Error('Cannot start Session: `person` is not defined. You must call `setPerson()` first.');
+        }
+        if (!(0, lodash_1.isNil)(extensions) && !(0, lodash_1.isPlainObject)(extensions)) {
+            throw new Error('Cannot start Session: `extensions` must be a plain object.');
+        }
+        // create Session
+        var nowISOString = (0, moment_1.default)().toISOString();
+        var sessionId = (0, uuid_1.v4)();
+        session = new caliperjs_1.default.Entities.Session((_options.sessionIriPrefix || softwareApplication['@id']) + '/session/' + sessionId);
+        session.name = 'session-' + sessionId;
+        session.actor = person;
+        session.startedAtTime = nowISOString;
+        session.dateCreated = nowISOString;
+        session.dateModified = n...
+Line 575: session = new caliperjs_1.default.Entities.Session((_options.sessionIriPrefix || softwareApplication['@id']) + '/session/' + sessionId)
+Line 583: setSessionExtensions(extensions)
+Line 587: event.setActor(person)
+Line 590: event.setGenerated(session)
+Line 591: event.setEventTime(nowISOString)
+Line 592: event.setEdApp(softwareApplication)
+Line 599: setLastKeepAliveDate(nowISOString)
+Line 603: {
+        if ((0, lodash_1.isNil)(session)) {
+            throw new Error('Cannot keep alive Session: `session` is not defined. You must call `startSession()` first.');
+        }
+        // update Session
+        var nowISOString = (0, moment_1.default)().toISOString();
+        session.dateModified = nowISOString;
+        // only send minimal object, reduce payload size
+        var minSession = {
+            '@context': session['@context'],
+            '@id': session['@id'],
+            '@type': session['@type'],
+            dateModified: session.dateModified
+        };
+        // add Session to queue
+        logger('keepAliveSession', minSession);
+        addToQueue(minSession);
+        // save date to storageService
+        setLastKeepAliveDate(nowISOString);
+    }
+Line 611: var minSession = {
+            '@context': session['@context'],
+            '@id': session['@id'],
+            '@type': session['@type'],
+            dateModified: session.dateModified
+        }
+Line 612: _tmp_87.@context = session["@context"]
+Line 613: _tmp_87.@id = session["@id"]
+Line 614: _tmp_87.@type = session["@type"]
+Line 621: setLastKeepAliveDate(nowISOString)
+Line 644: event.setActor(actor)
+Line 647: event.setEventTime(endedAtTime)
+Line 648: event.setEdApp(softwareApplication)
+Line 652: clearSession()
+
+// File: lib/index.js
+// ======================================================================
+Line 17: var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+}
+Line 22: const browser_caliper_service_1 = __importDefault(require("./browser-caliper-service"))
+Line 24: const caliper_service_1 = __importDefault(require("./caliper-service"))

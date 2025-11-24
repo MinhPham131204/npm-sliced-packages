@@ -1,0 +1,621 @@
+// File: src/js/browser/download.ts
+// ======================================================================
+Line 1: {
+    const link = document.createElement("a");
+    document.body.appendChild(link);
+    link.download = filename;
+    link.href = strData;
+    link.click();
+    document.body.removeChild(link);
+}
+Line 3: document.body.appendChild(link)
+Line 12: saveFile(imgData, `screenshot.${type}`)
+Line 31: {
+    const blob = new Blob([content], { type: mime });
+    const filename = `${name}.${extension}`;
+    // @ts-ignore
+    if (typeof window.navigator.msSaveBlob !== "undefined") {
+        // IE workaround for "HTML7007: One or more blob URLs were
+        // revoked by closing the blob for which they were created.
+        // These URLs will no longer resolve as the data backing
+        // the URL has been freed."
+        // @ts-ignore
+        window.navigator.msSaveBlob(blob, filename);
+    } else {
+        const blobURL = window.URL.createObjectURL(blob);
+        const tempLink = document.createElement("a");
+        tempLink.style.display = "none";
+        tempLink.href = blobURL;
+        tempLink.setAttribute("download", filename);
+
+        // Safari thinks _blank anchor are pop ups. We only want to set _blank
+        // target if the browser does not support the HTML5 download attribute.
+        // This allows you to download files in desktop safari if pop up blocking
+        // ...
+Line 32: const blob = new Blob([content], { type: mime })
+Line 42: {
+        const blobURL = window.URL.createObjectURL(blob);
+        const tempLink = document.createElement("a");
+        tempLink.style.display = "none";
+        tempLink.href = blobURL;
+        tempLink.setAttribute("download", filename);
+
+        // Safari thinks _blank anchor are pop ups. We only want to set _blank
+        // target if the browser does not support the HTML5 download attribute.
+        // This allows you to download files in desktop safari if pop up blocking
+        // is enabled.
+        if (typeof tempLink.download === "undefined") tempLink.setAttribute("target", "_blank");
+
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+        window.URL.revokeObjectURL(blobURL);
+    }
+Line 47: tempLink.setAttribute("download", filename)
+Line 53: tempLink.setAttribute("target", "_blank")
+Line 55: document.body.appendChild(tempLink)
+
+// File: src/js/browser/specific/codemirror.ts
+// ======================================================================
+Line 1: var forEach = require("lodash/forEach")
+
+// File: src/js/index.ts
+// ======================================================================
+Line 1: var array = require("./shared/array")
+Line 2: var assertion = require("./shared/assertion")
+Line 3: var cls = require("./shared/class")
+Line 4: var clone = require("./shared/clone")
+Line 5: var constants = require("./shared/constants")
+Line 6: var hash = require("./shared/hash")
+Line 7: var math = require("./shared/math")
+Line 8: var object = require("./shared/object")
+Line 9: var selector = require("./shared/selector")
+Line 10: var specific = require("./shared/specific")
+Line 11: var str = require("./shared/str")
+Line 12: var tree = require("./shared/tree")
+Line 13: var url = require("./shared/url")
+Line 14: var uuid = require("./shared/uuid")
+Line 15: var yaml = require("./shared/yaml")
+
+// File: src/js/index_browser.ts
+// ======================================================================
+Line 1: var codemirror = require("./browser/specific/codemirror")
+Line 2: var sharedUtils = require("./index").sharedUtils
+
+// File: src/js/index_server.ts
+// ======================================================================
+Line 1: var sharedUtils = require("./index").sharedUtils
+Line 2: var file = require("./server/file")
+Line 3: var json = require("./server/json")
+Line 4: var yaml = require("./server/yaml")
+
+// File: src/js/server/file.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var readdir = require("node:fs/promises").readdir
+Line 3: var path = require("node:path")
+Line 35: {
+    if (size === 0) return "0 Bytes";
+    const index = Math.floor(Math.log(size) / Math.log(1024));
+    const units = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+    return parseFloat((size / 1024 ** index).toFixed(decimals)) + " " + units[index];
+}
+Line 38: const units = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"]
+Line 53: let fileNames = fs.readdirSync(dirPath)
+Line 55: fileExtensions.includes(path.extname(dirItem))
+Line 82: {
+    const dirname = path.dirname(filePath);
+    const extension = path.extname(filePath);
+    const basename = path.basename(filePath, extension);
+    const parentDirs = root ? path.relative(root, dirname).split(path.sep) : [];
+    return [...parentDirs, basename].map((item) => `['${item}']`).join("");
+}
+Line 85: path.basename(filePath, extension)
+Line 86: const parentDirs = root ? path.relative(root, dirname).split(path.sep) : []
+Line 87: [...parentDirs, basename].map((item) => `['${item}']`).join("")
+Line 107: {
+        const file = files[i];
+        if (file.isDirectory()) {
+            // eslint-disable-next-line no-await-in-loop
+            await rm(path.join(directory, file.name), { recursive: true, force: true });
+        } else {
+            // eslint-disable-next-line no-await-in-loop
+            await rm(path.join(directory, file.name));
+        }
+    }
+Line 108: const file = files[i]
+Line 111: path.join(directory, file.name)
+Line 114: path.join(directory, file.name)
+Line 128: const files = fs.readdirSync(directoryPath, { withFileTypes: true })
+Line 131: omitFiles.includes(file.name)
+Line 134: path.join(directoryPath, file.name)
+
+// File: src/js/server/json.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var path = require("path")
+Line 4: var createDirIfNotExistsSync = require("./file").createDirIfNotExistsSync
+Line 16: const content = fs.readFileSync(filePath, "utf-8")
+Line 25: createDirIfNotExistsSync(path.dirname(filePath))
+
+// File: src/js/server/yaml.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 3: var convertYAMLStringToJSON = require("../shared/yaml").convertYAMLStringToJSON
+Line 11: const YAMLContent = fs.readFileSync(filePath, "utf8")
+
+// File: src/js/shared/array.js
+// ======================================================================
+Line 1: var flatten = require("lodash/flatten")
+Line 2: var isArray = require("lodash/isArray")
+Line 3: var keys = require("lodash/keys")
+Line 4: var uniq = require("lodash/uniq")
+Line 7: _tmp_0.push(x)
+Line 16: {
+    const headers = uniq(flatten(objects.map((x) => keys(x))));
+    const result = [headers];
+    objects.forEach((x) => {
+        const row = [];
+        headers.forEach((header) => {
+            // eslint-disable-next-line no-prototype-builtins
+            row.push(x.hasOwnProperty(header) ? x[header] : null);
+        });
+        result.push(row);
+    });
+
+    return result;
+}
+Line 17: uniq(flatten(objects.map((x) => keys(x))))
+Line 18: const result = [headers]
+Line 19: {
+        const row = [];
+        headers.forEach((header) => {
+            // eslint-disable-next-line no-prototype-builtins
+            row.push(x.hasOwnProperty(header) ? x[header] : null);
+        });
+        result.push(row);
+    }
+Line 20: const row = []
+Line 21: {
+            // eslint-disable-next-line no-prototype-builtins
+            row.push(x.hasOwnProperty(header) ? x[header] : null);
+        }
+Line 23: row.push(x.hasOwnProperty(header) ? x[header] : null)
+Line 25: result.push(row)
+Line 41: arr.sort((a, b) => {
+        const indexA = orderMap.has(a) ? orderMap.get(a) : order.length;
+        const indexB = orderMap.has(b) ? orderMap.get(b) : order.length;
+        return indexA - indexB;
+    })
+Line 55: data.flat()
+Line 58: Object.values(data).flat()
+Line 60: _tmp_4.push(data)
+
+// File: src/js/shared/assertion.ts
+// ======================================================================
+Line 1: var omit = require("lodash/omit")
+Line 74: for (const prop in expect) {
+        // @ts-ignore
+        if (typeof actual[prop] === "undefined" && typeof expect[prop] !== "undefined") {
+            throw new Error(`Expected "${prop}" field to be defined at path "${path}".`);
+        }
+
+        const newPath = path + (path === "/" ? "" : "/") + prop;
+
+        // @ts-ignore
+        assertShallowDeepAlmostEqual(expect[prop], actual[prop], newPath, threshold);
+    }
+Line 83: assertShallowDeepAlmostEqual(expect[prop], actual[prop], newPath, threshold)
+Line 94: omit({ ...leftHandOperand }, excludedKeys)
+Line 95: omit({ ...rightHandOperand }, excludedKeys)
+Line 96: assertShallowDeepAlmostEqual(expected, actual)
+
+// File: src/js/shared/class.js
+// ======================================================================
+Line 18: excludedProps.includes(p)
+Line 27: {
+                    childClass.prototype[prop] = parentClass.prototype[prop];
+                }
+Line 28: childClass.prototype[prop] = parentClass.prototype[prop]
+Line 36: ["length", "name", "prototype"].includes(p)
+Line 39: excludedProps.includes(p)
+Line 40: {
+            childClass[prop] = parentClass[prop];
+        }
+Line 41: childClass[prop] = parentClass[prop]
+Line 51: {
+    let props, protos;
+    let obj = new parentClass.prototype.constructor(config);
+    const exclude = ["constructor", ...Object.getOwnPropertyNames(childClass.prototype)];
+    const seen = []; // remember most recent occurrence of prop name (like inheritance)
+    while (Object.getPrototypeOf(obj)) {
+        protos = Object.getPrototypeOf(obj);
+        props = Object.getOwnPropertyNames(protos);
+        props
+            .filter((p) => !exclude.includes(p))
+            // eslint-disable-next-line no-loop-func
+            .map((prop) => {
+                if (seen.includes(prop)) return;
+                const get = protos.__lookupGetter__(prop);
+                const set = protos.__lookupSetter__(prop);
+                if (get || set) {
+                    Object.defineProperty(childClass.prototype, prop, { get, set });
+                } else {
+                    childClass.prototype[prop] = parentClass.prototype[prop];
+                }
+                seen.push(prop); // don't o...
+Line 54: const exclude = ["constructor", ...Object.getOwnPropertyNames(childClass.prototype)]
+Line 55: const seen = []
+Line 60: exclude.includes(p)
+Line 63: seen.includes(prop)
+Line 68: {
+                    childClass.prototype[prop] = parentClass.prototype[prop];
+                }
+Line 69: childClass.prototype[prop] = parentClass.prototype[prop]
+Line 71: seen.push(prop)
+
+// File: src/js/shared/hash.ts
+// ======================================================================
+Line 1: var CryptoJS = require("crypto-js")
+Line 3: var sortKeysDeepForObject = require("./object").sortKeysDeepForObject
+Line 8: hashFunction = hashFunction === void 0 ? "MD5" : hashFunction
+Line 12: CryptoJS.MD5(message).toString()
+Line 21: hashFunction = hashFunction === void 0 ? "MD5" : hashFunction
+
+// File: src/js/shared/math.ts
+// ======================================================================
+Line 1: var Complex = require("mathjs").Complex
+Line 3: var TOLERANCE = require("./constants").tolerance
+Line 18: mathjs.multiply(v1, mathjs.transpose(v2))
+Line 26: mathjs.sqrt(product(v, v))
+Line 35: vlen(a)
+Line 36: vlen(b)
+Line 38: mathjs
+                // @ts-ignore
+                .unit(mathjs.acos(product(a, b) / (lenA * lenB)), "rad")
+                .toNumber(unit || "deg")
+Line 40: mathjs.acos(product(a, b) / (lenA * lenB))
+Line 60: vlen(v1.map((coordinate, index) => coordinate - v2[index]))
+Line 114: {
+        const r: number[][] = [];
+        const max = arg.length - 1;
+
+        const helper = (arr: number[], i: number) => {
+            for (let j = 0, l = arg[i].length; j < l; j++) {
+                const a = arr.slice(0); // clone arr
+                a.push(arg[i][j]);
+                if (i === max) {
+                    r.push(a);
+                } else {
+                    helper(a, i + 1);
+                }
+            }
+        };
+
+        helper([], 0);
+        return r;
+    }
+Line 115: const r: number[][] = []
+Line 119: {
+                const a = arr.slice(0); // clone arr
+                a.push(arg[i][j]);
+                if (i === max) {
+                    r.push(a);
+                } else {
+                    helper(a, i + 1);
+                }
+            }
+Line 121: a.push(arg[i][j])
+Line 123: r.push(a)
+Line 130: helper([], 0)
+Line 155: {
+        const combs: number[][] = [];
+        for (let i = 0; i <= a; i++) {
+            for (let j = 0; j <= b; j++) {
+                for (let k = 0; k <= c; k++) {
+                    combs.push([i, j, k]);
+                }
+            }
+        }
+        return combs;
+    }
+Line 156: const combs: number[][] = []
+Line 159: {
+                    combs.push([i, j, k]);
+                }
+Line 160: combs.push([i, j, k])
+Line 166: {
+        const combs: number[][] = [];
+        for (let i = arrA[0]; i <= arrA[1]; i++) {
+            for (let j = arrB[0]; j <= arrB[1]; j++) {
+                for (let k = arrC[0]; k <= arrC[1]; k++) {
+                    combs.push([i, j, k]);
+                }
+            }
+        }
+        return combs;
+    }
+Line 167: const combs: number[][] = []
+Line 170: {
+                    combs.push([i, j, k]);
+                }
+Line 171: combs.push([i, j, k])
+Line 187: {
+        // safely parse if passed strings
+        const point1_ = point1.map((x) => (typeof x === "string" ? parseFloat(x) : x));
+        const point2_ = point2.map((x) => (typeof x === "string" ? parseFloat(x) : x));
+        const n_ = typeof n === "string" ? parseInt(n, 10) : n;
+
+        const result: number[][] = [];
+        for (let i = 1; i < n_; i++) {
+            const lambda = i / (n_ - i);
+            result.push([
+                (point1_[0] + lambda * point2_[0]) / (1 + lambda),
+                (point1_[1] + lambda * point2_[1]) / (1 + lambda),
+                (point1_[2] + lambda * point2_[2]) / (1 + lambda),
+            ]);
+        }
+        return result;
+    }
+Line 191: parseInt(n, 10)
+Line 193: const result: number[][] = []
+Line 194: {
+            const lambda = i / (n_ - i);
+            result.push([
+                (point1_[0] + lambda * point2_[0]) / (1 + lambda),
+                (point1_[1] + lambda * point2_[1]) / (1 + lambda),
+                (point1_[2] + lambda * point2_[2]) / (1 + lambda),
+            ]);
+        }
+Line 196: result.push([
+                (point1_[0] + lambda * point2_[0]) / (1 + lambda),
+                (point1_[1] + lambda * point2_[1]) / (1 + lambda),
+                (point1_[2] + lambda * point2_[2]) / (1 + lambda),
+            ])
+Line 197: _tmp_3.push((point1_[0] + lambda * point2_[0]) / (1 + lambda))
+Line 198: _tmp_3.push((point1_[1] + lambda * point2_[1]) / (1 + lambda))
+Line 199: _tmp_3.push((point1_[2] + lambda * point2_[2]) / (1 + lambda))
+
+// File: src/js/shared/object.ts
+// ======================================================================
+Line 1: var camelCase = require("lodash/camelCase")
+Line 2: var filterObject = require("lodash/filter")
+Line 3: var isArray = require("lodash/isArray")
+Line 4: var isEmpty = require("lodash/isEmpty")
+Line 5: var isObject = require("lodash/isObject")
+Line 6: var isPlainObject = require("lodash/isPlainObject")
+Line 7: var isString = require("lodash/isString")
+Line 8: var mapKeys = require("lodash/mapKeys")
+Line 9: var omit = require("lodash/omit")
+Line 11: var safeMakeArray = require("./array").safeMakeArray
+Line 12: var deepClone = require("./clone").deepClone
+Line 28: isString(name)
+Line 30: isObject(result)
+Line 40: {
+    const filtered = filterObject(obj, [attribute, value]);
+    if (filtered.length !== 1) {
+        console.log(`found ${filtered.length} ${attribute} matching ${value}, expected 1.`);
+    }
+    if (!filtered.length) {
+        return null;
+    }
+    return filtered[0];
+}
+Line 41: const filtered = filterObject(obj, [attribute, value])
+Line 73: isObject(o)
+Line 83: {
+        // Get the destination key
+        const idx = keysOriginal.indexOf(origKey);
+        const destKey = idx === -1 ? origKey : keysRenamed[idx];
+        // @ts-ignore
+        result[destKey] =
+            typeof origValue === "object"
+                ? renameKeysForObject(origValue, keysOriginal, keysRenamed)
+                : origValue;
+        return null;
+    }
+Line 86: const destKey = idx === -1 ? origKey : keysRenamed[idx]
+Line 88: result[destKey] =
+            typeof origValue === "object"
+                ? renameKeysForObject(origValue, keysOriginal, keysRenamed)
+                : origValue
+Line 117: {
+    const requiredKeys = ["name", "value"];
+    const allowedKeys = requiredKeys.concat(["units"]);
+    const extraKeys = Object.keys(omit(obj, allowedKeys));
+
+    // If there is more than one extra key, raise an exception
+    if (extraKeys.length > 1) {
+        throw new Error("stringifyObject: more than one extra property");
+    }
+
+    if (extraKeys.length === 0) {
+        return `${obj.name}${keyValueSeparator}${obj.value}`;
+    }
+
+    const extraPropertyKey = extraKeys[0];
+    // @ts-ignore
+    const extraPropertyValue = obj[extraKeys[0]];
+
+    // eslint-disable-next-line no-param-reassign
+    prefix = isEmpty(prefix)
+        ? `${obj.name}${keyValueSeparator}${obj.value}`
+        : `${prefix}${levelSeparator}${obj.name}${keyValueSeparator}${obj.value}`;
+
+    if (!isObject(extraPropertyValue)) {
+        return `${prefix}:${extraPropertyKey}${keyValueSeparator}${extraPropertyValue}`;
+    }
+
+    // @ts-ignore
+    return stringifyObject(extraPropertyValue, levelSeparator, keyValu...
+Line 118: const requiredKeys = ["name", "value"]
+Line 119: const allowedKeys = requiredKeys.concat(["units"])
+Line 120: Object.keys(omit(obj, allowedKeys))
+Line 131: const extraPropertyKey = extraKeys[0]
+Line 133: const extraPropertyValue = obj[extraKeys[0]]
+Line 140: isObject(extraPropertyValue)
+Line 165: {
+    const requiredKeys = ["name", "value"];
+    const allowedKeys = requiredKeys.concat(["units"]);
+    const extraKeys = Object.keys(omit(obj, allowedKeys));
+
+    // If there is more than one extra key, raise an exception
+    if (extraKeys.length > 1) {
+        throw new Error("flattenObject: more than one extra property");
+    }
+
+    const tailSuffix = isEmpty(suffix) ? "" : `${levelSeparator}${suffix}`;
+
+    if (extraKeys.length === 0) {
+        return { [`${obj.name}${tailSuffix}`]: obj.value };
+    }
+
+    const extraPropertyKey = extraKeys[0];
+    const extraPropertyValue = obj[extraKeys[0]] as NameValueObject;
+
+    if (!isObject(extraPropertyValue)) {
+        return {
+            [`${obj.name}${levelSeparator}${extraPropertyKey}=${extraPropertyValue}${tailSuffix}`]:
+                obj.value,
+        };
+    }
+
+    const flatSubObj = stringifyObject(extraPropertyValue, levelSeparator, keyValueSeparator);
+    const key = `${obj.name}${levelSeparator}${flatSubObj}${tailSuffix}`...
+Line 166: const requiredKeys = ["name", "value"]
+Line 167: const allowedKeys = requiredKeys.concat(["units"])
+Line 168: Object.keys(omit(obj, allowedKeys))
+Line 181: const extraPropertyKey = extraKeys[0]
+Line 182: const extraPropertyValue = obj[extraKeys[0]] as NameValueObject
+Line 184: isObject(extraPropertyValue)
+Line 206: isObject(obj)
+Line 208: Object.keys(obj)
+            .sort()
+Line 253: {
+    if (!isTreeObject<T>(tree)) return safeMakeArray(tree);
+    const terminalValues = Object.values(tree).reduce((accumulator: T[], value) => {
+        if (isTreeObject<T>(value)) {
+            return accumulator.concat(mergeTerminalNodes(value));
+        }
+        return accumulator.concat(value);
+    }, [] as T[]);
+    // @ts-ignore
+    return unique ? [...new Set(terminalValues)] : terminalValues;
+}
+Line 254: isTreeObject<T>(tree)
+Line 255: const terminalValues = Object.values(tree).reduce((accumulator: T[], value) => {
+        if (isTreeObject<T>(value)) {
+            return accumulator.concat(mergeTerminalNodes(value));
+        }
+        return accumulator.concat(value);
+    }, [] as T[])
+Line 256: isTreeObject<T>(value)
+Line 260: [] as T[]
+Line 262: _tmp_19.push(...new Set(terminalValues))
+Line 279: {
+                    flattened[(item as any).name] = item;
+                }
+Line 280: flattened[(item as any).name] = item
+
+// File: src/js/shared/specific/filter.ts
+// ======================================================================
+Line 1: var uniqBy = require("lodash/uniqBy")
+Line 18: filterObjects.some((filterObj) => {
+        if (filterObj.path) {
+            return filterObj.path === pathObject.path;
+        }
+        if (filterObj.regex) {
+            return filterObj.regex.test(pathObject.path);
+        }
+        return false;
+    })
+Line 23: filterObj.regex.test(pathObject.path)
+Line 66: isMultiPathSupported(e, multiPathSeparator, filterObjects_)
+
+// File: src/js/shared/specific/github.js
+// ======================================================================
+Line 26: function fetchFilesFromGitHubAPI = async function fetchFilesFromGitHubAPI(url) {
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+        return data.map((file) => ({
+            name: file.name,
+            download_url: file.download_url,
+        }));
+    } catch (error) {
+        console.error("Error fetching files:", error);
+        throw error;
+    }
+}
+Line 28: const response = await fetch(url)
+Line 29: response.json()
+
+// File: src/js/shared/specific/index.ts
+// ======================================================================
+Line 1: var _filter = require("./filter")
+Line 2: var _github = require("./github")
+Line 3: var _timestampable = require("./timestampable")
+
+// File: src/js/shared/str.js
+// ======================================================================
+Line 1: var semverCoerce = require("semver/functions/coerce")
+Line 2: var semverLt = require("semver/functions/lt")
+Line 3: var semverRcompare = require("semver/functions/rcompare")
+Line 4: var _ = require("underscore")
+Line 15: {
+    // numerical value – create random alphanumeric string
+    // Start from char at position 2, because Math.random().toString(36) starts with "0."
+    const alphabet = "abcdefghijklmnopqrstuvwxyz";
+    const randomLetter = alphabet[Math.floor(Math.random() * alphabet.length)];
+    // Random letter is required in generated string because of when
+    // the result is used as username and contains only numbers, the
+    // slug will be inappropriate (e.g., "user-1232", "user-12" both have "user" as slug).
+    return (
+        randomLetter +
+        Math.random()
+            .toString(36)
+            .substring(2, 2 + length - 1)
+    );
+}
+Line 19: const randomLetter = alphabet[Math.floor(Math.random() * alphabet.length)]
+Line 25: Math.random()
+            .toString(36)
+Line 32: _.isNumber(number)
+Line 58: string.replace(/^\s*[\r\n]/gm, "").trim()
+Line 85: for (const i of Object.keys(roman)) {
+        const q = Math.floor(num / roman[i]);
+        // eslint-disable-next-line no-param-reassign
+        num -= q * roman[i];
+        str += i.repeat(q);
+    }
+Line 86: const q = Math.floor(num / roman[i])
+Line 88: num -= q * roman[i]
+Line 101: {
+    const version = semverCoerce(inputVersion);
+    const versions_ = versions
+        .map((v) => ({ raw: v, coerced: semverCoerce(v) }))
+        .sort((a, b) => semverRcompare(a.coerced, b.coerced));
+    const prev = versions_.find((o) => semverLt(o.coerced, version));
+    return prev?.raw;
+}
+Line 102: semverCoerce(inputVersion)
+Line 103: versions
+        .map((v) => ({ raw: v, coerced: semverCoerce(v) }))
+        .sort((a, b) => semverRcompare(a.coerced, b.coerced))
+Line 104: semverCoerce(v)
+Line 106: const prev = versions_.find((o) => semverLt(o.coerced, version))
+Line 119: key.trim()
+
+// File: src/js/shared/url.js
+// ======================================================================
+Line 8: decodeURIComponent(x)
+
+// File: src/js/shared/uuid.js
+// ======================================================================
+Line 1: var uuidv5 = require("uuid").v5
+
+// File: src/js/shared/yaml.js
+// ======================================================================
+Line 1: var yaml = require("js-yaml")
+Line 9: yaml.load(YAMLString, options)
+Line 19: yaml.dump(data, { ...options })

@@ -1,0 +1,1977 @@
+// File: src/components/chat.ts
+// ======================================================================
+Line 2: var SendTextOptions = require("livekit-client").SendTextOptions
+Line 3: var compareVersions = require("livekit-client").compareVersions
+Line 4: var BehaviorSubject = require("rxjs").BehaviorSubject
+Line 5: var setupDataMessageHandler = require("../observables/dataChannel").setupDataMessageHandler
+Line 11: var log = require("../logger").log
+Line 12: var ReceivedChatMessage = require("../messages/types").ReceivedChatMessage
+Line 80: {
+    room.registerTextStreamHandler(topic, async (reader, participantInfo) => {
+      const { id, timestamp } = reader.info;
+      const streamObservable = from(reader).pipe(
+        scan((acc: string, chunk: string) => {
+          return acc + chunk;
+        }),
+        map((chunk: string) => {
+          return {
+            id,
+            timestamp,
+            message: chunk,
+            from: room.getParticipantByIdentity(participantInfo.identity),
+            type: 'chatMessage',
+            // editTimestamp: type === 'update' ? timestamp : undefined,
+          } satisfies ReceivedChatMessage;
+        }),
+      );
+      streamObservable.subscribe({
+        next: (value) => messageSubject.next(value),
+      });
+    });
+
+    /** legacy chat protocol handling */
+    const { messageObservable } = setupDataMessageHandler(room, [legacyTopic]);
+    messageObservable
+      .pipe(
+        map((msg) => {
+          const parsedMessage = finalMessageDecoder(msg.payload);
+          if (is...
+Line 83: from(reader).pipe(
+        scan((acc: string, chunk: string) => {
+          return acc + chunk;
+        }),
+        map((chunk: string) => {
+          return {
+            id,
+            timestamp,
+            message: chunk,
+            from: room.getParticipantByIdentity(participantInfo.identity),
+            type: 'chatMessage',
+            // editTimestamp: type === 'update' ? timestamp : undefined,
+          } satisfies ReceivedChatMessage;
+        }),
+      )
+Line 84: scan((acc: string, chunk: string) => {
+          return acc + chunk;
+        })
+Line 92: room.getParticipantByIdentity(participantInfo.identity)
+Line 99: messageSubject.next(value)
+Line 104: const { messageObservable } = setupDataMessageHandler(room, [legacyTopic])
+Line 105: messageObservable
+      .pipe(
+        map((msg) => {
+          const parsedMessage = finalMessageDecoder(msg.payload);
+          if (isIgnorableChatMessage(parsedMessage)) {
+            return undefined;
+          }
+          const newMessage: ReceivedChatMessage = {
+            ...parsedMessage,
+            type: 'chatMessage',
+            from: msg.from,
+          };
+          return newMessage;
+        }),
+        filter((msg) => !!msg),
+        takeUntil(onDestroyObservable),
+      )
+Line 126: messageSubject.pipe(
+    scan<ReceivedChatMessage, ReceivedChatMessage[]>((acc, value) => {
+      if (
+        'id' in value &&
+        acc.find((msg) => msg.from?.identity === value.from?.identity && msg.id === value.id)
+      ) {
+        const replaceIndex = acc.findIndex((msg) => msg.id === value.id);
+        if (replaceIndex > -1) {
+          const originalMsg = acc[replaceIndex];
+          acc[replaceIndex] = {
+            ...value,
+            timestamp: originalMsg.timestamp,
+            editTimestamp: value.timestamp,
+          };
+        }
+        return [...acc];
+      }
+      return [...acc, value];
+    }, []),
+    takeUntil(onDestroyObservable),
+  )
+Line 127: scan<ReceivedChatMessage, ReceivedChatMessage[]>((acc, value) => {
+      if (
+        'id' in value &&
+        acc.find((msg) => msg.from?.identity === value.from?.identity && msg.id === value.id)
+      ) {
+        const replaceIndex = acc.findIndex((msg) => msg.id === value.id);
+        if (replaceIndex > -1) {
+          const originalMsg = acc[replaceIndex];
+          acc[replaceIndex] = {
+            ...value,
+            timestamp: originalMsg.timestamp,
+            editTimestamp: value.timestamp,
+          };
+        }
+        return [...acc];
+      }
+      return [...acc, value];
+    }, [])
+Line 129: 'id' in value &&
+        acc.find((msg) => msg.from?.identity === value.from?.identity && msg.id === value.id)
+Line 130: acc.find((msg) => msg.from?.identity === value.from?.identity && msg.id === value.id)
+Line 133: {
+          const originalMsg = acc[replaceIndex];
+          acc[replaceIndex] = {
+            ...value,
+            timestamp: originalMsg.timestamp,
+            editTimestamp: value.timestamp,
+          };
+        }
+Line 134: const originalMsg = acc[replaceIndex]
+Line 135: acc[replaceIndex] = {
+            ...value,
+            timestamp: originalMsg.timestamp,
+            editTimestamp: value.timestamp,
+          }
+Line 141: _tmp_17.push(...acc)
+Line 143: _tmp_18.push(...acc)
+Line 156: isSending$.next(true)
+Line 159: room.localParticipant.sendText(message, options)
+Line 179: messageSubject.next(receivedChatMsg)
+Line 192: log.info('could not send message in legacy chat format', error)
+Line 197: isSending$.next(false)
+Line 202: onDestroyObservable.next()
+Line 203: onDestroyObservable.complete()
+Line 204: messageSubject.complete()
+Line 208: room.once(RoomEvent.Disconnected, destroy)
+
+// File: src/components/chatToggle.ts
+// ======================================================================
+Line 1: var prefixClass = require("../styles-interface").prefixClass
+Line 3: {
+  const className: string = [prefixClass('button'), prefixClass('chat-toggle')].join(' ');
+  return { className };
+}
+Line 4: const className: string = [prefixClass('button'), prefixClass('chat-toggle')].join(' ')
+
+// File: src/components/connectionQualityIndicator.ts
+// ======================================================================
+Line 1: var Participant = require("livekit-client").Participant
+Line 2: var createConnectionQualityObserver = require("../observables/participant").createConnectionQualityObserver
+Line 3: var prefixClass = require("../styles-interface").prefixClass
+
+// File: src/components/disconnectButton.ts
+// ======================================================================
+Line 1: var Room = require("livekit-client").Room
+Line 2: var prefixClass = require("../styles-interface").prefixClass
+
+// File: src/components/focusToggle.ts
+// ======================================================================
+Line 1: var prefixClass = require("../styles-interface").prefixClass
+Line 3: {
+  const className: string = [prefixClass('button'), prefixClass('focus-toggle-button')].join(' ');
+  return { className };
+}
+Line 4: const className: string = [prefixClass('button'), prefixClass('focus-toggle-button')].join(' ')
+
+// File: src/components/mediaDeviceSelect.ts
+// ======================================================================
+Line 1: var LocalAudioTrack = require("livekit-client").LocalAudioTrack
+Line 9: var BehaviorSubject = require("rxjs").BehaviorSubject
+Line 10: var log = require("../logger").log
+Line 11: var prefixClass = require("../styles-interface").prefixClass
+Line 12: var createActiveDeviceObservable = require("../observables/room").createActiveDeviceObservable
+Line 29: createActiveDeviceObservable(room, kind)
+Line 35: activeDeviceSubject.next(
+        id === 'default' && localTrack.mediaStreamTrack.label.startsWith('Default') ? id : actualId,
+      )
+Line 41: log.warn(`Switching audio output device is not supported on Safari and iOS.`)
+Line 48: log.info(
+          `We tried to select the device with id (${id}), but the browser decided to select the device with id (${actualDeviceId}) instead.`,
+        )
+Line 61: activeDeviceSubject.next(useDefault ? id : actualDeviceId)
+
+// File: src/components/mediaToggle.ts
+// ======================================================================
+Line 1: var ScreenShareCaptureOptions = require("livekit-client").ScreenShareCaptureOptions
+Line 9: var Track = require("livekit-client").Track
+Line 10: var Observable = require("rxjs").Observable
+Line 11: var startWith = require("rxjs").startWith
+Line 12: var observeParticipantMedia = require("../observables/participant").observeParticipantMedia
+Line 13: var prefixClass = require("../styles-interface").prefixClass
+Line 65: observeParticipantMedia(localParticipant).pipe(
+    map((media) => {
+      return getSourceEnabled(source, media.participant as LocalParticipant);
+    }),
+    startWith(getSourceEnabled(source, localParticipant)),
+  )
+Line 67: getSourceEnabled(source, media.participant as LocalParticipant)
+Line 69: getSourceEnabled(source, localParticipant)
+Line 77: pendingSubject.next(true)
+Line 80: localParticipant.setCameraEnabled(
+            forceState ?? !localParticipant.isCameraEnabled,
+            captureOptions as VideoCaptureOptions,
+            publishOptions,
+          )
+Line 87: localParticipant.setMicrophoneEnabled(
+            forceState ?? !localParticipant.isMicrophoneEnabled,
+            captureOptions as AudioCaptureOptions,
+            publishOptions,
+          )
+Line 111: pendingSubject.next(false)
+Line 121: pendingSubject.asObservable()
+Line 133: pendingSubject.next(true)
+Line 135: enabledSubject.next(state)
+Line 136: pendingSubject.next(false)
+Line 142: enabledSubject.asObservable()
+Line 143: pendingSubject.asObservable()
+
+// File: src/components/mediaTrack.ts
+// ======================================================================
+Line 1: var Track = require("livekit-client").Track
+Line 2: var startWith = require("rxjs").startWith
+Line 3: var observeParticipantMedia = require("../observables/participant").observeParticipantMedia
+Line 4: var prefixClass = require("../styles-interface").prefixClass
+Line 5: var isTrackReference = require("../track-reference/track-reference.types").isTrackReference
+Line 6: var TrackIdentifier = require("../types").TrackIdentifier
+Line 9: getTrackByIdentifier(trackIdentifier)
+Line 10: observeParticipantMedia(trackIdentifier.participant).pipe(
+    map(() => {
+      return getTrackByIdentifier(trackIdentifier);
+    }),
+    startWith(initialPub),
+  )
+Line 12: getTrackByIdentifier(trackIdentifier)
+Line 26: isTrackReference(options)
+Line 31: participant
+        .getTrackPublications()
+        .find((pub) => pub.source === source && pub.trackName === name)
+
+// File: src/components/participantName.ts
+// ======================================================================
+Line 1: var Participant = require("livekit-client").Participant
+Line 2: var participantInfoObserver = require("../observables/participant").participantInfoObserver
+
+// File: src/components/participantTile.ts
+// ======================================================================
+Line 1: var prefixClass = require("../styles-interface").prefixClass
+
+// File: src/components/startAudio.ts
+// ======================================================================
+Line 1: var Room = require("livekit-client").Room
+Line 2: var log = require("../logger").log
+Line 3: var roomAudioPlaybackAllowedObservable = require("../observables/room").roomAudioPlaybackAllowedObservable
+Line 4: var prefixClass = require("../styles-interface").prefixClass
+Line 8: log.info('Start Audio for room: ', room)
+
+// File: src/components/startVideo.ts
+// ======================================================================
+Line 1: var Room = require("livekit-client").Room
+Line 2: var log = require("../logger").log
+Line 3: var roomVideoPlaybackAllowedObservable = require("../observables/room").roomVideoPlaybackAllowedObservable
+Line 4: var prefixClass = require("../styles-interface").prefixClass
+Line 8: log.info('Start Video for room: ', room)
+
+// File: src/components/textStream.ts
+// ======================================================================
+Line 1: var RoomEvent = require("livekit-client").RoomEvent
+Line 2: var TextStreamInfo = require("livekit-client/dist/src/room/types").TextStreamInfo
+Line 3: var Observable = require("rxjs").Observable
+Line 4: var share = require("rxjs/operators").share
+Line 5: var ParticipantAgentAttributes = require("../helper").ParticipantAgentAttributes
+Line 20: {
+    observableCacheInstance = new Map<string, Observable<TextStreamData[]>>();
+  }
+Line 21: observableCacheInstance = new Map<string, Observable<TextStreamData[]>>()
+Line 41: nextRoomId++
+Line 48: {
+  const cacheKey = getCacheKey(room, topic);
+  const observableCache = getObservableCache();
+
+  // Check if we already have an observable for this room and topic
+  const existingObservable = observableCache.get(cacheKey);
+  if (existingObservable) {
+    return existingObservable;
+  }
+
+  const textStreamsSubject = new Subject<TextStreamData[]>();
+  let textStreams: TextStreamData[] = [];
+
+  const segmentAttribute = ParticipantAgentAttributes.TranscriptionSegmentId;
+
+  // Create shared observable and store in cache
+  const sharedObservable = textStreamsSubject.pipe(
+    tap({
+      subscribe: () => {
+        room.registerTextStreamHandler(topic, async (reader, participantInfo) => {
+          // Create an observable from the reader
+          const streamObservable = from(reader).pipe(
+            scan((acc: string, chunk: string) => {
+              return acc + chunk;
+            }, ''),
+          );
+
+          const isTranscription = !!reader.info.attributes?.[segmentAttribute];
+
+  ...
+Line 58: const textStreamsSubject = new Subject<TextStreamData[]>()
+Line 59: let textStreams: TextStreamData[] = []
+Line 64: textStreamsSubject.pipe(
+    tap({
+      subscribe: () => {
+        room.registerTextStreamHandler(topic, async (reader, participantInfo) => {
+          // Create an observable from the reader
+          const streamObservable = from(reader).pipe(
+            scan((acc: string, chunk: string) => {
+              return acc + chunk;
+            }, ''),
+          );
+
+          const isTranscription = !!reader.info.attributes?.[segmentAttribute];
+
+          // Subscribe to the stream and update our array when new chunks arrive
+          streamObservable.subscribe((accumulatedText) => {
+            // Find and update the stream in our array
+            const index = textStreams.findIndex(
+              (stream) =>
+                stream.streamInfo.id === reader.info.id ||
+                (isTranscription &&
+                  stream.streamInfo.attributes?.[segmentAttribute] ===
+                    reader.info.attributes?.[segmentAttribute]),
+            );
+            if (index !== -1) {
+ ...
+Line 67: {
+          // Create an observable from the reader
+          const streamObservable = from(reader).pipe(
+            scan((acc: string, chunk: string) => {
+              return acc + chunk;
+            }, ''),
+          );
+
+          const isTranscription = !!reader.info.attributes?.[segmentAttribute];
+
+          // Subscribe to the stream and update our array when new chunks arrive
+          streamObservable.subscribe((accumulatedText) => {
+            // Find and update the stream in our array
+            const index = textStreams.findIndex(
+              (stream) =>
+                stream.streamInfo.id === reader.info.id ||
+                (isTranscription &&
+                  stream.streamInfo.attributes?.[segmentAttribute] ===
+                    reader.info.attributes?.[segmentAttribute]),
+            );
+            if (index !== -1) {
+              textStreams[index] = {
+                ...textStreams[index],
+                text: accumulatedText,
+              };
+
+         ...
+Line 69: from(reader).pipe(
+            scan((acc: string, chunk: string) => {
+              return acc + chunk;
+            }, ''),
+          )
+Line 70: scan((acc: string, chunk: string) => {
+              return acc + chunk;
+            }, '')
+Line 75: const isTranscription = !!reader.info.attributes?.[segmentAttribute]
+Line 82: stream.streamInfo.id === reader.info.id ||
+                (isTranscription &&
+                  stream.streamInfo.attributes?.[segmentAttribute] ===
+                    reader.info.attributes?.[segmentAttribute])
+Line 83: isTranscription &&
+                  stream.streamInfo.attributes?.[segmentAttribute] ===
+                    reader.info.attributes?.[segmentAttribute]
+Line 84: stream.streamInfo.attributes?.[segmentAttribute] ===
+                    reader.info.attributes?.[segmentAttribute]
+Line 85: reader.info.attributes[segmentAttribute]
+Line 87: {
+              textStreams[index] = {
+                ...textStreams[index],
+                text: accumulatedText,
+              };
+
+              // Emit the updated array
+              textStreamsSubject.next([...textStreams]);
+            }
+Line 88: textStreams[index] = {
+                ...textStreams[index],
+                text: accumulatedText,
+              }
+Line 89: ...textStreams[index]
+Line 94: textStreamsSubject.next([...textStreams])
+Line 95: {
+              // Handle case where stream ID wasn't found (new stream)
+              textStreams.push({
+                text: accumulatedText,
+                participantInfo,
+                streamInfo: reader.info,
+              });
+
+              // Emit the updated array with the new stream
+              textStreamsSubject.next([...textStreams]);
+            }
+Line 97: textStreams.push({
+                text: accumulatedText,
+                participantInfo,
+                streamInfo: reader.info,
+              })
+Line 104: textStreamsSubject.next([...textStreams])
+Line 119: {
+    getObservableCache().delete(cacheKey);
+    textStreams = [];
+    textStreamsSubject.next([]);
+  }
+Line 121: textStreams = []
+Line 122: textStreamsSubject.next([])
+
+// File: src/components/trackMutedIndicator.ts
+// ======================================================================
+Line 2: var Styles = require("@livekit/components-styles/dist/types_unprefixed/index.scss").Styles
+Line 3: var Track = require("livekit-client").Track
+Line 4: var mutedObserver = require("../observables/participant").mutedObserver
+Line 5: var prefixClass = require("../styles-interface").prefixClass
+Line 6: var TrackReferenceOrPlaceholder = require("../track-reference").TrackReferenceOrPlaceholder
+
+// File: src/helper/array-helper.ts
+// ======================================================================
+Line 2: input.reduce(
+    (arr, item, idx) => {
+      return idx % size === 0
+        ? [...arr, [item]]
+        : [...arr.slice(0, -1), [...arr.slice(-1)[0], item]];
+    },
+    [] as Array<Array<T>>,
+  )
+Line 4: idx % size === 0 ? [...arr, [item]] : [...arr.slice(0, -1), [...arr.slice(-1)[0], item]]
+Line 5: _tmp_0.push(...arr)
+Line 6: [...arr.slice(0, -1), [...arr.slice(-1)[0], item]]
+Line 8: [] as Array<Array<T>>
+Line 14: new Array(resultLength).fill([])
+Line 18: a2.map((v) => by(v)).includes(by(c))
+
+// File: src/helper/detectMobileBrowser.ts
+// ======================================================================
+Line 18: /Mobi/i.test(window.navigator.userAgent)
+
+// File: src/helper/eventGroups.ts
+// ======================================================================
+Line 1: var ParticipantEvent = require("livekit-client").ParticipantEvent
+Line 4: _tmp_0.push(RoomEvent.ConnectionStateChanged)
+Line 5: _tmp_0.push(RoomEvent.RoomMetadataChanged)
+Line 7: _tmp_0.push(RoomEvent.ActiveSpeakersChanged)
+Line 8: _tmp_0.push(RoomEvent.ConnectionQualityChanged)
+Line 10: _tmp_0.push(RoomEvent.ParticipantConnected)
+Line 11: _tmp_0.push(RoomEvent.ParticipantDisconnected)
+Line 12: _tmp_0.push(RoomEvent.ParticipantPermissionsChanged)
+Line 13: _tmp_0.push(RoomEvent.ParticipantMetadataChanged)
+Line 14: _tmp_0.push(RoomEvent.ParticipantNameChanged)
+Line 15: _tmp_0.push(RoomEvent.ParticipantAttributesChanged)
+Line 17: _tmp_0.push(RoomEvent.TrackMuted)
+Line 18: _tmp_0.push(RoomEvent.TrackUnmuted)
+Line 19: _tmp_0.push(RoomEvent.TrackPublished)
+Line 20: _tmp_0.push(RoomEvent.TrackUnpublished)
+Line 21: _tmp_0.push(RoomEvent.TrackStreamStateChanged)
+Line 22: _tmp_0.push(RoomEvent.TrackSubscriptionFailed)
+Line 23: _tmp_0.push(RoomEvent.TrackSubscriptionPermissionChanged)
+Line 24: _tmp_0.push(RoomEvent.TrackSubscriptionStatusChanged)
+Line 28: _tmp_1.push(...allRemoteParticipantRoomEvents)
+Line 29: _tmp_1.push(RoomEvent.LocalTrackPublished)
+Line 30: _tmp_1.push(RoomEvent.LocalTrackUnpublished)
+Line 34: _tmp_2.push(ParticipantEvent.TrackPublished)
+Line 35: _tmp_2.push(ParticipantEvent.TrackUnpublished)
+Line 36: _tmp_2.push(ParticipantEvent.TrackMuted)
+Line 37: _tmp_2.push(ParticipantEvent.TrackUnmuted)
+Line 38: _tmp_2.push(ParticipantEvent.TrackStreamStateChanged)
+Line 39: _tmp_2.push(ParticipantEvent.TrackSubscribed)
+Line 40: _tmp_2.push(ParticipantEvent.TrackUnsubscribed)
+Line 41: _tmp_2.push(ParticipantEvent.TrackSubscriptionPermissionChanged)
+Line 42: _tmp_2.push(ParticipantEvent.TrackSubscriptionFailed)
+Line 43: _tmp_2.push(ParticipantEvent.LocalTrackPublished)
+Line 44: _tmp_2.push(ParticipantEvent.LocalTrackUnpublished)
+Line 48: _tmp_3.push(ParticipantEvent.ConnectionQualityChanged)
+Line 49: _tmp_3.push(ParticipantEvent.IsSpeakingChanged)
+Line 50: _tmp_3.push(ParticipantEvent.ParticipantMetadataChanged)
+Line 51: _tmp_3.push(ParticipantEvent.ParticipantPermissionsChanged)
+Line 53: _tmp_3.push(ParticipantEvent.TrackMuted)
+Line 54: _tmp_3.push(ParticipantEvent.TrackUnmuted)
+Line 55: _tmp_3.push(ParticipantEvent.TrackPublished)
+Line 56: _tmp_3.push(ParticipantEvent.TrackUnpublished)
+Line 57: _tmp_3.push(ParticipantEvent.TrackStreamStateChanged)
+Line 58: _tmp_3.push(ParticipantEvent.TrackSubscriptionFailed)
+Line 59: _tmp_3.push(ParticipantEvent.TrackSubscriptionPermissionChanged)
+Line 60: _tmp_3.push(ParticipantEvent.TrackSubscriptionStatusChanged)
+Line 64: _tmp_4.push(...allRemoteParticipantEvents)
+Line 65: _tmp_4.push(ParticipantEvent.LocalTrackPublished)
+Line 66: _tmp_4.push(ParticipantEvent.LocalTrackUnpublished)
+
+// File: src/helper/floating-menu.ts
+// ======================================================================
+Line 1: var computePosition = require("@floating-ui/dom").computePosition
+Line 8: {
+    const { x, y } = await computePosition(button, menu, {
+      placement: 'top',
+      middleware: [offset(6), flip(), shift({ padding: 5 })],
+    });
+
+    onUpdate?.(x, y);
+  }
+Line 9: const { x, y } = await computePosition(button, menu, {
+      placement: 'top',
+      middleware: [offset(6), flip(), shift({ padding: 5 })],
+    })
+Line 11: _tmp_0.middleware = [offset(6), flip(), shift({ padding: 5 })]
+Line 14: onUpdate?.(x, y)
+Line 20: insideElement.contains(event.target as Node)
+
+// File: src/helper/grid-layouts.ts
+// ======================================================================
+Line 1: var log = require("../logger").log
+Line 53: _tmp_0.push({
+    columns: 1,
+    rows: 1,
+  })
+Line 57: _tmp_0.push({
+    columns: 1,
+    rows: 2,
+    orientation: 'portrait',
+  })
+Line 62: _tmp_0.push({
+    columns: 2,
+    rows: 1,
+    orientation: 'landscape',
+  })
+Line 67: _tmp_0.push({
+    columns: 2,
+    rows: 2,
+    minWidth: 560,
+  })
+Line 72: _tmp_0.push({
+    columns: 3,
+    rows: 3,
+    minWidth: 700,
+  })
+Line 77: _tmp_0.push({
+    columns: 4,
+    rows: 4,
+    minWidth: 960,
+  })
+Line 82: _tmp_0.push({
+    columns: 5,
+    rows: 5,
+    minWidth: 1100,
+  })
+Line 94: {
+  if (layoutDefinitions.length < 1) {
+    throw new Error('At least one grid layout definition must be provided.');
+  }
+  const layouts = expandAndSortLayoutDefinitions(layoutDefinitions);
+  if (width <= 0 || height <= 0) {
+    return layouts[0];
+  }
+  // Find the best layout to fit all participants.
+  let currentLayoutIndex = 0;
+  const containerOrientation = width / height > 1 ? 'landscape' : 'portrait';
+  let layout = layouts.find((layout_, index, allLayouts) => {
+    currentLayoutIndex = index;
+    const isBiggerLayoutAvailable =
+      allLayouts.findIndex((l, i) => {
+        const fitsOrientation = !l.orientation || l.orientation === containerOrientation;
+        const layoutIsBiggerThanCurrent = i > index;
+        const layoutFitsSameAmountOfParticipants = l.maxTiles === layout_.maxTiles;
+        return layoutIsBiggerThanCurrent && layoutFitsSameAmountOfParticipants && fitsOrientation;
+      }) !== -1;
+    return layout_.maxTiles >= participantCount && !isBiggerLayoutAvailab...
+Line 105: let layout = layouts.find((layout_, index, allLayouts) => {
+    currentLayoutIndex = index;
+    const isBiggerLayoutAvailable =
+      allLayouts.findIndex((l, i) => {
+        const fitsOrientation = !l.orientation || l.orientation === containerOrientation;
+        const layoutIsBiggerThanCurrent = i > index;
+        const layoutFitsSameAmountOfParticipants = l.maxTiles === layout_.maxTiles;
+        return layoutIsBiggerThanCurrent && layoutFitsSameAmountOfParticipants && fitsOrientation;
+      }) !== -1;
+    return layout_.maxTiles >= participantCount && !isBiggerLayoutAvailable;
+  })
+Line 116: {
+    layout = layouts[layouts.length - 1];
+    if (layout) {
+      log.warn(
+        `No layout found for: participantCount: ${participantCount}, width/height: ${width}/${height} fallback to biggest available layout (${layout}).`,
+      );
+    } else {
+      throw new Error(`No layout or fallback layout found.`);
+    }
+  }
+Line 117: layout = layouts[layouts.length - 1]
+Line 119: log.warn(
+        `No layout found for: participantCount: ${participantCount}, width/height: ${width}/${height} fallback to biggest available layout (${layout}).`,
+      )
+Line 130: {
+      const smallerLayout = layouts[currentLayoutIndex - 1];
+      layout = selectGridLayout(
+        layouts.slice(0, currentLayoutIndex),
+        smallerLayout.maxTiles,
+        width,
+        height,
+      );
+    }
+Line 131: const smallerLayout = layouts[currentLayoutIndex - 1]
+Line 132: selectGridLayout(
+        layouts.slice(0, currentLayoutIndex),
+        smallerLayout.maxTiles,
+        width,
+        height,
+      )
+Line 147: [...layouts]
+    .map((layout) => {
+      return {
+        name: `${layout.columns}x${layout.rows}`,
+        columns: layout.columns,
+        rows: layout.rows,
+        maxTiles: layout.columns * layout.rows,
+        minWidth: layout.minWidth ?? 0,
+        minHeight: layout.minHeight ?? 0,
+        orientation: layout.orientation,
+      } satisfies GridLayoutInfo;
+    })
+    .sort((a, b) => {
+      if (a.maxTiles !== b.maxTiles) {
+        return a.maxTiles - b.maxTiles;
+      } else if (a.minWidth !== 0 || b.minWidth !== 0) {
+        return a.minWidth - b.minWidth;
+      } else if (a.minHeight !== 0 || b.minHeight !== 0) {
+        return a.minHeight - b.minHeight;
+      } else {
+        return 0;
+      }
+    })
+
+// File: src/helper/index.ts
+// ======================================================================
+Line 1: var _detectMobileBrowser = require("./detectMobileBrowser")
+Line 2: var _url-regex = require("./url-regex")
+Line 3: var _emailRegex = require("./emailRegex")
+Line 4: var _floating-menu = require("./floating-menu")
+Line 5: var _tokenizer = require("./tokenizer")
+Line 6: var _eventGroups = require("./eventGroups")
+Line 7: var _grid-layouts = require("./grid-layouts")
+Line 13: var _set-helper = require("./set-helper")
+Line 14: var _featureDetection = require("./featureDetection")
+Line 15: var _transcriptions = require("./transcriptions")
+Line 16: var _participant-attributes = require("./participant-attributes")
+
+// File: src/helper/set-helper.ts
+// ======================================================================
+Line 3: _iterator_0.next()
+
+// File: src/helper/tokenizer.ts
+// ======================================================================
+Line 1: var createEmailRegExp = require("./emailRegex").createEmailRegExp
+Line 2: var createUrlRegExp = require("./url-regex").createUrlRegExp
+Line 13: {
+  const matches = Object.entries(grammar)
+    .map(([type, rx], weight) =>
+      Array.from(input.matchAll(rx)).map(({ index, 0: content }) => ({
+        type: type as keyof T,
+        weight,
+        content,
+        index: index ?? 0,
+      })),
+    )
+    .flat()
+    .sort((a, b) => {
+      const d = a.index - b.index;
+      return d !== 0 ? d : a.weight - b.weight;
+    })
+    .filter(({ index }, i, arr) => {
+      if (i === 0) return true;
+      const prev = arr[i - 1];
+      return prev.index + prev.content.length <= index;
+    });
+
+  const tokens = [];
+  let pos = 0;
+  for (const { type, content, index } of matches) {
+    if (index > pos) tokens.push(input.substring(pos, index));
+    tokens.push({ type, content });
+    pos = index + content.length;
+  }
+  if (input.length > pos) tokens.push(input.substring(pos));
+  return tokens;
+}
+Line 14: Object.entries(grammar)
+    .map(([type, rx], weight) =>
+      Array.from(input.matchAll(rx)).map(({ index, 0: content }) => ({
+        type: type as keyof T,
+        weight,
+        content,
+        index: index ?? 0,
+      })),
+    )
+    .flat()
+    .sort((a, b) => {
+      const d = a.index - b.index;
+      return d !== 0 ? d : a.weight - b.weight;
+    })
+Line 16: Array.from(input.matchAll(rx))
+Line 28: {
+      if (i === 0) return true;
+      const prev = arr[i - 1];
+      return prev.index + prev.content.length <= index;
+    }
+Line 30: const prev = arr[i - 1]
+Line 34: const tokens = []
+Line 36: _iterator_0.next()
+Line 37: tokens.push(input.substring(pos, index))
+Line 38: tokens.push({ type, content })
+Line 41: tokens.push(input.substring(pos))
+
+// File: src/helper/transcriptions.ts
+// ======================================================================
+Line 1: var TranscriptionSegment = require("livekit-client").TranscriptionSegment
+Line 47: [...prevSegments, ...newSegments]
+    .reduceRight((acc, segment) => {
+      if (!acc.find((val) => val.id === segment.id)) {
+        acc.unshift(segment);
+      }
+      return acc;
+    }, [] as Array<T>)
+    .slice(0 - windowSize)
+Line 49: acc.find((val) => val.id === segment.id)
+Line 53: [] as Array<T>
+Line 65: prevActive.find(
+      (prevSegment) =>
+        prevSegment.id === newSegment.id &&
+        prevSegment.text === newSegment.text &&
+        prevSegment.final === newSegment.final &&
+        prevSegment.language === newSegment.language &&
+        prevSegment.startTime === newSegment.startTime &&
+        prevSegment.endTime === newSegment.endTime,
+    )
+
+// File: src/helper/url-regex.ts
+// ======================================================================
+Line 31: {
+  options = {
+    ...options,
+  };
+
+  const protocol = `(?:(?:[a-z]+:)?//)?`;
+  const auth = '(?:\\S+(?::\\S*)?@)?';
+  const ip = new RegExp(
+    '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)){3}',
+    'g',
+  ).source;
+  const host = '(?:(?:[a-z\\u00a1-\\uffff0-9][-_]*)*[a-z\\u00a1-\\uffff0-9]+)';
+  const domain = '(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)*';
+  const tld = `(?:\\.(?:[a-z\\u00a1-\\uffff]{2,}))\\.?`;
+  const port = '(?::\\d{2,5})?';
+  const path = '(?:[/?#][^\\s"]*)?';
+  const regex = `(?:${protocol}|www\\.)${auth}(?:localhost|${ip}|${host}${domain}${tld})${port}${path}`;
+
+  return options.exact ? new RegExp(`(?:^${regex}$)`, 'i') : new RegExp(regex, 'ig');
+}
+Line 36: const protocol = `(?:(?:[a-z]+:)?//)?`
+Line 42: const host = '(?:(?:[a-z\\u00a1-\\uffff0-9][-_]*)*[a-z\\u00a1-\\uffff0-9]+)'
+Line 43: const domain = '(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)*'
+Line 44: const tld = `(?:\\.(?:[a-z\\u00a1-\\uffff]{2,}))\\.?`
+Line 46: const path = '(?:[/?#][^\\s"]*)?'
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _constants = require("./constants")
+Line 2: var _utils = require("./utils")
+Line 3: var _helper = require("./helper")
+Line 4: var _types = require("./types")
+Line 5: var _sorting = require("./sorting")
+Line 6: var _track-reference = require("./track-reference")
+Line 7: var _messages = require("./messages")
+Line 9: var _mediaToggle = require("./components/mediaToggle")
+Line 10: var _mediaDeviceSelect = require("./components/mediaDeviceSelect")
+Line 11: var _disconnectButton = require("./components/disconnectButton")
+Line 12: var _mediaTrack = require("./components/mediaTrack")
+Line 13: var _connectionQualityIndicator = require("./components/connectionQualityIndicator")
+Line 14: var _trackMutedIndicator = require("./components/trackMutedIndicator")
+Line 15: var _participantName = require("./components/participantName")
+Line 16: var _mediaTrack = require("./components/mediaTrack")
+Line 17: var _participantTile = require("./components/participantTile")
+Line 18: var _chat = require("./components/chat")
+Line 19: var _startAudio = require("./components/startAudio")
+Line 20: var _startVideo = require("./components/startVideo")
+Line 21: var _chatToggle = require("./components/chatToggle")
+Line 22: var _focusToggle = require("./components/focusToggle")
+Line 23: var _clearPinButton = require("./components/clearPinButton")
+Line 24: var _room = require("./components/room")
+Line 26: var _room = require("./observables/room")
+Line 27: var _participant = require("./observables/participant")
+Line 28: var _track = require("./observables/track")
+Line 29: var _dataChannel = require("./observables/dataChannel")
+Line 30: var _dom-event = require("./observables/dom-event")
+Line 32: var _persistent-storage = require("./persistent-storage")
+Line 34: var _textStream = require("./components/textStream")
+Line 36: var _logger = require("./logger")
+
+// File: src/logger.ts
+// ======================================================================
+Line 1: var setClientSdkLogExtension = require("livekit-client").setLogExtension
+Line 6: var loglevel = require("loglevel")
+Line 22: log.setLevel(level)
+Line 23: setClientSdkLogLevel(options.liveKitClientLogLevel ?? level)
+Line 39: {
+    const rawMethod = originalFactory(methodName, configLevel, loggerName);
+
+    const logLevel = LogLevelEnum[methodName];
+    const needLog = logLevel >= configLevel && logLevel < LogLevelEnum.silent;
+
+    return (msg, context?: [msg: string, context: object]) => {
+      if (context) rawMethod(msg, context);
+      else rawMethod(msg);
+      if (needLog) {
+        extension(logLevel, msg, context);
+      }
+    };
+  }
+Line 42: const logLevel = LogLevelEnum[methodName]
+Line 53: log.setLevel(log.getLevel())
+Line 54: setClientSdkLogExtension(options.liveKitClientLogExtension ?? extension)
+
+// File: src/messages/index.ts
+// ======================================================================
+Line 1: var _types = require("./types")
+
+// File: src/messages/types.ts
+// ======================================================================
+Line 1: var Participant = require("livekit-client").Participant
+
+// File: src/observables/dataChannel.ts
+// ======================================================================
+Line 1: var DataPublishOptions = require("livekit-client").DataPublishOptions
+Line 9: var Subscriber = require("rxjs").Subscriber
+Line 10: var Observable = require("rxjs").Observable
+Line 11: var createDataObserver = require("./room").createDataObserver
+Line 12: var ReceivedChatMessage = require("../components/chat").ReceivedChatMessage
+Line 53: {
+  const topics = Array.isArray(topic) ? topic : [topic];
+  /** Setup a Observable that returns all data messages belonging to a topic. */
+  const messageObservable = createDataObserver(room).pipe(
+    filter(
+      ([, , , messageTopic]) =>
+        topic === undefined || (messageTopic !== undefined && topics.includes(messageTopic as T)),
+    ),
+    map(([payload, participant, , messageTopic]) => {
+      const msg = {
+        payload,
+        topic: messageTopic as T,
+        from: participant,
+      } satisfies ReceivedDataMessage<T>;
+      onMessage?.(msg);
+      return msg;
+    }),
+  );
+
+  let isSendingSubscriber: Subscriber<boolean>;
+  const isSendingObservable = new Observable<boolean>((subscriber) => {
+    isSendingSubscriber = subscriber;
+  });
+
+  const send = async (payload: Uint8Array, options: DataPublishOptions = {}) => {
+    isSendingSubscriber.next(true);
+    try {
+      await sendMessage(room.localParticipant, payload, { topic: topics[0], ...options });
+    } finally ...
+Line 54: const topics = Array.isArray(topic) ? topic : [topic]
+Line 56: createDataObserver(room).pipe(
+    filter(
+      ([, , , messageTopic]) =>
+        topic === undefined || (messageTopic !== undefined && topics.includes(messageTopic as T)),
+    ),
+    map(([payload, participant, , messageTopic]) => {
+      const msg = {
+        payload,
+        topic: messageTopic as T,
+        from: participant,
+      } satisfies ReceivedDataMessage<T>;
+      onMessage?.(msg);
+      return msg;
+    }),
+  )
+Line 59: topics.includes(messageTopic as T)
+Line 78: isSendingSubscriber.next(true)
+Line 79: {
+      await sendMessage(room.localParticipant, payload, { topic: topics[0], ...options });
+    }
+Line 80: await sendMessage(room.localParticipant, payload, { topic: topics[0], ...options })
+Line 82: isSendingSubscriber.next(false)
+Line 94: room.localParticipant.sendText(text, options)
+
+// File: src/observables/dom-event.ts
+// ======================================================================
+Line 1: var Observable = require("rxjs").Observable
+Line 2: var distinctUntilChanged = require("rxjs").distinctUntilChanged
+Line 12: fromEvent(htmlElement, 'mousemove', { passive: true }).pipe(map(() => true))
+Line 13: move$.pipe(
+    timeout({
+      each: inactiveAfter,
+      with: () => concat(of(false), moveAndStop$.pipe(skipUntil(move$))),
+    }),
+    distinctUntilChanged(),
+  )
+Line 16: moveAndStop$.pipe(skipUntil(move$))
+Line 18: distinctUntilChanged()
+
+// File: src/observables/participant.ts
+// ======================================================================
+Line 1: var ParticipantPermission = require("@livekit/protocol").ParticipantPermission
+Line 2: var RemoteParticipant = require("livekit-client").RemoteParticipant
+Line 3: var ParticipantEvent = require("livekit-client").ParticipantEvent
+Line 5: var ParticipantEventCallbacks = require("livekit-client/dist/src/room/participant/Participant").ParticipantEventCallbacks
+Line 6: var Subscriber = require("rxjs").Subscriber
+Line 7: var Observable = require("rxjs").Observable
+Line 8: var getTrackByIdentifier = require("../components/mediaTrack").getTrackByIdentifier
+Line 9: var allParticipantRoomEvents = require("../helper/eventGroups").allParticipantRoomEvents
+Line 10: var TrackReferenceOrPlaceholder = require("../track-reference").TrackReferenceOrPlaceholder
+Line 11: var ParticipantIdentifier = require("../types").ParticipantIdentifier
+Line 12: var observeRoomEvents = require("./room").observeRoomEvents
+Line 18: new Observable<T>((subscribe) => {
+    const onParticipantUpdate = () => {
+      subscribe.next(participant);
+    };
+
+    events.forEach((evt) => {
+      participant.on(evt as keyof ParticipantEventCallbacks, onParticipantUpdate);
+    });
+
+    const unsubscribe = () => {
+      events.forEach((evt) => {
+        participant.off(evt as keyof ParticipantEventCallbacks, onParticipantUpdate);
+      });
+    };
+    return unsubscribe;
+  }).pipe(startWith(participant))
+Line 20: subscribe.next(participant)
+Line 48: observeParticipantEvents(
+    participant,
+    ParticipantEvent.TrackMuted,
+    ParticipantEvent.TrackUnmuted,
+    ParticipantEvent.ParticipantPermissionsChanged,
+    // ParticipantEvent.IsSpeakingChanged,
+    ParticipantEvent.TrackPublished,
+    ParticipantEvent.TrackUnpublished,
+    ParticipantEvent.LocalTrackPublished,
+    ParticipantEvent.LocalTrackUnpublished,
+    ParticipantEvent.MediaDevicesError,
+    ParticipantEvent.TrackSubscriptionStatusChanged,
+    // ParticipantEvent.ConnectionQualityChanged,
+  ).pipe(
+    map((p) => {
+      const { isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = p;
+      const microphoneTrack = p.getTrackPublication(Track.Source.Microphone);
+      const cameraTrack = p.getTrackPublication(Track.Source.Camera);
+      const participantMedia: ParticipantMedia<T> = {
+        isCameraEnabled,
+        isMicrophoneEnabled,
+        isScreenShareEnabled,
+        cameraTrack,
+        microphoneTrack,
+        participant: p,
+      };
+      return p...
+Line 82: observeParticipantMedia(participant).pipe(
+    map(() => {
+      return { publication: getTrackByIdentifier(options) };
+    }),
+  )
+Line 84: getTrackByIdentifier(options)
+Line 93: observeParticipantEvents(
+    participant,
+    ParticipantEvent.ParticipantMetadataChanged,
+    ParticipantEvent.ParticipantNameChanged,
+  ).pipe(
+    map(({ name, identity, metadata }) => {
+      return {
+        name,
+        identity,
+        metadata,
+      };
+    }),
+    startWith({
+      name: participant.name,
+      identity: participant.identity,
+      metadata: participant.metadata,
+    }),
+  )
+Line 114: {
+  const observer = participantEventSelector(
+    participant,
+    ParticipantEvent.ConnectionQualityChanged,
+  ).pipe(
+    map(([quality]) => quality),
+    startWith(participant.connectionQuality),
+  );
+  return observer;
+}
+Line 115: const observer = participantEventSelector(
+    participant,
+    ParticipantEvent.ConnectionQualityChanged,
+  ).pipe(
+    map(([quality]) => quality),
+    startWith(participant.connectionQuality),
+  )
+Line 119: map(([quality]) => quality)
+Line 135: subscribe.next(params)
+Line 151: observeParticipantEvents(
+    trackRef.participant,
+    ParticipantEvent.TrackMuted,
+    ParticipantEvent.TrackUnmuted,
+    ParticipantEvent.TrackSubscribed,
+    ParticipantEvent.TrackUnsubscribed,
+    ParticipantEvent.LocalTrackPublished,
+    ParticipantEvent.LocalTrackUnpublished,
+  ).pipe(
+    map((participant) => {
+      const pub = trackRef.publication ?? participant.getTrackPublication(trackRef.source);
+      return pub?.isMuted ?? true;
+    }),
+    startWith(
+      trackRef.publication?.isMuted ??
+        trackRef.participant.getTrackPublication(trackRef.source)?.isMuted ??
+        true,
+    ),
+  )
+Line 173: participantEventSelector(participant, ParticipantEvent.IsSpeakingChanged).pipe(
+    map(([isSpeaking]) => isSpeaking),
+  )
+Line 174: map(([isSpeaking]) => isSpeaking)
+Line 188: new Observable<RemoteParticipant[]>((sub) => {
+    subscriber = sub;
+    return () => listener.unsubscribe();
+  }).pipe(startWith(Array.from(room.remoteParticipants.values())))
+Line 191: Array.from(room.remoteParticipants.values())
+Line 195: Array.from(
+    new Set([
+      RoomEvent.ParticipantConnected,
+      RoomEvent.ParticipantDisconnected,
+      RoomEvent.ConnectionStateChanged,
+      ...additionalRoomEvents,
+    ]),
+  )
+Line 197: _tmp_20.push(RoomEvent.ParticipantConnected)
+Line 198: _tmp_20.push(RoomEvent.ParticipantDisconnected)
+Line 199: _tmp_20.push(RoomEvent.ConnectionStateChanged)
+Line 200: _tmp_20.push(...additionalRoomEvents)
+Line 205: Array.from(r.remoteParticipants.values())
+Line 208: Array.from(room.remoteParticipants.values())
+Line 223: observeRoomEvents(
+    room,
+    RoomEvent.ParticipantConnected,
+    RoomEvent.ParticipantDisconnected,
+    RoomEvent.ConnectionStateChanged,
+  ).pipe(
+    switchMap((r) => {
+      const participant = r.getParticipantByIdentity(identity) as RemoteParticipant | undefined;
+      if (participant) {
+        return observeParticipantEvents(participant, ...additionalEvents);
+      } else {
+        return new Observable<undefined>((subscribe) => subscribe.next(undefined));
+      }
+    }),
+    startWith(room.getParticipantByIdentity(identity) as RemoteParticipant | undefined),
+  )
+Line 230: r.getParticipantByIdentity(identity)
+Line 232: observeParticipantEvents(participant, ...additionalEvents)
+Line 234: subscribe.next(undefined)
+Line 237: room.getParticipantByIdentity(identity)
+Line 246: participantEventSelector(
+    participant,
+    ParticipantEvent.ParticipantPermissionsChanged,
+  ).pipe(
+    map(() => participant.permissions),
+    startWith(participant.permissions),
+  )
+Line 260: {
+  const additionalEvents = options.additionalEvents ?? allParticipantEvents;
+  const matchesIdentifier = (participant: RemoteParticipant) => {
+    let isMatch = true;
+    if (kind) {
+      isMatch = isMatch && participant.kind === kind;
+    }
+    if (identity) {
+      isMatch = isMatch && participant.identity === identity;
+    }
+    return isMatch;
+  };
+  const observable = observeRoomEvents(
+    room,
+    RoomEvent.ParticipantConnected,
+    RoomEvent.ParticipantDisconnected,
+    RoomEvent.ConnectionStateChanged,
+  ).pipe(
+    switchMap((r) => {
+      const participant = Array.from(r.remoteParticipants.values()).find((p) =>
+        matchesIdentifier(p),
+      );
+      if (participant) {
+        return observeParticipantEvents(participant, ...additionalEvents);
+      } else {
+        return new Observable<undefined>((subscribe) => subscribe.next(undefined));
+      }
+    }),
+    startWith(Array.from(room.remoteParticipants.values()).find((p) => matchesIdentifier(p))),
+  );
+
+  return...
+Line 272: const observable = observeRoomEvents(
+    room,
+    RoomEvent.ParticipantConnected,
+    RoomEvent.ParticipantDisconnected,
+    RoomEvent.ConnectionStateChanged,
+  ).pipe(
+    switchMap((r) => {
+      const participant = Array.from(r.remoteParticipants.values()).find((p) =>
+        matchesIdentifier(p),
+      );
+      if (participant) {
+        return observeParticipantEvents(participant, ...additionalEvents);
+      } else {
+        return new Observable<undefined>((subscribe) => subscribe.next(undefined));
+      }
+    }),
+    startWith(Array.from(room.remoteParticipants.values()).find((p) => matchesIdentifier(p))),
+  )
+Line 278: {
+      const participant = Array.from(r.remoteParticipants.values()).find((p) =>
+        matchesIdentifier(p),
+      );
+      if (participant) {
+        return observeParticipantEvents(participant, ...additionalEvents);
+      } else {
+        return new Observable<undefined>((subscribe) => subscribe.next(undefined));
+      }
+    }
+Line 279: const participant = Array.from(r.remoteParticipants.values()).find((p) =>
+        matchesIdentifier(p),
+      )
+Line 283: observeParticipantEvents(participant, ...additionalEvents)
+Line 285: subscribe.next(undefined)
+Line 288: startWith(Array.from(room.remoteParticipants.values()).find((p) => matchesIdentifier(p)))
+Line 306: participantEventSelector(participant, ParticipantEvent.AttributesChanged).pipe(
+    map(([changedAttributes]) => {
+      return {
+        changed: changedAttributes as Readonly<Record<string, string>>,
+        attributes: participant.attributes,
+      };
+    }),
+    startWith({ changed: participant.attributes, attributes: participant.attributes }),
+  )
+
+// File: src/observables/room.ts
+// ======================================================================
+Line 1: var TrackPublication = require("livekit-client").TrackPublication
+Line 2: var LocalParticipant = require("livekit-client").LocalParticipant
+Line 3: var Subscription = require("rxjs").Subscription
+Line 4: var Observable = require("rxjs").Observable
+Line 6: var RoomEventCallbacks = require("livekit-client/dist/src/room/Room").RoomEventCallbacks
+Line 7: var log = require("../logger").log
+Line 9: new Observable<Room>((subscribe) => {
+    const onRoomUpdate = () => {
+      subscribe.next(room);
+    };
+
+    events.forEach((evt) => {
+      room.on(evt, onRoomUpdate);
+    });
+
+    const unsubscribe = () => {
+      events.forEach((evt) => {
+        room.off(evt, onRoomUpdate);
+      });
+    };
+    return unsubscribe;
+  }).pipe(startWith(room))
+Line 11: subscribe.next(room)
+Line 32: subscribe.next(params)
+Line 63: roomEventSelector(room, RoomEvent.ConnectionStateChanged).pipe(
+    map(([connectionState]) => connectionState),
+    startWith(room.state),
+  )
+Line 64: map(([connectionState]) => connectionState)
+Line 73: {
+  let screenShareSubscriber: Subscriber<ScreenShareTrackMap>;
+  const observers: Array<Subscription> = [];
+
+  const observable = new Observable<ScreenShareTrackMap>((subscriber) => {
+    screenShareSubscriber = subscriber;
+    return () => {
+      observers.forEach((observer) => {
+        observer.unsubscribe();
+      });
+    };
+  });
+  const screenShareTracks: ScreenShareTrackMap = [];
+
+  const handleSub = (publication: TrackPublication, participant: Participant) => {
+    if (
+      publication.source !== Track.Source.ScreenShare &&
+      publication.source !== Track.Source.ScreenShareAudio
+    ) {
+      return;
+    }
+    let trackMap = screenShareTracks.find((tr) => tr.participant.identity === participant.identity);
+    const getScreenShareTracks = (participant: Participant) => {
+      return participant
+        .getTrackPublications()
+        .filter(
+          (track) =>
+            (track.source === Track.Source.ScreenShare ||
+              track.source === Track.Source.Scree...
+Line 75: const observers: Array<Subscription> = []
+Line 85: const screenShareTracks: ScreenShareTrackMap = []
+Line 87: {
+    if (
+      publication.source !== Track.Source.ScreenShare &&
+      publication.source !== Track.Source.ScreenShareAudio
+    ) {
+      return;
+    }
+    let trackMap = screenShareTracks.find((tr) => tr.participant.identity === participant.identity);
+    const getScreenShareTracks = (participant: Participant) => {
+      return participant
+        .getTrackPublications()
+        .filter(
+          (track) =>
+            (track.source === Track.Source.ScreenShare ||
+              track.source === Track.Source.ScreenShareAudio) &&
+            track.track,
+        );
+    };
+    if (!trackMap) {
+      trackMap = {
+        participant,
+        tracks: getScreenShareTracks(participant),
+      };
+    } else {
+      const index = screenShareTracks.indexOf(trackMap);
+      screenShareTracks.splice(index, 1);
+      trackMap.tracks = getScreenShareTracks(participant);
+    }
+    if (trackMap.tracks.length > 0) {
+      screenShareTracks.push(trackMap);
+    }
+
+    screenShareSubscriber.next(s...
+Line 94: let trackMap = screenShareTracks.find((tr) => tr.participant.identity === participant.identity)
+Line 96: participant
+        .getTrackPublications()
+Line 108: getScreenShareTracks(participant)
+Line 113: getScreenShareTracks(participant)
+Line 116: screenShareTracks.push(trackMap)
+Line 119: screenShareSubscriber.next(screenShareTracks)
+Line 121: observers.push(
+    roomEventSelector(room, RoomEvent.TrackSubscribed).subscribe(([, ...args]) =>
+      handleSub(...args),
+    ),
+  )
+Line 126: observers.push(
+    roomEventSelector(room, RoomEvent.TrackUnsubscribed).subscribe(([, ...args]) =>
+      handleSub(...args),
+    ),
+  )
+Line 131: observers.push(
+    roomEventSelector(room, RoomEvent.LocalTrackPublished).subscribe((args) => handleSub(...args)),
+  )
+Line 134: observers.push(
+    roomEventSelector(room, RoomEvent.LocalTrackUnpublished).subscribe((args) => {
+      handleSub(...args);
+    }),
+  )
+Line 139: observers.push(
+    roomEventSelector(room, RoomEvent.TrackMuted).subscribe((args) => {
+      handleSub(...args);
+    }),
+  )
+Line 144: observers.push(
+    roomEventSelector(room, RoomEvent.TrackUnmuted).subscribe((args) => {
+      handleSub(...args);
+    }),
+  )
+Line 149: setTimeout(() => {
+    // TODO find way to avoid this timeout
+    for (const p of room.remoteParticipants.values()) {
+      p.getTrackPublications().forEach((track) => {
+        handleSub(track, p);
+      });
+    }
+  }, 1)
+Line 151: _iterator_0.next()
+Line 152: p.getTrackPublications()
+Line 162: observeRoomEvents(
+    room,
+    RoomEvent.RoomMetadataChanged,
+    RoomEvent.ConnectionStateChanged,
+  ).pipe(
+    map((r) => {
+      return { name: r.name, metadata: r.metadata };
+    }),
+  )
+Line 175: roomEventSelector(room, RoomEvent.ActiveSpeakersChanged).pipe(
+    map(([speakers]) => speakers),
+  )
+Line 176: map(([speakers]) => speakers)
+Line 187: Room.getLocalDevices(kind, requestPermissions)
+      .then((devices) => {
+        subscriber.next(devices);
+        subscriber.complete();
+      })
+Line 189: subscriber.next(devices)
+Line 190: subscriber.complete()
+Line 192: {
+        onError?.(e);
+        subscriber.next([] as MediaDeviceInfo[]);
+        subscriber.complete();
+      }
+Line 194: subscriber.next([] as MediaDeviceInfo[])
+Line 195: subscriber.complete()
+Line 204: subscriber.next(newDevices)
+Line 238: observeRoomEvents(room, RoomEvent.AudioPlaybackStatusChanged).pipe(
+    map((room) => {
+      return { canPlayAudio: room.canPlaybackAudio };
+    }),
+  )
+Line 247: observeRoomEvents(room, RoomEvent.VideoPlaybackStatusChanged).pipe(
+    map((room) => {
+      return { canPlayVideo: room.canPlaybackVideo };
+    }),
+  )
+Line 256: roomEventSelector(room, RoomEvent.ActiveDeviceChanged).pipe(
+    filter(([kindOfDevice]) => kindOfDevice === kind),
+    map(([kind, deviceId]) => {
+      log.debug('activeDeviceObservable | RoomEvent.ActiveDeviceChanged', { kind, deviceId });
+      return deviceId;
+    }),
+  )
+Line 257: filter(([kindOfDevice]) => kindOfDevice === kind)
+Line 266: roomEventSelector(room, RoomEvent.ParticipantEncryptionStatusChanged).pipe(
+    filter(
+      ([, p]) =>
+        participant?.identity === p?.identity ||
+        (!p && participant?.identity === room.localParticipant.identity),
+    ),
+    map(([encrypted]) => encrypted),
+    startWith(
+      participant?.isLocal
+        ? (participant as LocalParticipant).isE2EEEnabled
+        : !!participant?.isEncrypted,
+    ),
+  )
+Line 272: map(([encrypted]) => encrypted)
+Line 282: roomEventSelector(room, RoomEvent.RecordingStatusChanged).pipe(
+    map(([recording]) => recording),
+    startWith(room.isRecording),
+  )
+Line 283: map(([recording]) => recording)
+
+// File: src/observables/track.ts
+// ======================================================================
+Line 1: var RemoteTrackPublication = require("livekit-client").RemoteTrackPublication
+Line 9: var TrackEvent = require("livekit-client").TrackEvent
+Line 10: var Observable = require("rxjs").Observable
+Line 11: var allParticipantRoomEvents = require("../helper").allParticipantRoomEvents
+Line 12: var log = require("../logger").log
+Line 13: var TrackReference = require("../track-reference").TrackReference
+Line 14: var observeRoomEvents = require("./room").observeRoomEvents
+Line 15: var ParticipantTrackIdentifier = require("../types").ParticipantTrackIdentifier
+Line 16: var observeParticipantEvents = require("./participant").observeParticipantEvents
+Line 18: var PublicationEventCallbacks = require("livekit-client/dist/src/room/track/TrackPublication").PublicationEventCallbacks
+Line 33: new Observable<TrackPublication>((subscribe) => {
+    const onTrackUpdate = () => {
+      subscribe.next(track);
+    };
+
+    events.forEach((evt) => {
+      // @ts-expect-error type of `TrackEvent` and `PublicationCallbacks` are congruent
+      track.on(evt, onTrackUpdate);
+    });
+
+    const unsubscribe = () => {
+      events.forEach((evt) => {
+        // @ts-expect-error type of `TrackEvent` and `PublicationCallbacks` are congruent
+        track.off(evt, onTrackUpdate);
+      });
+    };
+    return unsubscribe;
+  }).pipe(startWith(track))
+Line 35: subscribe.next(track)
+Line 62: {
+  const localParticipant = room.localParticipant;
+  const allParticipants = [localParticipant, ...Array.from(room.remoteParticipants.values())];
+  const trackReferences: TrackReference[] = [];
+
+  allParticipants.forEach((participant) => {
+    sources.forEach((source) => {
+      const sourceReferences = Array.from<RemoteTrackPublication | LocalTrackPublication>(
+        participant.trackPublications.values(),
+      )
+        .filter(
+          (track) =>
+            track.source === source &&
+            // either return all or only the ones that are subscribed
+            (!onlySubscribedTracks || track.track),
+        )
+        .map((track): TrackReference => {
+          return {
+            participant: participant,
+            publication: track,
+            source: track.source,
+          };
+        });
+
+      trackReferences.push(...sourceReferences);
+    });
+  });
+
+  return { trackReferences, participants: allParticipants };
+}
+Line 64: const allParticipants = [localParticipant, ...Array.from(room.remoteParticipants.values())]
+Line 65: const trackReferences: TrackReference[] = []
+Line 69: Array.from<RemoteTrackPublication | LocalTrackPublication>(
+        participant.trackPublications.values(),
+      )
+Line 86: trackReferences.push(...sourceReferences)
+Line 102: Array.from(participant.trackPublications.values())
+Line 105: sources.includes(pub.source)
+Line 134: Array.from(
+    new Set([
+      RoomEvent.ParticipantConnected,
+      RoomEvent.ParticipantDisconnected,
+      RoomEvent.ConnectionStateChanged,
+      RoomEvent.LocalTrackPublished,
+      RoomEvent.LocalTrackUnpublished,
+      RoomEvent.TrackPublished,
+      RoomEvent.TrackUnpublished,
+      RoomEvent.TrackSubscriptionStatusChanged,
+      ...additionalRoomEvents,
+    ]).values(),
+  )
+Line 136: _tmp_16.push(RoomEvent.ParticipantConnected)
+Line 137: _tmp_16.push(RoomEvent.ParticipantDisconnected)
+Line 138: _tmp_16.push(RoomEvent.ConnectionStateChanged)
+Line 139: _tmp_16.push(RoomEvent.LocalTrackPublished)
+Line 140: _tmp_16.push(RoomEvent.LocalTrackUnpublished)
+Line 141: _tmp_16.push(RoomEvent.TrackPublished)
+Line 142: _tmp_16.push(RoomEvent.TrackUnpublished)
+Line 143: _tmp_16.push(RoomEvent.TrackSubscriptionStatusChanged)
+Line 144: _tmp_16.push(...additionalRoomEvents)
+Line 148: observeRoomEvents(room, ...roomEvents).pipe(
+    map((room) => {
+      const data = getTrackReferences(room, sources, onlySubscribedTracks);
+      log.debug(`TrackReference[] was updated. (length ${data.trackReferences.length})`, data);
+      return data;
+    }),
+    startWith(getTrackReferences(room, sources, onlySubscribedTracks)),
+  )
+Line 149: {
+      const data = getTrackReferences(room, sources, onlySubscribedTracks);
+      log.debug(`TrackReference[] was updated. (length ${data.trackReferences.length})`, data);
+      return data;
+    }
+Line 151: log.debug(`TrackReference[] was updated. (length ${data.trackReferences.length})`, data)
+Line 164: observeParticipantEvents(participant, ...participantTrackEvents).pipe(
+    map((participant) => {
+      const data = getParticipantTrackRefs(participant, trackIdentifier);
+      log.debug(`TrackReference[] was updated. (length ${data.length})`, data);
+      return data;
+    }),
+    startWith(getParticipantTrackRefs(participant, trackIdentifier)),
+  )
+Line 165: {
+      const data = getParticipantTrackRefs(participant, trackIdentifier);
+      log.debug(`TrackReference[] was updated. (length ${data.length})`, data);
+      return data;
+    }
+Line 167: log.debug(`TrackReference[] was updated. (length ${data.length})`, data)
+Line 186: subscribe.next(params)
+Line 206: trackEventSelector(track, TrackEvent.TimeSyncUpdate).pipe(
+    map(([timeUpdate]) => timeUpdate),
+  )
+Line 207: map(([timeUpdate]) => timeUpdate)
+
+// File: src/persistent-storage/index.ts
+// ======================================================================
+Line 1: var _user-choices = require("./user-choices")
+
+// File: src/persistent-storage/local-storage-helpers.ts
+// ======================================================================
+Line 1: var log = require("../logger").log
+Line 19: {
+      const nonEmptySettings = Object.fromEntries(
+        Object.entries(value).filter(([, value]) => value !== ''),
+      );
+      localStorage.setItem(key, JSON.stringify(nonEmptySettings));
+    }
+Line 20: const nonEmptySettings = Object.fromEntries(
+        Object.entries(value).filter(([, value]) => value !== ''),
+      )
+Line 21: Object.entries(value).filter(([, value]) => value !== '')
+Line 43: log.warn(`Item with key ${key} does not exist in local storage.`)
+Line 61: loadFromLocalStorage<T>(key)
+
+// File: src/persistent-storage/user-choices.ts
+// ======================================================================
+Line 1: var cssPrefix = require("../constants").cssPrefix
+Line 2: var createLocalStorageInterface = require("./local-storage-helpers").createLocalStorageInterface
+Line 70: save(userChoices)
+Line 99: load()
+
+// File: src/sorting/base-sort-functions.ts
+// ======================================================================
+Line 1: var Participant = require("livekit-client").Participant
+Line 2: var Track = require("livekit-client").Track
+Line 3: var TrackReferenceOrPlaceholder = require("../track-reference").TrackReferenceOrPlaceholder
+Line 4: var getTrackReferenceSource = require("../track-reference").getTrackReferenceSource
+Line 46: isTrackReference(a)
+Line 47: isTrackReference(b)
+Line 52: isTrackReference(b)
+
+// File: src/sorting/index.ts
+// ======================================================================
+Line 1: var _sort-track-bundles = require("./sort-track-bundles")
+Line 2: var _sort-participants = require("./sort-participants")
+Line 3: var _tile-array-update = require("./tile-array-update")
+
+// File: src/sorting/sort-participants.ts
+// ======================================================================
+Line 1: var Participant = require("livekit-client").Participant
+Line 2: var LocalParticipant = require("livekit-client").LocalParticipant
+Line 3: var sortParticipantsByLastSpokenAT = require("./base-sort-functions").sortParticipantsByLastSpokenAT
+Line 18: {
+  const sortedParticipants = [...participants];
+  sortedParticipants.sort((a, b) => {
+    // loudest speaker first
+    if (a.isSpeaking && b.isSpeaking) {
+      return sortParticipantsByAudioLevel(a, b);
+    }
+
+    // speaker goes first
+    if (a.isSpeaking !== b.isSpeaking) {
+      return sortParticipantsByIsSpeaking(a, b);
+    }
+
+    // last active speaker first
+    if (a.lastSpokeAt !== b.lastSpokeAt) {
+      return sortParticipantsByLastSpokenAT(a, b);
+    }
+
+    // video on
+    const aVideo = a.videoTrackPublications.size > 0;
+    const bVideo = b.videoTrackPublications.size > 0;
+    if (aVideo !== bVideo) {
+      if (aVideo) {
+        return -1;
+      } else {
+        return 1;
+      }
+    }
+
+    // joinedAt
+    return sortParticipantsByJoinedAt(a, b);
+  });
+  const localParticipant = sortedParticipants.find((p) => p.isLocal) as LocalParticipant;
+  if (localParticipant) {
+    const localIdx = sortedParticipants.indexOf(localParticipant);
+    if (localIdx >= 0) {
+      sorted...
+Line 19: const sortedParticipants = [...participants]
+Line 20: sortedParticipants.sort((a, b) => {
+    // loudest speaker first
+    if (a.isSpeaking && b.isSpeaking) {
+      return sortParticipantsByAudioLevel(a, b);
+    }
+
+    // speaker goes first
+    if (a.isSpeaking !== b.isSpeaking) {
+      return sortParticipantsByIsSpeaking(a, b);
+    }
+
+    // last active speaker first
+    if (a.lastSpokeAt !== b.lastSpokeAt) {
+      return sortParticipantsByLastSpokenAT(a, b);
+    }
+
+    // video on
+    const aVideo = a.videoTrackPublications.size > 0;
+    const bVideo = b.videoTrackPublications.size > 0;
+    if (aVideo !== bVideo) {
+      if (aVideo) {
+        return -1;
+      } else {
+        return 1;
+      }
+    }
+
+    // joinedAt
+    return sortParticipantsByJoinedAt(a, b);
+  })
+Line 23: sortParticipantsByAudioLevel(a, b)
+Line 28: sortParticipantsByIsSpeaking(a, b)
+Line 50: const localParticipant = sortedParticipants.find((p) => p.isLocal) as LocalParticipant
+Line 58: sortedParticipants.push(localParticipant)
+
+// File: src/sorting/sort-track-bundles.ts
+// ======================================================================
+Line 1: var Track = require("livekit-client").Track
+Line 2: var TrackReferenceOrPlaceholder = require("../track-reference").TrackReferenceOrPlaceholder
+Line 3: var isTrackReference = require("../track-reference").isTrackReference
+Line 4: var sortTrackRefsByIsCameraEnabled = require("./base-sort-functions").sortTrackRefsByIsCameraEnabled
+Line 25: {
+  const localTracks: TrackReferenceOrPlaceholder[] = [];
+  const screenShareTracks: TrackReferenceOrPlaceholder[] = [];
+  const cameraTracks: TrackReferenceOrPlaceholder[] = [];
+  const undefinedTracks: TrackReferenceOrPlaceholder[] = [];
+
+  tracks.forEach((trackRef) => {
+    if (trackRef.participant.isLocal && trackRef.source === Track.Source.Camera) {
+      localTracks.push(trackRef);
+    } else if (trackRef.source === Track.Source.ScreenShare) {
+      screenShareTracks.push(trackRef);
+    } else if (trackRef.source === Track.Source.Camera) {
+      cameraTracks.push(trackRef);
+    } else {
+      undefinedTracks.push(trackRef);
+    }
+  });
+
+  const sortedScreenShareTracks = sortScreenShareTracks(screenShareTracks);
+  const sortedCameraTracks = sortCameraTracks(cameraTracks);
+
+  return [...localTracks, ...sortedScreenShareTracks, ...sortedCameraTracks, ...undefinedTracks];
+}
+Line 26: const localTracks: TrackReferenceOrPlaceholder[] = []
+Line 27: const screenShareTracks: TrackReferenceOrPlaceholder[] = []
+Line 28: const cameraTracks: TrackReferenceOrPlaceholder[] = []
+Line 29: const undefinedTracks: TrackReferenceOrPlaceholder[] = []
+Line 33: localTracks.push(trackRef)
+Line 35: screenShareTracks.push(trackRef)
+Line 37: cameraTracks.push(trackRef)
+Line 39: undefinedTracks.push(trackRef)
+Line 44: sortCameraTracks(cameraTracks)
+Line 46: _tmp_2.push(...sortedScreenShareTracks)
+Line 58: {
+  const localScreenShares: TrackReferenceOrPlaceholder[] = [];
+  const remoteScreenShares: TrackReferenceOrPlaceholder[] = [];
+
+  screenShareTracks.forEach((trackRef) => {
+    if (trackRef.participant.isLocal) {
+      localScreenShares.push(trackRef);
+    } else {
+      remoteScreenShares.push(trackRef);
+    }
+  });
+
+  localScreenShares.sort((a, b) => sortParticipantsByJoinedAt(a.participant, b.participant));
+  remoteScreenShares.sort((a, b) => sortParticipantsByJoinedAt(a.participant, b.participant));
+
+  const sortedScreenShareTrackRefs = [...remoteScreenShares, ...localScreenShares];
+  return sortedScreenShareTrackRefs;
+}
+Line 59: const localScreenShares: TrackReferenceOrPlaceholder[] = []
+Line 60: const remoteScreenShares: TrackReferenceOrPlaceholder[] = []
+Line 64: localScreenShares.push(trackRef)
+Line 66: remoteScreenShares.push(trackRef)
+Line 70: localScreenShares.sort((a, b) => sortParticipantsByJoinedAt(a.participant, b.participant))
+Line 71: remoteScreenShares.sort((a, b) => sortParticipantsByJoinedAt(a.participant, b.participant))
+Line 73: const sortedScreenShareTrackRefs = [...remoteScreenShares, ...localScreenShares]
+Line 79: {
+  const localCameraTracks: TrackReferenceOrPlaceholder[] = [];
+  const remoteCameraTracks: TrackReferenceOrPlaceholder[] = [];
+
+  cameraTrackReferences.forEach((trackRef) => {
+    if (trackRef.participant.isLocal) {
+      localCameraTracks.push(trackRef);
+    } else {
+      remoteCameraTracks.push(trackRef);
+    }
+  });
+
+  remoteCameraTracks.sort((a, b) => {
+    // Participant with higher audio level goes first.
+    if (a.participant.isSpeaking && b.participant.isSpeaking) {
+      return sortParticipantsByAudioLevel(a.participant, b.participant);
+    }
+
+    // A speaking participant goes before one that is not speaking.
+    if (a.participant.isSpeaking !== b.participant.isSpeaking) {
+      return sortParticipantsByIsSpeaking(a.participant, b.participant);
+    }
+
+    // A participant that spoke recently goes before a participant that spoke a while back.
+    if (a.participant.lastSpokeAt !== b.participant.lastSpokeAt) {
+      return sortParticipantsByLastSpokenAT(a.participant, b.pa...
+Line 80: const localCameraTracks: TrackReferenceOrPlaceholder[] = []
+Line 81: const remoteCameraTracks: TrackReferenceOrPlaceholder[] = []
+Line 85: localCameraTracks.push(trackRef)
+Line 87: remoteCameraTracks.push(trackRef)
+Line 91: remoteCameraTracks.sort((a, b) => {
+    // Participant with higher audio level goes first.
+    if (a.participant.isSpeaking && b.participant.isSpeaking) {
+      return sortParticipantsByAudioLevel(a.participant, b.participant);
+    }
+
+    // A speaking participant goes before one that is not speaking.
+    if (a.participant.isSpeaking !== b.participant.isSpeaking) {
+      return sortParticipantsByIsSpeaking(a.participant, b.participant);
+    }
+
+    // A participant that spoke recently goes before a participant that spoke a while back.
+    if (a.participant.lastSpokeAt !== b.participant.lastSpokeAt) {
+      return sortParticipantsByLastSpokenAT(a.participant, b.participant);
+    }
+
+    // TrackReference before TrackReferencePlaceholder
+    if (isTrackReference(a) !== isTrackReference(b)) {
+      return sortTrackReferencesByType(a, b);
+    }
+
+    // Tiles with video on before tiles with muted video track.
+    if (a.participant.isCameraEnabled !== b.participant.isCameraEnabled) {
+      ...
+Line 94: sortParticipantsByAudioLevel(a.participant, b.participant)
+Line 99: sortParticipantsByIsSpeaking(a.participant, b.participant)
+Line 108: isTrackReference(a)
+Line 121: _tmp_1.push(...remoteCameraTracks)
+
+// File: src/sorting/tile-array-update.ts
+// ======================================================================
+Line 1: var differenceBy = require("../helper/array-helper").differenceBy
+Line 2: var log = require("../logger").log
+Line 3: var TrackReferenceOrPlaceholder = require("../track-reference").TrackReferenceOrPlaceholder
+Line 4: var isTrackReferencePlaceholder = require("../track-reference").isTrackReferencePlaceholder
+Line 10: var flatTrackReferenceArray = require("../track-reference/test-utils").flatTrackReferenceArray
+Line 22: differenceBy(state, next, getTrackReferenceId)
+Line 23: differenceBy(next, state, getTrackReferenceId)
+Line 72: _tmp_0.push(itemToAdd)
+Line 85: {
+  let updatedList: T[] = refreshList(currentList, nextList);
+
+  if (updatedList.length < nextList.length) {
+    // Items got added: Find newly added items and add them to the end of the list.
+    const addedItems = differenceBy(nextList, updatedList, getTrackReferenceId);
+    updatedList = [...updatedList, ...addedItems];
+  }
+  const currentPages = divideIntoPages(updatedList, maxItemsOnPage);
+  const nextPages = divideIntoPages(nextList, maxItemsOnPage);
+
+  zip(currentPages, nextPages).forEach(([currentPage, nextPage], pageIndex) => {
+    if (currentPage && nextPage) {
+      // 1) Identify  missing tile.
+      const updatedPage = divideIntoPages(updatedList, maxItemsOnPage)[pageIndex];
+      const changes = visualPageChange(updatedPage, nextPage);
+
+      if (listNeedsUpdating(changes)) {
+        log.debug(
+          `Detected visual changes on page: ${pageIndex}, current: ${flatTrackReferenceArray(
+            currentPage,
+          )}, next: ${flatTrackReferenceArray(nextPage)}`...
+Line 86: let updatedList: T[] = refreshList(currentList, nextList)
+Line 88: {
+    // Items got added: Find newly added items and add them to the end of the list.
+    const addedItems = differenceBy(nextList, updatedList, getTrackReferenceId);
+    updatedList = [...updatedList, ...addedItems];
+  }
+Line 90: differenceBy(nextList, updatedList, getTrackReferenceId)
+Line 91: updatedList = [...updatedList, ...addedItems]
+Line 97: {
+      // 1) Identify  missing tile.
+      const updatedPage = divideIntoPages(updatedList, maxItemsOnPage)[pageIndex];
+      const changes = visualPageChange(updatedPage, nextPage);
+
+      if (listNeedsUpdating(changes)) {
+        log.debug(
+          `Detected visual changes on page: ${pageIndex}, current: ${flatTrackReferenceArray(
+            currentPage,
+          )}, next: ${flatTrackReferenceArray(nextPage)}`,
+          { changes },
+        );
+        // ## Swap Items
+        if (changes.added.length === changes.dropped.length) {
+          zip(changes.added, changes.dropped).forEach(([added, dropped]) => {
+            if (added && dropped) {
+              updatedList = swapItems<T>(added, dropped, updatedList);
+            } else {
+              throw new Error(
+                `For a swap action we need a addition and a removal one is missing: ${added}, ${dropped}`,
+              );
+            }
+          });
+        }
+        // ## Handle Drop Items
+        if (changes.ad...
+Line 99: const updatedPage = divideIntoPages(updatedList, maxItemsOnPage)[pageIndex]
+Line 100: visualPageChange(updatedPage, nextPage)
+Line 124: dropItem<T>(item, updatedList)
+Line 139: differenceBy(updatedList, nextList, getTrackReferenceId)
+Line 141: missingItems.map(getTrackReferenceId).includes(getTrackReferenceId(item))
+Line 156: {
+    const updateForCurrentItem = nextList.find(
+      (newItem_) =>
+        // If the IDs match or ..
+        getTrackReferenceId(currentItem) === getTrackReferenceId(newItem_) ||
+        // ... if the current item is a placeholder and the new item is the track reference can replace it.
+        (typeof currentItem !== 'number' &&
+          isTrackReferencePlaceholder(currentItem) &&
+          isTrackReference(newItem_) &&
+          isPlaceholderReplacement(currentItem, newItem_)),
+    );
+    return updateForCurrentItem ?? currentItem;
+  }
+Line 157: const updateForCurrentItem = nextList.find(
+      (newItem_) =>
+        // If the IDs match or ..
+        getTrackReferenceId(currentItem) === getTrackReferenceId(newItem_) ||
+        // ... if the current item is a placeholder and the new item is the track reference can replace it.
+        (typeof currentItem !== 'number' &&
+          isTrackReferencePlaceholder(currentItem) &&
+          isTrackReference(newItem_) &&
+          isPlaceholderReplacement(currentItem, newItem_)),
+    )
+Line 164: isTrackReference(newItem_)
+Line 165: isPlaceholderReplacement(currentItem, newItem_)
+
+// File: src/styles-interface/class-prefixer.ts
+// ======================================================================
+Line 1: var ComponentNoPrefixClasses = require("@livekit/components-styles/dist/types_unprefixed/index.scss").UnprefixedClassNames
+Line 2: var PrefabNoPrefixClasses = require("@livekit/components-styles/dist/types_unprefixed/prefabs/index.scss").UnprefixedClassNames
+Line 3: var cssPrefix = require("./../constants").cssPrefix
+
+// File: src/styles-interface/index.ts
+// ======================================================================
+Line 1: var _class-prefixer = require("./class-prefixer")
+
+// File: src/track-reference/index.ts
+// ======================================================================
+Line 1: var _track-reference.types = require("./track-reference.types")
+Line 2: var _track-reference.utils = require("./track-reference.utils")
+
+// File: src/track-reference/test-utils.ts
+// ======================================================================
+Line 7: var RemoteTrackPublication = require("livekit-client").RemoteTrackPublication
+Line 8: var UpdatableItem = require("../sorting/tile-array-update").UpdatableItem
+Line 9: var TrackReferencePlaceholder = require("./track-reference.types").TrackReferencePlaceholder
+Line 10: var getTrackReferenceId = require("./track-reference.utils").getTrackReferenceId
+Line 11: var TrackInfo = require("@livekit/protocol").TrackInfo
+Line 21: {
+  const kind = [Track.Source.Camera, Track.Source.ScreenShare].includes(source)
+    ? Track.Kind.Video
+    : Track.Kind.Audio;
+  const trackInfo = new TrackInfo({
+    sid: `${id}`,
+    name: `${id}`,
+    muted: false,
+  });
+  return {
+    participant: new Participant(`${id}`, `${id}`),
+    publication: new RemoteTrackPublication(kind, trackInfo, true),
+    source: source,
+  };
+}
+Line 22: const kind = [Track.Source.Camera, Track.Source.ScreenShare].includes(source)
+    ? Track.Kind.Video
+    : Track.Kind.Audio
+Line 47: {
+  const kind = [Track.Source.Camera, Track.Source.ScreenShare].includes(source)
+    ? Track.Kind.Video
+    : Track.Kind.Audio;
+  const trackInfo = new TrackInfo({
+    sid: `${id}`,
+    name: `${id}`,
+    muted: false,
+  });
+  const publication = new RemoteTrackPublication(kind, trackInfo, true);
+  // @ts-expect-error
+  publication.track = {};
+  return {
+    participant: options.mockParticipant
+      ? (mockParticipant(id, options.mockIsLocal ?? false) as Participant)
+      : new Participant(`${id}`, `${id}`),
+    publication: options.mockPublication
+      ? (mockTrackPublication(`publicationId(${id})`, kind, source) as TrackPublication)
+      : publication,
+    source,
+  };
+}
+Line 48: const kind = [Track.Source.Camera, Track.Source.ScreenShare].includes(source)
+    ? Track.Kind.Video
+    : Track.Kind.Audio
+Line 64: mockTrackPublication(`publicationId(${id})`, kind, source)
+
+// File: src/track-reference/track-reference.types.ts
+// ======================================================================
+Line 6: var TrackPublication = require("livekit-client").TrackPublication
+
+// File: src/track-reference/track-reference.utils.ts
+// ======================================================================
+Line 1: var Track = require("livekit-client").Track
+Line 2: var PinState = require("../types").PinState
+Line 3: var TrackReferenceOrPlaceholder = require("./track-reference.types").TrackReferenceOrPlaceholder
+Line 4: var isTrackReferencePlaceholder = require("./track-reference.types").isTrackReferencePlaceholder
+Line 18: isTrackReference(trackReference)
+Line 29: isTrackReference(trackReference)
+Line 43: isTrackReference(b)
+Line 60: isTrackReference(trackReference)
+Line 61: pinState.some(
+      (pinnedTrackReference) =>
+        pinnedTrackReference.participant.identity === trackReference.participant.identity &&
+        isTrackReference(pinnedTrackReference) &&
+        pinnedTrackReference.publication.trackSid === trackReference.publication.trackSid,
+    )
+Line 64: isTrackReference(pinnedTrackReference)
+Line 68: pinState.some(
+      (pinnedTrackReference) =>
+        pinnedTrackReference.participant.identity === trackReference.participant.identity &&
+        isTrackReferencePlaceholder(pinnedTrackReference) &&
+        pinnedTrackReference.source === trackReference.source,
+    )
+Line 93: isTrackReference(nextTrackRef)
+
+// File: src/types.ts
+// ======================================================================
+Line 1: var TrackPublication = require("livekit-client").TrackPublication
+Line 2: var TrackReferenceOrPlaceholder = require("./track-reference").TrackReferenceOrPlaceholder
+Line 34: Array.isArray(sources) &&
+    (sources as TrackSourceWithOptions[]).filter(isSourceWitOptions).length > 0
+Line 35: (sources as TrackSourceWithOptions[]).filter(isSourceWitOptions).length > 0
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var TrackPublication = require("livekit-client").TrackPublication
+Line 3: var TrackReference = require("./track-reference").TrackReference
+Line 4: var isEqualTrackRef = require("./track-reference").isEqualTrackRef
+Line 5: var PinState = require("./types").PinState
+Line 41: pinState.some((pinnedTrackRef) => isEqualTrackRef(pinnedTrackRef, trackRef))
+Line 49: {
+  const inner = document.createElement('p');
+  inner.style.width = '100%';
+  inner.style.height = '200px';
+
+  const outer = document.createElement('div');
+  outer.style.position = 'absolute';
+  outer.style.top = '0px';
+  outer.style.left = '0px';
+  outer.style.visibility = 'hidden';
+  outer.style.width = '200px';
+  outer.style.height = '150px';
+  outer.style.overflow = 'hidden';
+  outer.appendChild(inner);
+
+  document.body.appendChild(outer);
+  const w1 = inner.offsetWidth;
+  outer.style.overflow = 'scroll';
+  let w2 = inner.offsetWidth;
+  if (w1 === w2) {
+    w2 = outer.clientWidth;
+  }
+  document.body.removeChild(outer);
+  const scrollBarWidth = w1 - w2;
+  return scrollBarWidth;
+}
+Line 62: outer.appendChild(inner)
+Line 64: document.body.appendChild(outer)

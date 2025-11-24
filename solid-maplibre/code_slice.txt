@@ -1,0 +1,393 @@
+// File: src/controls.tsx
+// ======================================================================
+Line 1: var maplibre = require("maplibre-gl")
+Line 2: var splitProps = require("solid-js").splitProps
+Line 3: var useMapEffect = require("./map.jsx").useMapEffect
+Line 7: {
+    const [own, options] = splitProps(props, ["position"]);
+    let control: maplibre.IControl | undefined;
+
+    useMapEffect((map) => {
+      if (!control) {
+        control = new ctor(options.options ?? ({} as Options)) as maplibre.IControl;
+        map.addControl(control, own.position);
+      }
+    });
+
+    onCleanup(() => {
+      const m = useMap()?.();
+      if (control && m && m.hasControl(control)) m.removeControl(control);
+    });
+
+    return <></>;
+  }
+Line 8: const [own, options] = splitProps(props, ["position"])
+Line 11: useMapEffect((map) => {
+      if (!control) {
+        control = new ctor(options.options ?? ({} as Options)) as maplibre.IControl;
+        map.addControl(control, own.position);
+      }
+    })
+
+// File: src/index.tsx
+// ======================================================================
+Line 1: var _map.jsx = require("./map.jsx")
+Line 2: var _maps.jsx = require("./maps.jsx")
+Line 3: var _source.jsx = require("./source.jsx")
+Line 4: var _layer.jsx = require("./layer.jsx")
+Line 5: var _marker.jsx = require("./marker.jsx")
+Line 6: var _popup.jsx = require("./popup.jsx")
+Line 7: var _controls.jsx = require("./controls.jsx")
+
+// File: src/layer.tsx
+// ======================================================================
+Line 1: var maplibre = require("maplibre-gl")
+Line 2: var createUniqueId = require("solid-js").createUniqueId
+Line 3: var useMapEffect = require("./map.jsx").useMapEffect
+Line 4: var useSource = require("./source.jsx").useSource
+Line 5: var deepEqual = require("./util.js").deepEqual
+Line 16: {
+  const [props, events] = splitProps(initial, ["id", "layer"]);
+  const id = createMemo(() => props.id ?? createUniqueId());
+  const sourceId = useSource();
+
+  useMapEffect((map) => {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (!sourceId || map.getLayer(id())) return;
+
+    map.addLayer({
+      ...props.layer,
+      id: id(),
+      source: sourceId,
+    });
+  });
+
+  useMapEffect((map) => {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (!map.getLayer(id())) return;
+
+    for (const [k, v] of Object.entries(props.layer.paint ?? {})) {
+      const old = map.getPaintProperty(id(), k);
+      if (!deepEqual(old, v)) {
+        map.setPaintProperty(id(), k, v);
+      }
+    }
+
+    const oldFilter = map.getFilter(id());
+    if (!deepEqual(oldFilter, props.layer.filter)) {
+      map.setFilter(id(), props.layer.filter);
+    }
+  });
+
+  useMapEffect((map) => {
+    for (const [key, handler] of Object.entries(events)) {
+  ...
+Line 17: const [props, events] = splitProps(initial, ["id", "layer"])
+Line 21: useMapEffect((map) => {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (!sourceId || map.getLayer(id())) return;
+
+    map.addLayer({
+      ...props.layer,
+      id: id(),
+      source: sourceId,
+    });
+  })
+Line 23: map.getLayer(id())
+Line 25: map.addLayer({
+      ...props.layer,
+      id: id(),
+      source: sourceId,
+    })
+Line 32: useMapEffect((map) => {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (!map.getLayer(id())) return;
+
+    for (const [k, v] of Object.entries(props.layer.paint ?? {})) {
+      const old = map.getPaintProperty(id(), k);
+      if (!deepEqual(old, v)) {
+        map.setPaintProperty(id(), k, v);
+      }
+    }
+
+    const oldFilter = map.getFilter(id());
+    if (!deepEqual(oldFilter, props.layer.filter)) {
+      map.setFilter(id(), props.layer.filter);
+    }
+  })
+Line 34: map.getLayer(id())
+Line 36: _iterator_0.next()
+Line 37: map.getPaintProperty(id(), k)
+Line 39: map.setPaintProperty(id(), k, v)
+Line 49: useMapEffect((map) => {
+    for (const [key, handler] of Object.entries(events)) {
+      if (!key.startsWith("on")) continue;
+
+      const name = key.slice(2).toLowerCase();
+      map.on(name as never, id(), handler as never);
+      onCleanup(() => map.off(name as never, id(), handler));
+    }
+  })
+Line 50: _iterator_1.next()
+
+// File: src/map.tsx
+// ======================================================================
+Line 1: var maplibre = require("maplibre-gl")
+Line 2: var createUniqueId = require("solid-js").createUniqueId
+Line 15: var useMaps = require("./maps.jsx").useMaps
+Line 16: var addEventListeners = require("./util.js").addEventListeners
+Line 23: createEffect(() => {
+    const map = useMap()?.();
+    if (map) {
+      f(map);
+    }
+  })
+Line 40: {
+  const [props, events] = splitProps(initial, [
+    "id",
+    "style",
+    "class",
+    "classList",
+    "cursor",
+    "options",
+    "children",
+  ]);
+  const id = createMemo(() => props.id ?? createUniqueId());
+  const defaultStyle = createMemo<JSX.CSSProperties | undefined>(() =>
+    !props.style && !props.class && !props.classList
+      ? { position: "relative", width: "100%", "aspect-ratio": "calc(16/9)" }
+      : undefined,
+  );
+  const container = (
+    <div
+      id={id()}
+      class={props.class}
+      classList={props.classList}
+      style={props.style ?? defaultStyle()}
+    />
+  ) as HTMLDivElement;
+  const [map, setMap] = createSignal<maplibre.Map>();
+  const mapsContext = useMaps();
+
+  onMount(() => {
+    const map = new maplibre.Map({
+      style: "https://demotiles.maplibre.org/style.json",
+      ...props.options,
+      container,
+    });
+    mapsContext?.onMapMount(map, id());
+
+    void map.once("load", () => setMap(map));
+  });
+
+  const interactive = createMemo(...
+Line 41: const [props, events] = splitProps(initial, [
+    "id",
+    "style",
+    "class",
+    "classList",
+    "cursor",
+    "options",
+    "children",
+  ])
+Line 42: _tmp_0.push("id")
+Line 43: _tmp_0.push("style")
+Line 44: _tmp_0.push("class")
+Line 45: _tmp_0.push("classList")
+Line 46: _tmp_0.push("cursor")
+Line 47: _tmp_0.push("options")
+Line 48: _tmp_0.push("children")
+Line 61: defaultStyle()
+Line 64: const [map, setMap] = createSignal<maplibre.Map>()
+Line 69: _tmp_5.style = "https://demotiles.maplibre.org/style.json"
+Line 75: map.once("load", () => setMap(map))
+Line 81: createEffect(() => {
+    const canvas = map()?.getCanvas();
+    if (canvas) canvas.style.cursor = (props.cursor ?? interactive()) ? "grab" : "auto";
+  })
+Line 86: createEffect(() => {
+    const m = map();
+    if (m) {
+      addEventListeners(m, events);
+    }
+  })
+
+// File: src/maps.tsx
+// ======================================================================
+Line 1: var maplibre = require("maplibre-gl")
+Line 2: var createContext = require("solid-js").createContext
+Line 16: {
+  const [maps, setMaps] = createSignal<Map<string, maplibre.Map>>(new Map<string, maplibre.Map>(), {
+    equals: false,
+  });
+  const onMapMount = (map: maplibre.Map, id: string) => {
+    setMaps((maps) => maps.set(id, map));
+  };
+  const onMapUnmount = (id: string) =>
+    setMaps((maps) => {
+      maps.delete(id);
+      return maps;
+    });
+  return (
+    <MapsContext.Provider
+      value={{
+        maps,
+        onMapMount,
+        onMapUnmount,
+      }}
+    >
+      {props.children}
+    </MapsContext.Provider>
+  );
+}
+Line 17: const [maps, setMaps] = createSignal<Map<string, maplibre.Map>>(new Map<string, maplibre.Map>(), {
+    equals: false,
+  })
+
+// File: src/marker.tsx
+// ======================================================================
+Line 1: var useMapEffect = require("./map.jsx").useMapEffect
+Line 2: var maplibre = require("maplibre-gl")
+Line 3: var createSignal = require("solid-js").createSignal
+Line 4: var addEventListeners = require("./util.js").addEventListeners
+Line 12: {
+  const [props, rest] = splitProps(initial, ["position"]);
+  const [events, options] = splitProps(rest, ["ondrag", "ondragstart", "ondragend"]);
+  const [marker, setMarker] = createSignal<maplibre.Marker>();
+
+  onMount(() => {
+    setMarker(new maplibre.Marker(options));
+  });
+
+  createEffect(() => {
+    const m = marker();
+    if (m) {
+      addEventListeners(m, events);
+    }
+  });
+
+  createEffect(() => {
+    const m = marker();
+    if (m) {
+      m.setLngLat(props.position);
+
+      m.setDraggable(options.draggable);
+      m.setOffset(options.offset ?? [0, 0]);
+      m.setOpacity(options.opacity, options.opacityWhenCovered);
+      m.setPitchAlignment(options.pitchAlignment);
+      m.setRotation(options.rotation);
+      m.setRotationAlignment(options.rotationAlignment);
+      m.setSubpixelPositioning(options.subpixelPositioning ?? false);
+    }
+  });
+
+  useMapEffect((map) => {
+    marker()?.addTo(map);
+  });
+
+  onCleanup(() => {
+    marker()?.remove();
+  });
+
+  return <></>;
+}
+Line 13: const [props, rest] = splitProps(initial, ["position"])
+Line 14: const [events, options] = splitProps(rest, ["ondrag", "ondragstart", "ondragend"])
+Line 15: const [marker, setMarker] = createSignal<maplibre.Marker>()
+Line 21: createEffect(() => {
+    const m = marker();
+    if (m) {
+      addEventListeners(m, events);
+    }
+  })
+Line 28: createEffect(() => {
+    const m = marker();
+    if (m) {
+      m.setLngLat(props.position);
+
+      m.setDraggable(options.draggable);
+      m.setOffset(options.offset ?? [0, 0]);
+      m.setOpacity(options.opacity, options.opacityWhenCovered);
+      m.setPitchAlignment(options.pitchAlignment);
+      m.setRotation(options.rotation);
+      m.setRotationAlignment(options.rotationAlignment);
+      m.setSubpixelPositioning(options.subpixelPositioning ?? false);
+    }
+  })
+Line 30: {
+      m.setLngLat(props.position);
+
+      m.setDraggable(options.draggable);
+      m.setOffset(options.offset ?? [0, 0]);
+      m.setOpacity(options.opacity, options.opacityWhenCovered);
+      m.setPitchAlignment(options.pitchAlignment);
+      m.setRotation(options.rotation);
+      m.setRotationAlignment(options.rotationAlignment);
+      m.setSubpixelPositioning(options.subpixelPositioning ?? false);
+    }
+Line 33: m.setDraggable(options.draggable)
+Line 34: m.setOffset(options.offset ?? [0, 0])
+Line 38: m.setRotationAlignment(options.rotationAlignment)
+Line 43: useMapEffect((map) => {
+    marker()?.addTo(map);
+  })
+
+// File: src/popup.tsx
+// ======================================================================
+Line 1: var useMapEffect = require("./map.jsx").useMapEffect
+Line 2: var maplibre = require("maplibre-gl")
+Line 3: var splitProps = require("solid-js").splitProps
+Line 10: {
+  const [props, options] = splitProps(initial, ["position", "content"]);
+
+  let popup: maplibre.Popup | undefined;
+
+  useMapEffect((map) => {
+    if (!popup) popup = new maplibre.Popup(options);
+
+    if (props.position && props.content) {
+      popup.setLngLat(props.position).setHTML(props.content).addTo(map);
+    } else {
+      popup.remove();
+    }
+  });
+
+  onCleanup(() => popup?.remove());
+
+  return <></>;
+}
+Line 11: const [props, options] = splitProps(initial, ["position", "content"])
+Line 15: useMapEffect((map) => {
+    if (!popup) popup = new maplibre.Popup(options);
+
+    if (props.position && props.content) {
+      popup.setLngLat(props.position).setHTML(props.content).addTo(map);
+    } else {
+      popup.remove();
+    }
+  })
+
+// File: src/source.tsx
+// ======================================================================
+Line 1: var maplibre = require("maplibre-gl")
+Line 2: var createUniqueId = require("solid-js").createUniqueId
+Line 3: var useMapEffect = require("./map.jsx").useMapEffect
+Line 18: useMapEffect((map) => {
+    if (!map.getSource(id())) {
+      map.addSource(id(), props.source);
+    }
+  })
+
+// File: src/util.ts
+// ======================================================================
+Line 1: var FeatureCollection = require("geojson").FeatureCollection
+Line 2: var GeoJSONSource = require("maplibre-gl").GeoJSONSource
+Line 3: var maplibre = require("maplibre-gl")
+Line 4: var onCleanup = require("solid-js").onCleanup
+Line 10: _iterator_0.next()
+Line 16: _iterator_1.next()
+Line 39: _tmp_0.push(g.coordinates)
+Line 45: g.coordinates.flat(1)
+Line 49: g.coordinates.flat(2)
+Line 51: g.coordinates.flat(1)
+Line 64: _iterator_2.next()

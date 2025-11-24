@@ -1,0 +1,2088 @@
+// File: src/commands/basic.ts
+// ======================================================================
+Line 1: var Interpreter = require("../interpreter").Interpreter
+Line 2: var TclProcHelpers = require("../types").TclProcHelpers
+Line 3: var Scope = require("../scope").Scope
+Line 24: {
+      const [varName, tclValue] = args;
+
+      // If there are 2 arguments, set the variable
+      if (args.length === 2) {
+        if (!(tclValue instanceof TclSimple) || !(varName instanceof TclSimple))
+          return helpers.sendHelp('wtype');
+
+        let solved = solveVar(varName.getValue(), helpers);
+        interpreter.setVariable(solved.name, solved.key, tclValue);
+        return tclValue;
+      }
+      // If there is 1 argument return the variable
+      else if (args.length === 1) {
+        if (!(varName instanceof TclSimple)) return helpers.sendHelp('wtype');
+
+        let solved = solveVar(varName.getValue(), helpers);
+        return interpreter.getVariable(solved.name, solved.key);
+      }
+
+      // If there are any other amount of variables throw an error
+      return helpers.sendHelp('wargs');
+    }
+Line 25: const [varName, tclValue] = args
+Line 30: helpers.sendHelp('wtype')
+Line 32: solveVar(varName.getValue(), helpers)
+Line 38: helpers.sendHelp('wtype')
+Line 40: solveVar(varName.getValue(), helpers)
+Line 45: helpers.sendHelp('wargs')
+Line 70: {
+      args = <string[]>args;
+
+      // Set the nocomplain variable
+      let nocomplain = false;
+      if (args[0] === '-nocomplain') {
+        nocomplain = true;
+        args.shift();
+      }
+
+      // Loop over every argument and unset it
+      for (let arg of args) {
+        let solved = solveVar(arg, helpers);
+        interpreter.deleteVariable(solved.name, solved.key, nocomplain);
+      }
+
+      return new TclSimple('');
+    }
+Line 71: args = <string[]>args
+Line 81: _iterator_0.next()
+Line 82: solveVar(arg, helpers)
+Line 110: args.join(' ')
+Line 114: result.toString()
+Line 138: args.join(' ')
+Line 144: interpreter.getScope()
+Line 197: {
+      const timeout = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+      let number = args[0];
+      if (!(number instanceof TclSimple)) return helpers.sendHelp('wtype');
+      if (!number.isNumber()) return helpers.sendHelp('wtype');
+
+      let ms = number.getNumber(true);
+
+      await timeout(ms);
+      return new TclSimple('');
+    }
+Line 200: let number = args[0]
+Line 201: helpers.sendHelp('wtype')
+Line 202: helpers.sendHelp('wtype')
+Line 239: {
+  // Execute the regex
+  let result = variableRegex.exec(input);
+  // Check if succeed
+  if (!result || !result.groups) return helpers.sendHelp('wvarname');
+
+  // Remap the name and key accordingly
+  let name = result.groups.name;
+  let key = result.groups.object
+    ? result.groups.object
+    : result.groups.array
+    ? parseInt(result.groups.array, 10)
+    : null;
+
+  // Return
+  return {
+    name,
+    key,
+  };
+}
+Line 241: let result = variableRegex.exec(input)
+Line 243: helpers.sendHelp('wvarname')
+Line 250: parseInt(result.groups.array, 10)
+
+// File: src/commands/if.ts
+// ======================================================================
+Line 1: var TclSimple = require("../types").TclSimple
+Line 2: var Scope = require("../scope").Scope
+Line 3: var Is = require("../is")
+Line 4: var Interpreter = require("../interpreter").Interpreter
+Line 30: {
+      args = <string[]>args;
+
+      // Keep going as long as there are arguments
+      while (args.length > 0) {
+        // Solve the found expression
+        let expression = <string>args.shift();
+        let solved = await helpers.solveExpression(expression);
+
+        // Grab the next code to run, and skip over the then if necessary
+        let code = args.shift();
+        if (code === 'then') code = args.shift();
+        if (!code) return helpers.sendHelp('wargs');
+
+        // check if the expression resulted in true
+        if (solved) {
+          // If so run the code and return the result
+
+          // Interpret the procedures tcl code with the new scope
+          let newInterpreter = new Interpreter(
+            interpreter.getTcl(),
+            code,
+            new Scope(interpreter.getScope()),
+          );
+
+          // Return the result
+          return newInterpreter.run();
+        }
+
+        // The expression did not result in true
+
+        // Grab the next operation...
+Line 31: args = <string[]>args
+Line 42: helpers.sendHelp('wargs')
+Line 52: interpreter.getScope()
+Line 67: helpers.sendHelp('wargs')
+Line 73: interpreter.getScope()
+Line 92: helpers.sendHelp('undefifop')
+
+// File: src/commands/index.ts
+// ======================================================================
+Line 1: var puts = require("./puts").Load
+Line 2: var basic = require("./basic").Load
+Line 3: var list = require("./list").Load
+Line 4: var proc = require("./proc").Load
+Line 5: var iff = require("./if").Load
+Line 6: var switchh = require("./switch").Load
+Line 7: var whilee = require("./loops").Load
+Line 8: var operations = require("./operations").Load
+Line 9: var Scope = require("../scope").Scope
+Line 13: _tmp_0.push(puts)
+Line 14: _tmp_0.push(basic)
+Line 15: _tmp_0.push(list)
+Line 16: _tmp_0.push(proc)
+Line 17: _tmp_0.push(iff)
+Line 18: _tmp_0.push(switchh)
+Line 19: _tmp_0.push(whilee)
+Line 20: _tmp_0.push(operations)
+Line 23: exports.LoadFunctions = LoadFunctions
+
+// File: src/commands/list.ts
+// ======================================================================
+Line 1: var TclSimple = require("../types").TclSimple
+Line 2: var Scope = require("../scope").Scope
+Line 20: {
+      args = <string[]>args;
+
+      // Add {} to every argument that has a space
+      args = args.map(
+        (arg: string): string => (arg.indexOf(' ') > -1 ? `{${arg}}` : arg),
+      );
+
+      // Return the arguments joined by spaces
+      return new TclSimple(args.join(' '));
+    }
+Line 21: args = <string[]>args
+Line 29: args.join(' ')
+Line 53: {
+      let args = <TclSimple[]>oldArgs;
+
+      // Create a number array
+      let numArr: number[] = [];
+
+      // Go over every next argument
+      for (let i = 1; i < args.length; i++) {
+        // Check if the argument is TclSimple an a number
+        if (!args[i].isNumber()) return helpers.sendHelp('wtype');
+
+        // Add the number to the array
+        numArr[i - 1] = (<TclSimple>args[i]).getNumber();
+      }
+
+      // Cast the first argument to TclSimple
+      let simple: TclSimple = <TclSimple>args[0];
+
+      // Return the right index
+      return simple.getList().getSubValue(...numArr);
+    }
+Line 54: let args = <TclSimple[]>oldArgs
+Line 57: let numArr: number[] = []
+Line 60: {
+        // Check if the argument is TclSimple an a number
+        if (!args[i].isNumber()) return helpers.sendHelp('wtype');
+
+        // Add the number to the array
+        numArr[i - 1] = (<TclSimple>args[i]).getNumber();
+      }
+Line 62: helpers.sendHelp('wtype')
+Line 65: numArr[i - 1] = (<TclSimple>args[i]).getNumber()
+Line 69: let simple: TclSimple = <TclSimple>args[0]
+
+// File: src/commands/loops.ts
+// ======================================================================
+Line 1: var TclVariable = require("../types").TclVariable
+Line 2: var Scope = require("../scope").Scope
+Line 3: var Is = require("../is")
+Line 4: var Interpreter = require("../interpreter").Interpreter
+Line 5: var TclError = require("../tclerror").TclError
+Line 21: {
+      args = <string[]>args;
+
+      let expression = args[0];
+      let code = args[1];
+
+      // Create a new scope
+      let newScope = new Scope(interpreter.getScope());
+
+      // Set the loop variable
+      newScope.setSetting('loop', true);
+
+      // Interpret the procedures tcl code with the new scope
+      let newInterpreter = new Interpreter(interpreter.getTcl(), code, newScope);
+
+      while (await helpers.solveExpression(expression)) {
+        // If so run the code and return the result
+        newInterpreter.reset();
+
+        // Run the code
+        await newInterpreter.run();
+
+        // Check if we should break
+        let checkLoop = newScope.getSetting('loop');
+        if (checkLoop && typeof checkLoop !== 'boolean' && checkLoop.break)
+          break;
+        
+        // Reset the scope loop settings
+        newScope.setSetting('loop', true);
+      }
+
+      return new TclSimple('');
+    }
+Line 22: args = <string[]>args
+Line 24: let expression = args[0]
+Line 25: let code = args[1]
+Line 28: interpreter.getScope()
+Line 36: {
+        // If so run the code and return the result
+        newInterpreter.reset();
+
+        // Run the code
+        await newInterpreter.run();
+
+        // Check if we should break
+        let checkLoop = newScope.getSetting('loop');
+        if (checkLoop && typeof checkLoop !== 'boolean' && checkLoop.break)
+          break;
+        
+        // Reset the scope loop settings
+        newScope.setSetting('loop', true);
+      }
+Line 41: await newInterpreter.run()
+Line 70: {
+      args = <string[]>args;
+
+      let [start, test, next, code] = args;
+
+      // Create a new scope
+      let newScope = new Scope(interpreter.getScope());
+
+      // Run the 'start' argument
+      let startInterpreter = new Interpreter(interpreter.getTcl(), start, newScope);
+      await startInterpreter.run();
+
+      // Set the loop variable
+      newScope.setSetting('loop', true);
+
+      // Interpret the procedures tcl code with the new scope
+      let newInterpreter = new Interpreter(interpreter.getTcl(), code, newScope);
+      let nextInterpreter = new Interpreter(interpreter.getTcl(), next, newScope);
+
+      while (await helpers.solveExpression(test)) {
+        // If so run the code and return the result
+        newInterpreter.reset();
+
+        // Run the code
+        await newInterpreter.run();
+
+        // Check if we should break
+        let checkLoop = newScope.getSetting('loop');
+        if (checkLoop && typeof checkLoop !== 'boolean' && checkLoop.break)
+          break...
+Line 71: args = <string[]>args
+Line 73: let [start, test, next, code] = args
+Line 76: interpreter.getScope()
+Line 80: await startInterpreter.run()
+Line 89: {
+        // If so run the code and return the result
+        newInterpreter.reset();
+
+        // Run the code
+        await newInterpreter.run();
+
+        // Check if we should break
+        let checkLoop = newScope.getSetting('loop');
+        if (checkLoop && typeof checkLoop !== 'boolean' && checkLoop.break)
+          break;
+        
+        // Reset the scope loop settings
+        newScope.setSetting('loop', true);
+
+        // Reset the interpreter for the 'next' argument
+        nextInterpreter.reset();
+
+        // Execute the 'next' argument
+        await nextInterpreter.run();
+      }
+Line 94: await newInterpreter.run()
+Line 108: await nextInterpreter.run()
+Line 130: interpreter.getScope()
+Line 132: interpreter.getScope()
+Line 152: interpreter.getScope()
+Line 154: interpreter.getScope()
+
+// File: src/commands/operations.ts
+// ======================================================================
+Line 1: var TclVariable = require("../types").TclVariable
+Line 2: var Scope = require("../scope").Scope
+Line 3: var variableRegex = require("./basic").variableRegex
+Line 4: var TclError = require("../tclerror").TclError
+Line 20: {
+      let args = <TclSimple[]>orgs;
+      let varName = args[0].getValue();
+      let increment = 1;
+
+      if (args[1]) {
+        if (!args[1].isNumber())
+          throw new TclError(
+            `expected integer but got "${args[1].getValue()}"`,
+          );
+        else increment = args[1].getNumber();
+      }
+
+      let out: TclVariable;
+
+      let solved = solveVar(varName, helpers);
+      let fetched = interpreter.getScope().resolve(solved.name);
+
+      if (!fetched) {
+        out = new TclSimple(increment, solved.name);
+      } else {
+        if (!(fetched instanceof TclSimple)) return helpers.sendHelp('wtype');
+        if (!fetched.isNumber())
+          throw new TclError(
+            `expected integer but got "${fetched.getValue()}"`,
+          );
+
+        out = new TclSimple(fetched.getNumber() + increment, fetched.getName());
+      }
+
+      interpreter.setVariable(solved.name, solved.key, out);
+      return out;
+    }
+Line 21: let args = <TclSimple[]>orgs
+Line 22: let varName = args[0].getValue()
+Line 26: args[1].isNumber()
+Line 27: new TclError(
+            `expected integer but got "${args[1].getValue()}"`,
+          )
+Line 28: <operator>.formatString("expected integer but got "", args[1].getValue(), """)
+Line 35: solveVar(varName, helpers)
+Line 36: interpreter.getScope()
+Line 41: helpers.sendHelp('wtype')
+Line 42: fetched.isNumber()
+Line 44: fetched.getValue()
+Line 47: out = new TclSimple(fetched.getNumber() + increment, fetched.getName())
+
+// File: src/commands/proc.ts
+// ======================================================================
+Line 1: var Interpreter = require("../interpreter").Interpreter
+Line 2: var TclProcFunction = require("../types").TclProcFunction
+Line 7: var Scope = require("../scope").Scope
+Line 8: var TclError = require("../tclerror").TclError
+Line 26: {
+      args = <TclSimple[]>args;
+
+      // Load the procedure arguments
+      let commandArgsString = <TclSimple>args[1];
+
+      // Map all arguments to a corresponding variable
+      let command = args[0].getValue();
+      let commandArgs = commandArgsString.getList();
+      let tclCode = args[2].getValue();
+
+      /**
+       * The function to be executed on the procedure call
+       *
+       * @param {*} parsedInterpreter
+       * @param {*} parsedArgs
+       * @returns
+       */
+      let commandFunction: TclProcFunction = (
+        parsedInterpreter,
+        parsedArgs,
+      ) => {
+        parsedArgs = <TclVariable[]>parsedArgs;
+
+        // Check if the arguments length is correct
+        if (parsedArgs.length !== commandArgs.getLength())
+          throw new TclError(`wrong # args on procedure "${command}"`);
+
+        // Open a new scope for the code to be ran in, this scope has no parent but the same disabled commands
+        let newScope = new Scope(undefined, interpreter.ge...
+Line 27: args = <TclSimple[]>args
+Line 30: let commandArgsString = <TclSimple>args[1]
+Line 33: let command = args[0].getValue()
+Line 35: let tclCode = args[2].getValue()
+Line 47: {
+        parsedArgs = <TclVariable[]>parsedArgs;
+
+        // Check if the arguments length is correct
+        if (parsedArgs.length !== commandArgs.getLength())
+          throw new TclError(`wrong # args on procedure "${command}"`);
+
+        // Open a new scope for the code to be ran in, this scope has no parent but the same disabled commands
+        let newScope = new Scope(undefined, interpreter.getTcl().getDisabledCommands());
+
+        // Put all the given arguments in the created scope
+        for (let i = 0; i < parsedArgs.length; i++) {
+          let argName = commandArgs.getSubValue(i).getValue();
+          let argValue = parsedArgs[i];
+
+          newScope.define(argName, argValue);
+        }
+
+        // Interpret the procedures tcl code with the new scope
+        let newInterpreter = new Interpreter(
+          parsedInterpreter.getTcl(),
+          tclCode,
+          newScope,
+        );
+
+        // Return the result
+        return newInterpreter.run();
+      }
+Line 48: parsedArgs = <TclVariable[]>parsedArgs
+Line 58: {
+          let argName = commandArgs.getSubValue(i).getValue();
+          let argValue = parsedArgs[i];
+
+          newScope.define(argName, argValue);
+        }
+Line 59: commandArgs.getSubValue(i).getValue()
+Line 60: let argValue = parsedArgs[i]
+Line 77: interpreter.getScope()
+
+// File: src/commands/puts.ts
+// ======================================================================
+Line 1: var TclSimple = require("../types").TclSimple
+Line 2: var Scope = require("../scope").Scope
+Line 20: {
+      let nonewline = false;
+      let channelId = 'stdout';
+      let string = '';
+
+      args = <string[]>args;
+
+      // Check for every corresponding argument mix and set variables accordingly
+      if (args.length === 1) {
+        string = args[0];
+      } else if (args.length === 2 && args[0] === '-nonewline') {
+        nonewline = true;
+        string = args[1];
+      } else if (args.length === 2) {
+        channelId = args[0];
+        string = args[1];
+      } else if (args.length === 3 && args[0] === '-nonewline') {
+        nonewline = true;
+        channelId = args[1];
+        string = args[2];
+      } else {
+        return helpers.sendHelp('wargs');
+      }
+
+      // NOTE: Tcl buffers output, meaning it may not be written immediately, but
+      // can be forced with a flush command. I'm not going to worry about this
+      // right now.
+
+      // Write the values to the console with the correct settings
+      interpreter.getTcl().getIO().write(channelId, `${string}${none...
+Line 25: args = <string[]>args
+Line 28: {
+        string = args[0];
+      }
+Line 29: string = args[0]
+Line 30: {
+        nonewline = true;
+        string = args[1];
+      }
+Line 32: string = args[1]
+Line 33: {
+        channelId = args[0];
+        string = args[1];
+      }
+Line 34: channelId = args[0]
+Line 35: string = args[1]
+Line 36: {
+        nonewline = true;
+        channelId = args[1];
+        string = args[2];
+      }
+Line 38: channelId = args[1]
+Line 39: string = args[2]
+Line 41: helpers.sendHelp('wargs')
+Line 49: interpreter.getTcl().getIO().write(channelId, `${string}${nonewline ? '' : '\n'}`)
+
+// File: src/commands/switch.ts
+// ======================================================================
+Line 1: var minimatch = require("minimatch")
+Line 2: var TclSimple = require("../types").TclSimple
+Line 3: var Scope = require("../scope").Scope
+Line 4: var Interpreter = require("../interpreter").Interpreter
+Line 5: var TclError = require("../tclerror").TclError
+Line 6: var Lexer = require("../lexer").Lexer
+Line 33: {
+      args = <string[]>args;
+
+      // Intialize options
+      let options: {
+        type: null | string;
+        nocase: boolean;
+        matchVar: null | string;
+        indexVar: null | string;
+      } = {
+        type: null,
+        nocase: false,
+        matchVar: null,
+        indexVar: null,
+      };
+
+      // Easy function to throw errors
+      function setType(type: string) {
+        if (options.type !== null) return helpers.sendHelp('wset');
+        options.type = type;
+      }
+
+      // Loop over all parsed options
+      let arg;
+      while ((arg = args.shift())) {
+        // Stop reading options when the arguments stop starting with -
+        if (!arg.startsWith('-')) {
+          args.unshift(arg);
+          break;
+        }
+        // Stop reading options when the argument is --
+        if (arg === '--') break;
+
+        // Type options
+        if (arg === '-exact') setType('exact');
+        else if (arg === '-glob') setType('glob');
+        else if (arg === '-regexp...
+Line 34: args = <string[]>args
+Line 51: helpers.sendHelp('wset')
+Line 75: helpers.sendHelp('wargs')
+Line 80: helpers.sendHelp('wargs')
+Line 91: helpers.sendHelp('needregexp')
+Line 95: helpers.sendHelp('wargs')
+Line 100: helpers.sendHelp('wargs')
+Line 105: helpers.sendHelp('wargs')
+Line 113: args.push(token.value)
+Line 118: helpers.sendHelp('wargs')
+Line 131: helpers.sendHelp('wargs')
+Line 133: switchOps.push({
+          expression,
+          code,
+        })
+Line 140: {
+        if (!switchOps[index]) return helpers.sendHelp('nocode');
+        let code = switchOps[index].code;
+        if (code === '-') return getCodeAtIndex(index + 1);
+        else return code;
+      }
+Line 141: helpers.sendHelp('nocode')
+Line 142: let code = switchOps[index].code
+Line 152: {
+          let op = switchOps[i];
+          if (options.nocase) op.expression = op.expression.toLowerCase();
+
+          if (op.expression === 'default') continue;
+
+          if (op.expression === matchAgainst) {
+            runCode = getCodeAtIndex(i);
+            break;
+          }
+        }
+Line 153: let op = switchOps[i]
+Line 167: {
+          let op = switchOps[i];
+          if (options.nocase) op.expression = op.expression.toLowerCase();
+
+          if (op.expression === 'default') continue;
+
+          if (minimatch(matchAgainst, op.expression, { nocomment: true })) {
+            runCode = getCodeAtIndex(i);
+            break;
+          }
+        }
+Line 168: let op = switchOps[i]
+Line 182: {
+          let op = switchOps[i];
+          if (options.nocase) op.expression = op.expression.toLowerCase();
+          if (op.expression === 'default') continue;
+
+          let rex = new RegExp(op.expression, 'u');
+          let rexResults = rex.exec(matchAgainst);
+          if (rexResults !== null) {
+            if (options.matchVar) {
+              let listResult = TclList.createList(rexResults);
+              interpreter.setVariable(options.matchVar, null, listResult);
+            }
+
+            if (options.indexVar) {
+              let indexv = [];
+              for (let rexResult of rexResults) {
+                let foundIndex = matchAgainst.indexOf(rexResult);
+                indexv.push([foundIndex, foundIndex + rexResult.length - 1]);
+              }
+
+              let listResult = TclList.createList(indexv);
+              interpreter.setVariable(options.indexVar, null, listResult);
+            }
+
+            runCode = getCodeAtIndex(i);
+            break;
+          }
+     ...
+Line 183: let op = switchOps[i]
+Line 188: let rexResults = rex.exec(matchAgainst)
+Line 195: {
+              let indexv = [];
+              for (let rexResult of rexResults) {
+                let foundIndex = matchAgainst.indexOf(rexResult);
+                indexv.push([foundIndex, foundIndex + rexResult.length - 1]);
+              }
+
+              let listResult = TclList.createList(indexv);
+              interpreter.setVariable(options.indexVar, null, listResult);
+            }
+Line 196: let indexv = []
+Line 197: for (let rexResult of rexResults) {
+                let foundIndex = matchAgainst.indexOf(rexResult);
+                indexv.push([foundIndex, foundIndex + rexResult.length - 1]);
+              }
+Line 199: indexv.push([foundIndex, foundIndex + rexResult.length - 1])
+Line 219: {
+          let op = switchOps[i];
+          op.expression = op.expression.toLowerCase();
+          if (op.expression === 'default') {
+            runCode = getCodeAtIndex(i);
+            break;
+          }
+        }
+Line 220: let op = switchOps[i]
+Line 236: interpreter.getScope()
+
+// File: src/interpreter.ts
+// ======================================================================
+Line 1: var CommandToken = require("./parser").CommandToken
+Line 2: var Scope = require("./scope").Scope
+Line 3: var Tcl = require("./tcl").Tcl
+Line 4: var TclProcHelpers = require("./types").TclProcHelpers
+Line 14: var TclError = require("./tclerror").TclError
+Line 15: var MathParser = require("./math/parser.js").Parser
+Line 53: _iterator_0.next()
+Line 104: {
+    // Map the args from wordtokens to tclvariables
+    let args: ProcArgs = [];
+    for (let i = 0; i < command.args.length; i++) {
+      let processed = await this.processArg(command.args[i]);
+
+      if (command.args[i].expand) {
+        let list = (<TclSimple>processed).getList();
+        for (let j = 0; j < list.getLength(); j++) {
+          let item = list.getSubValue(j);
+          (<TclVariable[]>args).push(item);
+        }
+      } else {
+        (<TclVariable[]>args).push(processed);
+      }
+    }
+
+    // Return the result of the associated function being called
+    let proc = this.scope.resolveProc(command.command);
+    // First check if function exists
+    if (!proc) throw new TclError(`invalid command name "${command.command}"`);
+
+    let options = (<TclProc>proc).options;
+
+    // Setup helper functions
+    let helpers: TclProcHelpers = {
+      sendHelp: (helpType) => {
+        let message = options.helpMessages[helpType] || 'Error';
+
+        if (options.arguments.patter...
+Line 106: let args: ProcArgs = []
+Line 107: {
+      let processed = await this.processArg(command.args[i]);
+
+      if (command.args[i].expand) {
+        let list = (<TclSimple>processed).getList();
+        for (let j = 0; j < list.getLength(); j++) {
+          let item = list.getSubValue(j);
+          (<TclVariable[]>args).push(item);
+        }
+      } else {
+        (<TclVariable[]>args).push(processed);
+      }
+    }
+Line 108: let processed = await this.processArg(command.args[i])
+Line 112: {
+          let item = list.getSubValue(j);
+          (<TclVariable[]>args).push(item);
+        }
+Line 114: (<TclVariable[]>args).push(item)
+Line 116: {
+        (<TclVariable[]>args).push(processed);
+      }
+Line 117: (<TclVariable[]>args).push(processed)
+Line 130: {
+        let message = options.helpMessages[helpType] || 'Error';
+
+        if (options.arguments.pattern)
+          message += `: should be "${options.arguments.pattern}"`;
+
+        // Throw an advanced error
+        throw new TclError(
+          `${message}\n    while reading: "${command.source}"\n    at line #${
+            command.sourceLocation
+          }\n`,
+        );
+      }
+Line 131: let message = options.helpMessages[helpType] || 'Error'
+Line 151: processedExpression.getValue()
+Line 157: parser.parse(processedExpression).evaluate()
+Line 180: helpers.sendHelp('wargs')
+Line 188: helpers.sendHelp('wargs')
+Line 193: _iterator_1.next()
+Line 194: helpers.sendHelp('wtype')
+Line 197: {
+      // Create a full expression by joining all arguments
+      args = (<TclSimple[]>args).map((arg) => arg.getValue());
+    }
+Line 199: args = (<TclSimple[]>args).map((arg) => arg.getValue())
+Line 203: proc.callback(this, args, command, helpers)
+Line 226: this.processBackSlash(output)
+Line 254: this.resolveFirst(input, position)
+Line 267: toProcess.value.getValue()
+Line 303: read()
+Line 304: read()
+Line 311: this.resolveFirstVariable(input, position)
+Line 407: read(false)
+Line 408: read(false)
+Line 418: read(true)
+Line 423: read(true)
+Line 432: read(true)
+Line 438: this.resolveFirstVariable(input, position)
+Line 441: read(true)
+Line 443: replaceVar.value.getValue()
+Line 456: read(true)
+Line 458: replaceVar.value.getValue()
+Line 468: read(true)
+Line 486: read(true)
+Line 494: read(true)
+Line 501: read(true)
+Line 506: this.resolveFirstVariable(input, position)
+Line 515: parseInt(solved, 10)
+Line 710: this.scope.undefine(name)
+Line 774: {
+    // Setup output buffer
+    let outbuf = {
+      originalString: '',
+      startPosition: 0,
+      endPosition: 0,
+      expression: '',
+      value: new TclVariable(''),
+    };
+
+    // Setup necessary variables
+    let char = input.charAt(position);
+
+    let depth = 0;
+
+    // Function to progress one char
+    function read(appendOnOriginal: boolean) {
+      if (appendOnOriginal) outbuf.originalString += char;
+      position += 1;
+      char = input.charAt(position);
+    }
+
+    // Keep reading string until a [ is found
+    while (char !== '[' && position < input.length) {
+      if (char === '\\') read(false);
+      read(false);
+    }
+    // Check if it was not the end of the string that stopped us
+    if (char !== '[') return null;
+    char = <string>char;
+
+    outbuf.startPosition = position;
+
+    // Eat the [ character
+    read(true);
+    depth = 1;
+
+    // While input is abvailable
+    while (position < input.length) {
+      // Change depth based on character
+      if (char...
+Line 798: read(false)
+Line 799: read(false)
+Line 808: read(true)
+Line 826: read(true)
+Line 830: read(true)
+Line 836: read(true)
+Line 843: outbuf.value = await interpreter.run()
+Line 862: {
+    // Intialize all regexes
+    let simpleBackRegex = /\\(?<letter>[abfnrtv])/g;
+    let octalBackRegex = /\\0(?<octal>[0-7]{0,2})/g;
+    let unicodeBackRegex = /\\u(?<hexcode>[0-9a-fA-F]{1,4})/g;
+    let hexBackRegex = /\\x(?<hexcode>[0-9a-fA-F]{1,2})/g;
+    let cleanUpBackRegex = /\\(?<character>.)/g;
+
+    // Function to convert a number to the corresponding character
+    function codeToChar(hexCode: number): string {
+      return String.fromCharCode(hexCode);
+    }
+
+    // Replace all simple backslash sequences
+    input = input.replace(
+      simpleBackRegex,
+      (...args: any[]): string => {
+        let groups = args[args.length - 1];
+
+        // Replace with the corresponding character depending on the letter
+        switch (groups.letter) {
+          case 'a':
+            return codeToChar(0x07);
+          case 'b':
+            return codeToChar(0x08);
+          case 'f':
+            return codeToChar(0x0c);
+          case 'n':
+            return codeToChar(0x0a);
+      ...
+Line 864: let simpleBackRegex = /\\(?<letter>[abfnrtv])/g
+Line 865: let octalBackRegex = /\\0(?<octal>[0-7]{0,2})/g
+Line 866: let unicodeBackRegex = /\\u(?<hexcode>[0-9a-fA-F]{1,4})/g
+Line 867: let hexBackRegex = /\\x(?<hexcode>[0-9a-fA-F]{1,2})/g
+Line 872: String.fromCharCode(hexCode)
+Line 878: {
+        let groups = args[args.length - 1];
+
+        // Replace with the corresponding character depending on the letter
+        switch (groups.letter) {
+          case 'a':
+            return codeToChar(0x07);
+          case 'b':
+            return codeToChar(0x08);
+          case 'f':
+            return codeToChar(0x0c);
+          case 'n':
+            return codeToChar(0x0a);
+          case 'r':
+            return codeToChar(0x0d);
+          case 't':
+            return codeToChar(0x09);
+          case 'v':
+            return codeToChar(0x0b);
+          default:
+            throw new TclError('program hit unreachable point');
+        }
+      }
+Line 879: let groups = args[args.length - 1]
+Line 906: {
+        let groups = args[args.length - 1];
+        let octal = parseInt(groups.octal, 8);
+        return codeToChar(octal);
+      }
+Line 907: let groups = args[args.length - 1]
+Line 908: parseInt(groups.octal, 8)
+Line 916: {
+        let groups = args[args.length - 1];
+        let hex = parseInt(groups.hexcode.toLowerCase(), 16);
+        return codeToChar(hex);
+      }
+Line 917: let groups = args[args.length - 1]
+Line 918: parseInt(groups.hexcode.toLowerCase(), 16)
+Line 926: {
+        let groups = args[args.length - 1];
+        let hex = parseInt(groups.hexcode.toLowerCase(), 16);
+        return codeToChar(hex);
+      }
+Line 927: let groups = args[args.length - 1]
+Line 928: parseInt(groups.hexcode.toLowerCase(), 16)
+Line 936: {
+        let groups = args[args.length - 1];
+
+        return groups.character;
+      }
+Line 937: let groups = args[args.length - 1]
+Line 955: parseInt(input, 10)
+
+// File: src/io.ts
+// ======================================================================
+Line 1: var TclError = require("./tclerror").TclError
+Line 18: switch (channelId) {
+      case 'stdout':
+        process.stdout.write(string);
+        break;
+      case 'stderr':
+        process.stderr.write(string);
+        break;
+      default:
+        throw new TclError(`can not find channel named "${channelId}"`);
+    }
+Line 20: process.stdout.write(string)
+Line 23: process.stderr.write(string)
+
+// File: src/is.ts
+// ======================================================================
+Line 5: CommandDelimiter(c)
+
+// File: src/lexer.ts
+// ======================================================================
+Line 1: var Is = require("./is")
+Line 2: var TclError = require("./tclerror").TclError
+Line 87: this.read()
+Line 99: this.read()
+Line 111: this.read()
+Line 122: this.getNextToken()
+Line 156: Is.CommandDelimiter(this.currentChar)
+Line 158: this.readEndOfCommand()
+Line 194: this.newWordToken()
+Line 203: this.read()
+Line 211: this.read()
+Line 220: this.read()
+Line 221: this.read()
+Line 228: this.hasMoreChars()
+Line 232: this.getNextToken()
+Line 256: this.read()
+Line 259: this.newWordToken()
+Line 265: this.readBrackets()
+Line 271: this.readVariable()
+Line 278: this.read()
+Line 279: this.read()
+Line 283: this.read()
+Line 288: this.hasMoreChars()
+Line 305: this.newWordToken()
+Line 314: this.readBrackets()
+Line 320: this.readVariable()
+Line 327: this.read()
+Line 328: this.read()
+Line 355: this.read()
+Line 356: this.read()
+Line 377: this.read()
+Line 386: this.read()
+Line 387: this.read()
+Line 404: this.read()
+Line 411: this.readVariable()
+Line 415: this.read()
+Line 416: this.read()
+Line 437: this.read()
+
+// File: src/math/evaluate.js
+// ======================================================================
+Line 1: var IFUNCALL = require("./instruction").IFUNCALL
+Line 3: {
+  var nstack = [];
+  var n1, n2, n3;
+  var f;
+  for (var i = 0; i < tokens.length; i++) {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      nstack.push(item.value);
+    } else if (type === IOP2) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '&&') {
+        nstack.push(n1 ? !!evaluate(n2, expr, values) : false);
+      } else if (item.value === '||') {
+        nstack.push(n1 ? true : !!evaluate(n2, expr, values));
+      } else {
+        f = expr.binaryOps[item.value];
+        nstack.push(f(n1, n2));
+      }
+    } else if (type === IOP3) {
+      n3 = nstack.pop();
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '?') {
+        nstack.push(evaluate(n1 ? n2 : n3, expr, values));
+      } else {
+        f = expr.ternaryOps[item.value];
+        nstack.push(f(n1, n2, n3));
+      }
+    } else if (type === IVAR) {
+      if (item.value in expr.functions) {
+        nstack.push(expr.functions[item.value...
+Line 4: var nstack = []
+Line 7: {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      nstack.push(item.value);
+    } else if (type === IOP2) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '&&') {
+        nstack.push(n1 ? !!evaluate(n2, expr, values) : false);
+      } else if (item.value === '||') {
+        nstack.push(n1 ? true : !!evaluate(n2, expr, values));
+      } else {
+        f = expr.binaryOps[item.value];
+        nstack.push(f(n1, n2));
+      }
+    } else if (type === IOP3) {
+      n3 = nstack.pop();
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '?') {
+        nstack.push(evaluate(n1 ? n2 : n3, expr, values));
+      } else {
+        f = expr.ternaryOps[item.value];
+        nstack.push(f(n1, n2, n3));
+      }
+    } else if (type === IVAR) {
+      if (item.value in expr.functions) {
+        nstack.push(expr.functions[item.value]);
+      } else {
+        var v = values[item.value];
+        if (v !== undefined) {
+    ...
+Line 8: var item = tokens[i]
+Line 11: nstack.push(item.value)
+Line 16: nstack.push(n1 ? !!evaluate(n2, expr, values) : false)
+Line 18: nstack.push(n1 ? true : !!evaluate(n2, expr, values))
+Line 19: {
+        f = expr.binaryOps[item.value];
+        nstack.push(f(n1, n2));
+      }
+Line 20: f = expr.binaryOps[item.value]
+Line 21: nstack.push(f(n1, n2))
+Line 28: nstack.push(evaluate(n1 ? n2 : n3, expr, values))
+Line 29: {
+        f = expr.ternaryOps[item.value];
+        nstack.push(f(n1, n2, n3));
+      }
+Line 30: f = expr.ternaryOps[item.value]
+Line 31: nstack.push(f(n1, n2, n3))
+Line 34: {
+        nstack.push(expr.functions[item.value]);
+      }
+Line 35: nstack.push(expr.functions[item.value])
+Line 36: {
+        var v = values[item.value];
+        if (v !== undefined) {
+          nstack.push(v);
+        } else {
+          throw new Error('undefined variable: ' + item.value);
+        }
+      }
+Line 37: var v = values[item.value]
+Line 39: nstack.push(v)
+Line 44: {
+      n1 = nstack.pop();
+      f = expr.unaryOps[item.value];
+      nstack.push(f(n1));
+    }
+Line 46: f = expr.unaryOps[item.value]
+Line 47: nstack.push(f(n1))
+Line 48: {
+      var argCount = item.value;
+      var args = [];
+      while (argCount-- > 0) {
+        args.unshift(nstack.pop());
+      }
+      f = nstack.pop();
+      if (f.apply && f.call) {
+        nstack.push(f.apply(undefined, args));
+      } else {
+        throw new Error(f + ' is not a function');
+      }
+    }
+Line 50: var args = []
+Line 56: nstack.push(f.apply(undefined, args))
+Line 61: nstack.push(item.value)
+Line 62: {
+      n1 = nstack.pop();
+      nstack.push(n1[item.value]);
+    }
+Line 64: nstack.push(n1[item.value])
+
+// File: src/math/expression-to-string.js
+// ======================================================================
+Line 1: var IFUNCALL = require("./instruction").IFUNCALL
+Line 3: {
+  var nstack = [];
+  var n1, n2, n3;
+  var f;
+  for (var i = 0; i < tokens.length; i++) {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      if (typeof item.value === 'number' && item.value < 0) {
+        nstack.push('(' + item.value + ')');
+      } else {
+        nstack.push(escapeValue(item.value));
+      }
+    } else if (type === IOP2) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      f = item.value;
+      if (toJS) {
+        if (f === '^') {
+          nstack.push('Math.pow(' + n1 + ', ' + n2 + ')');
+        } else if (f === 'and') {
+          nstack.push('(!!' + n1 + ' && !!' + n2 + ')');
+        } else if (f === 'or') {
+          nstack.push('(!!' + n1 + ' || !!' + n2 + ')');
+        } else if (f === '||') {
+          nstack.push('(String(' + n1 + ') + String(' + n2 + '))');
+        } else if (f === '==') {
+          nstack.push('(' + n1 + ' === ' + n2 + ')');
+        } else if (f === '!=') {
+          nstack.push('(' + n1 + ' !== ' ...
+Line 4: var nstack = []
+Line 7: {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      if (typeof item.value === 'number' && item.value < 0) {
+        nstack.push('(' + item.value + ')');
+      } else {
+        nstack.push(escapeValue(item.value));
+      }
+    } else if (type === IOP2) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      f = item.value;
+      if (toJS) {
+        if (f === '^') {
+          nstack.push('Math.pow(' + n1 + ', ' + n2 + ')');
+        } else if (f === 'and') {
+          nstack.push('(!!' + n1 + ' && !!' + n2 + ')');
+        } else if (f === 'or') {
+          nstack.push('(!!' + n1 + ' || !!' + n2 + ')');
+        } else if (f === '||') {
+          nstack.push('(String(' + n1 + ') + String(' + n2 + '))');
+        } else if (f === '==') {
+          nstack.push('(' + n1 + ' === ' + n2 + ')');
+        } else if (f === '!=') {
+          nstack.push('(' + n1 + ' !== ' + n2 + ')');
+        } else {
+          nstack.push('(' + n1 + ' ' + f + ' ' + n2 + ')');
+...
+Line 8: var item = tokens[i]
+Line 12: nstack.push('(' + item.value + ')')
+Line 14: nstack.push(escapeValue(item.value))
+Line 22: nstack.push('Math.pow(' + n1 + ', ' + n2 + ')')
+Line 24: nstack.push('(!!' + n1 + ' && !!' + n2 + ')')
+Line 26: nstack.push('(!!' + n1 + ' || !!' + n2 + ')')
+Line 28: nstack.push('(String(' + n1 + ') + String(' + n2 + '))')
+Line 30: nstack.push('(' + n1 + ' === ' + n2 + ')')
+Line 32: nstack.push('(' + n1 + ' !== ' + n2 + ')')
+Line 34: nstack.push('(' + n1 + ' ' + f + ' ' + n2 + ')')
+Line 37: nstack.push('(' + n1 + ' ' + f + ' ' + n2 + ')')
+Line 45: nstack.push('(' + n1 + ' ? ' + n2 + ' : ' + n3 + ')')
+Line 50: nstack.push(item.value)
+Line 55: nstack.push('(' + f + n1 + ')')
+Line 58: nstack.push('(' + '!' + n1 + ')')
+Line 60: nstack.push('fac(' + n1 + ')')
+Line 62: nstack.push(f + '(' + n1 + ')')
+Line 65: nstack.push('(' + n1 + '!)')
+Line 67: nstack.push('(' + f + ' ' + n1 + ')')
+Line 69: {
+      var argCount = item.value;
+      var args = [];
+      while (argCount-- > 0) {
+        args.unshift(nstack.pop());
+      }
+      f = nstack.pop();
+      nstack.push(f + '(' + args.join(', ') + ')');
+    }
+Line 71: var args = []
+Line 76: nstack.push(f + '(' + args.join(', ') + ')')
+Line 79: nstack.push(n1 + '.' + item.value)
+Line 81: nstack.push('(' + expressionToString(item.value, toJS) + ')')
+
+// File: src/math/expression.js
+// ======================================================================
+Line 1: var simplify = require("./simplify")
+Line 2: var substitute = require("./substitute")
+Line 3: var evaluate = require("./evaluate")
+Line 4: var expressionToString = require("./expression-to-string")
+Line 5: var getSymbols = require("./get-symbols")
+Line 18: simplify(this.tokens, this.unaryOps, this.binaryOps, this.ternaryOps, values)
+Line 31: evaluate(this.tokens, this, values)
+Line 38: {
+  options = options || {};
+  var vars = [];
+  getSymbols(this.tokens, vars, options);
+  return vars;
+}
+Line 40: var vars = []
+Line 45: {
+  options = options || {};
+  var vars = [];
+  getSymbols(this.tokens, vars, options);
+  var functions = this.functions;
+  return vars.filter(function (name) {
+    return !(name in functions);
+  });
+}
+Line 47: var vars = []
+Line 57: var f = new Function(param, 'with(this.functions) with (this.ternaryOps) with (this.binaryOps) with (this.unaryOps) { return ' + expressionToString(this.simplify(variables).tokens, true) + '; }')
+
+// File: src/math/functions.js
+// ======================================================================
+Line 1: var contains = require("./contains")
+Line 60: contains(b, a)
+Line 79: Math.sqrt(a * a + 1)
+Line 83: Math.sqrt(a * a - 1)
+Line 103: Math.ceil(a)
+Line 119: parseInt(a, 10)
+Line 127: args.sort()
+Line 132: args.sort()
+Line 138: isFinite(value)
+Line 143: _tmp_0.push(0.99999999999999709182)
+Line 144: _tmp_0.push(57.156235665862923517)
+Line 145: _tmp_0.push(-59.597960355475491248)
+Line 146: _tmp_0.push(14.136097974741747174)
+Line 147: _tmp_0.push(-0.49191381609762019978)
+Line 148: _tmp_0.push(0.33994649984811888699e-4)
+Line 149: _tmp_0.push(0.46523628927048575665e-4)
+Line 150: _tmp_0.push(-0.98374475304879564677e-4)
+Line 151: _tmp_0.push(0.15808870322491248884e-3)
+Line 152: _tmp_0.push(-0.21026444172410488319e-3)
+Line 153: _tmp_0.push(0.2174396181152126432e-3)
+Line 154: _tmp_0.push(-0.16431810653676389022e-3)
+Line 155: _tmp_0.push(0.84418223983852743293e-4)
+Line 156: _tmp_0.push(-0.2619083840158140867e-4)
+Line 157: _tmp_0.push(0.36899182659531622704e-5)
+Line 161: {
+  var t, x;
+
+  if (isInteger(n)) {
+    if (n <= 0) {
+      return isFinite(n) ? Infinity : NaN;
+    }
+
+    if (n > 171) {
+      return Infinity; // Will overflow
+    }
+
+    var value = n - 2;
+    var res = n - 1;
+    while (value > 1) {
+      res *= value;
+      value--;
+    }
+
+    if (res === 0) {
+      res = 1; // 0! is per definition 1
+    }
+
+    return res;
+  }
+
+  if (n < 0.5) {
+    return Math.PI / (Math.sin(Math.PI * n) * gamma(1 - n));
+  }
+
+  if (n >= 171.35) {
+    return Infinity; // will overflow
+  }
+
+  if (n > 85.0) {
+    // Extended Stirling Approx
+    var twoN = n * n;
+    var threeN = twoN * n;
+    var fourN = threeN * n;
+    var fiveN = fourN * n;
+    return (
+      Math.sqrt((2 * Math.PI) / n) *
+      Math.pow(n / Math.E, n) *
+      (1 +
+        1 / (12 * n) +
+        1 / (288 * twoN) -
+        139 / (51840 * threeN) -
+        571 / (2488320 * fourN) +
+        163879 / (209018880 * fiveN) +
+        5246819 / (75246796800 * fiveN * n))
+    );
+  }
+
+  --n;
+  x = GAMMA_...
+Line 166: isFinite(n)
+Line 202: Math.sqrt((2 * Math.PI) / n)
+Line 215: x = GAMMA_P[0]
+Line 216: {
+    x += GAMMA_P[i] / (n + i);
+  }
+Line 217: x += GAMMA_P[i] / (n + i)
+Line 221: Math.sqrt(2 * Math.PI)
+Line 231: {
+    var arg = Math.abs(arguments[i]);
+    var div;
+    if (larg < arg) {
+      div = larg / arg;
+      sum = sum * div * div + 1;
+      larg = arg;
+    } else if (arg > 0) {
+      div = arg / larg;
+      sum += div * div;
+    } else {
+      sum += arg;
+    }
+  }
+Line 232: var arg = Math.abs(arguments[i])
+Line 245: Math.sqrt(sum)
+Line 260: {
+  // If the exp is undefined or zero...
+  if (typeof exp === 'undefined' || +exp === 0) {
+    return Math.round(value);
+  }
+  value = +value;
+  exp = -+exp;
+  // If the value is not a number or the exp is not an integer...
+  if (isNaN(value) || !(typeof exp === 'number' && exp % 1 === 0)) {
+    return NaN;
+  }
+  // Shift
+  value = value.toString().split('e');
+  value = Math.round(+(value[0] + 'e' + (value[1] ? +value[1] - exp : -exp)));
+  // Shift back
+  value = value.toString().split('e');
+  return +(value[0] + 'e' + (value[1] ? +value[1] + exp : exp));
+}
+Line 262: +exp
+Line 266: +exp
+Line 272: value.toString()
+Line 273: value = Math.round(+(value[0] + 'e' + (value[1] ? +value[1] - exp : -exp)))
+Line 275: value.toString()
+
+// File: src/math/get-symbols.js
+// ======================================================================
+Line 1: var IMEMBER = require("./instruction").IMEMBER
+Line 2: var contains = require("./contains")
+Line 9: {
+    var item = tokens[i];
+    if (item.type === IVAR && !contains(symbols, item.value)) {
+      if (!withMembers) {
+        symbols.push(item.value);
+      } else if (prevVar !== null) {
+        if (!contains(symbols, prevVar)) {
+          symbols.push(prevVar);
+        }
+        prevVar = item.value;
+      } else {
+        prevVar = item.value;
+      }
+    } else if (item.type === IMEMBER && withMembers && prevVar !== null) {
+      prevVar += '.' + item.value;
+    } else if (item.type === IEXPR) {
+      getSymbols(item.value, symbols, options);
+    } else if (prevVar !== null) {
+      if (!contains(symbols, prevVar)) {
+        symbols.push(prevVar);
+      }
+      prevVar = null;
+    }
+  }
+Line 10: var item = tokens[i]
+Line 11: contains(symbols, item.value)
+Line 13: symbols.push(item.value)
+Line 15: contains(symbols, prevVar)
+Line 16: symbols.push(prevVar)
+Line 27: contains(symbols, prevVar)
+Line 28: symbols.push(prevVar)
+Line 34: contains(symbols, prevVar)
+Line 35: symbols.push(prevVar)
+
+// File: src/math/parser-state.js
+// ======================================================================
+Line 1: var TSTRING = require("./token").TSTRING
+Line 2: var ternaryInstruction = require("./instruction").ternaryInstruction
+Line 13: var contains = require("./contains")
+Line 20: this.next()
+Line 28: this.tokens.next()
+Line 36: contains(value, token.value)
+Line 47: this.tokens.save()
+Line 59: this.tokenMatches(this.nextToken, value)
+Line 61: this.next()
+Line 83: instr.push(new Instruction(IVAR, this.current.value))
+Line 85: instr.push(new Instruction(INUMBER, this.current.value))
+Line 87: instr.push(new Instruction(INUMBER, this.current.value))
+Line 102: {
+    var trueBranch = [];
+    var falseBranch = [];
+    this.parseConditionalExpression(trueBranch);
+    this.expect(TOP, ':');
+    this.parseConditionalExpression(falseBranch);
+    instr.push(new Instruction(IEXPR, trueBranch));
+    instr.push(new Instruction(IEXPR, falseBranch));
+    instr.push(ternaryInstruction('?'));
+  }
+Line 103: var trueBranch = []
+Line 104: var falseBranch = []
+Line 108: instr.push(new Instruction(IEXPR, trueBranch))
+Line 109: instr.push(new Instruction(IEXPR, falseBranch))
+Line 110: instr.push(ternaryInstruction('?'))
+Line 116: {
+    var falseBranch = [];
+    this.parseAndExpression(falseBranch);
+    instr.push(new Instruction(IEXPR, falseBranch));
+    instr.push(binaryInstruction('||'));
+  }
+Line 117: var falseBranch = []
+Line 119: instr.push(new Instruction(IEXPR, falseBranch))
+Line 120: instr.push(binaryInstruction('||'))
+Line 125: this.parseBitwise(instr)
+Line 126: {
+    var trueBranch = [];
+    this.parseBitwise(trueBranch);
+    instr.push(new Instruction(IEXPR, trueBranch));
+    instr.push(binaryInstruction('&&'));
+  }
+Line 127: var trueBranch = []
+Line 128: this.parseBitwise(trueBranch)
+Line 129: instr.push(new Instruction(IEXPR, trueBranch))
+Line 130: instr.push(binaryInstruction('&&'))
+Line 134: _tmp_13.push("^")
+Line 141: instr.push(binaryInstruction(op.value))
+Line 145: _tmp_14.push("!=")
+Line 152: instr.push(binaryInstruction(op.value))
+Line 156: _tmp_15.push(">>")
+Line 163: instr.push(binaryInstruction(op.value))
+Line 167: _tmp_16.push("-")
+Line 174: instr.push(binaryInstruction(op.value))
+Line 178: _tmp_17.push("*")
+Line 181: this.parseExponential(instr)
+Line 184: this.parseExponential(instr)
+Line 185: instr.push(binaryInstruction(op.value))
+Line 193: instr.push(binaryInstruction('**'))
+Line 203: this.save()
+Line 216: instr.push(unaryInstruction(op.value))
+Line 232: instr.push(unaryInstruction(op.value))
+Line 237: instr.push(new Instruction(IFUNCALL, 0))
+Line 240: instr.push(new Instruction(IFUNCALL, argCount))
+Line 269: instr.push(new Instruction(IMEMBER, this.current.value))
+
+// File: src/math/parser.js
+// ======================================================================
+Line 1: var TEOF = require("./token").TEOF
+Line 2: var TokenStream = require("./token-stream").TokenStream
+Line 3: var ParserState = require("./parser-state").ParserState
+Line 4: var Expression = require("./expression").Expression
+Line 5: var condition = require("./functions").condition
+Line 68: Math.sqrt(a)
+Line 97: {
+  var instr = [];
+  var parserState = new ParserState(this, new TokenStream(this, expr), {
+    allowMemberAccess: this.options.allowMemberAccess,
+  });
+
+  parserState.parseExpression(instr);
+  parserState.expect(TEOF, 'EOF');
+
+  return new Expression(instr, this);
+}
+Line 98: var instr = []
+Line 110: this.parse(expr).evaluate(variables)
+Line 120: sharedParser.parse(expr).evaluate(variables)
+
+// File: src/math/simplify.js
+// ======================================================================
+Line 1: var Instruction = require("./instruction").Instruction
+Line 3: {
+  var nstack = [];
+  var newexpression = [];
+  var n1, n2, n3;
+  var f;
+  for (var i = 0; i < tokens.length; i++) {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      nstack.push(item);
+    } else if (type === IVAR && values.hasOwnProperty(item.value)) {
+      item = new Instruction(INUMBER, values[item.value]);
+      nstack.push(item);
+    } else if (type === IOP2 && nstack.length > 1) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      f = binaryOps[item.value];
+      item = new Instruction(INUMBER, f(n1.value, n2.value));
+      nstack.push(item);
+    } else if (type === IOP3 && nstack.length > 2) {
+      n3 = nstack.pop();
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '?') {
+        nstack.push(n1.value ? n2.value : n3.value);
+      } else {
+        f = ternaryOps[item.value];
+        item = new Instruction(INUMBER, f(n1.value, n2.value, n3.value));
+        nstack.push(item);
+      }
+    } else if (type === I...
+Line 4: var nstack = []
+Line 5: var newexpression = []
+Line 8: {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === INUMBER) {
+      nstack.push(item);
+    } else if (type === IVAR && values.hasOwnProperty(item.value)) {
+      item = new Instruction(INUMBER, values[item.value]);
+      nstack.push(item);
+    } else if (type === IOP2 && nstack.length > 1) {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      f = binaryOps[item.value];
+      item = new Instruction(INUMBER, f(n1.value, n2.value));
+      nstack.push(item);
+    } else if (type === IOP3 && nstack.length > 2) {
+      n3 = nstack.pop();
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      if (item.value === '?') {
+        nstack.push(n1.value ? n2.value : n3.value);
+      } else {
+        f = ternaryOps[item.value];
+        item = new Instruction(INUMBER, f(n1.value, n2.value, n3.value));
+        nstack.push(item);
+      }
+    } else if (type === IOP1 && nstack.length > 0) {
+      n1 = nstack.pop();
+      f = unaryOps[item.value];
+      item = new Instruction(IN...
+Line 9: var item = tokens[i]
+Line 12: nstack.push(item)
+Line 13: {
+      item = new Instruction(INUMBER, values[item.value]);
+      nstack.push(item);
+    }
+Line 14: item = new Instruction(INUMBER, values[item.value])
+Line 15: nstack.push(item)
+Line 16: {
+      n2 = nstack.pop();
+      n1 = nstack.pop();
+      f = binaryOps[item.value];
+      item = new Instruction(INUMBER, f(n1.value, n2.value));
+      nstack.push(item);
+    }
+Line 19: f = binaryOps[item.value]
+Line 21: nstack.push(item)
+Line 27: nstack.push(n1.value ? n2.value : n3.value)
+Line 28: {
+        f = ternaryOps[item.value];
+        item = new Instruction(INUMBER, f(n1.value, n2.value, n3.value));
+        nstack.push(item);
+      }
+Line 29: f = ternaryOps[item.value]
+Line 31: nstack.push(item)
+Line 33: {
+      n1 = nstack.pop();
+      f = unaryOps[item.value];
+      item = new Instruction(INUMBER, f(n1.value));
+      nstack.push(item);
+    }
+Line 35: f = unaryOps[item.value]
+Line 37: nstack.push(item)
+Line 40: newexpression.push(nstack.shift())
+Line 42: newexpression.push(new Instruction(IEXPR, simplify(item.value, unaryOps, binaryOps, ternaryOps, values)))
+Line 43: {
+      n1 = nstack.pop();
+      nstack.push(new Instruction(INUMBER, n1.value[item.value]));
+    }
+Line 45: nstack.push(new Instruction(INUMBER, n1.value[item.value]))
+Line 48: newexpression.push(nstack.shift())
+Line 50: newexpression.push(item)
+Line 54: newexpression.push(nstack.shift())
+
+// File: src/math/substitute.js
+// ======================================================================
+Line 1: var ternaryInstruction = require("./instruction").ternaryInstruction
+Line 3: {
+  var newexpression = [];
+  for (var i = 0; i < tokens.length; i++) {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === IVAR && item.value === variable) {
+      for (var j = 0; j < expr.tokens.length; j++) {
+        var expritem = expr.tokens[j];
+        var replitem;
+        if (expritem.type === IOP1) {
+          replitem = unaryInstruction(expritem.value);
+        } else if (expritem.type === IOP2) {
+          replitem = binaryInstruction(expritem.value);
+        } else if (expritem.type === IOP3) {
+          replitem = ternaryInstruction(expritem.value);
+        } else {
+          replitem = new Instruction(expritem.type, expritem.value);
+        }
+        newexpression.push(replitem);
+      }
+    } else if (type === IEXPR) {
+      newexpression.push(new Instruction(IEXPR, substitute(item.value, variable, expr)));
+    } else {
+      newexpression.push(item);
+    }
+  }
+  return newexpression;
+}
+Line 4: var newexpression = []
+Line 5: {
+    var item = tokens[i];
+    var type = item.type;
+    if (type === IVAR && item.value === variable) {
+      for (var j = 0; j < expr.tokens.length; j++) {
+        var expritem = expr.tokens[j];
+        var replitem;
+        if (expritem.type === IOP1) {
+          replitem = unaryInstruction(expritem.value);
+        } else if (expritem.type === IOP2) {
+          replitem = binaryInstruction(expritem.value);
+        } else if (expritem.type === IOP3) {
+          replitem = ternaryInstruction(expritem.value);
+        } else {
+          replitem = new Instruction(expritem.type, expritem.value);
+        }
+        newexpression.push(replitem);
+      }
+    } else if (type === IEXPR) {
+      newexpression.push(new Instruction(IEXPR, substitute(item.value, variable, expr)));
+    } else {
+      newexpression.push(item);
+    }
+  }
+Line 6: var item = tokens[i]
+Line 9: {
+        var expritem = expr.tokens[j];
+        var replitem;
+        if (expritem.type === IOP1) {
+          replitem = unaryInstruction(expritem.value);
+        } else if (expritem.type === IOP2) {
+          replitem = binaryInstruction(expritem.value);
+        } else if (expritem.type === IOP3) {
+          replitem = ternaryInstruction(expritem.value);
+        } else {
+          replitem = new Instruction(expritem.type, expritem.value);
+        }
+        newexpression.push(replitem);
+      }
+Line 10: var expritem = expr.tokens[j]
+Line 13: unaryInstruction(expritem.value)
+Line 21: newexpression.push(replitem)
+Line 24: newexpression.push(new Instruction(IEXPR, substitute(item.value, variable, expr)))
+Line 26: newexpression.push(item)
+
+// File: src/math/token-stream.js
+// ======================================================================
+Line 1: var TSTRING = require("./token").TSTRING
+Line 32: this.newToken(TEOF, 'EOF')
+Line 35: this.isWhitespace()
+Line 36: this.next()
+Line 38: this.isNumber()
+Line 40: this.isString()
+Line 63: this.current = this.newToken(TSTRING, this.unescape(rawString), startPos)
+Line 76: this.newToken(TPAREN, c)
+Line 86: this.newToken(TCOMMA, ',')
+Line 106: {
+      this.current = this.newToken(TNUMBER, this.consts[str]);
+      this.pos += str.length;
+      return true;
+    }
+Line 107: this.current = this.newToken(TNUMBER, this.consts[str])
+Line 129: this.newToken(TOP, str)
+Line 158: this.newToken(TNAME, str)
+Line 221: codePointPattern.test(codePoint)
+Line 224: String.fromCharCode(parseInt(codePoint, 16))
+Line 261: {
+    radix = 16;
+    validDigit = /^[0-9a-f]$/i;
+    ++pos;
+  }
+Line 263: validDigit = /^[0-9a-f]$/i
+Line 265: {
+    radix = 2;
+    validDigit = /^[01]$/i;
+    ++pos;
+  }
+Line 267: validDigit = /^[01]$/i
+Line 278: validDigit.test(c)
+Line 287: this.newToken(TNUMBER, parseInt(this.expression.substring(startPos, pos), radix))
+Line 344: this.newToken(TNUMBER, parseFloat(this.expression.substring(startPos, pos)))
+Line 367: this.newToken(TOP, c)
+Line 370: this.newToken(TOP, '**')
+Line 373: this.newToken(TOP, '*')
+Line 377: this.newToken(TOP, '>=')
+Line 380: this.newToken(TOP, '>>')
+Line 383: this.newToken(TOP, '>')
+Line 387: this.newToken(TOP, '<=')
+Line 390: this.newToken(TOP, '<<')
+Line 393: this.newToken(TOP, '<')
+Line 397: this.newToken(TOP, '||')
+Line 400: this.newToken(TOP, '|')
+Line 404: this.newToken(TOP, '&&')
+Line 407: this.newToken(TOP, '&')
+Line 411: this.newToken(TOP, '==')
+Line 418: this.newToken(TOP, '!=')
+Line 421: this.newToken(TOP, c)
+Line 425: this.newToken(TOP, '==')
+Line 432: this.newToken(TOP, '!=')
+Line 508: {
+  var coords = this.getCoordinates();
+  throw new Error('parse error [' + coords.line + ':' + coords.column + ']: ' + msg);
+}
+Line 510: throw new Error('parse error [' + coords.line + ':' + coords.column + ']: ' + msg);
+
+// File: src/parser.ts
+// ======================================================================
+Line 1: var WordToken = require("./lexer").WordToken
+Line 2: var TclError = require("./tclerror").TclError
+Line 34: this.program.commands.push({
+          command: toProcess.value,
+          args: [],
+          source: toProcess.source,
+          sourceLocation: toProcess.sourceLocation,
+        })
+Line 42: {
+        // TODO: Check if this is ever hit
+        // Check if there is atleast 1 command in the commands array
+        if (this.program.commands.length === 0)
+          throw new TclError('encountered argument but no command exists');
+
+        // Add the argument to the last command in the command list
+        this.program.commands[this.program.commands.length - 1].args.push({
+          ...{
+            value: toProcess.value,
+            hasVariable: toProcess.hasVariable,
+            hasSubExpr: toProcess.hasSubExpr,
+            stopBackslash: toProcess.stopBackslash,
+          },
+          ...(toProcess.expand ? { expand: true } : {}),
+        });
+
+        // Add the original tcl code
+        this.program.commands[this.program.commands.length - 1].source =
+          toProcess.source;
+      }
+Line 49: this.program.commands[this.program.commands.length - 1].args.push({
+          ...{
+            value: toProcess.value,
+            hasVariable: toProcess.hasVariable,
+            hasSubExpr: toProcess.hasSubExpr,
+            stopBackslash: toProcess.stopBackslash,
+          },
+          ...(toProcess.expand ? { expand: true } : {}),
+        })
+Line 60: this.program.commands[this.program.commands.length - 1].source =
+          toProcess.source
+
+// File: src/scope.ts
+// ======================================================================
+Line 1: var TclProcOptionsEmpty = require("./types").TclProcOptionsEmpty
+Line 9: var LoadFunctions = require("./commands").LoadFunctions
+Line 10: var TclError = require("./tclerror").TclError
+Line 24: Scope = src/scope.ts::program:Scope:<init>
+Line 46: _iterator_0 = <operator>.iterator(LoadFunctions)
+Line 47: loadFunc(this)
+Line 51: _iterator_1.next()
+Line 80: {
+      this.members[name] = value;
+    }
+Line 81: this.members[name] = value
+Line 93: {
+    // Check if variable exists
+    if (!Object.prototype.hasOwnProperty.call(this.members, name)) {
+      // If there is a parent, run their undefine function
+      if (this.parent) return this.parent.undefine(name);
+      else return undefined;
+    }
+
+    // Delete the variable and return its value
+    let returnValue = this.members[name];
+    delete this.members[name];
+
+    return returnValue;
+  }
+Line 95: Object.prototype.hasOwnProperty.call(this.members, name)
+Line 97: this.parent.undefine(name)
+Line 102: let returnValue = this.members[name]
+Line 103: delete this.members[name]
+Line 117: Object.prototype.hasOwnProperty.call(this.members, name)
+Line 165: {
+      this.procedures[name] = new TclProc(name, callback, options);
+    }
+Line 166: this.procedures[name] = new TclProc(name, callback, options)
+Line 178: Object.prototype.hasOwnProperty.call(this.procedures, name)
+Line 179: delete this.procedures[name]
+Line 195: Object.prototype.hasOwnProperty.call(this.procedures, name)
+Line 239: {
+        delete (<{ [index: string]: boolean }>this.settings[setting])[
+          subsetting
+        ];
+      }
+Line 240: delete (<{ [index: string]: boolean }>this.settings[setting])[
+          subsetting
+        ]
+Line 246: {
+        (<{ [index: string]: boolean }>this.settings[setting])[
+          subsetting
+        ] = value;
+      }
+Line 247: (<{ [index: string]: boolean }>this.settings[setting])[
+          subsetting
+        ] = value
+
+// File: src/tcl.ts
+// ======================================================================
+Line 1: var Scope = require("./scope").Scope
+Line 2: var IO = require("./io").IO
+Line 3: var fs = require("fs")
+Line 4: var Interpreter = require("./interpreter").Interpreter
+Line 5: var TclProcOptionsEmpty = require("./types").TclProcOptionsEmpty
+Line 13: var TclError = require("./tclerror").TclError
+Line 24: private disabledCommands: Array<string> = [];
+Line 32: {
+    if (disableCommands) this.disabledCommands = disableCommands;
+    this.globalScope = new Scope(undefined, this.disabledCommands);
+  }
+Line 57: let buffer: string = await new Promise((resolve, reject) => {
+      fs.readFile(location, { encoding: 'utf-8' }, (err, data) => {
+        if (err) reject(new TclError(err.message));
+        resolve(data);
+      });
+    })
+Line 58: fs.readFile(location, { encoding: 'utf-8' }, (err, data) => {
+        if (err) reject(new TclError(err.message));
+        resolve(data);
+      })
+Line 81: {
+        let out: string;
+
+        // Convert the arguments to strings
+        inArgs = <TclSimple[]>inArgs;
+        let args: Array<string> = inArgs.map((arg) => arg.getValue());
+
+        out = procedure(...args);
+
+        if (!out) out = '';
+
+        return new TclSimple(out);
+      }
+Line 85: inArgs = <TclSimple[]>inArgs
+Line 86: arg.getValue()
+Line 140: {
+        let item = variable[i];
+        let converted: string;
+
+        // Convert the item to a string
+        if (
+          typeof item === 'string' ||
+          typeof item === 'number' ||
+          typeof item === 'boolean'
+        ) {
+          converted = item.toString();
+        } else {
+          converted = item.toString();
+        }
+
+        // Create a TclSimple to hold the string, and store in the array
+        let saveSimple = new TclSimple(converted);
+        saveVar.set(i, saveSimple);
+      }
+Line 141: let item = variable[i]
+Line 150: item.toString()
+Line 152: item.toString()
+Line 171: for (let key of Object.keys(variable)) {
+        let item = variable[key];
+        let converted: string;
+
+        // Convert the item to a string
+        if (
+          typeof item === 'string' ||
+          typeof item === 'number' ||
+          typeof item === 'boolean'
+        ) {
+          converted = item.toString();
+        } else {
+          converted = item.toString();
+        }
+
+        // Create a TclSimple to hold the string, and store in the array
+        let saveSimple = new TclSimple(converted);
+        saveVar.set(key, saveSimple);
+      }
+Line 172: let item = variable[key]
+Line 181: item.toString()
+Line 183: item.toString()
+Line 203: variable.toString()
+Line 231: gotten.isNumber()
+Line 233: gotten.getValue()
+Line 237: {
+      // Create an out value
+      let out: any[] = [];
+
+      let length = gotten.getLength();
+
+      // Loop over all items
+      for (let i = 0; i < length; i++) {
+        // Get the item at the given index
+        let item = gotten.getSubValue(i, true);
+
+        // Add its number value if it can, otherwise add the value
+        if (item instanceof TclSimple && item.isNumber())
+          out.push(item.getNumber());
+        else if (item instanceof TclSimple && item.isBoolean())
+          out.push(item.getBoolean());
+        else out.push(item.getValue());
+      }
+
+      // Return the completed array
+      return out;
+    }
+Line 239: let out: any[] = []
+Line 249: item.isNumber()
+Line 250: out.push(item.getNumber())
+Line 252: out.push(item.getBoolean())
+Line 253: out.push(item.getValue())
+Line 261: {
+      // Intiialize a return value
+      let out: { [index: string]: string | number | boolean } = {};
+      let keys = gotten.getKeys();
+
+      // Loop over every entry
+      for (let key of keys) {
+        // Grab the given item
+        let item = gotten.getSubValue(key);
+
+        // Add its number value if it can, otherwise add the value
+        if (item instanceof TclSimple && item.isNumber())
+          out[key] = item.getNumber();
+        else if (item instanceof TclSimple && item.isBoolean())
+          out[key] = item.getBoolean();
+        else out[key] = item.getValue();
+      }
+
+      // Return the finished object
+      return out;
+    }
+Line 263: let out: { [index: string]: string | number | boolean } = {}
+Line 267: _iterator_1.next()
+Line 272: item.isNumber()
+Line 276: item.getValue()
+
+// File: src/types.ts
+// ======================================================================
+Line 1: var Is = require("./is")
+Line 2: var TclError = require("./tclerror").TclError
+Line 3: var Interpreter = require("./interpreter").Interpreter
+Line 4: var CommandToken = require("./parser").CommandToken
+Line 5: var isArray = require("util").isArray
+Line 102: {
+    super([], name);
+    if (typeof value === 'string') this.destruct(value);
+    else this.value = value;
+  }
+Line 103: super([], name)
+Line 104: this.destruct(value)
+Line 156: read()
+Line 164: read()
+Line 170: read()
+Line 189: {
+      // Initialize an empty string to contain the next list item
+      let tempWord = '';
+
+      // Skip all whitespace
+      while (Is.WordSeparator(char) && idx < input.length) {
+        read();
+      }
+
+      // Parse the braces if a brace is found
+      if (char === '{') {
+        tempWord += parseBrace();
+      }
+      // Just add the characters to the output if not
+      else {
+        while (!Is.WordSeparator(char) && idx < input.length) {
+          tempWord += read();
+        }
+      }
+
+      // Check if there was actually data left to read
+      if (tempWord === '') break;
+
+      // Set the value correctly
+      this.value[i] = new TclSimple(tempWord);
+
+      // Increment the item index
+      i++;
+
+      // Move to the next char and word, regardless if the index has incremented
+      read();
+    }
+Line 195: read()
+Line 205: read()
+Line 213: this.value[i] = new TclSimple(tempWord)
+Line 219: read()
+Line 269: val.getValue()
+Line 273: toReturn.join(' ')
+Line 286: this.getValue()
+Line 304: _iterator_0.next()
+Line 345: {
+    let processable = [...input];
+    for (let i = 0; i < processable.length; i++) {
+      if (isArray(processable[i])) {
+        processable[i] = TclList.createList(processable[i]);
+      }
+    }
+
+    let simpleResults = processable.map((r) =>
+      r instanceof TclVariable ? r : new TclSimple(r),
+    );
+    let listResult = new TclList(simpleResults).getSubValue();
+    return listResult;
+  }
+Line 346: let processable = [...input]
+Line 348: {
+        processable[i] = TclList.createList(processable[i]);
+      }
+Line 349: processable[i] = TclList.createList(processable[i])
+Line 377: value.toString()
+Line 399: this.isNumber()
+Line 400: parseInt(this.value, 10)
+Line 481: {
+      if(Object.keys(this.value).indexOf(name) < 0) throw new TclError('cannot delete object item, item does not exist');
+      delete this.value[name];
+    }
+Line 482: Object.keys(this.value)
+Line 483: delete this.value[name]
+Line 521: this.getValue()
+Line 536: Object.keys(this.value)
+Line 546: Object.keys(this.value)
+Line 580: {
+      // We cannot delete an item that does not exist
+      if (!this.value[index])
+        throw new TclError('cannot delete array item, item does not exist');
+
+      // Remove the item from the array
+      delete this.value[index];
+    }
+Line 586: delete this.value[index]
+Line 587: {
+      // If we dont want to delete we just set the value
+      this.value[index] = value;
+    }
+Line 589: this.value[index] = value
+Line 626: this.getValue()
+Line 670: exports.TclProcFunction = TclProcFunction
+Line 746: TclProc = src/types.ts::program:TclProc:<init>

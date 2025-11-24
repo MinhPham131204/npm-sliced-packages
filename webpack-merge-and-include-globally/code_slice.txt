@@ -1,0 +1,734 @@
+// File: index.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const glob = require('glob')
+Line 3: _tmp_0 = require('es6-promisify')
+Line 4: const revHash = require('rev-hash')
+Line 5: _tmp_1 = require('webpack')
+Line 9: const readFile = promisify(fs.readFile)
+Line 28: compilation.hooks.processAssets.tapAsync(
+              {
+                name: plugin.name,
+                stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL,
+              },
+              (_, callback) => this.run(compilation, callback),
+            )
+Line 37: compiler.hooks.emit.tapAsync(plugin.name, this.run.bind(this))
+Line 42: this.run.bind(this)
+Line 48: {
+      const match = existingFileName.match(/-([0-9a-f]+)(\.min)?(\.\w+)(\.map)?$/);
+      const fileHashPart = match && match.length && match[1];
+      if (fileHashPart) {
+        const canonicalFileName = existingFileName.replace(`-${fileHashPart}`, '').replace(/\.map$/, '');
+        if (canonicalFileName === fileName.replace(/\.map$/, '')) {
+          hashPart = fileHashPart;
+        }
+      }
+    }
+Line 49: const match = existingFileName.match(/-([0-9a-f]+)(\.min)?(\.\w+)(\.map)?$/)
+Line 50: const fileHashPart = match && match.length && match[1]
+Line 61: {
+    const {
+      files,
+      transform,
+      encoding,
+      chunks,
+      hash,
+      transformFileName,
+    } = this.options;
+    if (chunks && compilation.chunks && compilation.chunks
+      .filter((chunk) => chunks.indexOf(chunk.name) >= 0 && chunk.rendered).length === 0) {
+      if (typeof (callback) === 'function') {
+        callback();
+      }
+      return;
+    }
+    const generatedFiles = {};
+    let filesCanonical = [];
+    if (!Array.isArray(files)) {
+      Object.keys(files).forEach((newFile) => {
+        filesCanonical.push({
+          src: files[newFile],
+          dest: newFile,
+        });
+      });
+    } else {
+      filesCanonical = files;
+    }
+    filesCanonical.forEach((fileTransform) => {
+      if (typeof fileTransform.dest === 'string') {
+        const destFileName = fileTransform.dest;
+        fileTransform.dest = (code) => ({ // eslint-disable-line no-param-reassign
+          [destFileName]: (transform && transform[destFileName])
+            ? transform[...
+Line 73: callback()
+Line 78: let filesCanonical = []
+Line 80: {
+        filesCanonical.push({
+          src: files[newFile],
+          dest: newFile,
+        });
+      }
+Line 81: filesCanonical.push({
+          src: files[newFile],
+          dest: newFile,
+        })
+Line 82: _tmp_15.src = files[newFile]
+Line 92: { // eslint-disable-line no-param-reassign
+          [destFileName]: (transform && transform[destFileName])
+            ? transform[destFileName](code)
+            : code,
+        }
+Line 93: _tmp_16.destFileName = transform && transform[destFileName] ? transform[destFileName](code) : code
+Line 94: transform[destFileName](code)
+Line 99: {
+      const { separator = '\n' } = this.options;
+      const listOfLists = await Promise.all(fileTransform.src.map((path) => listFiles(path, null)));
+      const flattenedList = Array.prototype.concat.apply([], listOfLists);
+      const filesContentPromises = flattenedList.map((path) => readFile(path, encoding || 'utf-8'));
+      const content = await joinContent(filesContentPromises, separator);
+      const resultsFiles = await fileTransform.dest(content);
+      // eslint-disable-next-line no-restricted-syntax
+      for (const resultsFile in resultsFiles) {
+        if (typeof resultsFiles[resultsFile] === 'object') {
+          // eslint-disable-next-line no-await-in-loop
+          resultsFiles[resultsFile] = await resultsFiles[resultsFile];
+        }
+      }
+      Object.keys(resultsFiles).forEach((newFileName) => {
+        let newFileNameHashed = newFileName;
+        const hasTransformFileNameFn = typeof transformFileName === 'function';
+
+        if (hash || hasTransformFileName...
+Line 102: const flattenedList = Array.prototype.concat.apply([], listOfLists)
+Line 103: readFile(path, encoding || 'utf-8')
+Line 105: fileTransform.dest(content)
+Line 107: _iterator_0.next()
+Line 108: {
+          // eslint-disable-next-line no-await-in-loop
+          resultsFiles[resultsFile] = await resultsFiles[resultsFile];
+        }
+Line 110: resultsFiles[resultsFile] = await resultsFiles[resultsFile]
+Line 113: {
+        let newFileNameHashed = newFileName;
+        const hasTransformFileNameFn = typeof transformFileName === 'function';
+
+        if (hash || hasTransformFileNameFn) {
+          const hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName)
+          || revHash(resultsFiles[newFileName]);
+
+          if (hasTransformFileNameFn) {
+            const extensionPattern = /\.[^.]*$/g;
+            const fileNameBase = newFileName.replace(extensionPattern, '');
+            const [extension] = newFileName.match(extensionPattern);
+
+            newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+          } else {
+            newFileNameHashed = newFileName.replace(/(\.min)?\.\w+(\.map)?$/, (suffix) => `-${hashPart}${suffix}`);
+          }
+
+          const fileId = newFileName.replace(/\.map$/, '').replace(/\.\w+$/, '');
+
+          if (typeof compilation.addChunk === 'function') {
+            const chunk = compilation.addChunk(fileId);
+         ...
+Line 117: {
+          const hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName)
+          || revHash(resultsFiles[newFileName]);
+
+          if (hasTransformFileNameFn) {
+            const extensionPattern = /\.[^.]*$/g;
+            const fileNameBase = newFileName.replace(extensionPattern, '');
+            const [extension] = newFileName.match(extensionPattern);
+
+            newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+          } else {
+            newFileNameHashed = newFileName.replace(/(\.min)?\.\w+(\.map)?$/, (suffix) => `-${hashPart}${suffix}`);
+          }
+
+          const fileId = newFileName.replace(/\.map$/, '').replace(/\.\w+$/, '');
+
+          if (typeof compilation.addChunk === 'function') {
+            const chunk = compilation.addChunk(fileId);
+            chunk.id = fileId;
+            chunk.ids = [chunk.id];
+            chunk.files.push(newFileNameHashed);
+          }
+        }
+Line 118: const hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName)
+          || revHash(resultsFiles[newFileName])
+Line 119: revHash(resultsFiles[newFileName])
+Line 121: {
+            const extensionPattern = /\.[^.]*$/g;
+            const fileNameBase = newFileName.replace(extensionPattern, '');
+            const [extension] = newFileName.match(extensionPattern);
+
+            newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+          }
+Line 122: const extensionPattern = /\.[^.]*$/g
+Line 124: const [extension] = newFileName.match(extensionPattern)
+Line 133: {
+            const chunk = compilation.addChunk(fileId);
+            chunk.id = fileId;
+            chunk.ids = [chunk.id];
+            chunk.files.push(newFileNameHashed);
+          }
+Line 134: compilation.addChunk(fileId)
+Line 136: chunk.ids = [chunk.id]
+Line 137: chunk.files.push(newFileNameHashed)
+Line 140: generatedFiles[newFileName] = newFileNameHashed
+Line 143: {
+          rawSource = new sources.RawSource(resultsFiles[newFileName]);
+        }
+Line 144: rawSource = new sources.RawSource(resultsFiles[newFileName])
+Line 158: {
+          // eslint-disable-next-line no-param-reassign
+          compilation.assets[newFileNameHashed] = rawSource;
+        }
+Line 160: compilation.assets[newFileNameHashed] = rawSource
+Line 165: Promise.all(finalPromises)
+      .then(() => {
+        if (this.onComplete) {
+          this.onComplete(generatedFiles);
+        }
+        if (typeof (callback) === 'function') {
+          callback();
+        }
+      })
+Line 171: callback()
+Line 176: callback(error)
+
+// File: index.node6-compatible.js
+// ======================================================================
+Line 3: var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault")
+Line 5: var _slicedToArray2 = _interopRequireDefault(require("@babel/runtime/helpers/slicedToArray"))
+Line 7: var _typeof2 = _interopRequireDefault(require("@babel/runtime/helpers/typeof"))
+Line 9: var _defineProperty2 = _interopRequireDefault(require("@babel/runtime/helpers/defineProperty"))
+Line 11: var _classCallCheck2 = _interopRequireDefault(require("@babel/runtime/helpers/classCallCheck"))
+Line 13: var _createClass2 = _interopRequireDefault(require("@babel/runtime/helpers/createClass"))
+Line 15: var _regenerator = _interopRequireDefault(require("@babel/runtime/regenerator"))
+Line 17: var _asyncToGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/asyncToGenerator"))
+Line 19: var fs = require('fs')
+Line 21: var glob = require('glob')
+Line 23: var _require = require('es6-promisify')
+Line 24: var promisify = _require.promisify
+Line 26: var revHash = require('rev-hash')
+Line 28: var _require2 = require('webpack')
+Line 29: var sources = _require2.sources
+Line 30: var Compilation = _require2.Compilation
+Line 35: var readFile = promisify(fs.readFile)
+Line 38: {
+  var _ref = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee2(promises, separator) {
+    return _regenerator["default"].wrap(function _callee2$(_context2) {
+      while (1) {
+        switch (_context2.prev = _context2.next) {
+          case 0:
+            return _context2.abrupt("return", promises.reduce( /*#__PURE__*/function () {
+              var _ref2 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(acc, curr) {
+                return _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t...
+Line 39: var _ref = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee2(promises, separator) {
+    return _regenerator["default"].wrap(function _callee2$(_context2) {
+      while (1) {
+        switch (_context2.prev = _context2.next) {
+          case 0:
+            return _context2.abrupt("return", promises.reduce( /*#__PURE__*/function () {
+              var _ref2 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(acc, curr) {
+                return _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t2, _cont...
+Line 40: _regenerator["default"].wrap(function _callee2$(_context2) {
+      while (1) {
+        switch (_context2.prev = _context2.next) {
+          case 0:
+            return _context2.abrupt("return", promises.reduce( /*#__PURE__*/function () {
+              var _ref2 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(acc, curr) {
+                return _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t2, _context.t3);
+                        _context.next = 7;
+                        return acc;
+
+                      case 7:
+                  ...
+Line 44: {
+              var _ref2 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(acc, curr) {
+                return _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t2, _context.t3);
+                        _context.next = 7;
+                        return acc;
+
+                      case 7:
+                        if (!_context.sent.length) {
+                          _context.next = 11;
+                          break;
+                        }
+
+                        _context.t4 = separator;
+                        _context.next = 12;
+  ...
+Line 45: var _ref2 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(acc, curr) {
+                return _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t2, _context.t3);
+                        _context.next = 7;
+                        return acc;
+
+                      case 7:
+                        if (!_context.sent.length) {
+                          _context.next = 11;
+                          break;
+                        }
+
+                        _context.t4 = separator;
+                        _context.next = 12;
+                      ...
+Line 46: _regenerator["default"].wrap(function _callee$(_context) {
+                  while (1) {
+                    switch (_context.prev = _context.next) {
+                      case 0:
+                        _context.t2 = "";
+                        _context.next = 3;
+                        return acc;
+
+                      case 3:
+                        _context.t3 = _context.sent;
+                        _context.t1 = _context.t2.concat.call(_context.t2, _context.t3);
+                        _context.next = 7;
+                        return acc;
+
+                      case 7:
+                        if (!_context.sent.length) {
+                          _context.next = 11;
+                          break;
+                        }
+
+                        _context.t4 = separator;
+                        _context.next = 12;
+                        break;
+
+                      case 11:
+                        _context.t4 = '';
+
+                      case 12:
+                        ...
+Line 56: _context.t2.concat.call(_context.t2, _context.t3)
+Line 75: _context.t1.concat.call(_context.t1, _context.t5)
+Line 81: _context.t0.concat.call(_context.t0, _context.t6)
+Line 85: _context.stop()
+Line 98: _context2.stop()
+Line 109: {
+  function MergeIntoFile(options, onComplete) {
+    (0, _classCallCheck2["default"])(this, MergeIntoFile);
+    this.options = options;
+    this.onComplete = onComplete;
+  }
+
+  (0, _createClass2["default"])(MergeIntoFile, [{
+    key: "apply",
+    value: function apply(compiler) {
+      var _this = this;
+
+      if (compiler.hooks) {
+        var emitHookSet = false;
+        compiler.hooks.thisCompilation.tap(plugin.name, function (compilation) {
+          if (compilation.hooks.processAssets) {
+            compilation.hooks.processAssets.tapAsync({
+              name: plugin.name,
+              stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL
+            }, function (_, callback) {
+              return _this.run(compilation, callback);
+            });
+          } else if (!emitHookSet) {
+            emitHookSet = true;
+            compiler.hooks.emit.tapAsync(plugin.name, _this.run.bind(_this));
+          }
+        });
+      } else {
+        compiler.plugin('emit', this.run.bind(thi...
+Line 110: {
+    (0, _classCallCheck2["default"])(this, MergeIntoFile);
+    this.options = options;
+    this.onComplete = onComplete;
+  }
+Line 111: (0, _classCallCheck2["default"])(this, MergeIntoFile)
+Line 116: (0, _createClass2["default"])(MergeIntoFile, [{
+    key: "apply",
+    value: function apply(compiler) {
+      var _this = this;
+
+      if (compiler.hooks) {
+        var emitHookSet = false;
+        compiler.hooks.thisCompilation.tap(plugin.name, function (compilation) {
+          if (compilation.hooks.processAssets) {
+            compilation.hooks.processAssets.tapAsync({
+              name: plugin.name,
+              stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL
+            }, function (_, callback) {
+              return _this.run(compilation, callback);
+            });
+          } else if (!emitHookSet) {
+            emitHookSet = true;
+            compiler.hooks.emit.tapAsync(plugin.name, _this.run.bind(_this));
+          }
+        });
+      } else {
+        compiler.plugin('emit', this.run.bind(this));
+      }
+    }
+  }, {
+    key: "run",
+    value: function run(compilation, callback) {
+      var _this2 = this;
+
+      var _this$options = this.options,
+          files = _th...
+Line 125: compilation.hooks.processAssets.tapAsync({
+              name: plugin.name,
+              stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL
+            }, function (_, callback) {
+              return _this.run(compilation, callback);
+            })
+Line 133: compiler.hooks.emit.tapAsync(plugin.name, _this.run.bind(_this))
+Line 137: this.run.bind(this)
+Line 140: _tmp_8.push({
+    key: "run",
+    value: function run(compilation, callback) {
+      var _this2 = this;
+
+      var _this$options = this.options,
+          files = _this$options.files,
+          transform = _this$options.transform,
+          encoding = _this$options.encoding,
+          chunks = _this$options.chunks,
+          hash = _this$options.hash,
+          transformFileName = _this$options.transformFileName;
+
+      if (chunks && compilation.chunks && compilation.chunks.filter(function (chunk) {
+        return chunks.indexOf(chunk.name) >= 0 && chunk.rendered;
+      }).length === 0) {
+        if (typeof callback === 'function') {
+          callback();
+        }
+
+        return;
+      }
+
+      var generatedFiles = {};
+      var filesCanonical = [];
+
+      if (!Array.isArray(files)) {
+        Object.keys(files).forEach(function (newFile) {
+          filesCanonical.push({
+            src: files[newFile],
+            dest: newFile
+          });
+        });
+      } else {
+        filesCanonical ...)
+Line 142: {
+      var _this2 = this;
+
+      var _this$options = this.options,
+          files = _this$options.files,
+          transform = _this$options.transform,
+          encoding = _this$options.encoding,
+          chunks = _this$options.chunks,
+          hash = _this$options.hash,
+          transformFileName = _this$options.transformFileName;
+
+      if (chunks && compilation.chunks && compilation.chunks.filter(function (chunk) {
+        return chunks.indexOf(chunk.name) >= 0 && chunk.rendered;
+      }).length === 0) {
+        if (typeof callback === 'function') {
+          callback();
+        }
+
+        return;
+      }
+
+      var generatedFiles = {};
+      var filesCanonical = [];
+
+      if (!Array.isArray(files)) {
+        Object.keys(files).forEach(function (newFile) {
+          filesCanonical.push({
+            src: files[newFile],
+            dest: newFile
+          });
+        });
+      } else {
+        filesCanonical = files;
+      }
+
+      filesCanonical.forEach(function (fileTran...
+Line 157: callback()
+Line 164: var filesCanonical = []
+Line 167: {
+          filesCanonical.push({
+            src: files[newFile],
+            dest: newFile
+          });
+        }
+Line 168: filesCanonical.push({
+            src: files[newFile],
+            dest: newFile
+          })
+Line 169: _tmp_20.src = files[newFile]
+Line 182: transform[destFileName](code)
+Line 186: {
+        var _ref4 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee3(fileTransform) {
+          var _this2$options$separa, separator, listOfLists, flattenedList, filesContentPromises, content, resultsFiles, resultsFile;
+
+          return _regenerator["default"].wrap(function _callee3$(_context3) {
+            while (1) {
+              switch (_context3.prev = _context3.next) {
+                case 0:
+                  _this2$options$separa = _this2.options.separator, separator = _this2$options$separa === void 0 ? '\n' : _this2$options$separa;
+                  _context3.next = 3;
+                  return Promise.all(fileTransform.src.map(function (path) {
+                    return listFiles(path, null);
+                  }));
+
+                case 3:
+                  listOfLists = _context3.sent;
+                  flattenedList = Array.prototype.concat.apply([], listOfLists);
+                  filesContentPromises = flattenedList.ma...
+Line 187: var _ref4 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee3(fileTransform) {
+          var _this2$options$separa, separator, listOfLists, flattenedList, filesContentPromises, content, resultsFiles, resultsFile;
+
+          return _regenerator["default"].wrap(function _callee3$(_context3) {
+            while (1) {
+              switch (_context3.prev = _context3.next) {
+                case 0:
+                  _this2$options$separa = _this2.options.separator, separator = _this2$options$separa === void 0 ? '\n' : _this2$options$separa;
+                  _context3.next = 3;
+                  return Promise.all(fileTransform.src.map(function (path) {
+                    return listFiles(path, null);
+                  }));
+
+                case 3:
+                  listOfLists = _context3.sent;
+                  flattenedList = Array.prototype.concat.apply([], listOfLists);
+                  filesContentPromises = flattenedList.map(function (pa...
+Line 190: _regenerator["default"].wrap(function _callee3$(_context3) {
+            while (1) {
+              switch (_context3.prev = _context3.next) {
+                case 0:
+                  _this2$options$separa = _this2.options.separator, separator = _this2$options$separa === void 0 ? '\n' : _this2$options$separa;
+                  _context3.next = 3;
+                  return Promise.all(fileTransform.src.map(function (path) {
+                    return listFiles(path, null);
+                  }));
+
+                case 3:
+                  listOfLists = _context3.sent;
+                  flattenedList = Array.prototype.concat.apply([], listOfLists);
+                  filesContentPromises = flattenedList.map(function (path) {
+                    return readFile(path, encoding || 'utf-8');
+                  });
+                  _context3.next = 8;
+                  return joinContent(filesContentPromises, separator);
+
+                case 8:
+                  content = _context3.sent;
+   ...
+Line 192: switch (_context3.prev = _context3.next) {
+                case 0:
+                  _this2$options$separa = _this2.options.separator, separator = _this2$options$separa === void 0 ? '\n' : _this2$options$separa;
+                  _context3.next = 3;
+                  return Promise.all(fileTransform.src.map(function (path) {
+                    return listFiles(path, null);
+                  }));
+
+                case 3:
+                  listOfLists = _context3.sent;
+                  flattenedList = Array.prototype.concat.apply([], listOfLists);
+                  filesContentPromises = flattenedList.map(function (path) {
+                    return readFile(path, encoding || 'utf-8');
+                  });
+                  _context3.next = 8;
+                  return joinContent(filesContentPromises, separator);
+
+                case 8:
+                  content = _context3.sent;
+                  _context3.next = 11;
+                  return fileTransform.dest(content);
+
+        ...
+Line 202: flattenedList = Array.prototype.concat.apply([], listOfLists)
+Line 204: readFile(path, encoding || 'utf-8')
+Line 212: fileTransform.dest(content)
+Line 216: _context3.t0 = _regenerator["default"].keys(resultsFiles)
+Line 235: resultsFiles[resultsFile] = _context3.sent
+Line 242: {
+                    var newFileNameHashed = newFileName;
+                    var hasTransformFileNameFn = typeof transformFileName === 'function';
+
+                    if (hash || hasTransformFileNameFn) {
+                      var hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName) || revHash(resultsFiles[newFileName]);
+
+                      if (hasTransformFileNameFn) {
+                        var extensionPattern = /\.[^.]*$/g;
+                        var fileNameBase = newFileName.replace(extensionPattern, '');
+
+                        var _newFileName$match = newFileName.match(extensionPattern),
+                            _newFileName$match2 = (0, _slicedToArray2["default"])(_newFileName$match, 1),
+                            extension = _newFileName$match2[0];
+
+                        newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+                      } else {
+                        newFileNameHashed = newFileName.rep...
+Line 246: {
+                      var hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName) || revHash(resultsFiles[newFileName]);
+
+                      if (hasTransformFileNameFn) {
+                        var extensionPattern = /\.[^.]*$/g;
+                        var fileNameBase = newFileName.replace(extensionPattern, '');
+
+                        var _newFileName$match = newFileName.match(extensionPattern),
+                            _newFileName$match2 = (0, _slicedToArray2["default"])(_newFileName$match, 1),
+                            extension = _newFileName$match2[0];
+
+                        newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+                      } else {
+                        newFileNameHashed = newFileName.replace(/(\.min)?\.\w+(\.map)?$/, function (suffix) {
+                          return "-".concat(hashPart).concat(suffix);
+                        });
+                      }
+
+                      var fileId...
+Line 247: var hashPart = MergeIntoFile.getHashOfRelatedFile(compilation.assets, newFileName) || revHash(resultsFiles[newFileName])
+Line 249: {
+                        var extensionPattern = /\.[^.]*$/g;
+                        var fileNameBase = newFileName.replace(extensionPattern, '');
+
+                        var _newFileName$match = newFileName.match(extensionPattern),
+                            _newFileName$match2 = (0, _slicedToArray2["default"])(_newFileName$match, 1),
+                            extension = _newFileName$match2[0];
+
+                        newFileNameHashed = transformFileName(fileNameBase, extension, hashPart);
+                      }
+Line 250: var extensionPattern = /\.[^.]*$/g
+Line 253: var _newFileName$match = newFileName.match(extensionPattern),
+                            _newFileName$match2 = (0, _slicedToArray2["default"])(_newFileName$match, 1),
+                            extension = _newFileName$match2[0];
+Line 254: var _newFileName$match2 = (0, _slicedToArray2["default"])(_newFileName$match, 1)
+Line 255: var extension = _newFileName$match2[0]
+Line 266: {
+                        var chunk = compilation.addChunk(fileId);
+                        chunk.id = fileId;
+                        chunk.ids = [chunk.id];
+                        chunk.files.push(newFileNameHashed);
+                      }
+Line 267: compilation.addChunk(fileId)
+Line 269: chunk.ids = [chunk.id]
+Line 270: chunk.files.push(newFileNameHashed)
+Line 274: generatedFiles[newFileName] = newFileNameHashed
+Line 277: {
+                      rawSource = new sources.RawSource(resultsFiles[newFileName]);
+                    }
+Line 278: rawSource = new sources.RawSource(resultsFiles[newFileName])
+Line 292: {
+                      // eslint-disable-next-line no-param-reassign
+                      compilation.assets[newFileNameHashed] = rawSource;
+                    }
+Line 294: compilation.assets[newFileNameHashed] = rawSource
+Line 300: _context3.stop()
+Line 310: Promise.all(finalPromises).then(function () {
+        if (_this2.onComplete) {
+          _this2.onComplete(generatedFiles);
+        }
+
+        if (typeof callback === 'function') {
+          callback();
+        }
+      })
+Line 316: callback()
+Line 320: callback(error)
+Line 326: _tmp_38.push({
+    key: "getHashOfRelatedFile",
+    value: function getHashOfRelatedFile(assets, fileName) {
+      var hashPart = null;
+      Object.keys(assets).forEach(function (existingFileName) {
+        var match = existingFileName.match(/-([0-9a-f]+)(\.min)?(\.\w+)(\.map)?$/);
+        var fileHashPart = match && match.length && match[1];
+
+        if (fileHashPart) {
+          var canonicalFileName = existingFileName.replace("-".concat(fileHashPart), '').replace(/\.map$/, '');
+
+          if (canonicalFileName === fileName.replace(/\.map$/, '')) {
+            hashPart = fileHashPart;
+          }
+        }
+      });
+      return hashPart;
+    }
+  })
+Line 330: {
+        var match = existingFileName.match(/-([0-9a-f]+)(\.min)?(\.\w+)(\.map)?$/);
+        var fileHashPart = match && match.length && match[1];
+
+        if (fileHashPart) {
+          var canonicalFileName = existingFileName.replace("-".concat(fileHashPart), '').replace(/\.map$/, '');
+
+          if (canonicalFileName === fileName.replace(/\.map$/, '')) {
+            hashPart = fileHashPart;
+          }
+        }
+      }
+Line 331: var match = existingFileName.match(/-([0-9a-f]+)(\.min)?(\.\w+)(\.map)?$/)
+Line 332: var fileHashPart = match && match.length && match[1]
+
+// File: jest.init.js
+// ======================================================================
+Line 1: module.exports = {
+  verbose: true,
+  setupTestFrameworkScriptFile: './jest.init.js',
+  roots: [],
+  moduleDirectories: ['node_modules'],
+  testEnvironment: 'node',
+}
+Line 5: _tmp_0.moduleDirectories = ['node_modules']

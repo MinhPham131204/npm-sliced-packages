@@ -1,0 +1,695 @@
+// File: src/index.js
+// ======================================================================
+Line 3: {
+    // AMD. Register as an anonymous module.
+    define([], factory);
+  }
+Line 5: define([], factory)
+Line 15: {
+
+  var environment = (Object.prototype.toString.call(typeof process !== 'undefined' ? process : 0) === '[object process]') ? 'node' : 'browser';
+
+  /*
+  JS
+
+
+  Style HTML
+  ---------------
+
+  Written by Nochum Sossonko, (nsossonko@hotmail.com)
+
+  Based on code initially developed by: Einar Lielmanis, <elfz@laacz.lv>
+    http://jsbeautifier.org/
+
+
+  You are free to use this in any way you want, in case you find this useful or working for you.
+
+  Usage:
+    style_html(html_source);
+
+    style_html(html_source, options);
+
+  The options are:
+    indent_size (default 4)          â€” indentation size,
+    indent_char (default space)      â€” character to indent with,
+    max_char (default 70)            -  maximum amount of characters per line,
+    brace_style (default "collapse") - "collapse" | "expand" | "end-expand"
+            put braces on the same line as control statements (default), or put braces on own line (Allman / ANSI style), or just put end braces on own line.
+    unformat...
+Line 17: var environment = (Object.prototype.toString.call(typeof process !== 'undefined' ? process : 0) === '[object process]') ? 'node' : 'browser'
+Line 59: {
+  //Wrapper function to invoke all the necessary constructors and deal with the output.
+
+  var multi_parser,
+      indent_size,
+      indent_character,
+      max_char,
+      brace_style,
+      unformatted;
+
+  options = options || {};
+  indent_size = options.indent_size || 4;
+  indent_character = options.indent_char || ' ';
+  brace_style = options.brace_style || 'collapse';
+  max_char = options.max_char == 0 ? Infinity : options.max_char || 70;
+  unformatted = options.unformatted || ['a', 'span', 'bdo', 'em', 'strong', 'dfn', 'code', 'samp', 'kbd', 'var', 'cite', 'abbr', 'acronym', 'q', 'sub', 'sup', 'tt', 'i', 'b', 'big', 'small', 'u', 's', 'strike', 'font', 'ins', 'del', 'pre', 'address', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+  function Parser() {
+
+    this.pos = 0; //Parser position
+    this.token = '';
+    this.current_mode = 'CONTENT'; //reflects the current Parser mode: TAG/CONTENT
+    this.tags = { //An object to hold tags, their position, and their parent-tags, initia...
+Line 74: unformatted = options.unformatted || ['a', 'span', 'bdo', 'em', 'strong', 'dfn', 'code', 'samp', 'kbd', 'var', 'cite', 'abbr', 'acronym', 'q', 'sub', 'sup', 'tt', 'i', 'b', 'big', 'small', 'u', 's', 'strike', 'font', 'ins', 'del', 'pre', 'address', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']
+Line 103: { //function to capture regular content between tags
+
+      var input_char = '',
+          content = [],
+          space = false; //if a space is needed
+
+      while (this.input.charAt(this.pos) !== '<') {
+        if (this.pos >= this.input.length) {
+          return content.length?content.join(''):['', 'TK_EOF'];
+        }
+
+        input_char = this.input.charAt(this.pos);
+        this.pos++;
+        this.line_char_count++;
+
+        if (this.Utils.in_array(input_char, this.Utils.whitespace)) {
+          if (content.length) {
+            space = true;
+          }
+          this.line_char_count--;
+          continue; //don't want to insert unnecessary space
+        }
+        else if (space) {
+          if (this.line_char_count >= this.max_char) { //insert a line when the max_char is reached
+            content.push('\n');
+            for (var i=0; i<this.indent_level; i++) {
+              content.push(this.indent_string);
+            }
+            this.line_char_count = 0;
+          ...
+Line 105: var input_char = '',
+          content = [],
+          space = false;
+Line 106: var content = []
+Line 111: _tmp_6.push("TK_EOF")
+Line 127: content.push('\n')
+Line 129: content.push(this.indent_string)
+Line 134: content.push(' ')
+Line 139: content.push(input_char)
+Line 141: content.join('')
+Line 144: { //get the full content of a script or style to pass to js_beautify
+      if (this.pos == this.input.length) {
+        return ['', 'TK_EOF'];
+      }
+      var input_char = '';
+      var content = '';
+      var reg_match = new RegExp('\<\/' + name + '\\s*\>', 'igm');
+      reg_match.lastIndex = this.pos;
+      var reg_array = reg_match.exec(this.input);
+      var end_script = reg_array?reg_array.index:this.input.length; //absolute end of script
+      if(this.pos < end_script) { //get everything in between the script tags
+        content = this.input.substring(this.pos, end_script);
+        this.pos = end_script;
+      }
+      return content;
+    }
+Line 146: _tmp_9.push("TK_EOF")
+Line 152: var reg_array = reg_match.exec(this.input)
+Line 161: { //function to record a tag and its parent in this.tags Object
+      if (this.tags[tag + 'count']) { //check for the existence of this tag type
+        this.tags[tag + 'count']++;
+        this.tags[tag + this.tags[tag + 'count']] = this.indent_level; //and record the present indent level
+      }
+      else { //otherwise initialize this tag type
+        this.tags[tag + 'count'] = 1;
+        this.tags[tag + this.tags[tag + 'count']] = this.indent_level; //and record the present indent level
+      }
+      this.tags[tag + this.tags[tag + 'count'] + 'parent'] = this.tags.parent; //set the parent (i.e. in the case of a div this.tags.div1parent)
+      this.tags.parent = tag + this.tags[tag + 'count']; //and make this the current parent (i.e. in the case of a div 'div1')
+    }
+Line 162: { //check for the existence of this tag type
+        this.tags[tag + 'count']++;
+        this.tags[tag + this.tags[tag + 'count']] = this.indent_level; //and record the present indent level
+      }
+Line 163: this.tags[tag + 'count']++
+Line 164: this.tags[tag + this.tags[tag + 'count']] = this.indent_level
+Line 166: { //otherwise initialize this tag type
+        this.tags[tag + 'count'] = 1;
+        this.tags[tag + this.tags[tag + 'count']] = this.indent_level; //and record the present indent level
+      }
+Line 167: this.tags[tag + 'count'] = 1
+Line 168: this.tags[tag + this.tags[tag + 'count']] = this.indent_level
+Line 170: this.tags[tag + this.tags[tag + 'count'] + 'parent'] = this.tags.parent
+Line 171: this.tags.parent = tag + this.tags[tag + 'count']
+Line 175: { //if the openener is not in the Object we ignore it
+        var temp_parent = this.tags.parent; //check to see if it's a closable tag.
+        while (temp_parent) { //till we reach '' (the initial value);
+          if (tag + this.tags[tag + 'count'] === temp_parent) { //if this is it use it
+            break;
+          }
+          temp_parent = this.tags[temp_parent + 'parent']; //otherwise keep on climbing up the DOM Tree
+        }
+        if (temp_parent) { //if we caught something
+          this.indent_level = this.tags[tag + this.tags[tag + 'count']]; //set the indent_level accordingly
+          this.tags.parent = this.tags[temp_parent + 'parent']; //and set the current parent
+        }
+        delete this.tags[tag + this.tags[tag + 'count'] + 'parent']; //delete the closed tags parent reference...
+        delete this.tags[tag + this.tags[tag + 'count']]; //...and the tag itself
+        if (this.tags[tag + 'count'] == 1) {
+          delete this.tags[tag + 'count'];
+        }
+ ...
+Line 177: { //till we reach '' (the initial value);
+          if (tag + this.tags[tag + 'count'] === temp_parent) { //if this is it use it
+            break;
+          }
+          temp_parent = this.tags[temp_parent + 'parent']; //otherwise keep on climbing up the DOM Tree
+        }
+Line 181: temp_parent = this.tags[temp_parent + 'parent']
+Line 183: { //if we caught something
+          this.indent_level = this.tags[tag + this.tags[tag + 'count']]; //set the indent_level accordingly
+          this.tags.parent = this.tags[temp_parent + 'parent']; //and set the current parent
+        }
+Line 184: this.indent_level = this.tags[tag + this.tags[tag + 'count']]
+Line 185: this.tags.parent = this.tags[temp_parent + 'parent']
+Line 187: delete this.tags[tag + this.tags[tag + 'count'] + 'parent']
+Line 188: delete this.tags[tag + this.tags[tag + 'count']]
+Line 189: {
+          delete this.tags[tag + 'count'];
+        }
+Line 190: delete this.tags[tag + 'count']
+Line 192: {
+          this.tags[tag + 'count']--;
+        }
+Line 193: this.tags[tag + 'count']--
+Line 198: { //function to get a full tag and parse its type
+      var input_char = '',
+          content = [],
+          space = false,
+          tag_start, tag_end;
+
+      do {
+        if (this.pos >= this.input.length) {
+          return content.length?content.join(''):['', 'TK_EOF'];
+        }
+
+        input_char = this.input.charAt(this.pos);
+        this.pos++;
+        this.line_char_count++;
+
+        if (this.Utils.in_array(input_char, this.Utils.whitespace)) { //don't want to insert unnecessary space
+          space = true;
+          this.line_char_count--;
+          continue;
+        }
+
+        if (input_char === "'" || input_char === '"') {
+          if (!content[1] || content[1] !== '!') { //if we're in a comment strings don't get treated specially
+            input_char += this.get_unformatted(input_char);
+            space = true;
+          }
+        }
+
+        if (input_char === '=') { //no space before =
+          space = false;
+        }
+
+        if (content.length && content[c...
+Line 199: var input_char = '',
+          content = [],
+          space = false,
+          tag_start, tag_end;
+Line 200: var content = []
+Line 206: _tmp_12.push("TK_EOF")
+Line 237: content.push(' ')
+Line 245: content.push(input_char)
+Line 248: content.join('')
+Line 271: content.push(comment)
+Line 278: content.push(this.input.charAt(tag_end + 1))
+Line 286: content.push(comment)
+Line 292: this.unindent()
+Line 296: content.push(comment)
+Line 301: content.push(comment)
+Line 318: content.join('')
+Line 373: _tmp_28.push('TK_' + type)
+Line 381: _tmp_29.push("TK_CONTENT")
+Line 392: _tmp_30.push(tag_name_type)
+Line 402: Array(level + 1).join(this.indent_string)
+Line 406: { //handles input/output and some other printing functions
+
+      this.input = js_source || ''; //gets the input for the Parser
+      this.output = [];
+      this.indent_character = indent_character;
+      this.indent_string = '';
+      this.indent_size = indent_size;
+      this.brace_style = brace_style;
+      this.indent_level = 0;
+      this.max_char = max_char;
+      this.line_char_count = 0; //count to see if max_char was exceeded
+
+      for (var i=0; i<this.indent_size; i++) {
+        this.indent_string += this.indent_character;
+      }
+
+      this.print_newline = function (ignore, arr) {
+        this.line_char_count = 0;
+        if (!arr || !arr.length) {
+          return;
+        }
+        if (!ignore) { //we might want the extra line
+          while (this.Utils.in_array(arr[arr.length-1], this.Utils.whitespace)) {
+            arr.pop();
+          }
+        }
+        arr.push('\n');
+        for (var i=0; i<this.indent_level; i++) {
+          arr.push(this.indent_string);
+   ...
+Line 409: this.output = []
+Line 432: arr.push('\n')
+Line 434: arr.push(this.indent_string)
+Line 439: this.output.push(text)
+Line 460: {
+      var t = multi_parser.get_token();
+      multi_parser.token_text = t[0];
+      multi_parser.token_type = t[1];
+
+    if (multi_parser.token_type === 'TK_EOF') {
+      break;
+    }
+
+    switch (multi_parser.token_type) {
+      case 'TK_TAG_START':
+        multi_parser.print_newline(false, multi_parser.output);
+        multi_parser.print_token(multi_parser.token_text);
+        multi_parser.indent();
+        multi_parser.current_mode = 'CONTENT';
+        break;
+      case 'TK_TAG_STYLE':
+      case 'TK_TAG_SCRIPT':
+        multi_parser.print_newline(false, multi_parser.output);
+        multi_parser.print_token(multi_parser.token_text);
+        multi_parser.current_mode = 'CONTENT';
+        break;
+      case 'TK_TAG_END':
+        //Print new line only if the tag has no content and has child
+        if (multi_parser.last_token === 'TK_CONTENT' && multi_parser.last_text === '') {
+            var tag_name = multi_parser.token_text.match(/\w+/)[0];
+            var tag_extracted_from_l...
+Line 462: multi_parser.token_text = t[0]
+Line 463: multi_parser.token_type = t[1]
+Line 469: switch (multi_parser.token_type) {
+      case 'TK_TAG_START':
+        multi_parser.print_newline(false, multi_parser.output);
+        multi_parser.print_token(multi_parser.token_text);
+        multi_parser.indent();
+        multi_parser.current_mode = 'CONTENT';
+        break;
+      case 'TK_TAG_STYLE':
+      case 'TK_TAG_SCRIPT':
+        multi_parser.print_newline(false, multi_parser.output);
+        multi_parser.print_token(multi_parser.token_text);
+        multi_parser.current_mode = 'CONTENT';
+        break;
+      case 'TK_TAG_END':
+        //Print new line only if the tag has no content and has child
+        if (multi_parser.last_token === 'TK_CONTENT' && multi_parser.last_text === '') {
+            var tag_name = multi_parser.token_text.match(/\w+/)[0];
+            var tag_extracted_from_last_output = multi_parser.output[multi_parser.output.length -1].match(/<\s*(\w+)/);
+            if (tag_extracted_from_last_output === null || tag_extracted_from_last_output[1] !== tag_name)
+...
+Line 484: {
+            var tag_name = multi_parser.token_text.match(/\w+/)[0];
+            var tag_extracted_from_last_output = multi_parser.output[multi_parser.output.length -1].match(/<\s*(\w+)/);
+            if (tag_extracted_from_last_output === null || tag_extracted_from_last_output[1] !== tag_name)
+                multi_parser.print_newline(true, multi_parser.output);
+        }
+Line 485: var tag_name = multi_parser.token_text.match(/\w+/)[0]
+Line 486: var tag_extracted_from_last_output = multi_parser.output[multi_parser.output.length -1].match(/<\s*(\w+)/)
+Line 495: var tag_check = multi_parser.token_text.match(/^\s*<([a-z]+)/i)
+Line 511: multi_parser.output.push('\n')
+Line 531: {
+            // simply indent the string otherwise
+            var white = text.match(/^\s*/)[0];
+            var _level = white.match(/[^\n\r]*$/)[0].split(multi_parser.indent_string).length - 1;
+            var reindent = multi_parser.get_full_indent(script_indent_level -_level);
+            text = text.replace(/^\s*/, indentation)
+                   .replace(/\r\n|\r|\n/g, '\n' + reindent)
+                   .replace(/\s*$/, '');
+          }
+Line 533: var white = text.match(/^\s*/)[0]
+Line 534: var _level = white.match(/[^\n\r]*$/)[0].split(multi_parser.indent_string).length - 1
+Line 551: multi_parser.output.join('')
+Line 585: {
+    options = options || {};
+    var indentSize = options.indent_size || 4;
+    var indentCharacter = options.indent_char || ' ';
+
+    // compatibility
+    if (typeof indentSize == "string")
+        indentSize = parseInt(indentSize);
+
+
+    // tokenizer
+    var whiteRe = /^\s+$/;
+    var wordRe = /[\w$\-_]/;
+
+    var pos = -1, ch;
+    function next() {
+        return ch = source_text.charAt(++pos)
+    }
+    function peek() {
+        return source_text.charAt(pos+1)
+    }
+    function eatString(comma) {
+        var start = pos;
+        while(next()){
+            if (ch=="\\"){
+                next();
+                next();
+            } else if (ch == comma) {
+                break;
+            } else if (ch == "\n") {
+                break;
+            }
+        }
+        return source_text.substring(start, pos + 1);
+    }
+
+    function eatWhitespace() {
+        var start = pos;
+        while (whiteRe.test(peek()))
+            pos++;
+        return pos != start;
+    }
+
+    functio...
+Line 592: parseInt(indentSize)
+Line 597: var wordRe = /[\w$\-_]/
+Line 608: next()
+Line 610: next()
+Line 611: next()
+Line 623: whiteRe.test(peek())
+Line 631: whiteRe.test(next())
+Line 637: next()
+Line 638: next()
+Line 639: peek()
+Line 650: output.slice(-str.length + (index||0), index).join("")
+Line 654: var indentString = source_text.match(/^[\r\n]*[\t ]*/)[0]
+Line 655: Array(indentSize + 1).join(indentCharacter)
+Line 667: print["{"] = function(ch) {
+        print.singleSpace();
+        output.push(ch);
+        print.newLine();
+    }
+Line 669: output.push(ch)
+Line 672: print["}"] = function(ch) {
+        print.newLine();
+        output.push(ch);
+        print.newLine();
+    }
+Line 674: output.push(ch)
+Line 680: whiteRe.test(output[output.length - 1])
+Line 684: output.push('\n')
+Line 686: output.push(indentString)
+Line 689: whiteRe.test(output[output.length - 1])
+Line 690: output.push(' ')
+Line 692: var output = []
+Line 694: output.push(indentString)
+Line 703: {
+            indent();
+            print["{"](ch);
+        }
+Line 705: print["{"](ch)
+Line 706: {
+            outdent();
+            print["}"](ch);
+        }
+Line 708: print["}"](ch)
+Line 710: output.push(eatString(ch))
+Line 712: output.push(ch, '\n', indentString)
+Line 713: peek()
+Line 715: output.push(eatComment(), "\n", indentString)
+Line 717: lookBack("url", -1)
+Line 718: output.push(ch)
+Line 720: next()
+Line 722: output.push(eatString(')'))
+Line 729: output.push(ch)
+Line 733: output.push(ch)
+Line 736: output.push(ch)
+Line 739: output.push(ch)
+Line 742: output.push(ch)
+Line 747: output.push(ch)
+Line 752: var sweetCode = output.join('').replace(/[\n ]+$/, '')
+Line 820: {
+
+    var input, output, token_text, last_type, last_text, last_last_text, last_word, flags, flag_store, indent_string;
+    var whitespace, wordchar, punct, parser_pos, line_starters, digits;
+    var prefix, token_type, do_block_just_closed;
+    var wanted_newline, just_added_newline, n_newlines;
+    var preindent_string = '';
+
+
+    // Some interpreters have unexpected results with foo = baz || bar;
+    options = options ? options : {};
+
+    var opt_brace_style;
+
+    // compatibility
+    if (options.space_after_anon_function !== undefined && options.jslint_happy === undefined) {
+        options.jslint_happy = options.space_after_anon_function;
+    }
+    if (options.braces_on_own_line !== undefined) { //graceful handling of deprecated option
+        opt_brace_style = options.braces_on_own_line ? "expand" : "collapse";
+    }
+    opt_brace_style = options.brace_style ? options.brace_style : (opt_brace_style ? opt_brace_style : "collapse");
+
+
+    var opt_indent_size = options.indent_si...
+Line 852: var opt_unescape_strings = typeof options.unescape_strings === 'undefined' ? false : options.unescape_strings
+Line 861: output.length && (output[output.length - 1] === ' '
+            || output[output.length - 1] === indent_string
+            || output[output.length - 1] === preindent_string
+            || (eat_newlines && (output[output.length - 1] === '\n' || output[output.length - 1] === '\r')))
+Line 862: output[output.length - 1] === indent_string
+Line 863: output[output.length - 1] === preindent_string
+Line 864: eat_newlines && (output[output.length - 1] === '\n' || output[output.length - 1] === '\r')
+Line 875: {
+        //return s.split(/\x0d\x0a|\x0a/);
+
+        s = s.replace(/\x0d/g, '');
+        var out = [],
+            idx = s.indexOf("\n");
+        while (idx !== -1) {
+            out.push(s.substring(0, idx));
+            s = s.substring(idx + 1);
+            idx = s.indexOf("\n");
+        }
+        if (s.length) {
+            out.push(s);
+        }
+        return out;
+    }
+Line 879: var out = [],
+            idx = s.indexOf("\n");
+Line 882: out.push(s.substring(0, idx))
+Line 887: out.push(s)
+Line 922: output.push("\n")
+Line 925: output.push(preindent_string)
+Line 928: output.push(indent_string)
+Line 931: output.push(indent_string)
+Line 947: {
+            last_output = output[output.length - 1];
+        }
+Line 948: last_output = output[output.length - 1]
+Line 951: output.push(' ')
+Line 959: output.push(token_text)
+Line 975: flag_store.push(flags)
+Line 1000: _tmp_53.push("(COND-EXPRESSION)")
+Line 1013: {
+            var line = trim(lines[i]);
+            if (line.charAt(0) !== c) {
+                return false;
+            }
+        }
+Line 1014: var line = trim(lines[i])
+Line 1023: _tmp_54.push("return")
+Line 1055: _tmp_55.push("TK_EOF")
+Line 1074: output.push("\n")
+Line 1088: _tmp_56.push("TK_EOF")
+Line 1098: output.push(' ')
+Line 1111: _tmp_57.push("TK_EOF")
+Line 1143: {
+
+                var sign = input.charAt(parser_pos);
+                parser_pos += 1;
+
+                var t = get_next_token();
+                c += sign + t[0];
+                return [c, 'TK_WORD'];
+            }
+Line 1149: c += sign + t[0]
+Line 1150: _tmp_58.push("TK_WORD")
+Line 1154: _tmp_59.push("TK_OPERATOR")
+Line 1161: _tmp_60.push("TK_WORD")
+Line 1165: _tmp_61.push("TK_START_EXPR")
+Line 1169: _tmp_62.push("TK_END_EXPR")
+Line 1173: _tmp_63.push("TK_START_BLOCK")
+Line 1177: _tmp_64.push("TK_END_BLOCK")
+Line 1181: _tmp_65.push("TK_SEMICOLON")
+Line 1206: _tmp_66.push('/*' + comment + '*/')
+Line 1208: _tmp_67.push('/*' + comment + '*/')
+Line 1224: _tmp_68.push("TK_COMMENT")
+Line 1229: c === "'" || // string
+        c === '"' || // string
+        (c === '/' &&
+            ((last_type === 'TK_WORD' && is_special_word(last_text)) ||
+                (last_text === ')' && in_array(flags.previous_mode, ['(COND-EXPRESSION)', '(FOR-EXPRESSION)'])) ||
+                (last_type === 'TK_COMMA' || last_type === 'TK_COMMENT' || last_type === 'TK_START_EXPR' || last_type === 'TK_START_BLOCK' || last_type === 'TK_END_BLOCK' || last_type === 'TK_OPERATOR' || last_type === 'TK_EQUALS' || last_type === 'TK_EOF' || last_type === 'TK_SEMICOLON')))
+Line 1231: c === '/' &&
+            ((last_type === 'TK_WORD' && is_special_word(last_text)) ||
+                (last_text === ')' && in_array(flags.previous_mode, ['(COND-EXPRESSION)', '(FOR-EXPRESSION)'])) ||
+                (last_type === 'TK_COMMA' || last_type === 'TK_COMMENT' || last_type === 'TK_START_EXPR' || last_type === 'TK_START_BLOCK' || last_type === 'TK_END_BLOCK' || last_type === 'TK_OPERATOR' || last_type === 'TK_EQUALS' || last_type === 'TK_EOF' || last_type === 'TK_SEMICOLON'))
+Line 1232: (last_type === 'TK_WORD' && is_special_word(last_text)) ||
+                (last_text === ')' && in_array(flags.previous_mode, ['(COND-EXPRESSION)', '(FOR-EXPRESSION)'])) ||
+                (last_type === 'TK_COMMA' || last_type === 'TK_COMMENT' || last_type === 'TK_START_EXPR' || last_type === 'TK_START_BLOCK' || last_type === 'TK_END_BLOCK' || last_type === 'TK_OPERATOR' || last_type === 'TK_EQUALS' || last_type === 'TK_EOF' || last_type === 'TK_SEMICOLON')
+Line 1233: last_text === ')' && in_array(flags.previous_mode, ['(COND-EXPRESSION)', '(FOR-EXPRESSION)'])
+Line 1263: _tmp_70.push(resulting_string)
+Line 1274: parseInt(resulting_string.substr(-esc2), 16)
+Line 1276: esc1 = String.fromCharCode(esc1)
+Line 1301: _tmp_71.push(resulting_string)
+Line 1321: _tmp_72.push(resulting_string)
+Line 1335: output.push(trim(resulting_string) + '\n')
+Line 1354: {
+                    sharp += '[]';
+                    parser_pos += 2;
+                }
+Line 1355: sharp += '[]'
+Line 1361: _tmp_73.push("TK_WORD")
+Line 1373: _tmp_74.push("TK_COMMENT")
+Line 1382: _tmp_75.push("TK_COMMENT")
+Line 1386: _tmp_76.push("TK_DOT")
+Line 1399: _tmp_77.push("TK_COMMA")
+Line 1401: _tmp_78.push("TK_EQUALS")
+Line 1403: _tmp_79.push("TK_OPERATOR")
+Line 1407: _tmp_80.push("TK_UNKNOWN")
+Line 1427: output = []
+Line 1444: flag_store = []
+Line 1448: {
+        var t = get_next_token();
+        token_text = t[0];
+        token_type = t[1];
+        if (token_type === 'TK_EOF') {
+            break;
+        }
+
+        switch (token_type) {
+
+        case 'TK_START_EXPR':
+
+            if (token_text === '[') {
+
+                if (last_type === 'TK_WORD' || last_text === ')') {
+                    // this is array index specifier, break immediately
+                    // a[x], fn()[x]
+                    if (in_array(last_text, line_starters)) {
+                        print_single_space();
+                    }
+                    set_mode('(EXPRESSION)');
+                    print_token();
+                    break;
+                }
+
+                if (flags.mode === '[EXPRESSION]' || flags.mode === '[INDENTED-EXPRESSION]') {
+                    if (last_last_text === ']' && last_text === ',') {
+                        // ], [ goes to new line
+                        if (flags.mode === '[EXPRESSION]') {
+                           ...
+Line 1450: token_text = t[0]
+Line 1451: token_type = t[1]
+Line 1474: {
+                        // ], [ goes to new line
+                        if (flags.mode === '[EXPRESSION]') {
+                            flags.mode = '[INDENTED-EXPRESSION]';
+                            if (!opt_keep_array_indentation) {
+                                indent();
+                            }
+                        }
+                        set_mode('[EXPRESSION]');
+                        if (!opt_keep_array_indentation) {
+                            print_newline();
+                        }
+                    }
+Line 1476: {
+                            flags.mode = '[INDENTED-EXPRESSION]';
+                            if (!opt_keep_array_indentation) {
+                                indent();
+                            }
+                        }
+Line 1477: flags.mode = '[INDENTED-EXPRESSION]'
+Line 1482: set_mode('[EXPRESSION]')
+Line 1486: {
+                        if (flags.mode === '[EXPRESSION]') {
+                            flags.mode = '[INDENTED-EXPRESSION]';
+                            if (!opt_keep_array_indentation) {
+                                indent();
+                            }
+                        }
+                        set_mode('[EXPRESSION]');
+
+                        if (!opt_keep_array_indentation) {
+                            print_newline();
+                        }
+                    }
+Line 1487: {
+                            flags.mode = '[INDENTED-EXPRESSION]';
+                            if (!opt_keep_array_indentation) {
+                                indent();
+                            }
+                        }
+Line 1488: flags.mode = '[INDENTED-EXPRESSION]'
+Line 1493: set_mode('[EXPRESSION]')
+Line 1498: {
+                        set_mode('[EXPRESSION]');
+                    }
+Line 1499: set_mode('[EXPRESSION]')
+Line 1501: {
+                    set_mode('[EXPRESSION]');
+                }
+Line 1502: set_mode('[EXPRESSION]')
+Line 1510: _tmp_86.push("while")
+Line 1730: _tmp_87.push("finally")
+Line 1772: _tmp_88.push("finally")
+Line 1836: _tmp_89.push("(COND-EXPRESSION)")
+Line 1845: output.push(indent_string)
+Line 1938: _tmp_92.push("TK_START_BLOCK")
+Line 1987: {
+                // javadoc: reformat and reindent
+                print_newline();
+                output.push(lines[0]);
+                for (j = 1; j < lines.length; j++) {
+                    print_newline();
+                    output.push(' ');
+                    output.push(trim(lines[j]));
+                }
+
+            }
+Line 1990: output.push(lines[0])
+Line 1991: {
+                    print_newline();
+                    output.push(' ');
+                    output.push(trim(lines[j]));
+                }
+Line 1993: output.push(' ')
+Line 1994: output.push(trim(lines[j]))
+Line 2013: {
+                    output.push(lines[j]);
+                    output.push("\n");
+                }
+Line 2014: output.push(lines[j])
+Line 2015: output.push("\n")
+Line 2060: var sweet_code = preindent_string + output.join('').replace(/[\r\n ]+$/, '')

@@ -1,0 +1,370 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var MediaObjectCreateOptions = require("@scrypted/types").MediaObjectCreateOptions
+Line 2: var eio = require("engine.io-client")
+Line 3: var SocketOptions = require("engine.io-client").SocketOptions
+Line 4: var timeoutPromise = require("../../../common/src/promise-utils").timeoutPromise
+Line 5: var ConnectRPCObject = require("../../../server/src/cluster/connect-rpc-object").ConnectRPCObject
+Line 6: var IOSocket = require("../../../server/src/io").IOSocket
+Line 7: var MediaObject = require("../../../server/src/plugin/mediaobject").MediaObject
+Line 8: var attachPluginRemote = require("../../../server/src/plugin/plugin-remote").attachPluginRemote
+Line 9: var RpcPeer = require("../../../server/src/rpc").RpcPeer
+Line 10: var createRpcDuplexSerializer = require("../../../server/src/rpc-serializer").createRpcDuplexSerializer
+Line 11: var packageJson = require("../package.json")
+Line 12: var isIPAddress = require("./ip").isIPAddress
+Line 14: var domFetch = require("../../../server/src/fetch").domFetch
+Line 15: var httpFetch = require("../../../server/src/fetch/http-fetch").httpFetch
+Line 17: var _rpc = require("../../../server/src/rpc")
+Line 18: var _rpc-serializer = require("../../../server/src/rpc-serializer")
+Line 50: socket.once('error', err)
+Line 51: socket.once(event, e)
+Line 109: const response = await fetcher({
+        url,
+        withCredentials: true,
+        responseType: 'json',
+        rejectUnauthorized: false,
+    })
+Line 132: keep.push('')
+Line 133: keep.join('/')
+Line 134: url.toString()
+Line 144: const response = await fetcher({
+        url,
+        body: {
+            username,
+            password,
+            change_password,
+            maxAge,
+        },
+        rejectUnauthorized: false,
+        withCredentials: true,
+        responseType: 'json',
+    })
+Line 162: {
+        error: body.error as string,
+        authorization: body.authorization as string,
+        queryToken: body.queryToken as any,
+        token: body.token as string,
+        addresses: body.addresses as string[],
+        externalAddresses: body.externalAddresses as string[],
+        hostname: body.hostname,
+        // the cloud plugin will include this header.
+        // should maybe move this into the cloud server itself.
+        scryptedCloud: response.headers.get('x-scrypted-cloud') === 'true',
+        directAddress: response.headers.get('x-scrypted-direct-address'),
+        cloudAddress: response.headers.get('x-scrypted-cloud-address'),
+        serverId: response.headers.get('x-scrypted-server-id'),
+    }
+Line 167: _tmp_9.addresses = body.addresses as string[]
+Line 168: _tmp_9.externalAddresses = body.externalAddresses as string[]
+Line 188: Buffer.from(token).toString('base64')
+Line 192: const response = await fetcher({
+        url,
+        withCredentials: true,
+        headers,
+        rejectUnauthorized: false,
+        responseType: 'json',
+    })
+Line 202: {
+        baseUrl,
+        hostname: body.hostname as string,
+        redirect: body.redirect as string,
+        username: body.username as string,
+        expiration: body.expiration as number,
+        hasLogin: !!body.hasLogin,
+        error: body.error as string,
+        authorization: body.authorization as string,
+        queryToken: body.queryToken as any,
+        token: body.token as string,
+        addresses: body.addresses as string[],
+        externalAddresses: body.externalAddresses as string[],
+        // the cloud plugin will include this header.
+        // should maybe move this into the cloud server itself.
+        scryptedCloud: response.headers.get('x-scrypted-cloud') === 'true',
+        directAddress: response.headers.get('x-scrypted-direct-address'),
+        cloudAddress: response.headers.get('x-scrypted-cloud-address'),
+        serverId: response.headers.get('x-scrypted-server-id'),
+    }
+Line 213: _tmp_20.addresses = body.addresses as string[]
+Line 214: _tmp_20.externalAddresses = body.externalAddresses as string[]
+Line 252: url.toString()
+Line 263: new URL(rootPath, baseUrl).toString()
+Line 270: {
+    const start = Date.now();
+    let { baseUrl, pluginId, clientName, username, password } = options;
+
+    let authorization: string;
+    let queryToken: any;
+    let localAddresses: string[];
+    let externalAddresses: string[];
+    let scryptedCloud: boolean;
+    let directAddress: string;
+    let cloudAddress: string;
+    let hostname: string;
+    let token: string;
+    let serverId: string;
+
+    console.log('@scrypted/client', packageJson.version);
+
+    const extraHeaders: { [header: string]: string } = {};
+
+    // Chrome will complain about websites making xhr requests to self signed https sites, even
+    // if the cert has been accepted. Other browsers seem fine.
+    // So the default is not to connect to IP addresses on Chrome, but do so on other browsers.
+    const isChrome = globalThis.navigator?.userAgent.includes('Chrome');
+    const isNotChromeOrIsInstalledApp = !isChrome || isInstalledApp();
+    let tryAlternateAddresses = false;
+
+    if (username && password) {
+    ...
+Line 287: const extraHeaders: { [header: string]: string } = {}
+Line 312: {
+        const urlsToCheck = new Set<string>();
+        if (options?.previousLoginResult?.token) {
+            for (const u of [
+                ...options?.previousLoginResult?.localAddresses || [],
+                options?.previousLoginResult?.directAddress,
+            ]) {
+                if (u && (isNotChromeOrIsInstalledApp || options.direct))
+                    urlsToCheck.add(u);
+            }
+            for (const u of [
+                ...options?.previousLoginResult?.externalAddresses || [],
+                options?.previousLoginResult?.cloudAddress,
+            ]) {
+                if (u)
+                    urlsToCheck.add(u);
+            }
+        }
+
+        function validateLoginResult(loginCheck: Awaited<ReturnType<typeof checkScryptedClientLogin>>) {
+            if (loginCheck.error || loginCheck.redirect)
+                throw new ScryptedClientLoginError(loginCheck);
+
+            if (!loginCheck.authorization || !loginCheck.username || !loginCheck.queryToken) {...
+Line 314: {
+            for (const u of [
+                ...options?.previousLoginResult?.localAddresses || [],
+                options?.previousLoginResult?.directAddress,
+            ]) {
+                if (u && (isNotChromeOrIsInstalledApp || options.direct))
+                    urlsToCheck.add(u);
+            }
+            for (const u of [
+                ...options?.previousLoginResult?.externalAddresses || [],
+                options?.previousLoginResult?.cloudAddress,
+            ]) {
+                if (u)
+                    urlsToCheck.add(u);
+            }
+        }
+Line 315: for (const u of [
+                ...options?.previousLoginResult?.localAddresses || [],
+                options?.previousLoginResult?.directAddress,
+            ]) {
+                if (u && (isNotChromeOrIsInstalledApp || options.direct))
+                    urlsToCheck.add(u);
+            }
+Line 316: _tmp_36.push(...options?.previousLoginResult?.localAddresses || [])
+Line 317: _tmp_36.push(options.previousLoginResult.directAddress)
+Line 322: for (const u of [
+                ...options?.previousLoginResult?.externalAddresses || [],
+                options?.previousLoginResult?.cloudAddress,
+            ]) {
+                if (u)
+                    urlsToCheck.add(u);
+            }
+Line 323: _tmp_37.push(...options?.previousLoginResult?.externalAddresses || [])
+Line 324: _tmp_37.push(options.previousLoginResult.cloudAddress)
+Line 344: const loginCheckPromises = [...urlsToCheck].map(baseUrl => {
+            return checkScryptedClientLogin({
+                baseUrl,
+                previousLoginResult: options?.previousLoginResult,
+            })
+                .then(validateLoginResult);
+        })
+Line 345: checkScryptedClientLogin({
+                baseUrl,
+                previousLoginResult: options?.previousLoginResult,
+            })
+                .then(validateLoginResult)
+Line 352: checkScryptedClientLogin({
+            baseUrl,
+            previousLoginResult: options?.previousLoginResult,
+        })
+            .then(validateLoginResult)
+Line 357: loginCheckPromises.push(baseUrlCheck)
+Line 391: Math.random().toString(36)
+Line 405: const addresses: string[] = []
+Line 411: addresses.push(...localAddresses)
+Line 416: addresses.push(directAddress)
+Line 419: {
+        if (cloudAddress)
+            addresses.push(cloudAddress);
+        for (const externalAddress of externalAddresses || []) {
+            addresses.push(externalAddress);
+        }
+    }
+Line 421: addresses.push(cloudAddress)
+Line 422: for (const externalAddress of externalAddresses || []) {
+            addresses.push(externalAddress);
+        }
+Line 423: addresses.push(externalAddress)
+Line 443: localEioOptions.extraHeaders['Authorization'] ||= authorization
+Line 445: let sockets: IOClientSocket[] = []
+Line 447: const promises: Promise<EIOResult>[] = []
+Line 455: _iterator_3.next()
+Line 458: sockets.push(check)
+Line 459: promises.push((async () => {
+                await once(check, 'open');
+                return {
+                    connectionType: 'http-direct',
+                    ready: check,
+                    address,
+                };
+            })())
+Line 460: once(check, 'open')
+Line 471: const p2pPromises = [...promises]
+Line 473: promises.push((async () => {
+        const waitDuration = tryAddresses ? 1000 : 0;
+        console.log('waiting', waitDuration);
+        if (waitDuration) {
+            // give the peer to peers a second, but then try connecting directly.
+            try {
+                const any = Promise.any(p2pPromises);
+                await timeoutPromise(waitDuration, any);
+                console.log('found direct connection, aborting scrypted cloud connection')
+                return;
+            }
+            catch (e) {
+                // timeout or all failures
+            }
+        }
+        const check = new eio.Socket(explicitBaseUrl, eioOptions);
+        sockets.push(check);
+
+        await once(check, 'open');
+        return {
+            ready: check,
+            address: explicitBaseUrl,
+            connectionType: scryptedCloud ? 'http-cloud' : 'http',
+        };
+    })())
+Line 489: sockets.push(check)
+Line 491: once(check, 'open')
+Line 515: {
+        if (!rpcPeer) {
+            const serializer = createRpcSerializer({
+                sendMessageBuffer: buffer => socket.send(buffer),
+                sendMessageFinish: message => socket.send(JSON.stringify(message)),
+            });
+
+            rpcPeer = new RpcPeer(clientName || 'engine.io-client', "api", (message, reject, serializationContext) => {
+                try {
+                    serializer.sendMessage(message, reject, serializationContext);
+                }
+                catch (e) {
+                    reject?.(e as Error);
+                }
+            });
+            socket.on('message', data => {
+                if (data.constructor === Buffer || data.constructor === ArrayBuffer) {
+                    serializer.onMessageBuffer(Buffer.from(data as string));
+                }
+                else {
+                    serializer.onMessageFinish(JSON.parse(data as string));
+                }
+            });
+            serializer.setupRpcPeer(rpcPeer);
+...
+Line 518: socket.send(buffer)
+Line 519: socket.send(JSON.stringify(message))
+Line 532: Buffer.from(data as string)
+Line 538: serializer.setupRpcPeer(rpcPeer)
+Line 556: const [admin] = await Promise.all([
+            (async () => {
+                try {
+                    // info is 
+                    const info = await systemManager.getComponent('info');
+                    return !!info;
+                }
+                catch (e) {
+                }
+                return false;
+            })(),
+        ])
+Line 557: _tmp_64.push((async () => {
+                try {
+                    // info is 
+                    const info = await systemManager.getComponent('info');
+                    return !!info;
+                }
+                catch (e) {
+                }
+                return false;
+            })())
+Line 560: systemManager.getComponent('info')
+Line 571: const userDevice = Object.keys(systemManager.getSystemState())
+            .map(id => systemManager.getDeviceById(id))
+            .find(device => device.pluginId === '@scrypted/core' && device.nativeId === `user:${username}`)
+Line 577: clusterPeer.kill('object finalized')
+Line 613: clearTimeout(receiveTimeout)
+Line 617: clearTimeout(sendTimeout)
+Line 622: {
+                    if (receiveTimeout) {
+                        clearTimeout(receiveTimeout);
+                    }
+                    receiveTimeout = setTimeout(() => {
+                        if (clusterPeer) {
+                            clusterPeer.kill('receive timeout');
+                        }
+                    }, connectRPCObjectOptions.dedicatedTransport.receiveTimeout);
+                }
+Line 624: clearTimeout(receiveTimeout)
+Line 626: receiveTimeout = setTimeout(() => {
+                        if (clusterPeer) {
+                            clusterPeer.kill('receive timeout');
+                        }
+                    }, connectRPCObjectOptions.dedicatedTransport.receiveTimeout)
+Line 628: clusterPeer.kill('receive timeout')
+Line 633: {
+                    if (sendTimeout) {
+                        clearTimeout(sendTimeout);
+                    }
+                    sendTimeout = setTimeout(() => {
+                        if (clusterPeer) {
+                            clusterPeer.kill('send timeout');
+                        }
+                    }, connectRPCObjectOptions.dedicatedTransport.sendTimeout);
+                }
+Line 635: clearTimeout(sendTimeout)
+Line 637: sendTimeout = setTimeout(() => {
+                        if (clusterPeer) {
+                            clusterPeer.kill('send timeout');
+                        }
+                    }, connectRPCObjectOptions.dedicatedTransport.sendTimeout)
+Line 639: clusterPeer.kill('send timeout')
+Line 656: once(clusterPeerSocket, 'open')
+Line 659: {
+                            resetSendTimeout?.();
+                            clusterPeerSocket.send(data);
+                        }
+Line 660: resetSendTimeout?.()
+Line 661: clusterPeerSocket.send(data)
+Line 667: Buffer.from(data)
+Line 672: resetSendTimeout?.()
+Line 683: serializer.setupRpcPeer(clusterPeer)
+Line 689: resetSendTimeout?.()
+Line 712: Object.values(sourcePeer.remoteWeakProxies).find(
+                    v => v.deref()?.__cluster?.proxyId == proxyId
+                )
+Line 736: clusterPeer.getParam('connectRPCObject')
+Line 738: connectRPCObject(clusterObject)
+Line 744: finalizationRegistry.register(newValue, clusterPeer)
+Line 753: clusterPeer.kill('connectRPCObject failed')
+Line 778: rpcPeer.kill('disconnect requested')
+Line 801: rpcPeer.kill('socket closed')
+
+// File: src/ip.ts
+// ======================================================================
+Line 5: ipv4Regex.test(ip)
+Line 9: ipv6Regex.test(ip)

@@ -1,0 +1,371 @@
+// File: src/cmds.js
+// ======================================================================
+Line 6: this.eval(expression, scope)
+Line 12: this.eval(expression, scope)
+Line 14: {
+    var values = REeach.exec(expression.trim()), key, i, n, s;
+
+    if( !values ) {
+      throw new Error('each expression is not correct');
+    }
+
+    var result = '',
+        item = values[1],
+        items = this.eval(values[4], scope),
+        iKey = values[3] || ( items instanceof Array ? '$index' : '$key' );
+
+    if( items instanceof Array ) {
+      for( i = 0, n = items.length ; i < n ; i++ ) {
+        s = scope.new();
+        s[iKey] = i;
+        s[item] = items[i];
+        result += content(s);
+      }
+    } else {
+      for( key in items ) {
+        s = scope.new();
+        s[iKey] = key;
+        s[item] = items[key];
+        result += content(s);
+      }
+    }
+
+    return result;
+  }
+Line 15: var values = REeach.exec(expression.trim()), key, i, n, s;
+Line 21: var result = '',
+        item = values[1],
+        items = this.eval(values[4], scope),
+        iKey = values[3] || ( items instanceof Array ? '$index' : '$key' );
+Line 22: var item = values[1]
+Line 23: var items = this.eval(values[4], scope)
+Line 24: var iKey = values[3] || ( items instanceof Array ? '$index' : '$key' )
+Line 27: {
+        s = scope.new();
+        s[iKey] = i;
+        s[item] = items[i];
+        result += content(s);
+      }
+Line 29: s[iKey] = i
+Line 30: s[item] = items[i]
+Line 34: for( key in items ) {
+        s = scope.new();
+        s[iKey] = key;
+        s[item] = items[key];
+        result += content(s);
+      }
+Line 36: s[iKey] = key
+Line 37: s[item] = items[key]
+
+// File: src/eval.js
+// ======================================================================
+Line 4: {
+    result = process_map[i](result, scope);
+  }
+Line 5: result = process_map[i](result, scope)
+Line 12: {
+    var splitted = part.match(/([^:]+):(.*)/), filter_name, args;
+
+    if( splitted ) {
+      filter_name = splitted[1].trim();
+      args = [splitted[2]];
+    } else {
+      filter_name = part.trim();
+      args = [];
+    }
+
+    return function (result, scope) {
+      if( !filters[filter_name] ) throw new Error('filter \'' + filter_name + '\' is not defined');
+      return filters[filter_name].apply(scope, [result].concat( args.map(function (arg) {
+        return scope.eval(arg);
+      }) ) );
+    };
+  }
+Line 13: var splitted = part.match(/([^:]+):(.*)/), filter_name, args;
+Line 15: {
+      filter_name = splitted[1].trim();
+      args = [splitted[2]];
+    }
+Line 16: filter_name = splitted[1].trim()
+Line 17: _tmp_1.push(splitted[2])
+Line 18: {
+      filter_name = part.trim();
+      args = [];
+    }
+Line 19: part.trim()
+Line 20: args = []
+Line 25: _tmp_5.push(result)
+Line 26: scope.eval(arg)
+Line 33: str.trim()
+Line 36: {
+  var parts = expression.split('|'),
+      filters =  [],
+      part = parts.shift();
+
+  while( part !== undefined ) {
+    if( part === '' ) {
+      filters[filters.length - 1] += '||' + parts.shift();
+    } else {
+      filters.push(part);
+    }
+    part = parts.shift();
+  }
+
+  return {
+    expression: filters.shift(),
+    filters: filters.map(_trimStr),
+  };
+}
+Line 37: var parts = expression.split('|'),
+      filters =  [],
+      part = parts.shift();
+Line 38: var filters =  []
+Line 42: {
+      filters[filters.length - 1] += '||' + parts.shift();
+    }
+Line 43: filters[filters.length - 1] += '||' + parts.shift()
+Line 45: filters.push(part)
+Line 56: {
+  var parsed = parseExpression(expression), evaluator,
+      filters_map = filters ? mapFilters(filters, parsed.filters) : [];
+
+  if( trim_expression ) parsed.expression = parsed.expression.trim();
+
+  return function (scope, processExpression) {
+    if( !processExpression && !evaluator ) {
+      evaluator = (new Function('scope', 'try { with(scope) { return (' + parsed.expression + '); }; } catch(err) { return \'\'; }'));
+    }
+    return pipeResult(filters_map, processExpression ? processExpression.call(scope, parsed.expression, scope) : evaluator(scope), scope );
+  };
+}
+Line 57: var parsed = parseExpression(expression), evaluator,
+      filters_map = filters ? mapFilters(filters, parsed.filters) : [];
+Line 58: var filters_map = filters ? mapFilters(filters, parsed.filters) : []
+Line 60: parsed.expression.trim()
+Line 64: evaluator = (new Function('scope', 'try { with(scope) { return (' + parsed.expression + '); }; } catch(err) { return \'\'; }'))
+Line 66: processExpression.call(scope, parsed.expression, scope)
+
+// File: src/parse.js
+// ======================================================================
+Line 2: var Scope = require("./scope")
+Line 4: var REsplit = /\$\w*{[^}]*}|{\/}|{:}|{else}/,
+    REmatch = /\$(\w*){([^}]*)}|{(\/|:|else)}/g;
+Line 5: var REmatch = /\$(\w*){([^}]*)}|{(\/|:|else)}/g
+Line 8: {
+  var token = tokens.shift(),
+      targets = { $$content: [], $$otherwise: [] },
+      target = '$$content',
+      cmds = _this.cmds,
+      singleCmd = function (cmds, cmd, expression) {
+        return function (data) {
+          return cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data) , expression);
+        };
+      },
+      resolver = function (data) {
+        return cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data), expression, function (s) {
+          return targets.$$content.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        }, function (s) {
+          return targets.$$otherwise.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        });
+      };
+
+  while( token !== undefined ) {
+
+    if( typeof token === 'string' ) {
+      targets[target].push(token);
+    // } else if( token.cmd === 'case' ) {
+    //   if( !...
+Line 9: var token = tokens.shift(),
+      targets = { $$content: [], $$otherwise: [] },
+      target = '$$content',
+      cmds = _this.cmds,
+      singleCmd = function (cmds, cmd, expression) {
+        return function (data) {
+          return cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data) , expression);
+        };
+      },
+      resolver = function (data) {
+        return cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data), expression, function (s) {
+          return targets.$$content.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        }, function (s) {
+          return targets.$$otherwise.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        });
+      };
+Line 10: var targets = { $$content: [], $$otherwise: [] }
+Line 15: cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data) , expression)
+Line 19: cmds[cmd].call(_this, data instanceof Scope ? data : new Scope(data), expression, function (s) {
+          return targets.$$content.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        }, function (s) {
+          return targets.$$otherwise.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }).join('');
+        })
+Line 20: (_tmp_5 = targets.$$content.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }))
+Line 24: (_tmp_7 = targets.$$otherwise.map(function (piece) {
+            return piece instanceof Function ? piece(s) : piece;
+          }))
+Line 32: {
+      targets[target].push(token);
+    // } else if( token.cmd === 'case' ) {
+    //   if( !waitingForClose ) {
+    //     throw new Error('template root can not have cases');
+    //   }
+    //   target = expression.trim();
+    }
+Line 33: targets[target].push(token)
+Line 45: {
+          targets[target].push(singleCmd(cmds, token.cmd, token.expression));
+        }
+Line 46: targets[target].push(singleCmd(cmds, token.cmd, token.expression))
+Line 47: {
+          targets[target].push( raiseList(_this, tokens, token.cmd, token.expression, true) );
+        }
+Line 48: targets[target].push( raiseList(_this, tokens, token.cmd, token.expression, true) )
+Line 51: {
+        targets[target].push(singleCmd(cmds, token.cmd, token.expression));
+      }
+Line 52: targets[target].push(singleCmd(cmds, token.cmd, token.expression))
+Line 76: {
+  if( typeof tmpl !== 'string' ) throw new TypeError('template should be a string');
+
+  var i = 0,
+      texts = tmpl.split(REsplit),
+      list = [],
+      cmds = this.cmds;
+
+  list[i++] = texts.shift();
+
+  tmpl.replace(REmatch,function(match, cmd, expression, altExpression){
+    expression = altExpression || expression;
+
+    if( cmd && !cmds[cmd] ) {
+      throw new Error('cmd \'' + cmd + '\' is not defined');
+    }
+
+    var nextText = texts.shift();
+
+    if( /\{/.test(expression) ) {
+
+      var delta = expression.split('{').length - expression.split('}').length;
+
+      if( delta < 0 ) {
+        throw new Error('curly brackets mismatch');
+      } else if( delta > 0 ) {
+        var tracks = nextText.split('}');
+
+        while( delta > 0 ) {
+          if( (tracks.length - 1) < delta ) {
+            throw new Error('expression curly brackets mismatch');
+          }
+          expression += tracks.splice(0, delta).join('}') + '}';
+          delta = expression.split('{').length - expr...
+Line 79: var i = 0,
+      texts = tmpl.split(REsplit),
+      list = [],
+      cmds = this.cmds;
+Line 81: var list = []
+Line 84: list[i++] = texts.shift()
+Line 86: {
+    expression = altExpression || expression;
+
+    if( cmd && !cmds[cmd] ) {
+      throw new Error('cmd \'' + cmd + '\' is not defined');
+    }
+
+    var nextText = texts.shift();
+
+    if( /\{/.test(expression) ) {
+
+      var delta = expression.split('{').length - expression.split('}').length;
+
+      if( delta < 0 ) {
+        throw new Error('curly brackets mismatch');
+      } else if( delta > 0 ) {
+        var tracks = nextText.split('}');
+
+        while( delta > 0 ) {
+          if( (tracks.length - 1) < delta ) {
+            throw new Error('expression curly brackets mismatch');
+          }
+          expression += tracks.splice(0, delta).join('}') + '}';
+          delta = expression.split('{').length - expression.split('}').length;
+        }
+        nextText = tracks.join('}');
+      }
+    }
+
+    list[i++] = { cmd: cmd, expression: expression };
+    list[i++] = nextText;
+  }
+Line 95: /\{/.test(expression)
+Line 108: tracks.splice(0, delta).join('}')
+Line 111: tracks.join('}')
+Line 115: list[i++] = { cmd: cmd, expression: expression }
+Line 116: list[i++] = nextText
+
+// File: src/scope.js
+// ======================================================================
+Line 3: var evalExpression = require("./eval").evalExpression
+Line 20: for( var key in data ) {
+    this[key] = data[key];
+  }
+Line 21: this[key] = data[key]
+
+// File: src/trisquel.js
+// ======================================================================
+Line 2: var Scope = require("./scope")
+Line 3: var parse = require("./parse")
+Line 4: var cmds = require("./cmds")
+Line 5: var evalExpression = require("./eval").evalExpression
+Line 8: parse.call(this, tmpl)
+Line 12: compile.call(trisquel, tmpl, data)
+Line 41: {
+    if( filterFn === undefined ) return this.filters[filter_name];
+    this.filters[filter_name] = filterFn;
+  }
+Line 43: this.filters[filter_name] = filterFn
+Line 45: {
+    fn.$no_content = no_content;
+    this.cmds[cmd_name] = fn;
+  }
+Line 47: this.cmds[cmd_name] = fn
+Line 52: {
+    this.cache[template_name] = this.compile(template_str);
+    return this.cache[template_name];
+  }
+Line 53: this.cache[template_name] = this.compile(template_str)
+Line 57: for( var k in this.cache ) {
+      delete this.cache[k];
+    }
+Line 58: delete this.cache[k]
+Line 63: for( var fn_name in template_funcs ) {
+  trisquel[fn_name] = template_funcs[fn_name];
+  Trisquel.prototype[fn_name] = template_funcs[fn_name];
+}
+Line 64: trisquel[fn_name] = template_funcs[fn_name]
+Line 65: Trisquel.prototype[fn_name] = template_funcs[fn_name]
+Line 69: expression.trim()
+Line 71: this.eval(expression, scope)
+Line 73: tmpl(scope)
+Line 76: {
+  var tmpl = this.get( this.eval(expression, scope) );
+  if( !tmpl ) {
+    throw new Error('can not include template: \'' + this.eval(expression, scope) + '\' ( expression: ' + expression + ' )');
+  }
+  return tmpl(scope);
+}
+Line 77: var tmpl = this.get( this.eval(expression, scope) )
+Line 79: this.eval(expression, scope)
+Line 81: tmpl(scope)

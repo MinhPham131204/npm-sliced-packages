@@ -1,0 +1,146 @@
+// File: src/SDK/index.ts
+// ======================================================================
+Line 1: var ChannelEvents = require("@local-logic/channel").ChannelEvents
+Line 2: var StateManager = require("../StateManager").StateManager
+Line 3: var Options = require("../types").Options
+Line 18: Promise.race([p, t]).then(
+    (v) => (v === t ? "pending" : "fulfilled"),
+    () => "rejected"
+  )
+Line 71: {
+      this.renderHandler = async () => {
+        const state = await promiseState(this.hasMounted);
+
+        if (this.isInViewport() && state === "pending") {
+          this.renderedElement = this.mount(elementType, renderTo);
+          clearInterval(this.lazyInterval);
+        }
+      };
+
+      /**
+       * Call once to check immediately without waiting for interval.
+       */
+      this.renderHandler();
+
+      /**
+       * We check for element presence on interval and not scroll event. This is
+       * because scroll events can occur on nested elements (not just the
+       * document). If we wanted to get rid of the setInterval, we would
+       * therefore need to make the scroll container configurable, which
+       * complicates the public API.
+       */
+      this.lazyInterval = setInterval(this.renderHandler, 200);
+    }
+Line 73: promiseState(this.hasMounted)
+Line 75: this.isInViewport()
+Line 93: this.lazyInterval = setInterval(this.renderHandler, 200)
+Line 124: promiseState(this.hasMounted)
+Line 126: this.hasMountedReject("SDK has already been destroyed.")
+Line 136: {
+    this.hasMountedResolve();
+
+    const environment = this.options.globalOptions?.environment
+      ?.sdk as keyof typeof targetOriginMap;
+
+    if (
+      typeof this.options.globalOptions?.environment?.sdk !== "undefined" &&
+      typeof environment === "undefined"
+    ) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        "Invalid SDK environment defined. Using production instead."
+      );
+    }
+
+    const channelId = `chn-${Math.random() * 100}`;
+    const targetOriginMap = {
+      dev: "http://localhost:3001",
+      qa: "https://staging.locallogic.co",
+      prod: "https://sdk.locallogic.co",
+    };
+    let targetOrigin = targetOriginMap.prod;
+
+    if (Object.keys(targetOriginMap).includes(environment)) {
+      targetOrigin = targetOriginMap[environment];
+    }
+
+    const path = `sdks-app/${this.sdkBuildId}/${String(elementType)}?channelId=${channelId}`;
+
+    const src = `${targetOrigin}/${path}`;
+
+    const iframe = document.createElement("iframe");
+
+ ...
+Line 147: console.warn(
+        "Invalid SDK environment defined. Using production instead."
+      )
+Line 154: _tmp_7.dev = "http://localhost:3001"
+Line 155: _tmp_7.qa = "https://staging.locallogic.co"
+Line 156: _tmp_7.prod = "https://sdk.locallogic.co"
+Line 160: {
+      targetOrigin = targetOriginMap[environment];
+    }
+Line 161: targetOrigin = targetOriginMap[environment]
+Line 173: iframe["data-testid"] = "locallogic-sdk-iframe"
+Line 182: renderTo.appendChild(iframe)
+Line 192: this.handleResize(iframe)
+Line 215: iframeEl.style.cssText = `height: ${
+          (e.data as ResizePayload).scrollHeight
+        }px !important; width: 100%; border: 0;`
+
+// File: src/StateManager/index.ts
+// ======================================================================
+Line 1: var Mutex = require("async-mutex").Mutex
+Line 2: var ChannelEvents = require("@local-logic/channel").ChannelEvents
+Line 12: onMessageHandlers: ((event: CustomEvent) => void)[] = [];
+Line 26: {
+    this.leaderNode = new LeaderNode(
+      channelId ?? "ll-state-manager",
+      crossOrigin
+    );
+    const location =
+      crossOrigin?.location ??
+      (typeof window !== "undefined" && window.location
+        ? window.location
+        : undefined);
+    this.leaderNode.connect({
+      ...defaultState,
+      location: {
+        hash: location?.hash,
+        host: location?.host,
+        hostname: location?.hostname,
+        href: location?.href,
+        origin: location?.origin,
+        pathname: location?.pathname,
+        port: location?.port,
+        protocol: location?.protocol,
+        search: location?.search,
+      },
+    });
+
+    this.defaultState = defaultState;
+    this.isConnected = this.leaderNode.connection;
+    this.clientLock = new Mutex();
+  }
+Line 67: this.getState()
+Line 68: callback(prevState as T)
+Line 78: this.leaderNode.eventRequest<T>(
+      ChannelEvents.GET_STATE
+    )
+Line 92: callback(e.data)
+
+// File: src/main.ts
+// ======================================================================
+Line 1: var Options = require("./types").Options
+Line 2: var SDK = require("./SDK")
+Line 11: private registeredSDKs: SDK<T>[] = [];
+Line 17: {
+    this.apiKey = apiKey;
+    this.globalOptions = globalOptions;
+    this.buildId = buildId || "v1";
+  }
+Line 43: this.registeredSDKs.push(sdk)
+
+// File: src/types.ts
+// ======================================================================
+Line 1: var SDKPropsMappings = require("@local-logic/types").SDKPropsMappings

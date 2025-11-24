@@ -1,0 +1,909 @@
+// File: lib/keycloak-authz.js
+// ======================================================================
+Line 30: console.warn("The 'ready' property is deprecated and will be removed in a future version. Initialization now happens automatically, using this property is no longer required.")
+Line 36: console.warn("The 'init()' method is deprecated and will be removed in a future version. Initialization now happens automatically, calling this method is no longer required.")
+Line 72: initializeConfigIfNeeded()
+Line 78: {
+        const request = new globalThis.XMLHttpRequest()
+
+        request.open('POST', _instance.config.token_endpoint, true)
+        request.setRequestHeader('Content-type', 'application/x-www-form-urlencoded')
+        request.setRequestHeader('Authorization', 'Bearer ' + keycloak.token)
+
+        request.onreadystatechange = function () {
+          if (request.readyState === 4) {
+            const status = request.status
+
+            if (status >= 200 && status < 300) {
+              const rpt = JSON.parse(request.responseText).access_token
+              _instance.rpt = rpt
+              onGrant(rpt)
+            } else if (status === 403) {
+              if (onDeny) {
+                onDeny()
+              } else {
+                console.error('Authorization request was denied by the server.')
+              }
+            } else {
+              if (onError) {
+                onError()
+              } else {
+                console.error('Could not obtain authorization data from se...
+Line 81: request.open('POST', _instance.config.token_endpoint, true)
+Line 82: request.setRequestHeader('Content-type', 'application/x-www-form-urlencoded')
+Line 83: request.setRequestHeader('Authorization', 'Bearer ' + keycloak.token)
+Line 90: const rpt = JSON.parse(request.responseText).access_token
+Line 130: request.send(params)
+Line 141: {
+      try {
+        await initializeConfigIfNeeded()
+      } catch (error) {
+        handleError(error, onError)
+        return
+      }
+
+      const request = new globalThis.XMLHttpRequest()
+
+      request.open('POST', _instance.config.token_endpoint, true)
+      request.setRequestHeader('Content-type', 'application/x-www-form-urlencoded')
+      request.setRequestHeader('Authorization', 'Bearer ' + keycloak.token)
+
+      request.onreadystatechange = function () {
+        if (request.readyState === 4) {
+          const status = request.status
+
+          if (status >= 200 && status < 300) {
+            const rpt = JSON.parse(request.responseText).access_token
+            _instance.rpt = rpt
+            onGrant(rpt)
+          } else if (status === 403) {
+            if (onDeny) {
+              onDeny()
+            } else {
+              console.error('Authorization request was denied by the server.')
+            }
+          } else {
+            if (onError) {
+              onError()
+...
+Line 143: initializeConfigIfNeeded()
+Line 151: request.open('POST', _instance.config.token_endpoint, true)
+Line 152: request.setRequestHeader('Content-type', 'application/x-www-form-urlencoded')
+Line 153: request.setRequestHeader('Authorization', 'Bearer ' + keycloak.token)
+Line 160: const rpt = JSON.parse(request.responseText).access_token
+Line 197: {
+        permissions = []
+      }
+Line 198: permissions = []
+Line 201: {
+        const resource = permissions[i]
+        let permission = resource.id
+
+        if (resource.scopes && resource.scopes.length > 0) {
+          permission += '#'
+          for (let j = 0; j < resource.scopes.length; j++) {
+            const scope = resource.scopes[j]
+            if (permission.indexOf('#') !== permission.length - 1) {
+              permission += ','
+            }
+            permission += scope
+          }
+        }
+
+        params += '&permission=' + permission
+      }
+Line 202: const resource = permissions[i]
+Line 207: {
+            const scope = resource.scopes[j]
+            if (permission.indexOf('#') !== permission.length - 1) {
+              permission += ','
+            }
+            permission += scope
+          }
+Line 208: const scope = resource.scopes[j]
+Line 234: request.send(params)
+Line 264: function fetchJSON = async function fetchJSON (url) {
+  let response
+
+  try {
+    response = await fetch(url)
+  } catch (error) {
+    throw new Error('Server did not respond.', { cause: error })
+  }
+
+  if (!response.ok) {
+    throw new Error('Server responded with an invalid status.')
+  }
+
+  try {
+    return await response.json()
+  } catch (error) {
+    throw new Error('Server responded with invalid JSON.', { cause: error })
+  }
+}
+Line 268: response = await fetch(url)
+Line 278: response.json()
+
+// File: lib/keycloak.js
+// ======================================================================
+Line 44: Keycloak = lib/keycloak.js::program:Keycloak:<init>
+Line 46: #refreshQueue = []
+Line 143: {
+    if (typeof config !== 'string' && !isObject(config)) {
+      throw new Error("The 'Keycloak' constructor must be provided with a configuration object, or a URL to a JSON configuration file.")
+    }
+
+    if (isObject(config)) {
+      const requiredProperties = 'oidcProvider' in config
+        ? ['clientId']
+        : ['url', 'realm', 'clientId']
+
+      for (const property of requiredProperties) {
+        if (!(property in config)) {
+          throw new Error(`The configuration object is missing the required '${property}' property.`)
+        }
+      }
+    }
+
+    if (!globalThis.isSecureContext) {
+      this.#logWarn(
+        "[KEYCLOAK] Keycloak JS must be used in a 'secure context' to function properly as it relies on browser APIs that are otherwise not available.\n" +
+                'Continuing to run your application insecurely will lead to unexpected behavior and breakage.\n\n' +
+                'For more information see: https://developer.mozilla.org/en-US/docs/Web/Securit...
+Line 144: isObject(config)
+Line 148: {
+      const requiredProperties = 'oidcProvider' in config
+        ? ['clientId']
+        : ['url', 'realm', 'clientId']
+
+      for (const property of requiredProperties) {
+        if (!(property in config)) {
+          throw new Error(`The configuration object is missing the required '${property}' property.`)
+        }
+      }
+    }
+Line 149: const requiredProperties = 'oidcProvider' in config
+        ? ['clientId']
+        : ['url', 'realm', 'clientId']
+Line 150: _tmp_55.push("clientId")
+Line 151: _tmp_56.push("clientId")
+Line 153: _iterator_0 = <operator>.iterator(requiredProperties)
+Line 175: {
+    if (this.didInitialize) {
+      throw new Error("A 'Keycloak' instance can only be initialized once.")
+    }
+
+    this.didInitialize = true
+    this.#callbackStorage = createCallbackStorage()
+
+    const adapters = ['default', 'cordova', 'cordova-native']
+
+    if (typeof initOptions.adapter === 'string' && adapters.includes(initOptions.adapter)) {
+      this.#adapter = this.#loadAdapter(initOptions.adapter)
+    } else if (typeof initOptions.adapter === 'object') {
+      this.#adapter = initOptions.adapter
+    } else if ('Cordova' in window || 'cordova' in window) {
+      this.#adapter = this.#loadAdapter('cordova')
+    } else {
+      this.#adapter = this.#loadAdapter('default')
+    }
+
+    if (typeof initOptions.useNonce !== 'undefined') {
+      this.#useNonce = initOptions.useNonce
+    }
+
+    if (typeof initOptions.checkLoginIframe !== 'undefined') {
+      this.#loginIframe.enable = initOptions.checkLoginIframe
+    }
+
+    if (initOptions.checkLoginIframeInterval) {
+      this.#...
+Line 183: const adapters = ['default', 'cordova', 'cordova-native']
+Line 185: adapters.includes(initOptions.adapter)
+Line 322: {
+        const logoutMethod = options?.logoutMethod ?? this.logoutMethod
+
+        if (logoutMethod === 'GET') {
+          window.location.replace(this.createLogoutUrl(options))
+          return
+        }
+
+        // Create form to send POST request.
+        const form = document.createElement('form')
+
+        form.setAttribute('method', 'POST')
+        form.setAttribute('action', this.createLogoutUrl(options))
+        form.style.display = 'none'
+
+        // Add data to form as hidden input fields.
+        const data = {
+          id_token_hint: this.idToken,
+          client_id: this.clientId,
+          post_logout_redirect_uri: redirectUri(options)
+        }
+
+        for (const [name, value] of Object.entries(data)) {
+          const input = document.createElement('input')
+
+          input.setAttribute('type', 'hidden')
+          input.setAttribute('name', name)
+          input.setAttribute('value', /** @type {string} */ (value))
+
+          form.appendChild(input)
+        }
+
+     ...
+Line 333: form.setAttribute('method', 'POST')
+Line 334: form.setAttribute('action', this.createLogoutUrl(options))
+Line 344: for (const [name, value] of Object.entries(data)) {
+          const input = document.createElement('input')
+
+          input.setAttribute('type', 'hidden')
+          input.setAttribute('name', name)
+          input.setAttribute('value', /** @type {string} */ (value))
+
+          form.appendChild(input)
+        }
+Line 347: input.setAttribute('type', 'hidden')
+Line 348: input.setAttribute('name', name)
+Line 349: input.setAttribute('value', /** @type {string} */ (value))
+Line 351: form.appendChild(input)
+Line 355: document.body.appendChild(form)
+Line 365: this.createAccountUrl()
+Line 391: window.cordova.InAppBrowser.open(loginUrl, target, options)
+Line 393: window.open(loginUrl, target, options)
+Line 399: {
+          options[optionName] = userOptions.cordovaOptions[optionName]
+          return options
+        }
+Line 400: options[optionName] = userOptions.cordovaOptions[optionName]
+Line 409: Object.keys(cordovaOptions).reduce((options, optionName) => {
+        options.push(optionName + '=' + cordovaOptions[optionName])
+        return options
+      }, []).join(',')
+Line 410: options.push(optionName + '=' + cordovaOptions[optionName])
+Line 421: formatCordovaOptions(cordovaOptions)
+Line 425: this.redirectUri || 'http://localhost'
+Line 430: createCordovaOptions(options)
+Line 432: cordovaOpenWindowWrapper(loginUrl, '_blank', cordovaOptions)
+Line 442: ref.addEventListener('loadstart', async (event) => {
+            if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+              const callback = this.#parseCallback(event.url)
+
+              try {
+                await this.#processCallback(callback)
+                resolve()
+              } catch (error) {
+                reject(error)
+              }
+              closeBrowser()
+              completed = true
+            }
+          })
+Line 452: closeBrowser()
+Line 457: ref.addEventListener('loaderror', async (event) => {
+            if (!completed) {
+              if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+                const callback = this.#parseCallback(event.url)
+                try {
+                  await this.#processCallback(callback)
+                  resolve()
+                } catch (error) {
+                  reject(error)
+                }
+                closeBrowser()
+                completed = true
+              } else {
+                reject(new Error('Unable to process login.'))
+                closeBrowser()
+              }
+            }
+          })
+Line 467: closeBrowser()
+Line 471: closeBrowser()
+Line 476: ref.addEventListener('exit', function (event) {
+            if (!closed) {
+              reject(new Error('User closed the login window.'))
+            }
+          })
+Line 486: cordovaOpenWindowWrapper(logoutUrl, '_blank', 'location=no,hidden=yes,clearcache=yes')
+Line 489: ref.addEventListener('loadstart', (event) => {
+          if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+            ref.close()
+          }
+        })
+Line 495: ref.addEventListener('loaderror', (event) => {
+          if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+            ref.close()
+          } else {
+            error = true
+            ref.close()
+          }
+        })
+Line 505: ref.addEventListener('exit', () => {
+            if (error) {
+              reject(new Error('User closed the login window.'))
+            } else {
+              this.clearToken()
+              resolve()
+            }
+          })
+Line 518: createCordovaOptions(options)
+Line 519: cordovaOpenWindowWrapper(registerUrl, '_blank', cordovaOptions)
+Line 523: ref.addEventListener('loadstart', async (event) => {
+            if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+              ref.close()
+              const oauth = this.#parseCallback(event.url)
+
+              try {
+                await this.#processCallback(oauth)
+                resolve()
+              } catch (error) {
+                reject(error)
+              }
+            }
+          })
+Line 542: this.createAccountUrl()
+Line 544: cordovaOpenWindowWrapper(accountUrl, '_blank', 'location=no')
+Line 545: ref.addEventListener('loadstart', function (event) {
+            if (event.url.indexOf(getCordovaRedirectUri()) === 0) {
+              ref.close()
+            }
+          })
+Line 624: this.createAccountUrl()
+Line 648: {
+      const jsonConfig = await fetchJsonConfig(this.#config)
+      this.authServerUrl = jsonConfig['auth-server-url']
+      this.realm = jsonConfig.realm
+      this.clientId = jsonConfig.resource
+      this.#setupEndpoints()
+    }
+Line 649: const jsonConfig = await fetchJsonConfig(this.#config)
+Line 650: this.authServerUrl = jsonConfig['auth-server-url']
+Line 703: const openIdConfig = await fetchOpenIdConfig(url)
+Line 749: {
+    if ((!this.#loginIframe.enable && !this.silentCheckSsoRedirectUri) || typeof this.endpoints.thirdPartyCookiesIframe !== 'function') {
+      return
+    }
+
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('src', this.endpoints.thirdPartyCookiesIframe())
+    iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+    iframe.setAttribute('title', 'keycloak-3p-check-iframe')
+    iframe.style.display = 'none'
+    document.body.appendChild(iframe)
+
+    /** @type {Promise<void>} */
+    const promise = new Promise((resolve) => {
+      /**
+       * @param {MessageEvent} event
+       */
+      const messageCallback = (event) => {
+        if (iframe.contentWindow !== event.source) {
+          return
+        }
+
+        if (event.data !== 'supported' && event.data !== 'unsupported') {
+          return
+        } else if (event.data === 'unsupported') {
+          this.#logWarn(
+            '[KEYCLOAK] Your browser is ...
+Line 755: iframe.setAttribute('src', this.endpoints.thirdPartyCookiesIframe())
+Line 756: iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+Line 757: iframe.setAttribute('title', 'keycloak-3p-check-iframe')
+Line 759: document.body.appendChild(iframe)
+Line 792: window.addEventListener('message', messageCallback, false)
+Line 806: window.history.replaceState(window.history.state, '', callback.redirectUri)
+Line 885: {
+    if (!this.#loginIframe.enable || this.#loginIframe.iframe) {
+      return
+    }
+
+    const iframe = document.createElement('iframe')
+    this.#loginIframe.iframe = iframe
+    iframe.setAttribute('src', this.endpoints.checkSessionIframe())
+    iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+    iframe.setAttribute('title', 'keycloak-session-iframe')
+    iframe.style.display = 'none'
+    document.body.appendChild(iframe)
+
+    /**
+     * @param {MessageEvent} event
+     */
+    const messageCallback = (event) => {
+      if (event.origin !== this.#loginIframe.iframeOrigin || this.#loginIframe.iframe?.contentWindow !== event.source) {
+        return
+      }
+
+      if (!(event.data === 'unchanged' || event.data === 'changed' || event.data === 'error')) {
+        return
+      }
+
+      if (event.data !== 'unchanged') {
+        this.clearToken()
+      }
+
+      const callbacks = this.#loginIframe.callbackList
+      this.#loginIfra...
+Line 892: iframe.setAttribute('src', this.endpoints.checkSessionIframe())
+Line 893: iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+Line 894: iframe.setAttribute('title', 'keycloak-session-iframe')
+Line 896: document.body.appendChild(iframe)
+Line 901: {
+      if (event.origin !== this.#loginIframe.iframeOrigin || this.#loginIframe.iframe?.contentWindow !== event.source) {
+        return
+      }
+
+      if (!(event.data === 'unchanged' || event.data === 'changed' || event.data === 'error')) {
+        return
+      }
+
+      if (event.data !== 'unchanged') {
+        this.clearToken()
+      }
+
+      const callbacks = this.#loginIframe.callbackList
+      this.#loginIframe.callbackList = []
+
+      for (const callback of callbacks.reverse()) {
+        if (event.data === 'error') {
+          callback(new Error('Error while checking login iframe'))
+        } else {
+          callback(null, event.data === 'unchanged')
+        }
+      }
+    }
+Line 915: this.#loginIframe.callbackList = []
+Line 917: _iterator_2.next()
+Line 919: callback(new Error('Error while checking login iframe'))
+Line 921: callback(null, event.data === 'unchanged')
+Line 926: window.addEventListener('message', messageCallback, false)
+Line 930: iframe.addEventListener('load', () => {
+        const authUrl = this.endpoints.authorize()
+        if (authUrl.startsWith('/')) {
+          this.#loginIframe.iframeOrigin = globalThis.location.origin
+        } else {
+          this.#loginIframe.iframeOrigin = new URL(authUrl).origin
+        }
+        resolve()
+      })
+Line 960: this.#loginIframe.callbackList.push(callback)
+Line 973: {
+    const iframe = document.createElement('iframe')
+    const src = await this.createLoginUrl({ prompt: 'none', redirectUri: this.silentCheckSsoRedirectUri })
+    iframe.setAttribute('src', src)
+    iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+    iframe.setAttribute('title', 'keycloak-silent-check-sso')
+    iframe.style.display = 'none'
+    document.body.appendChild(iframe)
+
+    return await new Promise((resolve, reject) => {
+      /**
+       * @param {MessageEvent} event
+       */
+      const messageCallback = async (event) => {
+        if (event.origin !== window.location.origin || iframe.contentWindow !== event.source) {
+          return
+        }
+
+        const oauth = this.#parseCallback(event.data)
+
+        try {
+          await this.#processCallback(oauth)
+          resolve()
+        } catch (error) {
+          reject(error)
+        }
+
+        document.body.removeChild(iframe)
+        window.removeEventListener('...
+Line 976: iframe.setAttribute('src', src)
+Line 977: iframe.setAttribute('sandbox', 'allow-storage-access-by-user-activation allow-scripts allow-same-origin')
+Line 978: iframe.setAttribute('title', 'keycloak-silent-check-sso')
+Line 980: document.body.appendChild(iframe)
+Line 1004: window.addEventListener('message', messageCallback)
+Line 1034: {
+    let supportedParams = []
+    switch (this.flow) {
+      case 'standard':
+        supportedParams = ['code', 'state', 'session_state', 'kc_action_status', 'kc_action', 'iss']
+        break
+      case 'implicit':
+        supportedParams = ['access_token', 'token_type', 'id_token', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+        break
+      case 'hybrid':
+        supportedParams = ['access_token', 'token_type', 'id_token', 'code', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+        break
+    }
+
+    supportedParams.push('error')
+    supportedParams.push('error_description')
+    supportedParams.push('error_uri')
+
+    const url = new URL(urlString)
+    let redirectUri = ''
+    let parsed
+
+    if (this.responseMode === 'query' && url.searchParams.size > 0) {
+      parsed = this.#parseCallbackParams(url.search, supportedParams)
+      url.search = parsed.paramsString
+      redirectUri = url.toString()
+    } els...
+Line 1035: let supportedParams = []
+Line 1036: switch (this.flow) {
+      case 'standard':
+        supportedParams = ['code', 'state', 'session_state', 'kc_action_status', 'kc_action', 'iss']
+        break
+      case 'implicit':
+        supportedParams = ['access_token', 'token_type', 'id_token', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+        break
+      case 'hybrid':
+        supportedParams = ['access_token', 'token_type', 'id_token', 'code', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+        break
+    }
+Line 1038: supportedParams = ['code', 'state', 'session_state', 'kc_action_status', 'kc_action', 'iss']
+Line 1041: supportedParams = ['access_token', 'token_type', 'id_token', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+Line 1044: supportedParams = ['access_token', 'token_type', 'id_token', 'code', 'state', 'session_state', 'expires_in', 'kc_action_status', 'kc_action', 'iss']
+Line 1048: supportedParams.push('error')
+Line 1049: supportedParams.push('error_description')
+Line 1050: supportedParams.push('error_uri')
+Line 1059: url.toString()
+Line 1063: url.toString()
+Line 1093: const params = new URLSearchParams(paramsString)
+Line 1097: Array.from(params.entries())
+Line 1098: {
+        oauthParams[key] = value
+        params.delete(key)
+      }
+Line 1099: oauthParams[key] = value
+Line 1105: params.toString()
+Line 1124: {
+        this.#logInfo('[KEYCLOAK] Invalid nonce, clearing token')
+        this.clearToken()
+        throw new Error('Invalid nonce.')
+      }
+Line 1125: this.#logInfo('[KEYCLOAK] Invalid nonce, clearing token')
+Line 1153: const response = await fetchAccessToken(this.endpoints.token(), code, /** @type {string} */ (this.clientId), oauth.redirectUri, oauth.pkceCodeVerifier)
+Line 1191: {
+    const state = createUUID()
+    const nonce = createUUID()
+    const redirectUri = this.#adapter.redirectUri(options)
+    /** @type {CallbackState} */
+    const callbackState = {
+      state,
+      nonce,
+      redirectUri,
+      loginOptions: options
+    }
+
+    if (options?.prompt) {
+      callbackState.prompt = options.prompt
+    }
+
+    const url = options?.action === 'register'
+      ? this.endpoints.register()
+      : this.endpoints.authorize()
+
+    let scope = options?.scope || this.scope
+    const scopeValues = scope ? scope.split(' ') : []
+
+    // Ensure the 'openid' scope is always included.
+    if (!scopeValues.includes('openid')) {
+      scopeValues.unshift('openid')
+    }
+
+    scope = scopeValues.join(' ')
+
+    const params = new URLSearchParams([
+      ['client_id', /** @type {string} */ (this.clientId)],
+      // The endpoint URI MUST NOT include a fragment component.
+      // https://datatracker.ietf.org/doc/html/rfc6749#section-3.1.2
+      ['redirect_uri', stripH...
+Line 1208: this.endpoints.register()
+Line 1212: const scopeValues = scope ? scope.split(' ') : []
+Line 1215: scopeValues.includes('openid')
+Line 1219: scopeValues.join(' ')
+Line 1221: const params = new URLSearchParams([
+      ['client_id', /** @type {string} */ (this.clientId)],
+      // The endpoint URI MUST NOT include a fragment component.
+      // https://datatracker.ietf.org/doc/html/rfc6749#section-3.1.2
+      ['redirect_uri', stripHash(redirectUri)],
+      ['state', state],
+      ['response_mode', this.responseMode],
+      ['response_type', this.responseType],
+      ['scope', scope]
+    ])
+Line 1222: _tmp_155.push(['client_id', /** @type {string} */ (this.clientId)])
+Line 1225: _tmp_155.push(['redirect_uri', stripHash(redirectUri)])
+Line 1226: _tmp_155.push(['state', state])
+Line 1227: _tmp_155.push(['response_mode', this.responseMode])
+Line 1228: _tmp_155.push(['response_type', this.responseType])
+Line 1229: _tmp_155.push(['scope', scope])
+Line 1241: options.maxAge.toString()
+Line 1261: buildClaimsParameter(options.acr)
+Line 1270: generateCodeVerifier(96)
+Line 1284: params.toString()
+Line 1307: const params = new URLSearchParams([
+      ['client_id', /** @type {string} */ (this.clientId)],
+      ['post_logout_redirect_uri', this.#adapter.redirectUri(options)]
+    ])
+Line 1308: _tmp_169.push(['client_id', /** @type {string} */ (this.clientId)])
+Line 1309: _tmp_169.push(['post_logout_redirect_uri', this.#adapter.redirectUri(options)])
+Line 1316: params.toString()
+Line 1324: this.#adapter.register(options)
+Line 1346: const params = new URLSearchParams([
+      ['referrer', /** @type {string} */ (this.clientId)],
+      ['referrer_uri', this.#adapter.redirectUri(options)]
+    ])
+Line 1347: _tmp_177.push(['referrer', /** @type {string} */ (this.clientId)])
+Line 1348: _tmp_177.push(['referrer_uri', this.#adapter.redirectUri(options)])
+Line 1351: params.toString()
+Line 1375: {
+    if (!this.resourceAccess) {
+      return false
+    }
+
+    const access = this.resourceAccess[resource || /** @type {string} */ (this.clientId)]
+    return !!access && access.roles.indexOf(role) >= 0
+  }
+Line 1380: const access = this.resourceAccess[resource || /** @type {string} */ (this.clientId)]
+Line 1387: {
+    const realmUrl = this.#getRealmUrl()
+
+    if (!realmUrl) {
+      throw new Error('Unable to load user profile, make sure the adapter is not configured using a generic OIDC provider.')
+    }
+
+    const url = `${realmUrl}/account`
+    /** @type {KeycloakProfile} */
+    const profile = await fetchJSON(url, {
+      headers: [buildAuthorizationHeader(this.token)]
+    })
+
+    return (this.profile = profile)
+  }
+Line 1396: const profile = await fetchJSON(url, {
+      headers: [buildAuthorizationHeader(this.token)]
+    })
+Line 1397: _tmp_185.headers = [buildAuthorizationHeader(this.token)]
+Line 1406: {
+    const url = this.endpoints.userinfo()
+    /** @type {{}} */
+    const userInfo = await fetchJSON(url, {
+      headers: [buildAuthorizationHeader(this.token)]
+    })
+
+    return (this.userInfo = userInfo)
+  }
+Line 1407: this.endpoints.userinfo()
+Line 1409: const userInfo = await fetchJSON(url, {
+      headers: [buildAuthorizationHeader(this.token)]
+    })
+Line 1410: _tmp_188.headers = [buildAuthorizationHeader(this.token)]
+Line 1425: {
+      this.#logInfo('[KEYCLOAK] Unable to determine if token is expired as timeskew is not set')
+      return true
+    }
+Line 1426: this.#logInfo('[KEYCLOAK] Unable to determine if token is expired as timeskew is not set')
+Line 1434: Math.ceil(new Date().getTime() / 1000)
+Line 1461: {
+      refreshToken = true
+      this.#logInfo('[KEYCLOAK] Refreshing token: forced refresh')
+    }
+Line 1463: this.#logInfo('[KEYCLOAK] Refreshing token: forced refresh')
+Line 1464: {
+      refreshToken = true
+      this.#logInfo('[KEYCLOAK] Refreshing token: token expired')
+    }
+Line 1466: this.#logInfo('[KEYCLOAK] Refreshing token: token expired')
+Line 1476: this.#refreshQueue.push({ resolve, reject })
+Line 1482: {
+        const response = await fetchRefreshToken(url, this.refreshToken, /** @type {string} */ (this.clientId))
+        this.#logInfo('[KEYCLOAK] Token refreshed')
+
+        timeLocal = (timeLocal + new Date().getTime()) / 2
+
+        this.#setToken(response.access_token, response.refresh_token, response.id_token, timeLocal)
+
+        this.onAuthRefreshSuccess?.()
+        for (let p = this.#refreshQueue.pop(); p != null; p = this.#refreshQueue.pop()) {
+          p.resolve(true)
+        }
+      }
+Line 1483: const response = await fetchRefreshToken(url, this.refreshToken, /** @type {string} */ (this.clientId))
+Line 1484: this.#logInfo('[KEYCLOAK] Token refreshed')
+Line 1490: this.onAuthRefreshSuccess?.()
+Line 1494: catch (error) {
+        this.#logWarn('[KEYCLOAK] Failed to refresh token')
+
+        if (error instanceof NetworkError && error.response.status === 400) {
+          this.clearToken()
+        }
+
+        this.onAuthRefreshError?.()
+        for (let p = this.#refreshQueue.pop(); p != null; p = this.#refreshQueue.pop()) {
+          p.reject(error)
+        }
+      }
+Line 1495: this.#logWarn('[KEYCLOAK] Failed to refresh token')
+Line 1514: this.onAuthLogout?.()
+Line 1529: clearTimeout(this.tokenTimeoutHandle)
+Line 1562: {
+        this.#logInfo('[KEYCLOAK] Estimated time difference between browser and server is ' + this.timeSkew + ' seconds')
+
+        if (this.onTokenExpired) {
+          const expiresIn = (this.tokenParsed.exp - (new Date().getTime() / 1000) + this.timeSkew) * 1000
+          this.#logInfo('[KEYCLOAK] Token expires in ' + Math.round(expiresIn / 1000) + ' s')
+          if (expiresIn <= 0) {
+            this.onTokenExpired()
+          } else {
+            this.tokenTimeoutHandle = window.setTimeout(this.onTokenExpired, expiresIn)
+          }
+        }
+      }
+Line 1563: this.#logInfo('[KEYCLOAK] Estimated time difference between browser and server is ' + this.timeSkew + ' seconds')
+Line 1565: {
+          const expiresIn = (this.tokenParsed.exp - (new Date().getTime() / 1000) + this.timeSkew) * 1000
+          this.#logInfo('[KEYCLOAK] Token expires in ' + Math.round(expiresIn / 1000) + ' s')
+          if (expiresIn <= 0) {
+            this.onTokenExpired()
+          } else {
+            this.tokenTimeoutHandle = window.setTimeout(this.onTokenExpired, expiresIn)
+          }
+        }
+Line 1567: this.#logInfo('[KEYCLOAK] Token expires in ' + Math.round(expiresIn / 1000) + ' s')
+Line 1570: {
+            this.tokenTimeoutHandle = window.setTimeout(this.onTokenExpired, expiresIn)
+          }
+Line 1571: this.tokenTimeoutHandle = window.setTimeout(this.onTokenExpired, expiresIn)
+Line 1604: fn.call(console, message)
+Line 1638: generateRandomString(len, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789')
+Line 1652: sha256Digest(codeVerifier)
+Line 1669: {
+    chars[i] = alphabet.charCodeAt(randomData[i] % alphabet.length)
+  }
+Line 1670: chars[i] = alphabet.charCodeAt(randomData[i] % alphabet.length)
+Line 1672: (_tmp_9 = String.fromCharCode)
+Line 1699: {
+    timeoutHandle = window.setTimeout(function () {
+      reject(new Error(errorMessage || 'Promise is not settled within timeout of ' + timeout + 'ms'))
+    }, timeout)
+  }
+Line 1700: timeoutHandle = window.setTimeout(function () {
+      reject(new Error(errorMessage || 'Promise is not settled within timeout of ' + timeout + 'ms'))
+    }, timeout)
+Line 1705: Promise.race([promise, timeoutPromise])
+Line 1706: clearTimeout(timeoutHandle)
+Line 1798: _iterator_4.next()
+Line 1813: _iterator_5.next()
+Line 1836: parsedValue = JSON.parse(value)
+Line 1842: isObject(parsedValue)
+Line 1886: {
+      let c = ca[i]
+      while (c.charAt(0) === ' ') {
+        c = c.substring(1)
+      }
+      if (c.indexOf(name) === 0) {
+        return c.substring(name.length, c.length)
+      }
+    }
+Line 1887: let c = ca[i]
+Line 1926: btoa(binString)
+Line 1948: {
+  const [, payload] = token.split('.')
+
+  if (typeof payload !== 'string') {
+    throw new Error('Unable to decode token, payload not found.')
+  }
+
+  let decoded
+
+  try {
+    decoded = base64UrlDecode(payload)
+  } catch (error) {
+    throw new Error('Unable to decode token, payload is not a valid Base64URL value.', { cause: error })
+  }
+
+  try {
+    return JSON.parse(decoded)
+  } catch (error) {
+    throw new Error('Unable to decode token, payload is not a valid JSON value.', { cause: error })
+  }
+}
+Line 1949: const [, payload] = token.split('.')
+Line 1992: b64DecodeUnicode(output)
+Line 1994: atob(output)
+Line 2002: decodeURIComponent(atob(input).replace(/(.)/g, (m, p) => {
+    let code = p.charCodeAt(0).toString(16).toUpperCase()
+
+    if (code.length < 2) {
+      code = '0' + code
+    }
+
+    return '%' + code
+  }))
+Line 2003: p.charCodeAt(0).toString(16)
+Line 2033: function fetchJsonConfig = async function fetchJsonConfig (url) {
+  return await fetchJSON(url)
+}
+Line 2042: function fetchOpenIdConfig = async function fetchOpenIdConfig (url) {
+  return await fetchJSON(url)
+}
+Line 2065: function fetchAccessToken = async function fetchAccessToken (url, code, clientId, redirectUri, pkceCodeVerifier) {
+  const body = new URLSearchParams([
+    ['code', code],
+    ['grant_type', 'authorization_code'],
+    ['client_id', clientId],
+    ['redirect_uri', stripHash(redirectUri)]
+  ])
+
+  if (pkceCodeVerifier) {
+    body.append('code_verifier', pkceCodeVerifier)
+  }
+
+  return await fetchJSON(url, {
+    method: 'POST',
+    credentials: 'include',
+    body
+  })
+}
+Line 2066: const body = new URLSearchParams([
+    ['code', code],
+    ['grant_type', 'authorization_code'],
+    ['client_id', clientId],
+    ['redirect_uri', stripHash(redirectUri)]
+  ])
+Line 2067: _tmp_33.push(['code', code])
+Line 2068: _tmp_33.push(['grant_type', 'authorization_code'])
+Line 2069: _tmp_33.push(['client_id', clientId])
+Line 2070: _tmp_33.push(['redirect_uri', stripHash(redirectUri)])
+Line 2091: function fetchRefreshToken = async function fetchRefreshToken (url, refreshToken, clientId) {
+  const body = new URLSearchParams([
+    ['grant_type', 'refresh_token'],
+    ['refresh_token', refreshToken],
+    ['client_id', clientId]
+  ])
+
+  return await fetchJSON(url, {
+    method: 'POST',
+    credentials: 'include',
+    body
+  })
+}
+Line 2092: const body = new URLSearchParams([
+    ['grant_type', 'refresh_token'],
+    ['refresh_token', refreshToken],
+    ['client_id', clientId]
+  ])
+Line 2093: _tmp_40.push(['grant_type', 'refresh_token'])
+Line 2094: _tmp_40.push(['refresh_token', refreshToken])
+Line 2095: _tmp_40.push(['client_id', clientId])
+Line 2111: function fetchJSON = async function fetchJSON (url, init = {}) {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', CONTENT_TYPE_JSON)
+
+  const response = await fetchWithErrorHandling(url, {
+    ...init,
+    headers
+  })
+
+  return await response.json()
+}
+Line 2115: const response = await fetchWithErrorHandling(url, {
+    ...init,
+    headers
+  })
+Line 2120: response.json()
+Line 2128: function fetchWithErrorHandling = async function fetchWithErrorHandling (url, init) {
+  const response = await fetch(url, init)
+
+  if (!response.ok) {
+    throw new NetworkError('Server responded with an invalid status.', { response })
+  }
+
+  return response
+}
+Line 2129: const response = await fetch(url, init)
+Line 2147: _tmp_51.push(<operator>.formatString("bearer ", token, ""))
+Line 2155: url.endsWith('/')
+Line 2165: parsedUrl.toString()

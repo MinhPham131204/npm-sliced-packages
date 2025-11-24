@@ -1,0 +1,150 @@
+// File: js/index.js
+// ======================================================================
+Line 1: var initWasm = require("./md4w.js").initWasm
+Line 8: Bun.file(url.pathname)
+Line 12: const p = import(u)
+Line 15: readFile(url.pathname)
+Line 21: Deno.readFile(url)
+Line 23: fetch(url)
+Line 32: {
+  if (wasm === "fast" || wasm === "small" || !wasm) {
+    const mode = wasm ??
+      (import.meta.url.startsWith("file:") ? "fast" : "small");
+    wasm = `md4w-${mode}.wasm`;
+  }
+  if (wasm instanceof Promise) {
+    wasm = await wasm;
+  }
+  let wasmRes;
+  if (typeof wasm === "string" || wasm instanceof URL) {
+    wasmRes = await fs.readFile(new URL(wasm, import.meta.url));
+  } else {
+    wasmRes = wasm;
+  }
+  const compiling = wasmRes instanceof Response
+    ? WebAssembly.compileStreaming(wasmRes)
+    : WebAssembly.compile(wasmRes);
+  initWasm(await compiling);
+}
+Line 34: const mode = wasm ??
+      (import.meta.url.startsWith("file:") ? "fast" : "small")
+Line 35: (_tmp_4 = import.meta.url)
+Line 43: wasmRes = await fs.readFile(new URL(wasm, import.meta.url))
+Line 47: const compiling = wasmRes instanceof Response
+    ? WebAssembly.compileStreaming(wasmRes)
+    : WebAssembly.compile(wasmRes)
+Line 48: WebAssembly.compileStreaming(wasmRes)
+Line 49: WebAssembly.compile(wasmRes)
+Line 50: initWasm(await compiling)
+Line 59: initWasm(wasmModule)
+Line 62: var _md4w.js = require("./md4w.js")
+
+// File: js/md4w.js
+// ======================================================================
+Line 11: const ParseFlags = Object.freeze({
+  /** Collapse non-trivial whitespace into single space. */
+  COLLAPSE_WHITESPACE: 0x0001,
+  /** Do not require space in ATX headers ( ###header ) */
+  PERMISSIVE_ATX_HEADERS: 0x0002,
+  /** Recognize URLs as links. */
+  PERMISSIVE_URL_AUTO_LINKS: 0x0004,
+  /** Recognize e-mails as links.*/
+  PERMISSIVE_EMAIL_AUTO_LINKS: 0x0008,
+  /** Disable indented code blocks. (Only fenced code works.) */
+  NO_INDENTED_CODE_BLOCKS: 0x0010,
+  /** Disable raw HTML blocks. */
+  NO_HTML_BLOCKS: 0x0020,
+  /** Disable raw HTML (inline). */
+  NO_HTML_SPANS: 0x0040,
+  /** Support GitHub-style tables. */
+  TABLES: 0x0100,
+  /** Support strike-through spans (text enclosed in tilde marks, e.g. ~foo bar~). */
+  STRIKETHROUGH: 0x0200,
+  /** Support WWW autolinks (without proto; just 'www.') */
+  PERMISSIVE_WWW_AUTO_LINKS: 0x0400,
+  /** Support GitHub-style task lists. */
+  TASKLISTS: 0x0800,
+  /** Support LaTeX math spans ($...$) and LaTeX display math spans ($$...$$) are supporte...
+Line 123: wasm.allocMem(data.length)
+Line 136: {
+  const data = typeof input === "string" ? enc.encode(input) : input;
+  if (!(data instanceof Uint8Array)) {
+    throw new TypeError("input must be a string or Uint8Array");
+  }
+  let estHtmlSize = Math.ceil(data.length * 1.5);
+  let buffer = new Uint8Array(estHtmlSize);
+  let len = 0;
+  emit = (chunk) => {
+    const chunkSize = chunk.length;
+    if (len + chunkSize > buffer.length) {
+      const newBuffer = new Uint8Array(Math.ceil((len + chunkSize) * 1.5));
+      newBuffer.set(buffer.subarray(0, len));
+      buffer = newBuffer;
+    }
+    buffer.set(chunk, len);
+    len += chunkSize;
+  };
+  const ptrLen = wasm.render(
+    allocMem(data),
+    validateParseFlags(options.parseFlags),
+    Math.max(estHtmlSize, 512),
+    typeof highlighter === "function" ? 1 : 0,
+    renderer,
+  );
+  emit(new Uint8Array(readMem(ptrLen)));
+  emit = null;
+  return dec.decode(buffer.subarray(0, len));
+}
+Line 141: Math.ceil(data.length * 1.5)
+Line 147: Math.ceil((len + chunkSize) * 1.5)
+Line 148: buffer.subarray(0, len)
+Line 154: const ptrLen = wasm.render(
+    allocMem(data),
+    validateParseFlags(options.parseFlags),
+    Math.max(estHtmlSize, 512),
+    typeof highlighter === "function" ? 1 : 0,
+    renderer,
+  )
+Line 155: allocMem(data)
+Line 161: emit(new Uint8Array(readMem(ptrLen)))
+Line 163: buffer.subarray(0, len)
+Line 185: Promise.resolve().then(() => {
+        emit = (chunk) => controller.enqueue(new Uint8Array(chunk));
+        const ptrLen = wasm.render(
+          allocMem(typeof input === "string" ? enc.encode(input) : input),
+          validateParseFlags(options.parseFlags),
+          Math.max(1024, Number(options.bufferSize) || 4 * 1024),
+          typeof highlighter === "function" ? 1 : 0,
+          0, // html
+        );
+        emit(new Uint8Array(readMem(ptrLen)));
+        emit = null;
+        controller.close();
+      })
+Line 187: const ptrLen = wasm.render(
+          allocMem(typeof input === "string" ? enc.encode(input) : input),
+          validateParseFlags(options.parseFlags),
+          Math.max(1024, Number(options.bufferSize) || 4 * 1024),
+          typeof highlighter === "function" ? 1 : 0,
+          0, // html
+        )
+Line 188: allocMem(typeof input === "string" ? enc.encode(input) : input)
+Line 194: emit(new Uint8Array(readMem(ptrLen)))
+Line 210: const children = JSON.parse(output)
+Line 231: emit(readMem(ptrLen))
+Line 237: emit(enc.encode(output))
+
+// File: js/unwasm.js
+// ======================================================================
+Line 1: var wasm = require("./md4w-small.wasm")
+Line 2: var initWasm = require("./md4w.js").initWasm
+Line 5: initWasm(wasm)
+Line 8: var _md4w.js = require("./md4w.js")
+
+// File: js/workerd.js
+// ======================================================================
+Line 1: var wasm = require("./md4w-small.wasm")
+Line 2: var initWasm = require("./md4w.js").initWasm
+Line 5: initWasm(wasm)
+Line 9: initWasm(wasmModule)
+Line 12: var _md4w.js = require("./md4w.js")

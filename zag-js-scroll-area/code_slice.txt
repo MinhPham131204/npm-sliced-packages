@@ -1,0 +1,425 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var _scroll-area.anatomy = require("./scroll-area.anatomy")
+Line 2: var _scroll-area.connect = require("./scroll-area.connect")
+Line 3: var _scroll-area.machine = require("./scroll-area.machine")
+Line 4: var _scroll-area.props = require("./scroll-area.props")
+Line 5: exports.ScrollEasingFunction = _scroll-area.types.ScrollEasingFunction
+
+// File: src/scroll-area.anatomy.ts
+// ======================================================================
+Line 1: var createAnatomy = require("@zag-js/anatomy").createAnatomy
+
+// File: src/scroll-area.connect.ts
+// ======================================================================
+Line 1: var getEventTarget = require("@zag-js/dom-query").getEventTarget
+Line 2: var NormalizeProps = require("@zag-js/types").NormalizeProps
+Line 3: var toPx = require("@zag-js/utils").toPx
+Line 4: var parts = require("./scroll-area.anatomy").parts
+Line 5: var dom = require("./scroll-area.dom")
+Line 6: var ScrollAreaService = require("./scroll-area.types").ScrollAreaService
+Line 7: var getScrollProgress = require("./utils/scroll-progress").getScrollProgress
+Line 8: var scrollTo = require("./utils/scroll-to").scrollTo
+Line 9: var scrollToEdge = require("./utils/scroll-to-edge").scrollToEdge
+Line 37: scrollToEdge(dom.getViewportEl(scope), edge, prop("dir"), behavior)
+Line 40: scrollTo(dom.getViewportEl(scope), details)
+Line 56: prop("dir")
+Line 58: dataAttr(!hiddenState.scrollbarXHidden)
+Line 59: dataAttr(!hiddenState.scrollbarYHidden)
+Line 60: {
+          const target = getEventTarget(event)
+          if (!contains(event.currentTarget, target)) return
+          send({ type: "root.pointerenter", pointerType: event.pointerType })
+        }
+Line 62: contains(event.currentTarget, target)
+Line 63: send({ type: "root.pointerenter", pointerType: event.pointerType })
+Line 65: {
+          const target = getEventTarget(event)
+          if (!contains(event.currentTarget, target)) return
+          send({ type: "root.pointerenter", pointerType: event.pointerType })
+        }
+Line 67: contains(event.currentTarget, target)
+Line 68: send({ type: "root.pointerenter", pointerType: event.pointerType })
+Line 70: {
+          send({ type: "root.pointerdown", pointerType })
+        }
+Line 71: send({ type: "root.pointerdown", pointerType })
+Line 73: {
+          if (contains(event.currentTarget, event.relatedTarget)) return
+          send({ type: "root.pointerleave" })
+        }
+Line 74: contains(event.currentTarget, event.relatedTarget)
+Line 75: send({ type: "root.pointerleave" })
+Line 79: toPx(cornerSize?.width)
+Line 80: toPx(cornerSize?.height)
+Line 81: toPx(thumbSize?.width)
+Line 82: toPx(thumbSize?.height)
+Line 88: {
+        send({ type: "user.scroll" })
+      }
+Line 89: send({ type: "user.scroll" })
+Line 96: dataAttr(atSides.top)
+Line 97: dataAttr(atSides.bottom)
+Line 98: dataAttr(atSides.left)
+Line 99: dataAttr(atSides.right)
+Line 100: dataAttr(!hiddenState.scrollbarXHidden)
+Line 101: dataAttr(!hiddenState.scrollbarYHidden)
+Line 106: {
+          send({ type: "viewport.scroll", target: event.currentTarget })
+        }
+Line 107: send({ type: "viewport.scroll", target: event.currentTarget })
+Line 120: dom.getContentId(scope)
+Line 122: dataAttr(!hiddenState.scrollbarXHidden)
+Line 123: dataAttr(!hiddenState.scrollbarYHidden)
+Line 136: dataAttr(context.get(orientation === "horizontal" ? "scrollingX" : "scrollingY"))
+Line 137: dataAttr(hovering)
+Line 138: dataAttr(dragging)
+Line 139: dataAttr(!hiddenState.scrollbarXHidden)
+Line 140: dataAttr(!hiddenState.scrollbarYHidden)
+Line 141: {
+          send({ type: "scrollbar.pointerup", orientation })
+        }
+Line 142: send({ type: "scrollbar.pointerup", orientation })
+Line 144: {
+          if (event.button !== 0) {
+            return
+          }
+          if (event.currentTarget !== event.target) {
+            return
+          }
+          const point = getEventPoint(event)
+          send({ type: "scrollbar.pointerdown", orientation, point })
+          event.stopPropagation()
+        }
+Line 152: send({ type: "scrollbar.pointerdown", orientation, point })
+Line 180: dataAttr(hovering)
+Line 181: dataAttr(dragging)
+Line 182: {
+          if (event.button !== 0) return
+          const point = getEventPoint(event)
+          send({ type: "thumb.pointerdown", orientation, point })
+        }
+Line 185: send({ type: "thumb.pointerdown", orientation, point })
+Line 202: dataAttr(hovering)
+Line 204: dataAttr(!hiddenState.scrollbarXHidden)
+Line 205: dataAttr(!hiddenState.scrollbarYHidden)
+
+// File: src/scroll-area.dom.ts
+// ======================================================================
+Line 1: var Scope = require("@zag-js/core").Scope
+Line 2: var query = require("@zag-js/dom-query").query
+Line 10: getContentId(ctx)
+
+// File: src/scroll-area.machine.ts
+// ======================================================================
+Line 1: var createMachine = require("@zag-js/core").createMachine
+Line 2: var trackPointerMove = require("@zag-js/dom-query").trackPointerMove
+Line 3: var Size = require("@zag-js/types").Size
+Line 4: var ensureProps = require("@zag-js/utils").ensureProps
+Line 5: var dom = require("./scroll-area.dom")
+Line 6: var ScrollbarHiddenState = require("./scroll-area.types").ScrollbarHiddenState
+Line 7: var getScrollOffset = require("./utils/scroll-offset").getScrollOffset
+Line 8: var getScrollSides = require("./utils/scroll-sides").getScrollSides
+Line 9: var Timeout = require("./utils/timeout").Timeout
+Line 14: {
+  props({ props }) {
+    ensureProps(props, ["id"])
+    return props
+  },
+
+  context({ bindable }) {
+    return {
+      scrollingX: bindable<boolean>(() => ({ defaultValue: false })),
+      scrollingY: bindable<boolean>(() => ({ defaultValue: false })),
+      hovering: bindable<boolean>(() => ({ defaultValue: false })),
+      dragging: bindable<boolean>(() => ({ defaultValue: false })),
+      touchModality: bindable<boolean>(() => ({ defaultValue: false })),
+      atSides: bindable<ScrollRecord<boolean>>(() => ({
+        defaultValue: { top: true, right: false, bottom: false, left: true },
+      })),
+      cornerSize: bindable<Size>(() => ({
+        defaultValue: { width: 0, height: 0 },
+      })),
+      thumbSize: bindable<Size>(() => ({
+        defaultValue: { width: 0, height: 0 },
+      })),
+      hiddenState: bindable<ScrollbarHiddenState>(() => ({
+        defaultValue: {
+          scrollbarYHidden: false,
+          scrollbarXHidden: false,
+          cornerHidden: false,
+    ...
+Line 15: {
+    ensureProps(props, ["id"])
+    return props
+  }
+Line 16: ensureProps(props, ["id"])
+Line 22: bindable<boolean>(() => ({ defaultValue: false }))
+Line 23: bindable<boolean>(() => ({ defaultValue: false }))
+Line 24: bindable<boolean>(() => ({ defaultValue: false }))
+Line 25: bindable<boolean>(() => ({ defaultValue: false }))
+Line 26: bindable<boolean>(() => ({ defaultValue: false }))
+Line 27: bindable<ScrollRecord<boolean>>(() => ({
+        defaultValue: { top: true, right: false, bottom: false, left: true },
+      }))
+Line 30: bindable<Size>(() => ({
+        defaultValue: { width: 0, height: 0 },
+      }))
+Line 33: bindable<Size>(() => ({
+        defaultValue: { width: 0, height: 0 },
+      }))
+Line 36: bindable<ScrollbarHiddenState>(() => ({
+        defaultValue: {
+          scrollbarYHidden: false,
+          scrollbarXHidden: false,
+          cornerHidden: false,
+        },
+        hash(a) {
+          return `Y:${a.scrollbarYHidden} X:${a.scrollbarXHidden} C:${a.cornerHidden}`
+        },
+      }))
+Line 69: {
+      send({ type: "thumb.measure" })
+    }
+Line 70: send({ type: "thumb.measure" })
+Line 74: _tmp_0.effects = ["trackContentResize", "trackViewportVisibility", "trackWheelEvent"]
+Line 76: _tmp_0.entry = ["checkHovering"]
+Line 78: _tmp_0.exit = ["clearTimeouts"]
+Line 80: _tmp_0.on = {
+    "thumb.measure": {
+      actions: ["setThumbSize"],
+    },
+    "viewport.scroll": {
+      actions: ["setThumbSize", "setScrolling", "setProgrammaticScroll"],
+    },
+    "root.pointerenter": {
+      actions: ["setTouchModality", "setHovering"],
+    },
+    "root.pointerdown": {
+      actions: ["setTouchModality"],
+    },
+    "root.pointerleave": {
+      actions: ["clearHovering"],
+    },
+  }
+Line 81: _tmp_26.thumb.measure = {
+      actions: ["setThumbSize"],
+    }
+Line 82: _tmp_27.actions = ["setThumbSize"]
+Line 84: _tmp_26.viewport.scroll = {
+      actions: ["setThumbSize", "setScrolling", "setProgrammaticScroll"],
+    }
+Line 85: _tmp_29.actions = ["setThumbSize", "setScrolling", "setProgrammaticScroll"]
+Line 87: _tmp_26.root.pointerenter = {
+      actions: ["setTouchModality", "setHovering"],
+    }
+Line 88: _tmp_31.actions = ["setTouchModality", "setHovering"]
+Line 90: _tmp_26.root.pointerdown = {
+      actions: ["setTouchModality"],
+    }
+Line 91: _tmp_33.actions = ["setTouchModality"]
+Line 93: _tmp_26.root.pointerleave = {
+      actions: ["clearHovering"],
+    }
+Line 94: _tmp_35.actions = ["clearHovering"]
+Line 98: _tmp_0.states = {
+    idle: {
+      on: {
+        "scrollbar.pointerdown": {
+          target: "dragging",
+          actions: ["scrollToPointer", "startDragging"],
+        },
+        "thumb.pointerdown": {
+          target: "dragging",
+          actions: ["startDragging"],
+        },
+      },
+    },
+
+    dragging: {
+      effects: ["trackPointerMove"],
+      on: {
+        "thumb.pointermove": {
+          actions: ["setDraggingScroll"],
+        },
+        "scrollbar.pointerup": {
+          target: "idle",
+          actions: ["stopDragging"],
+        },
+        "thumb.pointerup": {
+          target: "idle",
+          actions: ["clearScrolling", "stopDragging"],
+        },
+      },
+    },
+  }
+Line 99: _tmp_37.idle = {
+      on: {
+        "scrollbar.pointerdown": {
+          target: "dragging",
+          actions: ["scrollToPointer", "startDragging"],
+        },
+        "thumb.pointerdown": {
+          target: "dragging",
+          actions: ["startDragging"],
+        },
+      },
+    }
+Line 100: _tmp_38.on = {
+        "scrollbar.pointerdown": {
+          target: "dragging",
+          actions: ["scrollToPointer", "startDragging"],
+        },
+        "thumb.pointerdown": {
+          target: "dragging",
+          actions: ["startDragging"],
+        },
+      }
+Line 101: _tmp_39.scrollbar.pointerdown = {
+          target: "dragging",
+          actions: ["scrollToPointer", "startDragging"],
+        }
+Line 103: _tmp_40.actions = ["scrollToPointer", "startDragging"]
+Line 105: _tmp_39.thumb.pointerdown = {
+          target: "dragging",
+          actions: ["startDragging"],
+        }
+Line 107: _tmp_42.actions = ["startDragging"]
+Line 112: _tmp_37.dragging = {
+      effects: ["trackPointerMove"],
+      on: {
+        "thumb.pointermove": {
+          actions: ["setDraggingScroll"],
+        },
+        "scrollbar.pointerup": {
+          target: "idle",
+          actions: ["stopDragging"],
+        },
+        "thumb.pointerup": {
+          target: "idle",
+          actions: ["clearScrolling", "stopDragging"],
+        },
+      },
+    }
+Line 113: _tmp_44.effects = ["trackPointerMove"]
+Line 114: _tmp_44.on = {
+        "thumb.pointermove": {
+          actions: ["setDraggingScroll"],
+        },
+        "scrollbar.pointerup": {
+          target: "idle",
+          actions: ["stopDragging"],
+        },
+        "thumb.pointerup": {
+          target: "idle",
+          actions: ["clearScrolling", "stopDragging"],
+        },
+      }
+Line 115: _tmp_46.thumb.pointermove = {
+          actions: ["setDraggingScroll"],
+        }
+Line 116: _tmp_47.actions = ["setDraggingScroll"]
+Line 118: _tmp_46.scrollbar.pointerup = {
+          target: "idle",
+          actions: ["stopDragging"],
+        }
+Line 120: _tmp_49.actions = ["stopDragging"]
+Line 122: _tmp_46.thumb.pointerup = {
+          target: "idle",
+          actions: ["clearScrolling", "stopDragging"],
+        }
+Line 124: _tmp_51.actions = ["clearScrolling", "stopDragging"]
+Line 220: prop("dir")
+Line 257: prop("dir")
+Line 283: prop("dir")
+Line 346: prop("dir")
+Line 439: dom.getContentEl(scope)
+Line 445: {
+          // Use a small timeout to ensure scroll events are processed before resize adjustments
+          // This prevents conflicts between scroll events and resize observer events
+          setTimeout(() => {
+            send({ type: "thumb.measure" })
+          }, 1)
+        }
+Line 448: setTimeout(() => {
+            send({ type: "thumb.measure" })
+          }, 1)
+Line 449: send({ type: "thumb.measure" })
+Line 467: {
+              send({ type: "thumb.measure" })
+              observer.disconnect()
+            }
+Line 468: send({ type: "thumb.measure" })
+Line 522: trackPointerMove(doc, {
+          onPointerMove({ point }) {
+            send({ type: "thumb.pointermove", orientation, point })
+          },
+          onPointerUp() {
+            send({ type: "thumb.pointerup", orientation })
+          },
+        })
+Line 523: {
+            send({ type: "thumb.pointermove", orientation, point })
+          }
+Line 524: send({ type: "thumb.pointermove", orientation, point })
+Line 526: {
+            send({ type: "thumb.pointerup", orientation })
+          }
+Line 527: send({ type: "thumb.pointerup", orientation })
+
+// File: src/scroll-area.props.ts
+// ======================================================================
+Line 1: var createProps = require("@zag-js/types").createProps
+Line 2: var createSplitProps = require("@zag-js/utils").createSplitProps
+Line 3: var ScrollAreaProps = require("./scroll-area.types").ScrollAreaProps
+Line 5: _tmp_0.push("getRootNode")
+Line 6: createSplitProps<Partial<ScrollAreaProps>>(props)
+
+// File: src/scroll-area.types.ts
+// ======================================================================
+Line 1: var EventObject = require("@zag-js/core").EventObject
+Line 2: var DirectionProperty = require("@zag-js/types").DirectionProperty
+Line 3: var Timeout = require("./utils/timeout").Timeout
+Line 89: exports.ScrollEasingFunction = ScrollEasingFunction
+
+// File: src/utils/scroll-offset.ts
+// ======================================================================
+Line 1: var getComputedStyle = require("@zag-js/dom-query").getComputedStyle
+Line 9: getComputedStyle(element)
+
+// File: src/utils/scroll-to-edge.ts
+// ======================================================================
+Line 1: var Direction = require("@zag-js/types").Direction
+Line 2: var compact = require("@zag-js/utils").compact
+Line 3: var ScrollToEdge = require("../scroll-area.types").ScrollToEdge
+Line 4: var smoothScroll = require("./smooth-scroll").smoothScroll
+Line 49: smoothScroll(node, { top: targetScrollTop, left: targetScrollLeft, easing, duration })
+Line 53: node.scrollTo(options as ScrollToOptions)
+
+// File: src/utils/scroll-to.ts
+// ======================================================================
+Line 1: var compact = require("@zag-js/utils").compact
+Line 2: var ScrollToDetails = require("../scroll-area.types").ScrollToDetails
+Line 3: var smoothScroll = require("./smooth-scroll").smoothScroll
+Line 9: smoothScroll(node, { top, left, easing, duration })
+Line 12: node.scrollTo(scrollOptions as ScrollToOptions)
+
+// File: src/utils/smooth-scroll.ts
+// ======================================================================
+Line 1: var ScrollEasingFunction = require("../scroll-area.types").ScrollEasingFunction
+Line 36: cancelAnimationFrame(state.rafId)
+
+// File: src/utils/timeout.ts
+// ======================================================================
+Line 5: {
+    this.clear()
+    this.currentId = setTimeout(() => {
+      this.currentId = EMPTY
+      fn()
+    }, delay) as unknown as number
+  }
+Line 7: this.currentId = setTimeout(() => {
+      this.currentId = EMPTY
+      fn()
+    }, delay) as unknown as number
+Line 17: clearTimeout(this.currentId)

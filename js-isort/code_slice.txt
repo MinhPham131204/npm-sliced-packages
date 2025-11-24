@@ -1,0 +1,424 @@
+// File: src/js-isort-cli.js
+// ======================================================================
+Line 4: const program = require(`commander`)
+Line 5: const fs = require(`fs`)
+Line 7: const isort = require(`./js-isort`)
+Line 8: const resolveAliases = require(`./resolveAliases`)
+Line 11: memo.push(val)
+Line 38: stdIn = fs.readFileSync(process.stdin.fd, `utf-8`)
+Line 49: ignore.some((pathSubstring) => {
+        return filePath.includes(pathSubstring);
+      })
+Line 50: filePath.includes(pathSubstring)
+Line 57: fs.readFile(filePath, `utf8`, (readError, content) => {
+      if (readError) {
+        throw readError;
+      }
+
+      const sortedContent = isort(content, aliases);
+
+      if (!writeToFile) {
+        // eslint-disable-next-line no-console
+        console.log(sortedContent);
+      } else if (sortedContent !== content) {
+        fs.writeFile(filePath, sortedContent, (writeError) => {
+          if (writeError) {
+            throw writeError;
+          }
+        });
+      }
+    })
+Line 80: program.help()
+
+// File: src/js-isort.js
+// ======================================================================
+Line 6: const babelParser = require(`@babel/parser`)
+Line 7: const generate = require(`@babel/generator`)
+Line 8: const os = require(`os`)
+Line 11: _tmp_0.push("assert")
+Line 12: _tmp_0.push("buffer")
+Line 13: _tmp_0.push("child_process")
+Line 14: _tmp_0.push("cluster")
+Line 15: _tmp_0.push("crypto")
+Line 16: _tmp_0.push("dgram")
+Line 17: _tmp_0.push("dns")
+Line 18: _tmp_0.push("domain")
+Line 19: _tmp_0.push("events")
+Line 20: _tmp_0.push("fs")
+Line 21: _tmp_0.push("http")
+Line 22: _tmp_0.push("https")
+Line 23: _tmp_0.push("net")
+Line 24: _tmp_0.push("node:url")
+Line 25: _tmp_0.push("os")
+Line 26: _tmp_0.push("path")
+Line 27: _tmp_0.push("punycode")
+Line 28: _tmp_0.push("querystring")
+Line 29: _tmp_0.push("readline")
+Line 30: _tmp_0.push("stream")
+Line 31: _tmp_0.push("string_decoder")
+Line 32: _tmp_0.push("timers")
+Line 33: _tmp_0.push("tls")
+Line 34: _tmp_0.push("tty")
+Line 35: _tmp_0.push("url")
+Line 36: _tmp_0.push("util")
+Line 37: _tmp_0.push("v8")
+Line 38: _tmp_0.push("vm")
+Line 39: _tmp_0.push("zlib")
+Line 53: node.specifiers.some((specifier) => {
+      return specifier.type === `ImportNamespaceSpecifier`;
+    })
+Line 89: NODE_BUILTINS.includes(module)
+Line 93: aliases.some((alias) => {
+    return (
+      typeof alias === `string` &&
+      (module === alias || module.startsWith(`${alias}/`))
+    );
+  })
+Line 111: {
+  const breakpoints = [];
+  let lastImportNode = null;
+  let lastImportModuleType = null;
+
+  importNodes.forEach((node) => {
+    if (node.type === `ImportDeclaration`) {
+      const moduleType = getModuleType(node, aliases);
+
+      if (lastImportNode && moduleType !== lastImportModuleType) {
+        breakpoints.push(lastImportNode.source.value);
+      }
+
+      lastImportModuleType = moduleType;
+      lastImportNode = node;
+    }
+  });
+
+  return breakpoints;
+}
+Line 112: const breakpoints = []
+Line 121: breakpoints.push(lastImportNode.source.value)
+Line 141: importsCode = importsCode
+    .split(os.EOL)
+    .filter((l) => {
+      return l;
+    })
+    .join(os.EOL)
+Line 150: importsCode = importsCode.replace(
+      `'${moduleName}';`,
+      `'${moduleName}';${os.EOL}`
+    )
+Line 165: newContent = `${newContent}${importsCode}`
+Line 194: const imported = collator.compare(nodeA.imported.name, nodeB.imported.name)
+Line 290: {
+  const collapsedNodes = [];
+  const importNodesByModule = {};
+  const namespaceImportNodesByModule = {};
+
+  importNodes.forEach((node) => {
+    const specifiers = node.specifiers;
+
+    if (specifiers) {
+      const targetMapping = isNamespaceImportNode(node)
+        ? namespaceImportNodesByModule
+        : importNodesByModule;
+
+      const module = node.source.value;
+
+      if (!targetMapping[module]) {
+        collapsedNodes.push(node);
+        targetMapping[module] = node;
+      } else {
+        const baseNode = targetMapping[module];
+        const baseSpecifiers = baseNode.specifiers;
+
+        specifiers.forEach((specifier) => {
+          const alreadyAdded = baseSpecifiers.some((baseSpecifier) => {
+            return baseSpecifier.local.name === specifier.local.name;
+          });
+
+          if (!alreadyAdded) {
+            baseSpecifiers.push(specifier);
+          }
+        });
+
+        if (node.leadingComments) {
+          baseNode.leadingComments = (baseNode.leadingComment...
+Line 291: const collapsedNodes = []
+Line 299: const targetMapping = isNamespaceImportNode(node)
+        ? namespaceImportNodesByModule
+        : importNodesByModule
+Line 305: {
+        collapsedNodes.push(node);
+        targetMapping[module] = node;
+      }
+Line 306: collapsedNodes.push(node)
+Line 307: targetMapping[module] = node
+Line 308: {
+        const baseNode = targetMapping[module];
+        const baseSpecifiers = baseNode.specifiers;
+
+        specifiers.forEach((specifier) => {
+          const alreadyAdded = baseSpecifiers.some((baseSpecifier) => {
+            return baseSpecifier.local.name === specifier.local.name;
+          });
+
+          if (!alreadyAdded) {
+            baseSpecifiers.push(specifier);
+          }
+        });
+
+        if (node.leadingComments) {
+          baseNode.leadingComments = (baseNode.leadingComments || []).concat(
+            node.leadingComments
+          );
+        }
+
+        if (node.trailingComments) {
+          baseNode.trailingComments = (baseNode.trailingComments || []).concat(
+            node.trailingComments
+          );
+        }
+
+        if (node.extra) {
+          baseNode.extra = node.extra;
+        }
+      }
+Line 309: const baseNode = targetMapping[module]
+Line 313: baseSpecifiers.some((baseSpecifier) => {
+            return baseSpecifier.local.name === specifier.local.name;
+          })
+Line 318: baseSpecifiers.push(specifier)
+Line 322: {
+          baseNode.leadingComments = (baseNode.leadingComments || []).concat(
+            node.leadingComments
+          );
+        }
+Line 323: baseNode.leadingComments = (baseNode.leadingComments || []).concat(
+            node.leadingComments
+          )
+Line 328: {
+          baseNode.trailingComments = (baseNode.trailingComments || []).concat(
+            node.trailingComments
+          );
+        }
+Line 329: baseNode.trailingComments = (baseNode.trailingComments || []).concat(
+            node.trailingComments
+          )
+Line 348: {
+  const lastNode = importNodes[importNodes.length - 1];
+  const trailingComments = lastNode.trailingComments;
+
+  let importsEnd;
+
+  if (trailingComments && trailingComments.length > 0) {
+    const lastComment = trailingComments[trailingComments.length - 1];
+    importsEnd = lastComment.end;
+  } else {
+    importsEnd = lastNode.end;
+  }
+
+  // Body starts 1 character after the last character of the import block
+  return importsEnd + 1;
+}
+Line 349: const lastNode = importNodes[importNodes.length - 1]
+Line 354: {
+    const lastComment = trailingComments[trailingComments.length - 1];
+    importsEnd = lastComment.end;
+  }
+Line 355: const lastComment = trailingComments[trailingComments.length - 1]
+Line 402: {
+    const prevNode = i > 0 ? importNodes[i - 1] : null;
+
+    if (node.leadingComments) {
+      node.leadingComments = node.leadingComments.filter((comment) => {
+        return isLeadingComment(node, comment, prevNode);
+      });
+    }
+
+    if (node.trailingComments) {
+      node.trailingComments = node.trailingComments.filter((comment) => {
+        return isTrailingComment(node, comment, prevNode);
+      });
+    }
+  }
+Line 403: const prevNode = i > 0 ? importNodes[i - 1] : null
+Line 407: isLeadingComment(node, comment, prevNode)
+Line 422: {
+  const imports = [];
+
+  for (const node of nodes) {
+    if (![`ImportDeclaration`, `EmptyStatement`].includes(node.type)) {
+      break;
+    }
+
+    imports.push(node);
+  }
+
+  return imports;
+}
+Line 423: const imports = []
+Line 425: _iterator_0.next()
+Line 426: [`ImportDeclaration`, `EmptyStatement`].includes(node.type)
+Line 430: imports.push(node)
+Line 440: const ast = babelParser.parse(content, {
+    allowAwaitOutsideFunction: true,
+    allowImportExportEverywhere: true,
+    allowReturnOutsideFunction: true,
+    errorRecovery: true,
+    plugins: [
+      `classProperties`,
+      `dynamicImport`,
+      `exportDefaultFrom`,
+      `exportNamespaceFrom`,
+      `objectRestSpread`,
+      `jsx`,
+      `typescript`,
+    ],
+    ranges: true,
+    sourceType: `module`,
+    strictMode: false,
+  })
+Line 446: _tmp_14.push("classProperties")
+Line 447: _tmp_14.push("dynamicImport")
+Line 448: _tmp_14.push("exportDefaultFrom")
+Line 449: _tmp_14.push("exportNamespaceFrom")
+Line 450: _tmp_14.push("objectRestSpread")
+Line 451: _tmp_14.push("jsx")
+Line 452: _tmp_14.push("typescript")
+Line 462: {
+    const topComments = ast.program.body[0].leadingComments || [];
+
+    if (topComments.length > 0) {
+      topCommentsEnd = topComments[topComments.length - 1].end;
+
+      ast.program.body[0].leadingComments = [];
+    }
+  }
+Line 463: const topComments = ast.program.body[0].leadingComments || []
+Line 465: {
+      topCommentsEnd = topComments[topComments.length - 1].end;
+
+      ast.program.body[0].leadingComments = [];
+    }
+Line 466: topCommentsEnd = topComments[topComments.length - 1].end
+Line 468: ast.program.body[0].leadingComments = []
+Line 485: parseContent(content)
+Line 493: const bodyStart = getBodyStart(importNodes)
+Line 495: importNodes = collapseModules(importNodes)
+Line 497: importNodes.sort((a, b) => {
+      return sortModules(a, b, aliases, collator);
+    })
+Line 503: node.specifiers.sort((a, b) => {
+          return sortSpecifiers(a, b, collator);
+        })
+Line 509: ast.program.body = importNodes
+Line 511: generateCode(content, ast, aliases, topCommentsEnd, bodyStart)
+
+// File: src/resolveAliases.js
+// ======================================================================
+Line 1: const crypto = require(`crypto`)
+Line 2: const fs = require(`fs`)
+Line 3: const os = require(`os`)
+Line 4: const path = require(`path`)
+Line 16: path.join(os.tmpdir(), `js-isort-aliases-cache-${dirnameHash}.json`)
+Line 26: cacheJson = fs.readFileSync(getAliasesCacheFilePath())
+Line 33: cache = JSON.parse(cacheJson)
+Line 43: {
+  const configMTime = fs.statSync(configAbsPath).mtime;
+  // eslint-disable-next-line prefer-object-spread
+  const newCache = Object.assign({}, cache);
+
+  newCache[configAbsPath] = {
+    mtime: configMTime,
+    aliases,
+  };
+
+  fs.writeFileSync(getAliasesCacheFilePath(), JSON.stringify(newCache));
+}
+Line 44: const configMTime = fs.statSync(configAbsPath).mtime
+Line 48: newCache[configAbsPath] = {
+    mtime: configMTime,
+    aliases,
+  }
+Line 59: {
+    const configCache = cache[configAbsPath];
+    const cacheMTime = new Date(configCache.mtime);
+    const configMTime = fs.statSync(configAbsPath).mtime;
+
+    if (configMTime <= cacheMTime) {
+      aliases = configCache.aliases;
+    }
+  }
+Line 60: const configCache = cache[configAbsPath]
+Line 62: const configMTime = fs.statSync(configAbsPath).mtime
+Line 77: Object.keys(config.resolve.alias)
+Line 80: {
+  if (!config.plugins) {
+    return null;
+  }
+
+  const moduleResolver = config.plugins.find((plugin) => {
+    return (
+      Array.isArray(plugin) &&
+      plugin.length === 2 &&
+      plugin[0] === `module-resolver`
+    );
+  });
+
+  if (!moduleResolver) {
+    return null;
+  }
+
+  const moduleResolverOptions = moduleResolver[1];
+
+  if (!moduleResolverOptions.alias) {
+    return null;
+  }
+
+  return Object.keys(moduleResolverOptions.alias);
+}
+Line 85: const moduleResolver = config.plugins.find((plugin) => {
+    return (
+      Array.isArray(plugin) &&
+      plugin.length === 2 &&
+      plugin[0] === `module-resolver`
+    );
+  })
+Line 87: Array.isArray(plugin) &&
+      plugin.length === 2 &&
+      plugin[0] === `module-resolver`
+Line 89: plugin[0] === `module-resolver`
+Line 97: const moduleResolverOptions = moduleResolver[1]
+Line 103: Object.keys(moduleResolverOptions.alias)
+Line 115: paths.some((p) => {
+        return p.startsWith(`..`);
+      })
+Line 126: {
+  let aliases = [];
+
+  if (configPath) {
+    const configAbsPath = path.resolve(configPath);
+    const cache = loadCache();
+    const cachedAliases = getCachedAliases(cache, configPath);
+
+    if (cachedAliases) {
+      aliases = cachedAliases;
+    } else {
+      /* eslint-disable global-require, import/no-dynamic-require */
+      const config = require(configAbsPath);
+
+      aliases =
+        parseTypeScriptAliases(config) ||
+        parseWebpackAliases(config) ||
+        parseBabelAliases(config) ||
+        [];
+
+      setCachedAliases(cache, configPath, aliases);
+    }
+  }
+
+  return aliases;
+}
+Line 127: let aliases = []
+Line 132: getCachedAliases(cache, configPath)
+Line 138: const config = require(configAbsPath)
+Line 146: setCachedAliases(cache, configPath, aliases)

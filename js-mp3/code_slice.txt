@@ -1,0 +1,1642 @@
+// File: index.js
+// ======================================================================
+Line 1: var Mp3 = require('./src/decode')
+
+// File: src/bits.js
+// ======================================================================
+Line 18: dv.getUint8(0)
+Line 40: getValue(bb, 1)
+Line 81: dv.getUint8(index)
+
+// File: src/consts.js
+// ======================================================================
+Line 1: var consts = {
+    Version2_5: 0,
+    VersionReserved: 1,
+    Version2: 2,
+    Version1: 3,
+
+    LayerReserved: 0,
+    Layer3: 1,
+    Layer2: 2,
+    Layer1: 3,
+
+    ModeStereo: 0,
+    ModeJointStereo: 1,
+    ModeDualChannel: 2,
+    ModeSingleChannel: 3,
+
+    SamplesPerGr: 576,
+
+    SamplingFrequency44100: 0,
+    SamplingFrequency48000: 1,
+    SamplingFrequency32000: 2,
+    SamplingFrequencyReserved: 3,
+
+    newSamplingFrequencyInstance: function (value) {
+        var instance = {
+            value: value
+        };
+        instance.Int = function () {
+            switch(instance.value) {
+                case consts.SamplingFrequency44100:
+                    return 44100;
+                case consts.SamplingFrequency48000:
+                    return 48000;
+                case consts.SamplingFrequency32000:
+                    return 32000;
+            }
+            throw new Error('not reached');
+        };
+        return instance;
+    },
+
+    SfBandIndicesSet: {
+        0: { // Sampli...
+Line 42: _tmp_0.SfBandIndicesSet = {
+        0: { // SamplingFrequency44100
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 52, 62, 74, 90, 110, 134, 162, 196, 238, 288, 342, 418, 576],
+            S: [0, 4, 8, 12, 16, 22, 30, 40, 52, 66, 84, 106, 136, 192]
+        },
+        1: { // SamplingFrequency48000
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 42, 50, 60, 72, 88, 106, 128, 156, 190, 230, 276, 330, 384, 576],
+            S: [0, 4, 8, 12, 16, 22, 28, 38, 50, 64, 80, 100, 126, 192]
+        },
+        2: { // SamplingFrequency32000
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 54, 66, 82, 102, 126, 156, 194, 240, 296, 364, 448, 550, 576],
+            S: [0, 4, 8, 12, 16, 22, 30, 42, 58, 78, 104, 138, 180, 192]
+        }
+    }
+Line 43: _tmp_3.0 = { // SamplingFrequency44100
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 52, 62, 74, 90, 110, 134, 162, 196, 238, 288, 342, 418, 576],
+            S: [0, 4, 8, 12, 16, 22, 30, 40, 52, 66, 84, 106, 136, 192]
+        }
+Line 44: _tmp_4.L = [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 52, 62, 74, 90, 110, 134, 162, 196, 238, 288, 342, 418, 576]
+Line 45: _tmp_4.S = [0, 4, 8, 12, 16, 22, 30, 40, 52, 66, 84, 106, 136, 192]
+Line 47: _tmp_3.1 = { // SamplingFrequency48000
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 42, 50, 60, 72, 88, 106, 128, 156, 190, 230, 276, 330, 384, 576],
+            S: [0, 4, 8, 12, 16, 22, 28, 38, 50, 64, 80, 100, 126, 192]
+        }
+Line 48: _tmp_7.L = [0, 4, 8, 12, 16, 20, 24, 30, 36, 42, 50, 60, 72, 88, 106, 128, 156, 190, 230, 276, 330, 384, 576]
+Line 49: _tmp_7.S = [0, 4, 8, 12, 16, 22, 28, 38, 50, 64, 80, 100, 126, 192]
+Line 51: _tmp_3.2 = { // SamplingFrequency32000
+            L: [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 54, 66, 82, 102, 126, 156, 194, 240, 296, 364, 448, 550, 576],
+            S: [0, 4, 8, 12, 16, 22, 30, 42, 58, 78, 104, 138, 180, 192]
+        }
+Line 52: _tmp_10.L = [0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 54, 66, 82, 102, 126, 156, 194, 240, 296, 364, 448, 550, 576]
+Line 53: _tmp_10.S = [0, 4, 8, 12, 16, 22, 30, 42, 58, 78, 104, 138, 180, 192]
+
+// File: src/decode.js
+// ======================================================================
+Line 1: var Frame = require('./frame')
+Line 2: var util = require('./util')
+Line 3: var consts = require('./consts')
+Line 4: var Frameheader = require('./frameheader')
+Line 46: e.toString()
+Line 59: source.readFull(3)
+Line 68: var t = String.fromCharCode.apply(null, buf)
+Line 69: switch (t) {
+                case "TAG":
+                    result = source.readFull(125);
+                    if (result.err) {
+                        return {
+                            err: result.err
+                        }
+                    }
+                    buf = result.buf;
+                    break;
+                case 'ID3':
+                    // Skip version (2 bytes) and flag (1 byte)
+                    result = source.readFull(3);
+                    if (result.err) {
+                        return {
+                            err: result.err
+                        }
+                    }
+
+                    result = source.readFull(4);
+                    if (result.err) {
+                        return {
+                            err: result.err
+                        }
+                    }
+                    buf = result.buf;
+                    if (buf.byteLength !== 4) {
+                        return {
+                            err: "data no...
+Line 71: source.readFull(125)
+Line 81: source.readFull(3)
+Line 88: source.readFull(4)
+Line 100: var size = (((buf[0] >>> 0) << 21) >>> 0) | (((buf[1] >>> 0) << 14) >>> 0) | (((buf[2] >>> 0) << 7) >>> 0) | (buf[3] >>> 0)
+Line 101: source.readFull(size)
+Line 142: Frame.read(decoder.source, decoder.source.pos, decoder.frame)
+Line 174: decoder.source.skipTags()
+Line 183: Frameheader.read(decoder.source, decoder.source.pos)
+Line 185: result.err.toString()
+Line 192: decoder.frameStarts.push(result.position)
+Line 195: decoder.source.readFull(result.h.frameSize() - 4)
+Line 202: decoder.source.seek(pos)
+Line 211: s.skipTags()
+
+// File: src/frame.js
+// ======================================================================
+Line 1: var consts = require('./consts')
+Line 2: var util = require('./util')
+Line 3: var Frameheader = require('./frameheader')
+Line 4: var Imdct = require('./imdct')
+Line 5: var Maindata = require('./maindata')
+Line 6: var Sideinfo = require('./sideinfo')
+Line 9: _tmp_1.push(0)
+Line 13: {
+    powtab34[i] = Math.pow(i, 4.0 / 3.0);
+}
+Line 14: powtab34[i] = Math.pow(i, 4.0 / 3.0)
+Line 19: synthNWin.push(new Float32Array(32))
+Line 23: {
+        synthNWin[i][j] = Math.cos(((16 + i) * (2 * j + 1)) * (Math.PI / 64.0));
+    }
+Line 24: synthNWin[i][j] = Math.cos(((16 + i) * (2 * j + 1)) * (Math.PI / 64.0))
+Line 29: _tmp_5.push(-0.000015259)
+Line 30: _tmp_5.push(-0.000015259)
+Line 31: _tmp_5.push(-0.000030518)
+Line 32: _tmp_5.push(-0.000045776)
+Line 33: _tmp_5.push(-0.000106812)
+Line 34: _tmp_5.push(-0.000122070)
+Line 35: _tmp_5.push(-0.000244141)
+Line 36: _tmp_5.push(-0.000289917)
+Line 37: _tmp_5.push(-0.000534058)
+Line 38: _tmp_5.push(-0.000625610)
+Line 39: _tmp_5.push(-0.001037598)
+Line 40: _tmp_5.push(-0.001205444)
+Line 41: _tmp_5.push(-0.001785278)
+Line 42: _tmp_5.push(-0.002014160)
+Line 43: _tmp_5.push(-0.002685547)
+Line 44: _tmp_5.push(-0.002899170)
+Line 45: _tmp_5.push(0.003433228)
+Line 46: _tmp_5.push(0.003463745)
+Line 47: _tmp_5.push(0.003173828)
+Line 48: _tmp_5.push(0.002487183)
+Line 49: _tmp_5.push(0.001266479)
+Line 50: _tmp_5.push(-0.000030518)
+Line 51: _tmp_5.push(-0.001693726)
+Line 52: _tmp_5.push(-0.003723145)
+Line 53: _tmp_5.push(-0.007919312)
+Line 54: _tmp_5.push(-0.010848999)
+Line 55: _tmp_5.push(-0.016235352)
+Line 56: _tmp_5.push(-0.019577026)
+Line 57: _tmp_5.push(-0.024932861)
+Line 58: _tmp_5.push(-0.027725220)
+Line 59: _tmp_5.push(-0.031005859)
+Line 60: _tmp_5.push(-0.031814575)
+Line 61: _tmp_5.push(0.029785156)
+Line 62: _tmp_5.push(0.025085449)
+Line 63: _tmp_5.push(0.017257690)
+Line 64: _tmp_5.push(0.006134033)
+Line 65: _tmp_5.push(-0.004394531)
+Line 66: _tmp_5.push(-0.016708374)
+Line 67: _tmp_5.push(-0.040634155)
+Line 68: _tmp_5.push(-0.056533813)
+Line 69: _tmp_5.push(-0.084182739)
+Line 70: _tmp_5.push(-0.100540161)
+Line 71: _tmp_5.push(-0.125259399)
+Line 72: _tmp_5.push(-0.137298584)
+Line 73: _tmp_5.push(-0.150115967)
+Line 74: _tmp_5.push(-0.152069092)
+Line 75: _tmp_5.push(-0.143264771)
+Line 76: _tmp_5.push(-0.129577637)
+Line 77: _tmp_5.push(0.080688477)
+Line 78: _tmp_5.push(0.031082153)
+Line 79: _tmp_5.push(-0.015228271)
+Line 80: _tmp_5.push(-0.069168091)
+Line 81: _tmp_5.push(-0.174789429)
+Line 82: _tmp_5.push(-0.246505737)
+Line 83: _tmp_5.push(-0.376800537)
+Line 84: _tmp_5.push(-0.459472656)
+Line 85: _tmp_5.push(-0.600219727)
+Line 86: _tmp_5.push(-0.683914185)
+Line 87: _tmp_5.push(-0.816864014)
+Line 88: _tmp_5.push(-0.890090942)
+Line 89: _tmp_5.push(-0.996246338)
+Line 90: _tmp_5.push(-1.048156738)
+Line 91: _tmp_5.push(-1.111373901)
+Line 92: _tmp_5.push(-1.133926392)
+Line 93: _tmp_5.push(1.142211914)
+Line 94: _tmp_5.push(1.120223999)
+Line 95: _tmp_5.push(1.077117920)
+Line 96: _tmp_5.push(1.014617920)
+Line 97: _tmp_5.push(0.935195923)
+Line 98: _tmp_5.push(0.841949463)
+Line 99: _tmp_5.push(0.738372803)
+Line 100: _tmp_5.push(0.628295898)
+Line 101: _tmp_5.push(0.515609741)
+Line 102: _tmp_5.push(0.404083252)
+Line 103: _tmp_5.push(0.297210693)
+Line 104: _tmp_5.push(0.198059082)
+Line 105: _tmp_5.push(0.109161377)
+Line 106: _tmp_5.push(0.032379150)
+Line 107: _tmp_5.push(-0.016510010)
+Line 108: _tmp_5.push(-0.057617188)
+Line 109: _tmp_5.push(0.116577148)
+Line 110: _tmp_5.push(0.139450073)
+Line 111: _tmp_5.push(0.150497437)
+Line 112: _tmp_5.push(0.151306152)
+Line 113: _tmp_5.push(0.143676758)
+Line 114: _tmp_5.push(0.129562378)
+Line 115: _tmp_5.push(0.110946655)
+Line 116: _tmp_5.push(0.089706421)
+Line 117: _tmp_5.push(0.067520142)
+Line 118: _tmp_5.push(0.045837402)
+Line 119: _tmp_5.push(0.025817871)
+Line 120: _tmp_5.push(0.008316040)
+Line 121: _tmp_5.push(-0.006134033)
+Line 122: _tmp_5.push(-0.012115479)
+Line 123: _tmp_5.push(-0.025085449)
+Line 124: _tmp_5.push(-0.027801514)
+Line 125: _tmp_5.push(0.031845093)
+Line 126: _tmp_5.push(0.031005859)
+Line 127: _tmp_5.push(0.028533936)
+Line 128: _tmp_5.push(0.024932861)
+Line 129: _tmp_5.push(0.020690918)
+Line 130: _tmp_5.push(0.016235352)
+Line 131: _tmp_5.push(0.011886597)
+Line 132: _tmp_5.push(0.007919312)
+Line 133: _tmp_5.push(0.004486084)
+Line 134: _tmp_5.push(0.001693726)
+Line 135: _tmp_5.push(-0.000442505)
+Line 136: _tmp_5.push(-0.001266479)
+Line 137: _tmp_5.push(-0.002227783)
+Line 138: _tmp_5.push(-0.003173828)
+Line 139: _tmp_5.push(-0.003417969)
+Line 140: _tmp_5.push(-0.003433228)
+Line 141: _tmp_5.push(0.003250122)
+Line 142: _tmp_5.push(0.002899170)
+Line 143: _tmp_5.push(0.002456665)
+Line 144: _tmp_5.push(0.002014160)
+Line 145: _tmp_5.push(0.001586914)
+Line 146: _tmp_5.push(0.001205444)
+Line 147: _tmp_5.push(0.000885010)
+Line 148: _tmp_5.push(0.000625610)
+Line 149: _tmp_5.push(0.000442505)
+Line 150: _tmp_5.push(0.000289917)
+Line 151: _tmp_5.push(0.000198364)
+Line 152: _tmp_5.push(0.000122070)
+Line 153: _tmp_5.push(0.000076294)
+Line 154: _tmp_5.push(0.000045776)
+Line 155: _tmp_5.push(0.000030518)
+Line 156: _tmp_5.push(0.000015259)
+Line 160: _tmp_7.push(0.881742)
+Line 161: _tmp_7.push(0.999993)
+Line 165: _tmp_9.push(-0.471732)
+Line 166: _tmp_9.push(-0.003700)
+Line 169: _tmp_10.push(0.267949)
+Line 181: {
+            var a = new Array(32);
+            for (var j = 0; j < a.length; j++) {
+                a[j] = new Float32Array(18);
+            }
+            frame.store[i] = a;
+        }
+Line 183: {
+                a[j] = new Float32Array(18);
+            }
+Line 184: a[j] = new Float32Array(18)
+Line 186: frame.store[i] = a
+Line 190: {
+            frame.v_vec[i] = new Float32Array(1024);
+        }
+Line 191: frame.v_vec[i] = new Float32Array(1024)
+Line 200: frame.header.numberOfChannels()
+Line 207: gr++
+Line 208: ch++
+Line 213: ch++
+Line 218: frame.subbandSynthesis(gr, ch, out.subarray(consts.SamplesPerGr * 4 * gr / 2))
+Line 220: frame.subbandSynthesis(gr, ch, out.subarray(consts.SamplesPerGr * 4 * gr))
+Line 229: (frame.sideInfo.WinSwitchFlag[gr][ch] === 1) &&
+                (frame.sideInfo.BlockType[gr][ch] === 2) &&
+                (frame.sideInfo.MixedBlockFlag[gr][ch]) === 0
+Line 230: frame.sideInfo.BlockType[gr][ch] === 2
+Line 231: (frame.sideInfo.MixedBlockFlag[gr][ch]) === 0
+Line 236: (frame.sideInfo.WinSwitchFlag[gr][ch] === 1) &&
+                (frame.sideInfo.BlockType[gr][ch] === 2) &&
+                (frame.sideInfo.MixedBlockFlag[gr][ch] === 1)
+Line 237: frame.sideInfo.BlockType[gr][ch] === 2
+Line 238: frame.sideInfo.MixedBlockFlag[gr][ch] === 1
+Line 242: sb++
+Line 243: {
+                    var li = 18 * sb - 1 - i;
+                    var ui = 18 * sb + i;
+                    var lb = frame.mainData.Is[gr][ch][li] * cs[i] - frame.mainData.Is[gr][ch][ui]
+                                                                     * ca[i];
+                    var ub = frame.mainData.Is[gr][ch][ui] * cs[i] + frame.mainData.Is[gr][ch][li]
+                                                                     * ca[i];
+                    frame.mainData.Is[gr][ch][li] = lb;
+                    frame.mainData.Is[gr][ch][ui] = ub;
+                }
+Line 246: var lb = frame.mainData.Is[gr][ch][li] * cs[i] - frame.mainData.Is[gr][ch][ui]
+                                                                     * ca[i]
+Line 247: ca[i]
+Line 248: var ub = frame.mainData.Is[gr][ch][ui] * cs[i] + frame.mainData.Is[gr][ch][li]
+                                                                     * ca[i]
+Line 249: ca[i]
+Line 250: frame.mainData.Is[gr][ch][li] = lb
+Line 251: frame.mainData.Is[gr][ch][ui] = ub
+Line 258: {
+                // Determine blocktype for this subband
+                var bt = frame.sideInfo.BlockType[gr][ch];
+                if ((frame.sideInfo.WinSwitchFlag[gr][ch] === 1) &&
+                    (frame.sideInfo.MixedBlockFlag[gr][ch] === 1) && (sb < 2)) {
+                    bt = 0;
+                }
+                // Do the inverse modified DCT and windowing
+                var inData = new Float32Array(18);
+                for (var i = 0; i < 18; i++) {
+                    inData[i] = frame.mainData.Is[gr][ch][sb * 18 + i];
+                }
+                var rawout = Imdct.Win(inData, bt);
+                // Overlapp add with stored vector into main_data vector
+                for (var i = 0; i < 18; i++) {
+                    frame.mainData.Is[gr][ch][sb * 18 + i] = rawout[i] + frame.store[ch][sb][i];
+                    frame.store[ch][sb][i] = rawout[i + 18];
+                }
+            }
+Line 260: var bt = frame.sideInfo.BlockType[gr][ch]
+Line 261: (frame.sideInfo.WinSwitchFlag[gr][ch] === 1) &&
+                    (frame.sideInfo.MixedBlockFlag[gr][ch] === 1) && (sb < 2)
+Line 262: frame.sideInfo.MixedBlockFlag[gr][ch] === 1
+Line 267: {
+                    inData[i] = frame.mainData.Is[gr][ch][sb * 18 + i];
+                }
+Line 268: inData[i] = frame.mainData.Is[gr][ch][sb * 18 + i]
+Line 272: {
+                    frame.mainData.Is[gr][ch][sb * 18 + i] = rawout[i] + frame.store[ch][sb][i];
+                    frame.store[ch][sb][i] = rawout[i + 18];
+                }
+Line 273: frame.mainData.Is[gr][ch][sb * 18 + i] = rawout[i] + frame.store[ch][sb][i]
+Line 274: frame.store[ch][sb][i] = rawout[i + 18]
+Line 281: {
+                    frame.mainData.Is[gr][ch][sb * 18 + i] =
+                        -frame.mainData.Is[gr][ch][sb * 18 + i];
+                }
+Line 282: frame.mainData.Is[gr][ch][sb * 18 + i] =
+                        -frame.mainData.Is[gr][ch][sb * 18 + i]
+Line 283: -frame.mainData.Is[gr][ch][sb * 18 + i]
+Line 289: {
+                // Determine how many frequency lines to transform
+                var i = 1;
+                if (frame.sideInfo.Count1[gr][0] > frame.sideInfo.Count1[gr][1]) {
+                    i = 0;
+                }
+                var max_pos = frame.sideInfo.Count1[gr][i];
+                // Do the actual processing
+                const invSqrt2 = Math.SQRT2 / 2;
+                for (var i = 0; i < max_pos; i++) {
+                    var left = (frame.mainData.Is[gr][0][i] + frame.mainData.Is[gr][1][i])
+                               * invSqrt2;
+                    var right = (frame.mainData.Is[gr][0][i] - frame.mainData.Is[gr][1][i])
+                                * invSqrt2;
+                    frame.mainData.Is[gr][0][i] = left;
+                    frame.mainData.Is[gr][1][i] = right;
+                }
+            }
+Line 295: var max_pos = frame.sideInfo.Count1[gr][i]
+Line 298: {
+                    var left = (frame.mainData.Is[gr][0][i] + frame.mainData.Is[gr][1][i])
+                               * invSqrt2;
+                    var right = (frame.mainData.Is[gr][0][i] - frame.mainData.Is[gr][1][i])
+                                * invSqrt2;
+                    frame.mainData.Is[gr][0][i] = left;
+                    frame.mainData.Is[gr][1][i] = right;
+                }
+Line 299: var left = (frame.mainData.Is[gr][0][i] + frame.mainData.Is[gr][1][i])
+                               * invSqrt2
+Line 301: var right = (frame.mainData.Is[gr][0][i] - frame.mainData.Is[gr][1][i])
+                                * invSqrt2
+Line 303: frame.mainData.Is[gr][0][i] = left
+Line 304: frame.mainData.Is[gr][1][i] = right
+Line 323: consts.SfBandIndicesSet[sfreq].L[sfb]
+                                >= frame.sideInfo.Count1[gr][1]
+Line 324: frame.sideInfo.Count1[gr][1]
+Line 331: consts.SfBandIndicesSet[sfreq].S[sfb] * 3
+                                >= frame.sideInfo.Count1[gr][1]
+Line 332: frame.sideInfo.Count1[gr][1]
+Line 339: consts.SfBandIndicesSet[sfreq].S[sfb] * 3
+                                >= frame.sideInfo.Count1[gr][1]
+Line 340: frame.sideInfo.Count1[gr][1]
+Line 356: {
+            var is_ratio_l = 0.0;
+            var is_ratio_r = 0.0;
+            // Check that((is_pos[sfb]=scalefac) < 7) => no intensity stereo
+            var is_pos = frame.mainData.ScalefacL[gr][0][sfb];
+            if (is_pos < 7) {
+                var sfreq = frame.header.samplingFrequency().value; // Setup sampling freq index
+                var sfb_start = consts.SfBandIndicesSet[sfreq].L[sfb];
+                var sfb_stop = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                if (is_pos === 6) { // tan((6*PI)/12 = PI/2) needs special treatment!
+                    is_ratio_l = 1.0;
+                    is_ratio_r = 0.0;
+                } else {
+                    is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                    is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                }
+                // Now decode all samples in this scale factor band
+                for (var i = sfb_start; i < sfb_stop; i++) {
+                    frame.mainData.Is[...
+Line 360: var is_pos = frame.mainData.ScalefacL[gr][0][sfb]
+Line 361: {
+                var sfreq = frame.header.samplingFrequency().value; // Setup sampling freq index
+                var sfb_start = consts.SfBandIndicesSet[sfreq].L[sfb];
+                var sfb_stop = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                if (is_pos === 6) { // tan((6*PI)/12 = PI/2) needs special treatment!
+                    is_ratio_l = 1.0;
+                    is_ratio_r = 0.0;
+                } else {
+                    is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                    is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                }
+                // Now decode all samples in this scale factor band
+                for (var i = sfb_start; i < sfb_stop; i++) {
+                    frame.mainData.Is[gr][0][i] *= is_ratio_l;
+                    frame.mainData.Is[gr][1][i] *= is_ratio_r;
+                }
+            }
+Line 363: var sfb_start = consts.SfBandIndicesSet[sfreq].L[sfb]
+Line 364: var sfb_stop = consts.SfBandIndicesSet[sfreq].L[sfb + 1]
+Line 368: {
+                    is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                    is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                }
+Line 369: is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos])
+Line 370: is_ratio_r = 1.0 / (1.0 + isRatios[is_pos])
+Line 373: {
+                    frame.mainData.Is[gr][0][i] *= is_ratio_l;
+                    frame.mainData.Is[gr][1][i] *= is_ratio_r;
+                }
+Line 374: frame.mainData.Is[gr][0][i] *= is_ratio_l
+Line 375: frame.mainData.Is[gr][1][i] *= is_ratio_r
+Line 380: {
+            var is_ratio_l = 0.0;
+            var is_ratio_r = 0.0;
+            var sfreq = frame.header.samplingFrequency().value; // Setup sampling freq index
+            // The window length
+            var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                          - consts.SfBandIndicesSet[sfreq].S[sfb];
+            // The three windows within the band has different scalefactors
+            for (var win = 0; win < 3; win++) {
+                // Check that((is_pos[sfb]=scalefac) < 7) => no intensity stereo
+                var is_pos = frame.mainData.ScalefacS[gr][0][sfb][win];
+                if (is_pos < 7) {
+                    var sfb_start = consts.SfBandIndicesSet[sfreq].S[sfb] * 3 + win_len * win;
+                    var sfb_stop = sfb_start + win_len;
+                    if (is_pos === 6) { // tan((6*PI)/12 = PI/2) needs special treatment!
+                        is_ratio_l = 1.0;
+                        is_ratio_r = 0.0;
+                    } else {
+ ...
+Line 385: var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                          - consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 386: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 388: {
+                // Check that((is_pos[sfb]=scalefac) < 7) => no intensity stereo
+                var is_pos = frame.mainData.ScalefacS[gr][0][sfb][win];
+                if (is_pos < 7) {
+                    var sfb_start = consts.SfBandIndicesSet[sfreq].S[sfb] * 3 + win_len * win;
+                    var sfb_stop = sfb_start + win_len;
+                    if (is_pos === 6) { // tan((6*PI)/12 = PI/2) needs special treatment!
+                        is_ratio_l = 1.0;
+                        is_ratio_r = 0.0;
+                    } else {
+                        is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                        is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                    }
+                    // Now decode all samples in this scale factor band
+                    for (var i = sfb_start; i < sfb_stop; i++) {
+                        // https://github.com/technosaurus/PDMP3/issues/3
+                        frame.mainData.Is[gr][0][i] *= is_ratio_l;
+   ...
+Line 390: var is_pos = frame.mainData.ScalefacS[gr][0][sfb][win]
+Line 391: {
+                    var sfb_start = consts.SfBandIndicesSet[sfreq].S[sfb] * 3 + win_len * win;
+                    var sfb_stop = sfb_start + win_len;
+                    if (is_pos === 6) { // tan((6*PI)/12 = PI/2) needs special treatment!
+                        is_ratio_l = 1.0;
+                        is_ratio_r = 0.0;
+                    } else {
+                        is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                        is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                    }
+                    // Now decode all samples in this scale factor band
+                    for (var i = sfb_start; i < sfb_stop; i++) {
+                        // https://github.com/technosaurus/PDMP3/issues/3
+                        frame.mainData.Is[gr][0][i] *= is_ratio_l;
+                        frame.mainData.Is[gr][1][i] *= is_ratio_r;
+                    }
+                }
+Line 392: var sfb_start = consts.SfBandIndicesSet[sfreq].S[sfb] * 3 + win_len * win
+Line 397: {
+                        is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos]);
+                        is_ratio_r = 1.0 / (1.0 + isRatios[is_pos]);
+                    }
+Line 398: is_ratio_l = isRatios[is_pos] / (1.0 + isRatios[is_pos])
+Line 399: is_ratio_r = 1.0 / (1.0 + isRatios[is_pos])
+Line 402: {
+                        // https://github.com/technosaurus/PDMP3/issues/3
+                        frame.mainData.Is[gr][0][i] *= is_ratio_l;
+                        frame.mainData.Is[gr][1][i] *= is_ratio_r;
+                    }
+Line 404: frame.mainData.Is[gr][0][i] *= is_ratio_l
+Line 405: frame.mainData.Is[gr][1][i] *= is_ratio_r
+Line 419: { // 2 longbl. sb  first
+                    // First process the 2 long block subbands at the start
+                    var sfb = 0;
+                    var next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                    for (var i = 0; i < 36; i++) {
+                        if (i === next_sfb) {
+                            sfb++;
+                            next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                        }
+                        frame.requantizeProcessLong(gr, ch, i, sfb);
+                    }
+                    // And next the remaining,non-zero,bands which uses short blocks
+                    sfb = 3;
+                    next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                    var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                  consts.SfBandIndicesSet[sfreq].S[sfb];
+
+                    for (var i = 36; i < int(f.sideInfo.Count1[gr][ch]);) /* i++ done below! */ {
+            ...
+Line 422: var next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1]
+Line 424: {
+                            sfb++;
+                            next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                        }
+Line 426: next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1]
+Line 432: next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 433: var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                  consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 434: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 438: {
+                            sfb++;
+                            next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                            win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                      consts.SfBandIndicesSet[sfreq].S[sfb];
+                        }
+Line 440: next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 441: win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                      consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 442: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 451: { // Only short blocks
+                    var sfb = 0;
+                    var next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                    var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                  consts.SfBandIndicesSet[sfreq].S[sfb];
+                    for (var i = 0; i < frame.sideInfo.Count1[gr][ch];) /* i++ done below! */ {
+                        // Check if we're into the next scalefac band
+                        if (i === next_sfb) {
+                            sfb++;
+                            next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                            win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                      consts.SfBandIndicesSet[sfreq].S[sfb];
+                        }
+                        for (var win = 0; win < 3; win++) {
+                            for (var j = 0; j < win_len; j++) {
+                                frame.requantizeProcessShort(gr, c...
+Line 453: var next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 454: var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                  consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 455: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 458: {
+                            sfb++;
+                            next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                            win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                      consts.SfBandIndicesSet[sfreq].S[sfb];
+                        }
+Line 460: next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 461: win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1] -
+                                      consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 462: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 472: { // Only long blocks
+                var sfb = 0;
+                var next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                for (var i = 0; i < frame.sideInfo.Count1[gr][ch]; i++) {
+                    if (i === next_sfb) {
+                        sfb++;
+                        next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                    }
+                    frame.requantizeProcessLong(gr, ch, i, sfb);
+                }
+            }
+Line 474: var next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1]
+Line 476: {
+                        sfb++;
+                        next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1];
+                    }
+Line 478: next_sfb = consts.SfBandIndicesSet[sfreq].L[sfb + 1]
+Line 485: {
+            var sf_mult = 0.5;
+            if (frame.sideInfo.ScalefacScale[gr][ch] !== 0) {
+                sf_mult = 1.0;
+            }
+            var pf_x_pt = frame.sideInfo.Preflag[gr][ch] * pretab[sfb];
+            var idx = -(sf_mult * (frame.mainData.ScalefacL[gr][ch][sfb] + pf_x_pt)) +
+                      0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210);
+            var tmp1 = Math.pow(2.0, idx);
+            var tmp2 = 0.0;
+            if (frame.mainData.Is[gr][ch][is_pos] < 0.0) {
+                tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]];
+            } else {
+                tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]];
+            }
+            frame.mainData.Is[gr][ch][is_pos] = tmp1 * tmp2;
+        }
+Line 490: var pf_x_pt = frame.sideInfo.Preflag[gr][ch] * pretab[sfb]
+Line 491: var idx = -(sf_mult * (frame.mainData.ScalefacL[gr][ch][sfb] + pf_x_pt)) +
+                      0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210)
+Line 492: 0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210)
+Line 495: {
+                tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]];
+            }
+Line 496: tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]]
+Line 497: {
+                tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]];
+            }
+Line 498: tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]]
+Line 500: frame.mainData.Is[gr][ch][is_pos] = tmp1 * tmp2
+Line 503: {
+            var sf_mult = 0.5;
+            if (frame.sideInfo.ScalefacScale[gr][ch] !== 0) {
+                sf_mult = 1.0;
+            }
+            var idx = -(sf_mult * frame.mainData.ScalefacS[gr][ch][sfb][win]) +
+                      0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210.0 -
+                              8.0 * frame.sideInfo.SubblockGain[gr][ch][win]);
+            var tmp1 = Math.pow(2.0, idx);
+            var tmp2 = 0.0;
+            if (frame.mainData.Is[gr][ch][is_pos] < 0) {
+                tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]];
+            } else {
+                tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]];
+            }
+            frame.mainData.Is[gr][ch][is_pos] = tmp1 * tmp2;
+        }
+Line 508: var idx = -(sf_mult * frame.mainData.ScalefacS[gr][ch][sfb][win]) +
+                      0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210.0 -
+                              8.0 * frame.sideInfo.SubblockGain[gr][ch][win])
+Line 509: 0.25 * (frame.sideInfo.GlobalGain[gr][ch] - 210.0 -
+                              8.0 * frame.sideInfo.SubblockGain[gr][ch][win])
+Line 510: 8.0 * frame.sideInfo.SubblockGain[gr][ch][win]
+Line 513: {
+                tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]];
+            }
+Line 514: tmp2 = -powtab34[-frame.mainData.Is[gr][ch][is_pos]]
+Line 515: {
+                tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]];
+            }
+Line 516: tmp2 = powtab34[frame.mainData.Is[gr][ch][is_pos]]
+Line 518: frame.mainData.Is[gr][ch][is_pos] = tmp1 * tmp2
+Line 526: { // Short blocks
+                // Check if the first two subbands
+                // (=2*18 samples = 8 long or 3 short sfb's) uses long blocks
+                var sfb = 0;
+                // 2 longbl. sb  first
+                if (frame.sideInfo.MixedBlockFlag[gr][ch] !== 0) {
+                    sfb = 3;
+                }
+                var next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                              - consts.SfBandIndicesSet[sfreq].S[sfb];
+                var i = 36;
+                if (sfb === 0) {
+                    i = 0;
+                }
+                for (; i < consts.SamplesPerGr;) {
+                    // Check if we're into the next scalefac band
+                    if (i === next_sfb) {
+                        // Copy reordered data back to the original vector
+                        var j = 3 * consts.SfBandIndicesSet[sfreq].S[sfb];
+                        for (var...
+Line 534: var next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 535: var win_len = consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                              - consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 536: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 543: {
+                        // Copy reordered data back to the original vector
+                        var j = 3 * consts.SfBandIndicesSet[sfreq].S[sfb];
+                        for (var s = 0; s < 3 * win_len; s++) {
+                            frame.mainData.Is[gr][ch][j + s] = re[s]; // copy(frame.mainData.Is[gr][ch][j:j+3*win_len],
+                                                                      // re[0:3*win_len])
+                        }
+                        // Check if this band is above the rzero region,if so we're done
+                        if (i >= frame.sideInfo.Count1[gr][ch]) {
+                            return;
+                        }
+                        sfb++;
+                        next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3;
+                        win_len =
+                            consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                            - consts.SfBandIndicesSet[sfreq].S[sfb];
+                    }
+Line 545: var j = 3 * consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 546: {
+                            frame.mainData.Is[gr][ch][j + s] = re[s]; // copy(frame.mainData.Is[gr][ch][j:j+3*win_len],
+                                                                      // re[0:3*win_len])
+                        }
+Line 547: frame.mainData.Is[gr][ch][j + s] = re[s]
+Line 555: next_sfb = consts.SfBandIndicesSet[sfreq].S[sfb + 1] * 3
+Line 556: win_len =
+                            consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                            - consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 557: consts.SfBandIndicesSet[sfreq].S[sfb + 1]
+                            - consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 558: consts.SfBandIndicesSet[sfreq].S[sfb]
+Line 561: {
+                            re[j * 3 + win] = frame.mainData.Is[gr][ch][i];
+                            i++;
+                        }
+Line 562: re[j * 3 + win] = frame.mainData.Is[gr][ch][i]
+Line 568: var j = 3 * consts.SfBandIndicesSet[sfreq].S[12]
+Line 569: {
+                    frame.mainData.Is[gr][ch][j + s] = re[s]; // copy(frame.mainData.Is[gr][ch][j:j+3*win_len],
+                                                              // re[0:3*win_len])
+                }
+Line 570: frame.mainData.Is[gr][ch][j + s] = re[s]
+Line 580: frame.header.numberOfChannels()
+Line 582: { // Loop through 18 samples in 32 subbands
+                frame.v_vec[ch].set(frame.v_vec[ch].slice(0, 1024 - 64), 64); // copy(f.v_vec[ch][64:1024],
+                                                                              // f.v_vec[ch][0:1024-64])
+
+                var d = frame.mainData.Is[gr][ch];
+                for (var i = 0; i < 32; i++) { // Copy next 32 time samples to a temp vector
+                    s_vec[i] = d[i * 18 + ss];
+                }
+                for (var i = 0; i < 64; i++) { // Matrix multiply input with n_win[][] matrix
+                    var sum = 0;
+                    for (var j = 0; j < 32; j++) {
+                        sum += synthNWin[i][j] * s_vec[j];
+                    }
+                    frame.v_vec[ch][i] = sum;
+                }
+                var v = frame.v_vec[ch];
+                for (var i = 0; i < 512; i += 64) { // Build the U vector
+                    u_vec.set(v.slice((i << 1) >>> 0, ((i << 1) >>> 0) + 32), i); // copy(u_...
+Line 583: frame.v_vec[ch].set(frame.v_vec[ch].slice(0, 1024 - 64), 64)
+Line 586: var d = frame.mainData.Is[gr][ch]
+Line 587: { // Copy next 32 time samples to a temp vector
+                    s_vec[i] = d[i * 18 + ss];
+                }
+Line 588: s_vec[i] = d[i * 18 + ss]
+Line 590: { // Matrix multiply input with n_win[][] matrix
+                    var sum = 0;
+                    for (var j = 0; j < 32; j++) {
+                        sum += synthNWin[i][j] * s_vec[j];
+                    }
+                    frame.v_vec[ch][i] = sum;
+                }
+Line 592: {
+                        sum += synthNWin[i][j] * s_vec[j];
+                    }
+Line 593: sum += synthNWin[i][j] * s_vec[j]
+Line 595: frame.v_vec[ch][i] = sum
+Line 597: var v = frame.v_vec[ch]
+Line 604: { // Window by u_vec[i] with synthDtbl[i]
+                    u_vec[i] *= synthDtbl[i];
+                }
+Line 605: u_vec[i] *= synthDtbl[i]
+Line 609: {
+                        sum += u_vec[j + i];
+                    }
+Line 610: sum += u_vec[j + i]
+Line 626: {
+                        out[idx] = s;
+                        out[idx + 1] = (s >>> 8) >>> 0;
+                    }
+Line 627: out[idx] = s
+Line 628: out[idx + 1] = (s >>> 8) >>> 0
+Line 629: {
+                        out[idx + 2] = s;
+                        out[idx + 3] = (s >>> 8) >>> 0;
+                    }
+Line 630: out[idx + 2] = s
+Line 631: out[idx + 3] = (s >>> 8) >>> 0
+Line 646: source.readFull(2)
+Line 659: Frameheader.read(source, position)
+Line 700: Sideinfo.read(source, fh, pos)
+Line 718: Maindata.read(source, prevM, fh, si)
+
+// File: src/frameheader.js
+// ======================================================================
+Line 1: var consts = require('./consts')
+Line 53: consts.newSamplingFrequencyInstance(((fh.value & 0x00000c00) >>> 10) >>> 0)
+Line 100: fh.mode()
+Line 113: fh.mode()
+Line 161: fh.bitrateIndex()
+Line 170: fh.emphasis()
+Line 180: fh.bitrateIndex()
+Line 190: fh.mode()
+Line 202: _tmp_3.push(160000)
+Line 203: _tmp_3.push(288000)
+Line 205: _tmp_4.push(112000)
+Line 206: _tmp_4.push(128000)
+Line 208: _tmp_5.push(48000)
+Line 209: _tmp_5.push(192000)
+Line 214: {
+        var pos = position;
+        var result = source.readFull(4);
+        if (result.err) {
+            return {
+                err: result.err
+            }
+        }
+        var buf = result.buf;
+        if (buf.byteLength < 4) {
+            return {
+                h: 0,
+                position: 0,
+                err: "UnexpectedEOF readHeader (1)"
+            }
+        }
+
+        var b1 = buf[0] >>> 0;
+        var b2 = buf[1] >>> 0;
+        var b3 = buf[2] >>> 0;
+        var b4 = buf[3] >>> 0;
+
+        var fh = Frameheader.createNew((((b1 << 24) >>> 0) | ((b2 << 16) >>> 0) | ((b3 << 8) >>> 0) | ((b4 << 0) >>> 0)) >>> 0);
+        while (!fh.isValid()) {
+            // stopPosition++;
+            result = source.readFull(1);
+            if (result.err) {
+                return {
+                    err: result.err
+                }
+            }
+            buf = result.buf;
+            if (buf.byteLength !== 1) {
+                return {
+                    h: 0,
+        ...
+Line 216: source.readFull(4)
+Line 231: var b1 = buf[0] >>> 0
+Line 232: var b2 = buf[1] >>> 0
+Line 233: var b3 = buf[2] >>> 0
+Line 234: var b4 = buf[3] >>> 0
+Line 237: {
+            // stopPosition++;
+            result = source.readFull(1);
+            if (result.err) {
+                return {
+                    err: result.err
+                }
+            }
+            buf = result.buf;
+            if (buf.byteLength !== 1) {
+                return {
+                    h: 0,
+                    position: 0,
+                    err: "UnexpectedEOF readHeader (2)"
+                }
+            }
+
+            b1 = b2;
+            b2 = b3;
+            b3 = b4;
+            b4 = buf[0] >>> 0;
+
+            fh = Frameheader.createNew((((b1 << 24) >>> 0) | ((b2 << 16) >>> 0) | ((b3 << 8) >>> 0) | ((b4 << 0) >>> 0)) >>> 0);
+            pos++;
+        }
+Line 239: source.readFull(1)
+Line 257: b4 = buf[0] >>> 0
+Line 265: fh.bitrateIndex()
+
+// File: src/huffman.js
+// ======================================================================
+Line 3: _tmp_4.push(0x0201)
+Line 5: _tmp_4.push(0x0000)
+Line 6: _tmp_4.push(0x0012)
+Line 8: _tmp_4.push(0x0401)
+Line 9: _tmp_4.push(0x0022)
+Line 11: _tmp_4.push(0x0201)
+Line 12: _tmp_4.push(0x0020)
+Line 13: _tmp_4.push(0x0013)
+Line 15: _tmp_4.push(0x0601)
+Line 16: _tmp_4.push(0x0601)
+Line 17: _tmp_4.push(0x0030)
+Line 19: _tmp_4.push(0x0000)
+Line 20: _tmp_4.push(0x0021)
+Line 21: _tmp_4.push(0x0401)
+Line 22: _tmp_4.push(0x0401)
+Line 23: _tmp_4.push(0x0201)
+Line 24: _tmp_4.push(0x0201)
+Line 25: _tmp_4.push(0x0045)
+Line 27: _tmp_4.push(0x0000)
+Line 28: _tmp_4.push(0x0201)
+Line 29: _tmp_4.push(0x0003)
+Line 30: _tmp_4.push(0x0004)
+Line 31: _tmp_4.push(0x0050)
+Line 32: _tmp_4.push(0x0601)
+Line 33: _tmp_4.push(0x0201)
+Line 35: _tmp_4.push(0x0000)
+Line 36: _tmp_4.push(0x0020)
+Line 37: _tmp_4.push(0x0003)
+Line 38: _tmp_4.push(0x0401)
+Line 39: _tmp_4.push(0x0050)
+Line 40: _tmp_4.push(0x0015)
+Line 41: _tmp_4.push(0x0035)
+Line 43: _tmp_4.push(0x0201)
+Line 44: _tmp_4.push(0x0002)
+Line 45: _tmp_4.push(0x0013)
+Line 46: _tmp_4.push(0x0014)
+Line 47: _tmp_4.push(0x1c01)
+Line 48: _tmp_4.push(0x0601)
+Line 49: _tmp_4.push(0x0201)
+Line 50: _tmp_4.push(0x0006)
+Line 51: _tmp_4.push(0x0070)
+Line 52: _tmp_4.push(0x0201)
+Line 53: _tmp_4.push(0x0056)
+Line 54: _tmp_4.push(0x0201)
+Line 56: _tmp_4.push(0x0201)
+Line 57: _tmp_4.push(0x0012)
+Line 58: _tmp_4.push(0x0031)
+Line 59: _tmp_4.push(0x0040)
+Line 60: _tmp_4.push(0x0401)
+Line 61: _tmp_4.push(0x0016)
+Line 62: _tmp_4.push(0x0a01)
+Line 63: _tmp_4.push(0x0063)
+Line 64: _tmp_4.push(0x0064)
+Line 65: _tmp_4.push(0x0401)
+Line 66: _tmp_4.push(0x0201)
+Line 67: _tmp_4.push(0x0201)
+Line 69: _tmp_4.push(0x0201)
+Line 70: _tmp_4.push(0x0201)
+Line 71: _tmp_4.push(0x0013)
+Line 72: _tmp_4.push(0x0201)
+Line 73: _tmp_4.push(0x0050)
+Line 74: _tmp_4.push(0x0201)
+Line 75: _tmp_4.push(0x0060)
+Line 76: _tmp_4.push(0x0044)
+Line 77: _tmp_4.push(0x0070)
+Line 78: _tmp_4.push(0x0201)
+Line 79: _tmp_4.push(0x0801)
+Line 80: _tmp_4.push(0x0201)
+Line 82: _tmp_4.push(0x0201)
+Line 83: _tmp_4.push(0x0201)
+Line 84: _tmp_4.push(0x0003)
+Line 85: _tmp_4.push(0x0041)
+Line 86: _tmp_4.push(0x0024)
+Line 87: _tmp_4.push(0x0015)
+Line 88: _tmp_4.push(0x0401)
+Line 89: _tmp_4.push(0x1001)
+Line 90: _tmp_4.push(0x0063)
+Line 91: _tmp_4.push(0x0055)
+Line 92: _tmp_4.push(0x0018)
+Line 93: _tmp_4.push(0x0084)
+Line 94: _tmp_4.push(0x0201)
+Line 95: _tmp_4.push(0x0047)
+Line 96: _tmp_4.push(0x0e01)
+Line 97: _tmp_4.push(0x0049)
+Line 98: _tmp_4.push(0x1801)
+Line 99: _tmp_4.push(0x0095)
+Line 100: _tmp_4.push(0x000b)
+Line 101: _tmp_4.push(0x0094)
+Line 102: _tmp_4.push(0x0c01)
+Line 103: _tmp_4.push(0x003b)
+Line 104: _tmp_4.push(0x000c)
+Line 105: _tmp_4.push(0x0201)
+Line 106: _tmp_4.push(0x00c4)
+Line 107: _tmp_4.push(0x0201)
+Line 108: _tmp_4.push(0x0201)
+Line 109: _tmp_4.push(0x001d)
+Line 284: _tmp_5.push({ hufftable: null, linbits: 0})
+Line 285: _tmp_5.push({ hufftable: huffmanTable.subarray(0, 7), linbits: 0})
+Line 286: _tmp_5.push({ hufftable: huffmanTable.subarray(7, (7 + 17)), linbits: 0})
+Line 287: _tmp_5.push({ hufftable: huffmanTable.subarray(24, (24 + 17)), linbits: 0})
+Line 288: _tmp_5.push({ hufftable: null, linbits: 0})
+Line 289: _tmp_5.push({ hufftable: huffmanTable.subarray(41, (41 + 31)), linbits: 0})
+Line 290: _tmp_5.push({ hufftable: huffmanTable.subarray(72, (72 + 31)), linbits: 0})
+Line 291: _tmp_5.push({ hufftable: huffmanTable.subarray(103, (103 + 71)), linbits: 0})
+Line 292: _tmp_5.push({ hufftable: huffmanTable.subarray(174, (174 + 71)), linbits: 0})
+Line 293: _tmp_5.push({ hufftable: huffmanTable.subarray(245, (245 + 71)), linbits: 0})
+Line 294: _tmp_5.push({ hufftable: huffmanTable.subarray(316, (316 + 127)), linbits: 0})
+Line 295: _tmp_5.push({ hufftable: huffmanTable.subarray(443, (443 + 127)), linbits: 0})
+Line 296: _tmp_5.push({ hufftable: huffmanTable.subarray(570, (570 + 127)), linbits: 0})
+Line 297: _tmp_5.push({ hufftable: huffmanTable.subarray(697, (697 + 511)), linbits: 0})
+Line 298: _tmp_5.push({ hufftable: null, linbits: 0})
+Line 299: _tmp_5.push({ hufftable: huffmanTable.subarray(1208, (1208 + 511)), linbits: 0})
+Line 300: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 1})
+Line 301: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 2})
+Line 302: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 3})
+Line 303: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 4})
+Line 304: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 6})
+Line 305: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 8})
+Line 306: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 10})
+Line 307: _tmp_5.push({ hufftable: huffmanTable.subarray(1719, (1719 + 511)),  linbits: 13})
+Line 308: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 4})
+Line 309: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 5})
+Line 310: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 6})
+Line 311: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 7})
+Line 312: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 8})
+Line 313: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 9})
+Line 314: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 11})
+Line 315: _tmp_5.push({ hufftable: huffmanTable.subarray(2230, (2230 + 512)),  linbits: 13})
+Line 316: _tmp_5.push({ hufftable: huffmanTable.subarray(2742, (2742 + 31)),  linbits: 0})
+Line 317: _tmp_5.push({ hufftable: huffmanTable.subarray(2773, (2773 + 31)),  linbits: 0})
+Line 321: {
+    var x =0, y = 0 ,v = 0, w = 0;
+    var point = 0;
+    var error = 1;
+    var bitsleft = 32;
+    var hufftable = huffmanMain[tableNum].hufftable;
+    var linbits = huffmanMain[tableNum].linbits;
+    if (null === hufftable) {
+        return {
+            x: 0,
+            y: 0,
+            v: 0,
+            w: 0,
+            err: null
+        };
+    }
+    while(true) { // Start reading the Huffman code word,bit by bit
+        // Check if we've matched a code word
+        if ((hufftable[point] & 0xff00) >>> 0 === 0) {
+            error = 0;
+            x = (((hufftable[point] >>> 4) >>> 0) & 0xf) >>> 0;
+            y = (hufftable[point] & 0xf) >>> 0;
+            break;
+        }
+        if (m.Bit() !== 0) { // Go right in tree
+            while((hufftable[point] & 0xff) >>> 0 >= 250) {
+                point += ((hufftable[point] & 0xff) >>> 0);
+            }
+            point += ((hufftable[point] & 0xff) >>> 0);
+        } else { // Go left in tree
+            while(((hufftable[p...
+Line 326: var hufftable = huffmanMain[tableNum].hufftable
+Line 327: var linbits = huffmanMain[tableNum].linbits
+Line 339: {
+            error = 0;
+            x = (((hufftable[point] >>> 4) >>> 0) & 0xf) >>> 0;
+            y = (hufftable[point] & 0xf) >>> 0;
+            break;
+        }
+Line 341: x = (((hufftable[point] >>> 4) >>> 0) & 0xf) >>> 0
+Line 342: y = (hufftable[point] & 0xf) >>> 0
+Line 345: { // Go right in tree
+            while((hufftable[point] & 0xff) >>> 0 >= 250) {
+                point += ((hufftable[point] & 0xff) >>> 0);
+            }
+            point += ((hufftable[point] & 0xff) >>> 0);
+        }
+Line 346: {
+                point += ((hufftable[point] & 0xff) >>> 0);
+            }
+Line 347: point += ((hufftable[point] & 0xff) >>> 0)
+Line 349: point += ((hufftable[point] & 0xff) >>> 0)
+Line 350: { // Go left in tree
+            while(((hufftable[point] >>> 8) >>> 0) >= 250) {
+                point += (hufftable[point] >>> 8) >>> 0;
+            }
+            point += (hufftable[point] >>> 8) >>> 0;
+        }
+Line 351: {
+                point += (hufftable[point] >>> 8) >>> 0;
+            }
+Line 352: point += (hufftable[point] >>> 8) >>> 0
+Line 354: point += (hufftable[point] >>> 8) >>> 0
+Line 389: m.Bits(linbits)
+Line 395: m.Bits(linbits)
+
+// File: src/imdct.js
+// ======================================================================
+Line 1: _tmp_0.push(new Float32Array(36))
+Line 5: cosN12.push(new Float32Array(12))
+Line 10: cosN36.push(new Float32Array(36))
+Line 14: {
+        imdctWinData[0][i] = Math.sin(Math.PI / 36 * (i + 0.5));
+    }
+Line 15: imdctWinData[0][i] = Math.sin(Math.PI / 36 * (i + 0.5))
+Line 17: {
+        imdctWinData[1][i] = Math.sin(Math.PI / 36 * (i + 0.5));
+    }
+Line 18: imdctWinData[1][i] = Math.sin(Math.PI / 36 * (i + 0.5))
+Line 20: {
+        imdctWinData[1][i] = 1.0;
+    }
+Line 21: imdctWinData[1][i] = 1.0
+Line 23: {
+        imdctWinData[1][i] = Math.sin(Math.PI / 12 * (i + 0.5 - 18.0));
+    }
+Line 24: imdctWinData[1][i] = Math.sin(Math.PI / 12 * (i + 0.5 - 18.0))
+Line 26: {
+        imdctWinData[1][i] = 0.0;
+    }
+Line 27: imdctWinData[1][i] = 0.0
+Line 29: {
+        imdctWinData[2][i] = Math.sin(Math.PI / 12 * (i + 0.5));
+    }
+Line 30: imdctWinData[2][i] = Math.sin(Math.PI / 12 * (i + 0.5))
+Line 32: {
+        imdctWinData[2][i] = 0.0;
+    }
+Line 33: imdctWinData[2][i] = 0.0
+Line 35: {
+        imdctWinData[3][i] = 0.0;
+    }
+Line 36: imdctWinData[3][i] = 0.0
+Line 38: {
+        imdctWinData[3][i] = Math.sin(Math.PI / 12 * (i + 0.5 - 6.0));
+    }
+Line 39: imdctWinData[3][i] = Math.sin(Math.PI / 12 * (i + 0.5 - 6.0))
+Line 41: {
+        imdctWinData[3][i] = 1.0;
+    }
+Line 42: imdctWinData[3][i] = 1.0
+Line 44: {
+        imdctWinData[3][i] = Math.sin(Math.PI / 36 * (i + 0.5));
+    }
+Line 45: imdctWinData[3][i] = Math.sin(Math.PI / 36 * (i + 0.5))
+Line 50: {
+            cosN12[i][j] = Math.cos(Math.PI / (2 * cosN12_N) * (2*j + 1 + cosN12_N/2) * (2*i + 1));
+        }
+Line 51: cosN12[i][j] = Math.cos(Math.PI / (2 * cosN12_N) * (2*j + 1 + cosN12_N/2) * (2*i + 1))
+Line 57: {
+            cosN36[i][j] = Math.cos(Math.PI / (2 * cosN36_N) * (2*j + 1 + cosN36_N/2) * (2*i + 1));
+        }
+Line 58: cosN36[i][j] = Math.cos(Math.PI / (2 * cosN36_N) * (2*j + 1 + cosN36_N/2) * (2*i + 1))
+Line 63: init()
+Line 66: {
+        var out = new Float32Array(36);
+        if (blockType === 2) {
+            var iwd = imdctWinData[blockType];
+            const N = 12;
+            for (var i = 0; i < 3; i++) {
+                for (var p = 0; p < N; p++) {
+                    var sum = 0.0;
+                    for (var m = 0; m < N/2; m++) {
+                        sum += inData[i+3*m] * cosN12[m][p];
+                    }
+                    out[6*i+p+6] += sum * iwd[p];
+                }
+            }
+            return out;
+        }
+        const N = 36;
+        var iwd = imdctWinData[blockType];
+        for (var p = 0; p < N; p++) {
+            var sum = 0.0;
+            for (var m = 0; m < N/2; m++) {
+                sum += inData[m] * cosN36[m][p];
+            }
+            out[p] = sum * iwd[p];
+        }
+        return out;
+    }
+Line 68: {
+            var iwd = imdctWinData[blockType];
+            const N = 12;
+            for (var i = 0; i < 3; i++) {
+                for (var p = 0; p < N; p++) {
+                    var sum = 0.0;
+                    for (var m = 0; m < N/2; m++) {
+                        sum += inData[i+3*m] * cosN12[m][p];
+                    }
+                    out[6*i+p+6] += sum * iwd[p];
+                }
+            }
+            return out;
+        }
+Line 69: var iwd = imdctWinData[blockType]
+Line 72: {
+                    var sum = 0.0;
+                    for (var m = 0; m < N/2; m++) {
+                        sum += inData[i+3*m] * cosN12[m][p];
+                    }
+                    out[6*i+p+6] += sum * iwd[p];
+                }
+Line 74: {
+                        sum += inData[i+3*m] * cosN12[m][p];
+                    }
+Line 75: sum += inData[i+3*m] * cosN12[m][p]
+Line 77: out[6*i+p+6] += sum * iwd[p]
+Line 83: var iwd = imdctWinData[blockType]
+Line 84: {
+            var sum = 0.0;
+            for (var m = 0; m < N/2; m++) {
+                sum += inData[m] * cosN36[m][p];
+            }
+            out[p] = sum * iwd[p];
+        }
+Line 86: {
+                sum += inData[m] * cosN36[m][p];
+            }
+Line 87: sum += inData[m] * cosN36[m][p]
+Line 89: out[p] = sum * iwd[p]
+
+// File: src/maindata.js
+// ======================================================================
+Line 1: var util = require('./util')
+Line 2: var consts = require('./consts')
+Line 3: var huffman = require('./huffman')
+Line 4: var bits = require('./bits')
+Line 6: var scalefacSizes = [
+    [0, 0], [0, 1], [0, 2], [0, 3], [3, 0], [1, 1], [1, 2], [1, 3],
+    [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3], [4, 2], [4, 3]
+]
+Line 7: _tmp_0.push([0, 0])
+Line 8: _tmp_0.push([2, 1])
+Line 25: fh.numberOfChannels()
+Line 50: read(source, prev, main_data_size, si.MainDataBegin)
+Line 61: gr++
+Line 62: {
+                var part_2_start = b.BitPos();
+                // Number of bits in the bitstream for the bands
+                var slen1 = scalefacSizes[si.ScalefacCompress[gr][ch]][0];
+                var slen2 = scalefacSizes[si.ScalefacCompress[gr][ch]][1];
+                if (si.WinSwitchFlag[gr][ch] === 1 && si.BlockType[gr][ch] === 2) {
+                    if (si.MixedBlockFlag[gr][ch] !== 0) {
+                        for (var sfb = 0; sfb < 8; sfb++) {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen1)
+                        }
+                        for (var sfb = 3; sfb < 12; sfb++) {
+                            //slen1 for band 3-5,slen2 for 6-11
+                            var nbits = slen2;
+                            if (sfb < 6) {
+                                nbits = slen1;
+                            }
+                            for (var win = 0; win < 3; win++) {
+                                md.ScalefacS[gr][ch][sfb][win] = b.Bits(nbits)...
+Line 65: var slen1 = scalefacSizes[si.ScalefacCompress[gr][ch]][0]
+Line 66: var slen2 = scalefacSizes[si.ScalefacCompress[gr][ch]][1]
+Line 69: {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen1)
+                        }
+Line 70: md.ScalefacL[gr][ch][sfb] = b.Bits(slen1)
+Line 78: {
+                                md.ScalefacS[gr][ch][sfb][win] = b.Bits(nbits);
+                            }
+Line 79: md.ScalefacS[gr][ch][sfb][win] = b.Bits(nbits)
+Line 89: {
+                                md.ScalefacS[gr][ch][sfb][win] = b.Bits(nbits);
+                            }
+Line 90: md.ScalefacS[gr][ch][sfb][win] = b.Bits(nbits)
+Line 97: {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen1);
+                        }
+Line 98: md.ScalefacL[gr][ch][sfb] = b.Bits(slen1)
+Line 103: {
+                            md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb];
+                        }
+Line 104: md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb]
+Line 109: {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen1);
+                        }
+Line 110: md.ScalefacL[gr][ch][sfb] = b.Bits(slen1)
+Line 114: {
+                            md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb];
+                        }
+Line 115: md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb]
+Line 120: {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen2);
+                        }
+Line 121: md.ScalefacL[gr][ch][sfb] = b.Bits(slen2)
+Line 125: {
+                            md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb];
+                        }
+Line 126: md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb]
+Line 131: {
+                            md.ScalefacL[gr][ch][sfb] = b.Bits(slen2);
+                        }
+Line 132: md.ScalefacL[gr][ch][sfb] = b.Bits(slen2)
+Line 136: {
+                            md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb];
+                        }
+Line 137: md.ScalefacL[1][ch][sfb] = md.ScalefacL[0][ch][sfb]
+Line 187: prev.Tail(offset)
+Line 190: source.readFull(size)
+Line 210: {
+    // Check that there is any data to decode. If not, zero the array.
+    if (sideInfo.Part2_3Length[gr][ch] === 0) {
+        for (var i = 0; i < consts.SamplesPerGr; i++) {
+            mainData.Is[gr][ch][i] = 0.0;
+        }
+        return null;
+    }
+
+    // Calculate bit_pos_end which is the index of the last bit for this part.
+    var bit_pos_end = part_2_start + sideInfo.Part2_3Length[gr][ch] - 1;
+    // Determine region boundaries
+    var region_1_start = 0;
+    var region_2_start = 0;
+    if ((sideInfo.WinSwitchFlag[gr][ch] === 1) && (sideInfo.BlockType[gr][ch] === 2)) {
+        region_1_start = 36;                  // sfb[9/3]*3=36
+        region_2_start = consts.SamplesPerGr; // No Region2 for short block case.
+    } else {
+        var sfreq = header.samplingFrequency().value;
+        var l = consts.SfBandIndicesSet[sfreq].L;
+        var i = sideInfo.Region0Count[gr][ch] + 1;
+        if (i < 0 || util.len(l) <= i) {
+            // TODO: Better error messages (#3)
+       ...
+Line 213: {
+            mainData.Is[gr][ch][i] = 0.0;
+        }
+Line 214: mainData.Is[gr][ch][i] = 0.0
+Line 220: var bit_pos_end = part_2_start + sideInfo.Part2_3Length[gr][ch] - 1
+Line 227: {
+        var sfreq = header.samplingFrequency().value;
+        var l = consts.SfBandIndicesSet[sfreq].L;
+        var i = sideInfo.Region0Count[gr][ch] + 1;
+        if (i < 0 || util.len(l) <= i) {
+            // TODO: Better error messages (#3)
+            return "mp3: readHuffman failed: invalid index i: " + i;
+        }
+        region_1_start = l[i];
+        var j = sideInfo.Region0Count[gr][ch] + sideInfo.Region1Count[gr][ch] + 2;
+        if (j < 0 || util.len(l) <= j) {
+            // TODO: Better error messages (#3)
+            return "mp3: readHuffman failed: invalid index j: " + j;
+        }
+        region_2_start = l[j];
+    }
+Line 229: var l = consts.SfBandIndicesSet[sfreq].L
+Line 230: var i = sideInfo.Region0Count[gr][ch] + 1
+Line 235: region_1_start = l[i]
+Line 236: var j = sideInfo.Region0Count[gr][ch] + sideInfo.Region1Count[gr][ch] + 2
+Line 241: region_2_start = l[j]
+Line 244: {
+        // #22
+        if (is_pos >= util.len(mainData.Is[gr][ch])) {
+            return "mp3: is_pos was too big: " + is_pos;
+        }
+        var table_num = 0;
+        if (is_pos < region_1_start) {
+            table_num = sideInfo.TableSelect[gr][ch][0];
+        } else if (is_pos < region_2_start) {
+            table_num = sideInfo.TableSelect[gr][ch][1];
+        } else {
+            table_num = sideInfo.TableSelect[gr][ch][2];
+        }
+        // Get next Huffman coded words
+        var result = huffman.decode(m, table_num);
+        if (result.err) {
+            return err;
+        }
+        // In the big_values area there are two freq lines per Huffman word
+        mainData.Is[gr][ch][is_pos] = result.x;
+        is_pos++;
+        mainData.Is[gr][ch][is_pos] = result.y;
+    }
+Line 250: {
+            table_num = sideInfo.TableSelect[gr][ch][0];
+        }
+Line 251: table_num = sideInfo.TableSelect[gr][ch][0]
+Line 252: {
+            table_num = sideInfo.TableSelect[gr][ch][1];
+        }
+Line 253: table_num = sideInfo.TableSelect[gr][ch][1]
+Line 254: {
+            table_num = sideInfo.TableSelect[gr][ch][2];
+        }
+Line 255: table_num = sideInfo.TableSelect[gr][ch][2]
+Line 263: mainData.Is[gr][ch][is_pos] = result.x
+Line 265: mainData.Is[gr][ch][is_pos] = result.y
+Line 269: var table_num = sideInfo.Count1TableSelect[gr][ch] + 32
+Line 270: var is_pos = sideInfo.BigValues[gr][ch] * 2
+Line 271: {
+        // Get next Huffman coded words
+        var result = huffman.decode(m, table_num);
+        if (result.err) {
+            return err;
+        }
+        mainData.Is[gr][ch][is_pos] = result.v;
+        is_pos++;
+        if (is_pos >= consts.SamplesPerGr) {
+            break;
+        }
+        mainData.Is[gr][ch][is_pos] = result.w;
+        is_pos++;
+        if (is_pos >= consts.SamplesPerGr) {
+            break;
+        }
+        mainData.Is[gr][ch][is_pos] = result.x;
+        is_pos++;
+        if (is_pos >= consts.SamplesPerGr) {
+            break;
+        }
+        mainData.Is[gr][ch][is_pos] = result.y;
+        is_pos++;
+    }
+Line 277: mainData.Is[gr][ch][is_pos] = result.v
+Line 282: mainData.Is[gr][ch][is_pos] = result.w
+Line 287: mainData.Is[gr][ch][is_pos] = result.x
+Line 292: mainData.Is[gr][ch][is_pos] = result.y
+Line 302: sideInfo.Count1[gr][ch] = is_pos
+Line 305: {
+        mainData.Is[gr][ch][is_pos] = 0.0;
+        is_pos++;
+    }
+Line 306: mainData.Is[gr][ch][is_pos] = 0.0
+
+// File: src/sideinfo.js
+// ======================================================================
+Line 1: var Bits = require('./bits')
+Line 2: var consts = require('./consts')
+Line 3: var util = require('./util')
+Line 56: fheader.numberOfChannels()
+Line 77: source.readFull(sideinfo_size)
+Line 97: s.Bits(9)
+Line 99: fheader.mode()
+Line 100: s.Bits(5)
+Line 102: s.Bits(3)
+Line 105: ch++
+Line 106: {
+                si.Scfsi[ch][scfsi_band] = s.Bits(1);
+            }
+Line 107: si.Scfsi[ch][scfsi_band] = s.Bits(1)
+Line 111: gr++
+Line 112: {
+                si.Part2_3Length[gr][ch] = s.Bits(12);
+                si.BigValues[gr][ch] = s.Bits(9);
+                si.GlobalGain[gr][ch] = s.Bits(8);
+                si.ScalefacCompress[gr][ch] = s.Bits(4);
+                si.WinSwitchFlag[gr][ch] = s.Bits(1);
+                if (si.WinSwitchFlag[gr][ch] === 1) {
+                    si.BlockType[gr][ch] = s.Bits(2);
+                    si.MixedBlockFlag[gr][ch] = s.Bits(1);
+                    for (var region = 0; region < 2; region++) {
+                        si.TableSelect[gr][ch][region] = s.Bits(5);
+                    }
+                    for (var window = 0; window < 3; window++) {
+                        si.SubblockGain[gr][ch][window] = s.Bits(3);
+                    }
+
+                    // TODO: This is not listed on the spec. Is this correct??
+                    if (si.BlockType[gr][ch] === 2 && si.MixedBlockFlag[gr][ch] === 0) {
+                        si.Region0Count[gr][ch] = 8; // Implicit
+                ...
+Line 113: si.Part2_3Length[gr][ch] = s.Bits(12)
+Line 114: si.BigValues[gr][ch] = s.Bits(9)
+Line 115: si.GlobalGain[gr][ch] = s.Bits(8)
+Line 116: si.ScalefacCompress[gr][ch] = s.Bits(4)
+Line 117: si.WinSwitchFlag[gr][ch] = s.Bits(1)
+Line 118: {
+                    si.BlockType[gr][ch] = s.Bits(2);
+                    si.MixedBlockFlag[gr][ch] = s.Bits(1);
+                    for (var region = 0; region < 2; region++) {
+                        si.TableSelect[gr][ch][region] = s.Bits(5);
+                    }
+                    for (var window = 0; window < 3; window++) {
+                        si.SubblockGain[gr][ch][window] = s.Bits(3);
+                    }
+
+                    // TODO: This is not listed on the spec. Is this correct??
+                    if (si.BlockType[gr][ch] === 2 && si.MixedBlockFlag[gr][ch] === 0) {
+                        si.Region0Count[gr][ch] = 8; // Implicit
+                    } else {
+                        si.Region0Count[gr][ch] = 7; // Implicit
+                    }
+                    // The standard is wrong on this!!!
+                    // Implicit
+                    si.Region1Count[gr][ch] = 20 - si.Region0Count[gr][ch];
+                }
+Line 119: si.BlockType[gr][ch] = s.Bits(2)
+Line 120: si.MixedBlockFlag[gr][ch] = s.Bits(1)
+Line 121: {
+                        si.TableSelect[gr][ch][region] = s.Bits(5);
+                    }
+Line 122: si.TableSelect[gr][ch][region] = s.Bits(5)
+Line 124: {
+                        si.SubblockGain[gr][ch][window] = s.Bits(3);
+                    }
+Line 125: si.SubblockGain[gr][ch][window] = s.Bits(3)
+Line 129: {
+                        si.Region0Count[gr][ch] = 8; // Implicit
+                    }
+Line 130: si.Region0Count[gr][ch] = 8
+Line 131: {
+                        si.Region0Count[gr][ch] = 7; // Implicit
+                    }
+Line 132: si.Region0Count[gr][ch] = 7
+Line 136: si.Region1Count[gr][ch] = 20 - si.Region0Count[gr][ch]
+Line 137: {
+                    for (var region = 0; region < 3; region++) {
+                        si.TableSelect[gr][ch][region] = s.Bits(5);
+                    }
+                    si.Region0Count[gr][ch] = s.Bits(4);
+                    si.Region1Count[gr][ch] = s.Bits(3);
+                    si.BlockType[gr][ch] = 0; // Implicit
+                }
+Line 138: {
+                        si.TableSelect[gr][ch][region] = s.Bits(5);
+                    }
+Line 139: si.TableSelect[gr][ch][region] = s.Bits(5)
+Line 141: si.Region0Count[gr][ch] = s.Bits(4)
+Line 142: si.Region1Count[gr][ch] = s.Bits(3)
+Line 143: si.BlockType[gr][ch] = 0
+Line 145: si.Preflag[gr][ch] = s.Bits(1)
+Line 146: si.ScalefacScale[gr][ch] = s.Bits(1)
+Line 147: si.Count1TableSelect[gr][ch] = s.Bits(1)
+
+// File: src/util.js
+// ======================================================================
+Line 1: {
+    root[prop] = [];
+    for (var i = 0; i < first; i++) {
+        root[prop].push([]);
+    }
+
+    for(var i = 0; i < root[prop].length; i++) {
+        for (var j = 0; j < second; j++) {
+            root[prop][i].push(0);
+        }
+    }
+}
+Line 2: root[prop] = []
+Line 3: {
+        root[prop].push([]);
+    }
+Line 4: root[prop].push([])
+Line 8: {
+            root[prop][i].push(0);
+        }
+Line 9: root[prop][i].push(0)
+Line 14: {
+    root[prop] = [];
+    for (var i = 0; i < first; i++) {
+        root[prop].push([]);
+    }
+
+    for(var i = 0; i < root[prop].length; i++) {
+        for (var j = 0; j < second; j++) {
+            root[prop][i].push([])
+        }
+
+        for (var x = 0; x < root[prop][i].length; x++) {
+            for (var y = 0; y < third; y++) {
+                root[prop][i][x].push(0);
+            }
+        }
+    }
+}
+Line 15: root[prop] = []
+Line 16: {
+        root[prop].push([]);
+    }
+Line 17: root[prop].push([])
+Line 21: {
+            root[prop][i].push([])
+        }
+Line 22: root[prop][i].push([])
+Line 26: {
+                root[prop][i][x].push(0);
+            }
+Line 27: root[prop][i][x].push(0)
+Line 33: {
+    root[prop] = [];
+    for (var i = 0; i < first; i++) {
+        root[prop].push([]);
+    }
+
+    for(var i = 0; i < root[prop].length; i++) {
+        for (var j = 0; j < second; j++) {
+            root[prop][i].push([])
+        }
+
+        for (var x = 0; x < root[prop][i].length; x++) {
+            for (var y = 0; y < third; y++) {
+                var a = [];
+                for (var z = 0; z < fourth; z++) {
+                    a.push(0);
+                }
+                root[prop][i][x].push(a);
+            }
+        }
+    }
+}
+Line 34: root[prop] = []
+Line 35: {
+        root[prop].push([]);
+    }
+Line 36: root[prop].push([])
+Line 40: {
+            root[prop][i].push([])
+        }
+Line 41: root[prop][i].push([])
+Line 45: {
+                var a = [];
+                for (var z = 0; z < fourth; z++) {
+                    a.push(0);
+                }
+                root[prop][i][x].push(a);
+            }
+Line 46: var a = []
+Line 48: a.push(0)
+Line 50: root[prop][i][x].push(a)
+Line 70: {
+    var b = new Uint8Array(1);
+    b[0] = byte;
+    return concatTypedArrays(ui8a, b);
+}
+Line 72: b[0] = byte
+Line 94: parseInt(v)
+Line 101: Math.abs(v).toString(2)

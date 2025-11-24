@@ -1,0 +1,967 @@
+// File: src/connection-encryption/index.ts
+// ======================================================================
+Line 1: var generateKeyPair = require("@libp2p/crypto/keys").generateKeyPair
+Line 2: var peerIdFromPrivateKey = require("@libp2p/peer-id").peerIdFromPrivateKey
+Line 3: var multiaddrConnectionPair = require("@libp2p/utils").multiaddrConnectionPair
+Line 4: var expect = require("aegir/chai").expect
+Line 5: var all = require("it-all")
+Line 6: var toBuffer = require("it-to-buffer")
+Line 7: var pEvent = require("p-event").pEvent
+Line 8: var uint8ArrayFromString = require("uint8arrays/from-string").fromString
+Line 9: var TestSetup = require("../index.js").TestSetup
+Line 10: var ConnectionEncrypter = require("@libp2p/interface").ConnectionEncrypter
+Line 17: describe('interface-connection-encrypter compliance tests', () => {
+    let crypto: ConnectionEncrypter
+    let cryptoRemote: ConnectionEncrypter
+    let localPeer: PeerId
+    let remotePeer: PeerId
+    let mitmPeer: PeerId
+
+    before(async () => {
+      const localKey = await generateKeyPair('Ed25519')
+      localPeer = peerIdFromPrivateKey(localKey)
+      const remoteKey = await generateKeyPair('Ed25519')
+      remotePeer = peerIdFromPrivateKey(remoteKey)
+
+      crypto = await common.setup({
+        privateKey: localKey
+      })
+      cryptoRemote = await common.setup({
+        privateKey: remoteKey
+      })
+
+      mitmPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    })
+
+    after(async () => {
+      await common.teardown()
+    })
+
+    it('has a protocol string', () => {
+      expect(crypto.protocol).to.exist()
+      expect(crypto.protocol).to.be.a('string')
+    })
+
+    it('it wraps the provided duplex connection', async () => {
+      const [localConn, remoteConn...
+Line 26: peerIdFromPrivateKey(localKey)
+Line 28: peerIdFromPrivateKey(remoteKey)
+Line 37: peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+Line 41: common.teardown()
+Line 49: {
+      const [localConn, remoteConn] = multiaddrConnectionPair()
+
+      const [
+        inboundResult,
+        outboundResult
+      ] = await Promise.all([
+        cryptoRemote.secureInbound(remoteConn),
+        crypto.secureOutbound(localConn, {
+          remotePeer
+        })
+      ])
+
+      // Echo server
+      echo(inboundResult.connection).catch(() => {})
+
+      const input: Uint8Array[] = []
+
+      for (let i = 0; i < 10_000; i++) {
+        input.push(uint8ArrayFromString(`data to encrypt, chunk ${i}`))
+      }
+
+      // Send some data and collect the result
+      const [output] = await Promise.all([
+        all(outboundResult.connection),
+        Promise.resolve().then(async () => {
+          for (const buf of input) {
+            if (!outboundResult.connection.send(buf)) {
+              await pEvent(outboundResult.connection, 'drain')
+            }
+          }
+
+          await outboundResult.connection.close()
+        })
+      ])
+
+      expect(toBuffer(output.map(b => b.sub...
+Line 50: const [localConn, remoteConn] = multiaddrConnectionPair()
+Line 52: const [
+        inboundResult,
+        outboundResult
+      ] = await Promise.all([
+        cryptoRemote.secureInbound(remoteConn),
+        crypto.secureOutbound(localConn, {
+          remotePeer
+        })
+      ])
+Line 53: inboundResult = _tmp_7[0]
+Line 54: outboundResult = _tmp_7[1]
+Line 56: _tmp_5.push(cryptoRemote.secureInbound(remoteConn))
+Line 57: _tmp_5.push(crypto.secureOutbound(localConn, {
+          remotePeer
+        }))
+Line 63: echo(inboundResult.connection)
+Line 65: const input: Uint8Array[] = []
+Line 68: input.push(uint8ArrayFromString(`data to encrypt, chunk ${i}`))
+Line 72: const [output] = await Promise.all([
+        all(outboundResult.connection),
+        Promise.resolve().then(async () => {
+          for (const buf of input) {
+            if (!outboundResult.connection.send(buf)) {
+              await pEvent(outboundResult.connection, 'drain')
+            }
+          }
+
+          await outboundResult.connection.close()
+        })
+      ])
+Line 73: _tmp_9.push(all(outboundResult.connection))
+Line 74: _tmp_9.push(Promise.resolve().then(async () => {
+          for (const buf of input) {
+            if (!outboundResult.connection.send(buf)) {
+              await pEvent(outboundResult.connection, 'drain')
+            }
+          }
+
+          await outboundResult.connection.close()
+        }))
+Line 75: _iterator_0.next()
+Line 76: outboundResult.connection.send(buf)
+Line 85: toBuffer(output.map(b => b.subarray()))
+Line 88: {
+      const [remoteConn, localConn] = multiaddrConnectionPair()
+
+      const [
+        inboundResult,
+        outboundResult
+      ] = await Promise.all([
+        cryptoRemote.secureInbound(localConn),
+        crypto.secureOutbound(remoteConn, {
+          remotePeer
+        })
+      ])
+
+      // Inbound should return the initiator (local) peer
+      expect(inboundResult.remotePeer.toString()).to.equal(localPeer.toString())
+      // Outbound should return the receiver (remote) peer
+      expect(outboundResult.remotePeer.toString()).to.equal(remotePeer.toString())
+    }
+Line 89: const [remoteConn, localConn] = multiaddrConnectionPair()
+Line 91: const [
+        inboundResult,
+        outboundResult
+      ] = await Promise.all([
+        cryptoRemote.secureInbound(localConn),
+        crypto.secureOutbound(remoteConn, {
+          remotePeer
+        })
+      ])
+Line 92: inboundResult = _tmp_18[0]
+Line 93: outboundResult = _tmp_18[1]
+Line 95: _tmp_16.push(cryptoRemote.secureInbound(localConn))
+Line 96: _tmp_16.push(crypto.secureOutbound(remoteConn, {
+          remotePeer
+        }))
+Line 102: inboundResult.remotePeer.toString()
+Line 104: outboundResult.remotePeer.toString()
+Line 107: {
+      const [remoteConn, localConn] = multiaddrConnectionPair()
+
+      await Promise.all([
+        cryptoRemote.secureInbound(localConn, {
+          remotePeer: mitmPeer
+        }),
+        crypto.secureOutbound(remoteConn, {
+          remotePeer
+        })
+      ]).then(() => expect.fail(), (err) => {
+        expect(err).to.exist()
+        expect(err).to.have.property('name', 'UnexpectedPeerError')
+      })
+    }
+Line 108: const [remoteConn, localConn] = multiaddrConnectionPair()
+Line 110: Promise.all([
+        cryptoRemote.secureInbound(localConn, {
+          remotePeer: mitmPeer
+        }),
+        crypto.secureOutbound(remoteConn, {
+          remotePeer
+        })
+      ]).then(() => expect.fail(), (err) => {
+        expect(err).to.exist()
+        expect(err).to.have.property('name', 'UnexpectedPeerError')
+      })
+Line 111: _tmp_25.push(cryptoRemote.secureInbound(localConn, {
+          remotePeer: mitmPeer
+        }))
+Line 114: _tmp_25.push(crypto.secureOutbound(remoteConn, {
+          remotePeer
+        }))
+Line 117: expect.fail()
+Line 119: expect(err).to.have.property('name', 'UnexpectedPeerError')
+
+// File: src/peer-discovery/index.ts
+// ======================================================================
+Line 1: var start = require("@libp2p/interface").start
+Line 2: var isMultiaddr = require("@multiformats/multiaddr").isMultiaddr
+Line 3: var expect = require("aegir/chai").expect
+Line 4: var delay = require("delay")
+Line 5: var pDefer = require("p-defer")
+Line 6: var TestSetup = require("../index.js").TestSetup
+Line 7: var PeerDiscovery = require("@libp2p/interface").PeerDiscovery
+Line 10: describe('interface-peer-discovery compliance tests', () => {
+    let discovery: PeerDiscovery
+
+    beforeEach(async () => {
+      discovery = await common.setup()
+    })
+
+    afterEach('ensure discovery was stopped', async () => {
+      await stop(discovery)
+
+      await common.teardown()
+    })
+
+    it('can start the service', async () => {
+      await start(discovery)
+    })
+
+    it('can start and stop the service', async () => {
+      await start(discovery)
+      await stop(discovery)
+    })
+
+    it('should not fail to stop the service if it was not started', async () => {
+      await stop(discovery)
+    })
+
+    it('should not fail to start the service if it is already started', async () => {
+      await start(discovery)
+      await start(discovery)
+    })
+
+    it('should emit a peer event after start', async () => {
+      const defer = pDefer()
+
+      discovery.addEventListener('peer', (evt) => {
+        const { id, multiaddrs } = evt.detail
+        expect(id).to.exist()
+      ...
+Line 18: stop(discovery)
+Line 20: common.teardown()
+Line 29: stop(discovery)
+Line 33: stop(discovery)
+Line 44: discovery.addEventListener('peer', (evt) => {
+        const { id, multiaddrs } = evt.detail
+        expect(id).to.exist()
+        expect(id)
+          .to.have.property('type')
+          .that.is.oneOf(['RSA', 'Ed25519', 'secp256k1'])
+        expect(multiaddrs).to.exist()
+
+        multiaddrs.forEach((m) => expect(isMultiaddr(m)).to.eql(true))
+
+        defer.resolve()
+      })
+Line 47: expect(id)
+          .to.have.property('type')
+Line 49: _tmp_4.push("secp256k1")
+Line 63: discovery.addEventListener('peer', () => {
+        throw new Error('should not receive a peer event before start')
+      })
+Line 73: discovery.addEventListener('peer', () => {
+        deferStart.resolve()
+      })
+Line 81: stop(discovery)
+Line 83: discovery.addEventListener('peer', () => {
+        throw new Error('should not receive a peer event after stop')
+      })
+
+// File: src/stream-muxer/fixtures/pb/message.ts
+// ======================================================================
+Line 1: var decodeMessage = require("protons-runtime").decodeMessage
+Line 2: var DecodeOptions = require("protons-runtime").DecodeOptions
+Line 3: var Uint8ArrayList = require("uint8arraylist").Uint8ArrayList
+Line 17: {
+          w.fork()
+        }
+Line 18: w.fork()
+Line 33: w.bool(obj.flag)
+Line 61: reader.bool()
+Line 65: reader.skipType(tag & 7)
+
+// File: src/stream-muxer/index.ts
+// ======================================================================
+Line 1: var baseTest = require("./base-test.js")
+Line 2: var closeTest = require("./close-test.js")
+Line 3: var steamTest = require("./stream-test.js")
+Line 4: var stressTest = require("./stress-test.js")
+Line 5: var TestSetup = require("../index.js").TestSetup
+Line 6: var StreamMuxerFactory = require("@libp2p/interface").StreamMuxerFactory
+Line 9: describe('interface-stream-muxer', () => {
+    baseTest(common)
+    closeTest(common)
+    steamTest(common)
+    stressTest(common)
+  })
+Line 10: baseTest(common)
+
+// File: src/transport/index.ts
+// ======================================================================
+Line 1: var TimeoutError = require("@libp2p/interface").TimeoutError
+Line 2: var prefixLogger = require("@libp2p/logger").prefixLogger
+Line 3: var expect = require("aegir/chai").expect
+Line 4: var delay = require("delay")
+Line 5: var all = require("it-all")
+Line 6: var drain = require("it-drain")
+Line 7: var pushable = require("it-pushable").pushable
+Line 8: var pEvent = require("p-event").pEvent
+Line 9: var pRetry = require("p-retry")
+Line 10: var pWaitFor = require("p-wait-for")
+Line 11: var raceSignal = require("race-signal").raceSignal
+Line 12: var Uint8ArrayList = require("uint8arraylist").Uint8ArrayList
+Line 13: var isValidTick = require("../is-valid-tick.js").isValidTick
+Line 14: var getTransportManager = require("./utils.js").getTransportManager
+Line 15: var TestSetup = require("../index.js").TestSetup
+Line 16: var Echo = require("@libp2p/echo").Echo
+Line 17: var StreamHandler = require("@libp2p/interface").StreamHandler
+Line 18: var Multiaddr = require("@multiformats/multiaddr").Multiaddr
+Line 19: var MultiaddrMatcher = require("@multiformats/multiaddr-matcher").MultiaddrMatcher
+Line 20: var Libp2pInit = require("libp2p").Libp2pInit
+Line 53: prefixLogger('dialer')
+Line 60: prefixLogger('listener')
+Line 87: describe('transport events', () => {
+    let dialer: Libp2p<{ echo: Echo }>
+    let listener: Libp2p<{ echo: Echo }> | undefined
+    let listenMultiaddrMatcher: MultiaddrMatcher
+
+    afterEach(async () => {
+      await stop(dialer, listener)
+      await common.teardown()
+    })
+
+    it('emits listening', async function () {
+      ({ dialer, listener, listenMultiaddrMatcher } = await getSetup(common))
+
+      if (listener == null) {
+        return this.skip()
+      }
+
+      await listener.stop()
+
+      const transportListeningPromise = Promise.withResolvers<void>()
+
+      listener.addEventListener('transport:listening', (event) => {
+        const transportListener = event.detail
+
+        if (transportListener.getAddrs().some(ma => listenMultiaddrMatcher.exactMatch(ma))) {
+          transportListeningPromise.resolve()
+        }
+      })
+
+      await listener.start()
+
+      await raceSignal(transportListeningPromise.promise, AbortSignal.timeout(1000), {
+        translateError: () => {
+ ...
+Line 93: stop(dialer, listener)
+Line 94: common.teardown()
+Line 98: getSetup(common)
+Line 101: this.skip()
+Line 104: listener.stop()
+Line 108: listener.addEventListener('transport:listening', (event) => {
+        const transportListener = event.detail
+
+        if (transportListener.getAddrs().some(ma => listenMultiaddrMatcher.exactMatch(ma))) {
+          transportListeningPromise.resolve()
+        }
+      })
+Line 111: transportListener.getAddrs().some(ma => listenMultiaddrMatcher.exactMatch(ma))
+Line 126: getSetup(common)
+Line 129: this.skip()
+Line 133: transportManager.getListeners()
+Line 134: listener.getAddrs().some(ma => listenMultiaddrMatcher.exactMatch(ma))
+Line 143: listener.stop()
+Line 153: describe('interface-transport', () => {
+    let dialer: Libp2p<{ echo: Echo }>
+    let listener: Libp2p<{ echo: Echo }> | undefined
+    let dialAddrs: Multiaddr[]
+    let dialMultiaddrMatcher: MultiaddrMatcher
+    let listenMultiaddrMatcher: MultiaddrMatcher
+
+    afterEach(async () => {
+      await stop(dialer, listener)
+      await common.teardown()
+    })
+
+    it('simple', async () => {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const input = Uint8Array.from([0, 1, 2, 3, 4])
+      const output = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_000)
+      })
+
+      expect(output.subarray()).to.equalBytes(input)
+    })
+
+    it('should listen on multiple addresses', async () => {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const input = Uint8Array.from([0, 1, 2, 3, 4])
+
+      const output1 = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_0...
+Line 161: stop(dialer, listener)
+Line 162: common.teardown()
+Line 165: {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const input = Uint8Array.from([0, 1, 2, 3, 4])
+      const output = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_000)
+      })
+
+      expect(output.subarray()).to.equalBytes(input)
+    }
+Line 166: getSetup(common)
+Line 168: const input = Uint8Array.from([0, 1, 2, 3, 4])
+Line 169: const output = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_000)
+      })
+Line 173: output.subarray()
+Line 176: {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const input = Uint8Array.from([0, 1, 2, 3, 4])
+
+      const output1 = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_000)
+      })
+      expect(output1.subarray()).to.equalBytes(input)
+
+      const output2 = await dialer.services.echo.echo(dialAddrs[1], input, {
+        signal: AbortSignal.timeout(5_000),
+        force: true
+      })
+      expect(output2.subarray()).to.equalBytes(input)
+    }
+Line 177: getSetup(common)
+Line 179: const input = Uint8Array.from([0, 1, 2, 3, 4])
+Line 181: const output1 = await dialer.services.echo.echo(dialAddrs[0], input, {
+        signal: AbortSignal.timeout(5_000)
+      })
+Line 184: output1.subarray()
+Line 186: const output2 = await dialer.services.echo.echo(dialAddrs[1], input, {
+        signal: AbortSignal.timeout(5_000),
+        force: true
+      })
+Line 190: output2.subarray()
+Line 193: {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const conn = await dialer.dial(dialAddrs[0], {
+        signal: AbortSignal.timeout(5_000)
+      })
+
+      await conn.close({
+        signal: AbortSignal.timeout(5_000)
+      })
+
+      expect(isValidTick(conn.timeline.close)).to.equal(true)
+    }
+Line 194: getSetup(common)
+Line 196: const conn = await dialer.dial(dialAddrs[0], {
+        signal: AbortSignal.timeout(5_000)
+      })
+Line 208: getSetup(common)
+Line 213: expect(dialer.dial(dialAddrs[0], {
+        signal: controller.signal
+      })).to.eventually.be.rejected()
+        .with.property('name', 'AbortError')
+Line 219: {
+      ({ dialer, listener, dialAddrs, listenMultiaddrMatcher } = await getSetup(common))
+
+      let incomingConnectionPromise: PromiseWithResolvers<Connection> | undefined
+
+      if (listener != null) {
+        incomingConnectionPromise = Promise.withResolvers<Connection>()
+
+        listener.addEventListener('connection:open', (event) => {
+          const conn = event.detail
+
+          if (!listenMultiaddrMatcher.matches(conn.remoteAddr)) {
+            return
+          }
+
+          if (conn.remotePeer.equals(dialer.peerId)) {
+            incomingConnectionPromise?.resolve(conn)
+          }
+        })
+      }
+
+      const connection = await dialer.dial(dialAddrs[0])
+      let remoteConn: Connection | undefined
+
+      if (incomingConnectionPromise != null) {
+        remoteConn = await incomingConnectionPromise.promise
+      }
+
+      for (let i = 0; i < 5; i++) {
+        await connection.newStream('/echo/1.0.0', {
+          maxOutboundStreams: 5
+        })
+      }
+
+      expect(
+    ...
+Line 220: getSetup(common)
+Line 227: listener.addEventListener('connection:open', (event) => {
+          const conn = event.detail
+
+          if (!listenMultiaddrMatcher.matches(conn.remoteAddr)) {
+            return
+          }
+
+          if (conn.remotePeer.equals(dialer.peerId)) {
+            incomingConnectionPromise?.resolve(conn)
+          }
+        })
+Line 240: const connection = await dialer.dial(dialAddrs[0])
+Line 253: expect(
+        connection.streams.filter(s => s.protocol === '/echo/1.0.0')
+      ).to.have.lengthOf(5)
+Line 258: pWaitFor(() => remoteConn.streams.filter(s => s.protocol === '/echo/1.0.0').length === 5, {
+          timeout: 5_000,
+          interval: 1_000
+        })
+Line 266: _tmp_50.push(pEvent(connection, 'close'))
+Line 267: _tmp_50.push(pEvent(remoteConn ?? connection, 'close'))
+Line 268: _tmp_50.push(connection.close())
+Line 271: expect(connection).to.have.property('status', 'closed')
+Line 272: expect(connection).to.have.property('streams')
+Line 275: expect(remoteConn).to.have.property('status', 'closed')
+Line 276: expect(remoteConn).to.have.property('streams')
+Line 280: {
+      ({ dialer, listener, dialAddrs, dialMultiaddrMatcher } = await getSetup(common))
+
+      if (listener == null) {
+        return this.skip()
+      }
+
+      const upgrader = getUpgrader(listener)
+      upgrader.upgradeInbound = async () => {
+        await delay(100)
+        throw new Error('Oh noes!')
+      }
+
+      // transports with their own muxers/encryption will perform the upgrade
+      // after the connection has been established (e.g. peer ids have been
+      // exchanged) so perform the dial and wait for the remote to attempt the
+      // upgrade - if it fails the listener should close the underlying
+      // connection which should remove the it from the dialer's connection map
+      await dialer.dial(dialAddrs[0]).catch(() => {})
+      await delay(1000)
+
+      expect(dialer.getConnections().filter(conn => {
+        return dialMultiaddrMatcher.exactMatch(conn.remoteAddr)
+      })).to.have.lengthOf(0)
+
+      if (listener != null) {
+        const remoteConnections = lis...
+Line 281: getSetup(common)
+Line 284: this.skip()
+Line 298: await dialer.dial(dialAddrs[0]).catch(() => {})
+Line 301: expect(dialer.getConnections().filter(conn => {
+        return dialMultiaddrMatcher.exactMatch(conn.remoteAddr)
+      })).to.have.lengthOf(0)
+Line 308: expect(remoteConnections).to.have.lengthOf(0)
+Line 313: getSetup(common)
+Line 316: this.skip()
+Line 320: tm.getListeners()
+Line 322: _iterator_0.next()
+Line 323: transportListener.getAddrs()
+Line 324: ma.toString()
+Line 329: {
+      const timeout = 120_000
+      this.timeout(timeout);
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const connection = await dialer.dial(dialAddrs[0])
+
+      const input = new Uint8Array(1024).fill(5)
+      const output = await dialer.services.echo.echo(connection.remotePeer, input, {
+        signal: AbortSignal.timeout(timeout)
+      })
+
+      expect(output.subarray()).to.equalBytes(input)
+      expect(connection.streams.filter(s => s.protocol === dialer.services.echo.protocol)).to.be.empty()
+    }
+Line 332: getSetup(common)
+Line 334: const connection = await dialer.dial(dialAddrs[0])
+Line 336: new Uint8Array(1024).fill(5)
+Line 337: dialer.services.echo.echo(connection.remotePeer, input, {
+        signal: AbortSignal.timeout(timeout)
+      })
+Line 341: output.subarray()
+Line 345: {
+      const timeout = 540_000
+      this.timeout(timeout);
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const connection = await dialer.dial(dialAddrs[0])
+
+      const input = new Uint8Array(1024 * 1024 * 10).fill(5)
+      const output = await dialer.services.echo.echo(connection.remotePeer, input, {
+        signal: AbortSignal.timeout(timeout)
+      })
+
+      expect(output.subarray()).to.equalBytes(input)
+      expect(connection.streams.filter(s => s.protocol === dialer.services.echo.protocol)).to.be.empty()
+    }
+Line 348: getSetup(common)
+Line 350: const connection = await dialer.dial(dialAddrs[0])
+Line 352: new Uint8Array(1024 * 1024 * 10).fill(5)
+Line 353: dialer.services.echo.echo(connection.remotePeer, input, {
+        signal: AbortSignal.timeout(timeout)
+      })
+Line 357: output.subarray()
+Line 361: {
+      const timeout = 360_000
+      this.timeout(timeout);
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      const connection = await dialer.dial(dialAddrs[0])
+      const echoProtocol = dialer.services.echo.protocol
+
+      for (let i = 0; i < 2_000; i++) {
+        const input = new Uint8Array(1024).fill(5)
+        const output = await dialer.services.echo.echo(connection.remotePeer, input, {
+          signal: AbortSignal.timeout(timeout)
+        })
+
+        expect(output.subarray()).to.equalBytes(input)
+        expect(connection.streams.filter(s => s.protocol === echoProtocol)).to.be.empty()
+      }
+    }
+Line 364: getSetup(common)
+Line 366: const connection = await dialer.dial(dialAddrs[0])
+Line 370: new Uint8Array(1024).fill(5)
+Line 371: dialer.services.echo.echo(connection.remotePeer, input, {
+          signal: AbortSignal.timeout(timeout)
+        })
+Line 375: output.subarray()
+Line 380: {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      if (listener == null) {
+        return this.skip()
+      }
+
+      // 1. remote stream close read
+      // 2. local stream close write
+      // 3. remote stream close write
+
+      /**
+       * NodeA             NodeB
+       * |   <--- STOP_SENDING |
+       * | FIN --->            |
+       * |           <--- DATA |
+       * |            <--- FIN |
+       * | FIN_ACK --->        |
+       * |        <--- FIN_ACK |
+       */
+
+      const getRemoteStream = Promise.withResolvers<Stream>()
+      const protocol = '/close-local-while-remote-writes/1.0.0'
+
+      const streamHandler: StreamHandler = (stream) => {
+        getRemoteStream.resolve(stream)
+      }
+
+      await listener.handle(protocol, streamHandler, {
+        runOnLimitedConnection: true
+      })
+
+      const connection = await dialer.dial(dialAddrs[0])
+
+      const [
+        localStream,
+        remoteStream
+      ] = await Promise.all([
+        // open a s...
+Line 381: getSetup(common)
+Line 384: this.skip()
+Line 412: const connection = await dialer.dial(dialAddrs[0])
+Line 414: const [
+        localStream,
+        remoteStream
+      ] = await Promise.all([
+        // open a stream on the echo protocol
+        connection.newStream(protocol, {
+          runOnLimitedConnection: true
+        }),
+        getRemoteStream.promise
+      ])
+Line 415: localStream = _tmp_94[0]
+Line 416: remoteStream = _tmp_94[1]
+Line 419: _tmp_92.push(connection.newStream(protocol, {
+          runOnLimitedConnection: true
+        }))
+Line 422: _tmp_92.push(getRemoteStream.promise)
+Line 432: pushable<Uint8Array>()
+Line 433: Promise.resolve().then(async () => {
+        for await (const buf of remoteInputStream) {
+          const sendMore = remoteStream.send(buf)
+
+          if (sendMore === false) {
+            await pEvent(remoteStream, 'drain', {
+              rejectionEvents: [
+                'close'
+              ]
+            })
+          }
+        }
+
+        // close the remote writable end
+        await remoteStream.close()
+      })
+Line 434: for await (const buf of remoteInputStream) {
+          const sendMore = remoteStream.send(buf)
+
+          if (sendMore === false) {
+            await pEvent(remoteStream, 'drain', {
+              rejectionEvents: [
+                'close'
+              ]
+            })
+          }
+        }
+Line 435: const sendMore = remoteStream.send(buf)
+Line 440: _tmp_97.push("close")
+Line 452: _tmp_98.push(pEvent(remoteStream, 'remoteCloseWrite'))
+Line 455: _tmp_98.push(localStream.close())
+Line 459: remoteInputStream.end()
+Line 473: {
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      if (listener == null) {
+        return this.skip()
+      }
+
+      /**
+       * NodeA             NodeB
+       * | DATA --->           |
+       * | FIN --->            |
+       * |            <--- FIN |
+       * | FIN_ACK --->        |
+       * |        <--- FIN_ACK |
+       */
+
+      const getRemoteStream = Promise.withResolvers<Stream>()
+      const protocol = '/close-local-while-remote-reads/1.0.0'
+
+      const streamHandler: StreamHandler = (stream) => {
+        getRemoteStream.resolve(stream)
+      }
+
+      await listener.handle(protocol, streamHandler, {
+        runOnLimitedConnection: true
+      })
+
+      const connection = await dialer.dial(dialAddrs[0])
+
+      const [
+        localStream,
+        remoteStream
+      ] = await Promise.all([
+        // open a stream on the echo protocol
+        connection.newStream(protocol, {
+          runOnLimitedConnection: true
+        }),
+        getRemoteStream.prom...
+Line 474: getSetup(common)
+Line 477: this.skip()
+Line 500: const connection = await dialer.dial(dialAddrs[0])
+Line 502: const [
+        localStream,
+        remoteStream
+      ] = await Promise.all([
+        // open a stream on the echo protocol
+        connection.newStream(protocol, {
+          runOnLimitedConnection: true
+        }),
+        getRemoteStream.promise
+      ])
+Line 503: localStream = _tmp_104[0]
+Line 504: remoteStream = _tmp_104[1]
+Line 507: _tmp_102.push(connection.newStream(protocol, {
+          runOnLimitedConnection: true
+        }))
+Line 510: _tmp_102.push(getRemoteStream.promise)
+Line 517: remoteStream.addEventListener('remoteCloseWrite', () => {
+        remoteStream.close()
+          .catch(err => {
+            remoteStream.abort(err)
+          })
+      })
+Line 525: const data = [
+        Uint8Array.from([0, 1, 2, 3]),
+        Uint8Array.from([4, 5, 6, 7]),
+        Uint8Array.from([8, 9, 0, 1])
+      ]
+Line 526: _tmp_106.push(Uint8Array.from([0, 1, 2, 3]))
+Line 527: _tmp_106.push(Uint8Array.from([4, 5, 6, 7]))
+Line 528: _tmp_106.push(Uint8Array.from([8, 9, 0, 1]))
+Line 531: const [
+        remoteCloseEvent,
+        localCloseEvent
+      ] = await Promise.all([
+        // wait for the remote to close
+        pEvent(remoteStream, 'close'),
+        pEvent(localStream, 'close'),
+        (async () => {
+          for (const buf of data) {
+            if (!localStream.send(buf)) {
+              await pEvent(localStream, 'drain', {
+                rejectionEvents: [
+                  'close'
+                ]
+              })
+            }
+          }
+
+          // close the local writable end
+          await localStream.close()
+        })()
+      ])
+Line 532: remoteCloseEvent = _tmp_113[0]
+Line 533: localCloseEvent = _tmp_113[1]
+Line 536: _tmp_110.push(pEvent(remoteStream, 'close'))
+Line 537: _tmp_110.push(pEvent(localStream, 'close'))
+Line 538: _tmp_110.push((async () => {
+          for (const buf of data) {
+            if (!localStream.send(buf)) {
+              await pEvent(localStream, 'drain', {
+                rejectionEvents: [
+                  'close'
+                ]
+              })
+            }
+          }
+
+          // close the local writable end
+          await localStream.close()
+        })())
+Line 539: _iterator_3.next()
+Line 540: localStream.send(buf)
+Line 543: _tmp_112.push("close")
+Line 554: expect(remoteCloseEvent).to.not.have.property('error', 'remote stream did not close cleanly')
+Line 555: expect(localCloseEvent).to.not.have.property('error', 'local stream did not close cleanly')
+Line 569: {
+      const timeout = 120_000
+      this.timeout(timeout);
+      ({ dialer, listener, dialAddrs } = await getSetup(common))
+
+      if (listener == null) {
+        return this.skip()
+      }
+
+      const protocol = '/receive-data/1.0.0'
+      const chunkSize = 1024
+      const bytes = chunkSize * 1024 * 10
+
+      await listener.handle(protocol, async (stream) => {
+        for (let i = 0; i < bytes; i += chunkSize) {
+          const sendMore = stream.send(new Uint8Array(chunkSize))
+
+          if (!sendMore) {
+            await pEvent(stream, 'drain', {
+              rejectionEvents: [
+                'close'
+              ]
+            })
+          }
+        }
+
+        await stream.close()
+      })
+
+      const stream = await dialer.dialProtocol(dialAddrs[0], protocol)
+
+      const [
+        output
+      ] = await Promise.all([
+        all(stream),
+        stream.close()
+      ])
+
+      expect(new Uint8ArrayList(...output).byteLength).to.equal(bytes)
+    }
+Line 572: getSetup(common)
+Line 575: this.skip()
+Line 583: {
+          const sendMore = stream.send(new Uint8Array(chunkSize))
+
+          if (!sendMore) {
+            await pEvent(stream, 'drain', {
+              rejectionEvents: [
+                'close'
+              ]
+            })
+          }
+        }
+Line 584: const sendMore = stream.send(new Uint8Array(chunkSize))
+Line 589: _tmp_120.push("close")
+Line 598: const stream = await dialer.dialProtocol(dialAddrs[0], protocol)
+Line 600: const [
+        output
+      ] = await Promise.all([
+        all(stream),
+        stream.close()
+      ])
+Line 601: output = _tmp_122[0]
+Line 603: _tmp_121.push(all(stream))
+Line 604: _tmp_121.push(stream.close())
+
+// File: src/transport/utils.ts
+// ======================================================================
+Line 3: var echo = require("@libp2p/echo").echo
+Line 4: var memory = require("@libp2p/memory").memory
+Line 5: var plaintext = require("@libp2p/plaintext").plaintext
+Line 6: var mockMuxer = require("@libp2p/utils").mockMuxer
+Line 7: var createLibp2p = require("libp2p").createLibp2p
+Line 8: var Echo = require("@libp2p/echo").Echo
+Line 9: var Upgrader = require("@libp2p/interface").Upgrader
+Line 10: var TransportManager = require("@libp2p/interface-internal").TransportManager
+Line 11: var Libp2pOptions = require("libp2p").Libp2pOptions
+Line 14: createLibp2p({
+    transports: [
+      memory()
+    ],
+    connectionEncrypters: [
+      plaintext()
+    ],
+    streamMuxers: [
+      () => mockMuxer()
+    ],
+    connectionGater: {
+      denyDialMultiaddr: () => false
+    },
+    ...config,
+    services: {
+      ...config.services,
+      echo: echo({
+        maxInboundStreams: 5_000,
+        timeout: 180_000
+      })
+    }
+  })
+Line 16: _tmp_2.push(memory())
+Line 19: _tmp_3.push(plaintext())
+Line 22: _tmp_4.push(<lambda>0)
+Line 30: echo({
+        maxInboundStreams: 5_000,
+        timeout: 180_000
+      })

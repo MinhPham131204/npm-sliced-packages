@@ -1,0 +1,286 @@
+// File: src/app/analytics-node.ts
+// ======================================================================
+Line 1: var CoreAnalytics = require("@ht-sdks/events-sdk-js-core").CoreAnalytics
+Line 2: var HtEventsSettings = require("./settings").HtEventsSettings
+Line 3: var version = require("../generated/version").version
+Line 4: var createConfiguredNodePlugin = require("../plugins/hightouchio").createConfiguredNodePlugin
+Line 5: var NodeEventFactory = require("./event-factory").NodeEventFactory
+Line 6: var dispatchAndEmit = require("./dispatch-emit").dispatchAndEmit
+Line 7: var NodeEmitter = require("./emitter").NodeEmitter
+Line 8: var IdentifyParams = require("./types").IdentifyParams
+Line 17: var Context = require("./context").Context
+Line 18: var NodeEventQueue = require("./event-queue").NodeEventQueue
+Line 19: var FetchHTTPClient = require("../lib/http-client").FetchHTTPClient
+Line 36: validateSettings(settings)
+Line 63: this.register(plugin).then(() => undefined)
+Line 65: this.emit('initialize', settings)
+Line 91: this.once('drained', () => resolve())
+Line 94: pTimeout(promise, timeout)
+Line 99: this.emit('call_after_close', hightouchEvent as HightouchEvent)
+Line 111: this.emit('drained')
+Line 171: this._eventFactory.identify(userId, traits, {
+      context,
+      anonymousId,
+      userId,
+      timestamp,
+      integrations,
+    })
+Line 197: this._eventFactory.page(
+      category ?? null,
+      name ?? null,
+      properties,
+      { context, anonymousId, userId, timestamp, integrations }
+    )
+Line 270: this._queue.register(ctx, xt, this)
+Line 273: this.emit(
+        'register',
+        plugins.map((el) => el.name)
+      )
+Line 287: {
+      const plugin = this._queue.plugins.find((p) => p.name === pl)
+      if (plugin) {
+        return this._queue.deregister(ctx, plugin, this)
+      } else {
+        ctx.log('warn', `plugin ${pl} not found`)
+      }
+    }
+Line 288: const plugin = this._queue.plugins.find((p) => p.name === pl)
+Line 297: this.emit('deregister', pluginNames)
+
+// File: src/app/context.ts
+// ======================================================================
+Line 3: var CoreContext = require("@ht-sdks/events-sdk-js-core").CoreContext
+Line 4: var HightouchEvent = require("./types").HightouchEvent
+
+// File: src/app/dispatch-emit.ts
+// ======================================================================
+Line 1: var dispatch = require("@ht-sdks/events-sdk-js-core").dispatch
+Line 2: var NodeEmitter = require("./emitter").NodeEmitter
+Line 3: var Context = require("./context").Context
+Line 4: var NodeEventQueue = require("./event-queue").NodeEventQueue
+Line 5: var HightouchEvent = require("./types").HightouchEvent
+Line 23: dispatch(context, queue, emitter, {
+      ...(callback ? { callback: normalizeDispatchCb(callback) } : {}),
+    })
+Line 28: emitter.emit('error', {
+        code: 'delivery_failure',
+        reason: failedDelivery.reason,
+        ctx: ctx,
+      })
+Line 34: emitter.emit(event.type, ctx)
+Line 37: emitter.emit('error', {
+      code: 'unknown',
+      reason: err,
+    })
+
+// File: src/app/emitter.ts
+// ======================================================================
+Line 1: var CoreEmitterContract = require("@ht-sdks/events-sdk-js-core").CoreEmitterContract
+Line 2: var Context = require("./context").Context
+Line 3: var HtEventsSettings = require("./settings").HtEventsSettings
+Line 4: var HightouchEvent = require("./types").HightouchEvent
+
+// File: src/app/event-factory.ts
+// ======================================================================
+Line 1: var EventFactory = require("@ht-sdks/events-sdk-js-core").EventFactory
+Line 2: var createMessageId = require("../lib/get-message-id").createMessageId
+Line 3: var HightouchEvent = require("./types").HightouchEvent
+
+// File: src/app/event-queue.ts
+// ======================================================================
+Line 1: var CoreEventQueue = require("@ht-sdks/events-sdk-js-core").CoreEventQueue
+Line 2: var Plugin = require("../app/types").Plugin
+Line 3: var Context = require("./context").Context
+Line 6: {
+    super(1, [])
+  }
+Line 7: super(1, [])
+
+// File: src/app/settings.ts
+// ======================================================================
+Line 1: var ValidationError = require("@ht-sdks/events-sdk-js-core").ValidationError
+Line 2: var HTTPFetchFn = require("../lib/http-client").HTTPFetchFn
+
+// File: src/app/types/hightouch-event.ts
+// ======================================================================
+Line 1: var CoreHightouchEvent = require("@ht-sdks/events-sdk-js-core").CoreHightouchEvent
+
+// File: src/app/types/index.ts
+// ======================================================================
+Line 1: var _params = require("./params")
+Line 2: var _hightouch-event = require("./hightouch-event")
+Line 3: var _plugin = require("./plugin")
+
+// File: src/app/types/params.ts
+// ======================================================================
+Line 1: var CoreExtraContext = require("@ht-sdks/events-sdk-js-core").CoreExtraContext
+
+// File: src/app/types/plugin.ts
+// ======================================================================
+Line 1: var CorePlugin = require("@ht-sdks/events-sdk-js-core").CorePlugin
+Line 2: var HtEvents = require("../analytics-node").HtEvents
+Line 3: var Context = require("../context").Context
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _analytics-node = require("./app/analytics-node")
+Line 2: var _context = require("./app/context")
+Line 3: var _http-client = require("./lib/http-client")
+Line 12: var _types = require("./app/types")
+Line 22: var _settings = require("./app/settings")
+Line 25: var HtEvents = require("./app/analytics-node").HtEvents
+
+// File: src/lib/abort.ts
+// ======================================================================
+Line 4: var Emitter = require("@ht-sdks/events-sdk-js-core").Emitter
+Line 5: var detectRuntime = require("./env").detectRuntime
+Line 32: {
+      ;(this as any)[handlerName](event)
+    }
+Line 33: (this as any)[handlerName](event)
+Line 36: this.eventEmitter.emit(type, event)
+Line 63: {
+  if (detectRuntime() === 'cloudflare-worker') {
+    return [] // TODO: this is broken in cloudflare workers, otherwise results in "A hanging Promise was canceled..." error.
+  }
+  const ac = new (globalThis.AbortController || AbortController)()
+
+  const timeoutId = setTimeout(() => {
+    ac.abort()
+  }, timeoutMs)
+
+  // Allow Node.js processes to exit early if only the timeout is running
+  timeoutId?.unref?.()
+
+  return [ac.signal, timeoutId] as const
+}
+Line 69: const timeoutId = setTimeout(() => {
+    ac.abort()
+  }, timeoutMs)
+Line 76: _tmp_9.push(timeoutId)
+
+// File: src/lib/base-64-encode.ts
+// ======================================================================
+Line 2: var Buffer = require("buffer").Buffer
+Line 7: Buffer.from(str).toString('base64')
+
+// File: src/lib/fetch.ts
+// ======================================================================
+Line 1: var HTTPFetchFn = require("./http-client").HTTPFetchFn
+Line 3: exports.fetch = fetch
+Line 10: (_tmp_0 = await import('node-fetch'))
+
+// File: src/lib/get-message-id.ts
+// ======================================================================
+Line 1: var uuid = require("./uuid").uuid
+Line 9: uuid()
+
+// File: src/lib/http-client.ts
+// ======================================================================
+Line 1: var abortSignalAfterTimeout = require("./abort").abortSignalAfterTimeout
+Line 2: var defaultFetch = require("./fetch").fetch
+Line 73: FetchHTTPClient = src/lib/http-client.ts::program:FetchHTTPClient:<init>
+Line 76: this._fetch = fetchFn ?? defaultFetch
+Line 78: {
+    const [signal, timeoutId] = abortSignalAfterTimeout(
+      options.httpRequestTimeout
+    )
+
+    const requestInit = {
+      url: options.url,
+      method: options.method,
+      headers: options.headers,
+      body: JSON.stringify(options.data),
+      signal: signal,
+    }
+
+    return this._fetch(options.url, requestInit).finally(() =>
+      clearTimeout(timeoutId)
+    )
+  }
+Line 79: const [signal, timeoutId] = abortSignalAfterTimeout(
+      options.httpRequestTimeout
+    )
+Line 91: (_tmp_2 = this._fetch(options.url, requestInit))
+Line 92: clearTimeout(timeoutId)
+
+// File: src/lib/uuid.ts
+// ======================================================================
+Line 1: var _uuid = require("@lukeed/uuid")
+
+// File: src/plugins/hightouchio/context-batch.ts
+// ======================================================================
+Line 1: var uuid = require("../../lib/uuid").uuid
+Line 2: var Context = require("../../app/context").Context
+Line 3: var HightouchEvent = require("../../app/types").HightouchEvent
+Line 14: uuid()
+Line 15: private items: PendingItem[] = []
+Line 19: {
+    this.maxEventCount = Math.max(1, maxEventCount)
+  }
+Line 46: this.items.push(item)
+Line 69: resolver(context)
+
+// File: src/plugins/hightouchio/index.ts
+// ======================================================================
+Line 1: var PublisherProps = require("./publisher").PublisherProps
+Line 2: var version = require("../../generated/version").version
+Line 3: var detectRuntime = require("../../lib/env").detectRuntime
+Line 4: var Plugin = require("../../app/types").Plugin
+Line 5: var Context = require("../../app/context").Context
+Line 6: var NodeEmitter = require("../../app/emitter").NodeEmitter
+Line 64: createNodePlugin(publisher)
+
+// File: src/plugins/hightouchio/publisher.ts
+// ======================================================================
+Line 1: var backoff = require("@ht-sdks/events-sdk-js-core").backoff
+Line 2: var Context = require("../../app/context").Context
+Line 3: var tryCreateFormattedUrl = require("../../lib/create-url").tryCreateFormattedUrl
+Line 4: var extractPromiseParts = require("../../lib/extract-promise-parts").extractPromiseParts
+Line 5: var ContextBatch = require("./context-batch").ContextBatch
+Line 6: var NodeEmitter = require("../../app/emitter").NodeEmitter
+Line 7: var b64encode = require("../../lib/base-64-encode").b64encode
+Line 8: var HTTPClientRequest = require("../../lib/http-client").HTTPClientRequest
+Line 70: host ?? 'https://us-east-1.hightouch-events.com'
+Line 78: {
+    this.pendingFlushTimeout && clearTimeout(this.pendingFlushTimeout)
+    const batch = new ContextBatch(this._maxEventsInBatch)
+    this._batch = batch
+    this.pendingFlushTimeout = setTimeout(() => {
+      if (batch === this._batch) {
+        this._batch = undefined
+      }
+      this.pendingFlushTimeout = undefined
+      if (batch.length) {
+        this.send(batch).catch(noop)
+      }
+    }, this._flushInterval)
+    return batch
+  }
+Line 79: clearTimeout(this.pendingFlushTimeout)
+Line 82: this.pendingFlushTimeout = setTimeout(() => {
+      if (batch === this._batch) {
+        this._batch = undefined
+      }
+      this.pendingFlushTimeout = undefined
+      if (batch.length) {
+        this.send(batch).catch(noop)
+      }
+    }, this._flushInterval)
+Line 88: this.send(batch)
+Line 95: clearTimeout(this.pendingFlushTimeout)
+Line 114: this.send(this._batch)
+Line 151: this.send(batch)
+Line 159: this.send(batch)
+Line 171: this.send(fallbackBatch)
+Line 193: currentAttempt++
+Line 213: this._emitter.emit('http_request', {
+          body: request.data,
+          method: request.method,
+          url: request.url,
+          headers: request.headers,
+        })
+Line 235: new Error(
+            `[${response.status}] ${response.statusText}`
+          )
+Line 236: <operator>.formatString("[", response.status, "] ", response.statusText, "")

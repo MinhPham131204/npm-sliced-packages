@@ -1,0 +1,977 @@
+// File: src/FsTools.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 33: fs.stat(path, (err, stats) => {
+            if (err)
+                reject(err)
+            else
+                resolve(stats)
+        })
+Line 44: fs.open(fileName, flags, (err, fd) => {
+            if (err)
+                reject(err);
+            else
+                resolve(fd);
+        })
+Line 57: fs.read(fd, buffer, 0, length, offset, (err, bytesRead, buffer) => {
+            if (err || bytesRead != length)
+                reject(`error reading file`);
+            else
+                resolve(buffer);
+        })
+Line 68: fs.readFile(path, encoding, (err, data) => {
+            if (err)
+                reject(err)
+            else
+                resolve(data)
+        })
+Line 78: {
+        fs.write(fd, data, 0, 'utf8', (err, written, buffer) => {
+            if (err)
+                reject(err);
+            else
+                resolve(written);
+        });
+    }
+Line 79: fs.write(fd, data, 0, 'utf8', (err, written, buffer) => {
+            if (err)
+                reject(err);
+            else
+                resolve(written);
+        })
+Line 89: {
+        fs.write(fd, buffer, 0, buffer.byteLength, offset, (err, written, buffer) => {
+            if (err)
+                reject(err)
+            else
+                resolve(written)
+        })
+    }
+Line 90: fs.write(fd, buffer, 0, buffer.byteLength, offset, (err, written, buffer) => {
+            if (err)
+                reject(err)
+            else
+                resolve(written)
+        })
+
+// File: src/directory-lister.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var fsPath = require("path")
+Line 3: var FsTools = require("./FsTools")
+Line 4: var Stream = require("stream")
+Line 5: var Log = require("./log")
+Line 16: {
+    let stack = [path]
+
+    let ignoreExpressions: RegExp[] = [
+        /^\.hb-cache$|^.*\\\.hb-cache$/gi,
+        /^\.hb-object$|^.*\\\.hb-object$/gi,
+        /^\.hb-refs$|^.*\\\.hb-refs$/gi
+    ]
+
+    let nbFiles = 0
+    let nbDirectories = 0
+    let size = 0
+
+    while (stack.length) {
+        let currentPath = stack.pop()
+
+        try {
+            let hbIgnorePath = fsPath.join(currentPath, '.hbignore')
+            if (fs.existsSync(hbIgnorePath)) {
+                let lines = fs
+                    .readFileSync(hbIgnorePath, 'utf8')
+                    .split(/\r\n|\n\r|\n|\r/g)
+                    .filter(line => !line.startsWith('#') && line.trim().length)
+                lines.forEach(line => {
+                    try {
+                        let regexp = new RegExp(line, 'ig')
+                        log(`ignoring pattern ${line}`)
+                        ignoreExpressions.push(regexp)
+                    }
+                    catch (error) {
+                        lo...
+Line 17: let stack = [path]
+Line 20: _tmp_1.push(/^\.hb-cache$|^.*\\\.hb-cache$/gi)
+Line 21: _tmp_1.push(/^\.hb-object$|^.*\\\.hb-object$/gi)
+Line 22: _tmp_1.push(/^\.hb-refs$|^.*\\\.hb-refs$/gi)
+Line 33: fsPath.join(currentPath, '.hbignore')
+Line 35: fs
+                    .readFileSync(hbIgnorePath, 'utf8')
+Line 38: line.trim()
+Line 43: ignoreExpressions.push(regexp)
+Line 51: (_tmp_5 = FsTools.readDirSync(currentPath)
+                .sort()
+                .map(fileName => fsPath.join(currentPath, fileName))
+                .filter(fileName => {
+                    let relative = fsPath.relative(path, fileName)
+                    let ignores = ignoreExpressions.some(expression => expression.test(relative))
+                    if (ignores)
+                        log.dbg(`ignored ${fileName}`)
+                    return !ignores
+                })
+                .map(fileName => {
+                    try {
+                        let stat = fs.statSync(fileName)
+
+                        return {
+                            name: fileName,
+                            isDirectory: stat.isDirectory(),
+                            lastWrite: stat.mtime.getTime(),
+                            size: stat.isDirectory() ? 0 : stat.size
+                        }
+                    }
+                    catch (error) {
+                        log(`cannot stat ${fileName}`)...)
+Line 53: fsPath.join(currentPath, fileName)
+Line 55: fsPath.relative(path, fileName)
+Line 56: ignoreExpressions.some(expression => expression.test(relative))
+Line 63: let stat = fs.statSync(fileName)
+Line 79: _iterator_0.next()
+Line 81: stack.push(desc.name)
+Line 109: this.fileIterator.next()
+Line 111: this.push(null)
+Line 113: this.push(result.value)
+
+// File: src/express-tools.ts
+// ======================================================================
+Line 1: var express = require("express")
+Line 2: var bodyParser = require("body-parser")
+Line 8: bodyParser.json()
+
+// File: src/hash-tools.ts
+// ======================================================================
+Line 10: let hash = require('hash.js')
+Line 11: let cryptojs = require('crypto-js')
+Line 12: var crypto = require("crypto")
+Line 13: var forge = require("node-forge")
+Line 14: var OrderedJson = require("./ordered-json")
+Line 15: var FsTools = require("./FsTools")
+Line 16: var fs = require("fs")
+Line 17: var Stream = require("stream")
+Line 64: let input = fs.createReadStream(fileName)
+Line 76: cryptojs.AES.encrypt(JSON.stringify(data), secret).toString()
+Line 81: bytes.toString(cryptojs.enc.Utf8)
+Line 111: strToUTF8Arr(OrderedJson.stringify(data))
+Line 112: base64EncArr(dataUtf8)
+Line 114: forge.random.getBytesSync(16)
+Line 116: forge.cipher.createCipher('AES-CBC', key)
+Line 119: forge.util.createBuffer(dataBase64)
+Line 123: forge.util.encode64(iv)
+Line 124: forge.util.encode64(cipher.output.getBytes())
+Line 128: decryptAesEx(result, key)
+Line 135: let obj = JSON.parse(encrypted)
+Line 137: forge.util.createBuffer(forge.util.decode64(obj.encrypted))
+Line 138: forge.util.createBuffer(forge.util.decode64(obj.iv))
+Line 145: decipher.output.toString()
+Line 146: UTF8ArrToStr(dataUtf8)
+Line 155: forge.random.getBytesSync(16)
+Line 168: _tmp_32 = JSON.parse(encrypted)
+Line 179: forge.pki.publicKeyFromPem(publicKeyPem)
+Line 197: forge.util.encode64(pk.sign(md))
+Line 206: forge.pki.publicKeyFromPem(publicKeyPem)
+Line 207: forge.util.decode64(signature)
+Line 229: forge.util.encode64(privateKey.sign(md))
+Line 249: let packedData = JSON.parse(JSON.stringify(data)) as SignedAndPackedDataInternal
+Line 317: {
+
+    var
+        sB64Enc = sBase64.replace(/[^A-Za-z0-9\+\/]/g, ""), nInLen = sB64Enc.length,
+        nOutLen = nBlocksSize ? Math.ceil((nInLen * 3 + 1 >> 2) / nBlocksSize) * nBlocksSize : nInLen * 3 + 1 >> 2, taBytes = new Uint8Array(nOutLen);
+
+    for (var nMod3, nMod4, nUint24 = 0, nOutIdx = 0, nInIdx = 0; nInIdx < nInLen; nInIdx++) {
+        nMod4 = nInIdx & 3;
+        nUint24 |= b64ToUint6(sB64Enc.charCodeAt(nInIdx)) << 18 - 6 * nMod4;
+        if (nMod4 === 3 || nInLen - nInIdx === 1) {
+            for (nMod3 = 0; nMod3 < 3 && nOutIdx < nOutLen; nMod3++, nOutIdx++) {
+                taBytes[nOutIdx] = nUint24 >>> (16 >>> nMod3 & 24) & 255;
+            }
+            nUint24 = 0;
+
+        }
+    }
+
+    return taBytes;
+}
+Line 319: var
+        sB64Enc = sBase64.replace(/[^A-Za-z0-9\+\/]/g, ""), nInLen = sB64Enc.length,
+        nOutLen = nBlocksSize ? Math.ceil((nInLen * 3 + 1 >> 2) / nBlocksSize) * nBlocksSize : nInLen * 3 + 1 >> 2, taBytes = new Uint8Array(nOutLen);
+Line 320: var sB64Enc = sBase64.replace(/[^A-Za-z0-9\+\/]/g, "")
+Line 321: Math.ceil((nInLen * 3 + 1 >> 2) / nBlocksSize)
+Line 323: nInIdx++
+Line 327: {
+                taBytes[nOutIdx] = nUint24 >>> (16 >>> nMod3 & 24) & 255;
+            }
+Line 328: taBytes[nOutIdx] = nUint24 >>> (16 >>> nMod3 & 24) & 255
+Line 361: {
+        nMod3 = nIdx % 3;
+        if (nIdx > 0 && (nIdx * 4 / 3) % 76 === 0) { sB64Enc += "\r\n"; }
+        nUint24 |= aBytes[nIdx] << (16 >>> nMod3 & 24);
+        if (nMod3 === 2 || aBytes.length - nIdx === 1) {
+            sB64Enc += String.fromCharCode(uint6ToB64(nUint24 >>> 18 & 63), uint6ToB64(nUint24 >>> 12 & 63), uint6ToB64(nUint24 >>> 6 & 63), uint6ToB64(nUint24 & 63));
+            nUint24 = 0;
+        }
+    }
+Line 364: nUint24 |= aBytes[nIdx] << (16 >>> nMod3 & 24)
+Line 366: String.fromCharCode(uint6ToB64(nUint24 >>> 18 & 63), uint6ToB64(nUint24 >>> 12 & 63), uint6ToB64(nUint24 >>> 6 & 63), uint6ToB64(nUint24 & 63))
+Line 381: {
+        nPart = aBytes[nIdx];
+        sView += String.fromCharCode(
+            nPart > 251 && nPart < 254 && nIdx + 5 < nLen ? /* six bytes */
+                /* (nPart - 252 << 32) n'est pas possible pour ECMAScript donc, on utilise un contournement... : */
+                (nPart - 252) * 1073741824 + (aBytes[++nIdx] - 128 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                : nPart > 247 && nPart < 252 && nIdx + 4 < nLen ? /* five bytes */
+                    (nPart - 248 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                    : nPart > 239 && nPart < 248 && nIdx + 3 < nLen ? /* four bytes */
+                        (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                        : nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? /* three bytes */
+ ...
+Line 382: nPart = aBytes[nIdx]
+Line 383: String.fromCharCode(
+            nPart > 251 && nPart < 254 && nIdx + 5 < nLen ? /* six bytes */
+                /* (nPart - 252 << 32) n'est pas possible pour ECMAScript donc, on utilise un contournement... : */
+                (nPart - 252) * 1073741824 + (aBytes[++nIdx] - 128 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                : nPart > 247 && nPart < 252 && nIdx + 4 < nLen ? /* five bytes */
+                    (nPart - 248 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                    : nPart > 239 && nPart < 248 && nIdx + 3 < nLen ? /* four bytes */
+                        (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+                        : nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? /* three bytes */
+                            (nPart - 224 << 12) + ...
+Line 384: nPart > 251 && nPart < 254 && nIdx + 5 < nLen ? (nPart - 252) * 1073741824 + (aBytes[++nIdx] - 128 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 247 && nPart < 252 && nIdx + 4 < nLen ? (nPart - 248 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 239 && nPart < 248 && nIdx + 3 < nLen ? (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? (nPart - 224 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 191 && nPart < 224 && nIdx + 1 < nLen ? (nPart - 192 << 6) + aBytes[++nIdx] - 128 : nPart
+Line 386: (nPart - 252) * 1073741824 + (aBytes[++nIdx] - 128 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+Line 387: nPart > 247 && nPart < 252 && nIdx + 4 < nLen ? (nPart - 248 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 239 && nPart < 248 && nIdx + 3 < nLen ? (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? (nPart - 224 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 191 && nPart < 224 && nIdx + 1 < nLen ? (nPart - 192 << 6) + aBytes[++nIdx] - 128 : nPart
+Line 388: (nPart - 248 << 24) + (aBytes[++nIdx] - 128 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+Line 389: nPart > 239 && nPart < 248 && nIdx + 3 < nLen ? (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? (nPart - 224 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 191 && nPart < 224 && nIdx + 1 < nLen ? (nPart - 192 << 6) + aBytes[++nIdx] - 128 : nPart
+Line 390: (nPart - 240 << 18) + (aBytes[++nIdx] - 128 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+Line 391: nPart > 223 && nPart < 240 && nIdx + 2 < nLen ? (nPart - 224 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128 : nPart > 191 && nPart < 224 && nIdx + 1 < nLen ? (nPart - 192 << 6) + aBytes[++nIdx] - 128 : nPart
+Line 392: (nPart - 224 << 12) + (aBytes[++nIdx] - 128 << 6) + aBytes[++nIdx] - 128
+Line 393: nPart > 191 && nPart < 224 && nIdx + 1 < nLen ? (nPart - 192 << 6) + aBytes[++nIdx] - 128 : nPart
+Line 394: (nPart - 192 << 6) + aBytes[++nIdx] - 128
+Line 421: {
+            /* one byte */
+            aBytes[nIdx++] = nChr;
+        }
+Line 423: aBytes[nIdx++] = nChr
+Line 424: {
+            /* two bytes */
+            aBytes[nIdx++] = 192 + (nChr >>> 6);
+            aBytes[nIdx++] = 128 + (nChr & 63);
+        }
+Line 426: aBytes[nIdx++] = 192 + (nChr >>> 6)
+Line 427: aBytes[nIdx++] = 128 + (nChr & 63)
+Line 428: {
+            /* three bytes */
+            aBytes[nIdx++] = 224 + (nChr >>> 12);
+            aBytes[nIdx++] = 128 + (nChr >>> 6 & 63);
+            aBytes[nIdx++] = 128 + (nChr & 63);
+        }
+Line 430: aBytes[nIdx++] = 224 + (nChr >>> 12)
+Line 431: aBytes[nIdx++] = 128 + (nChr >>> 6 & 63)
+Line 432: aBytes[nIdx++] = 128 + (nChr & 63)
+Line 433: {
+            /* four bytes */
+            aBytes[nIdx++] = 240 + (nChr >>> 18);
+            aBytes[nIdx++] = 128 + (nChr >>> 12 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 6 & 63);
+            aBytes[nIdx++] = 128 + (nChr & 63);
+        }
+Line 435: aBytes[nIdx++] = 240 + (nChr >>> 18)
+Line 436: aBytes[nIdx++] = 128 + (nChr >>> 12 & 63)
+Line 437: aBytes[nIdx++] = 128 + (nChr >>> 6 & 63)
+Line 438: aBytes[nIdx++] = 128 + (nChr & 63)
+Line 439: {
+            /* five bytes */
+            aBytes[nIdx++] = 248 + (nChr >>> 24);
+            aBytes[nIdx++] = 128 + (nChr >>> 18 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 12 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 6 & 63);
+            aBytes[nIdx++] = 128 + (nChr & 63);
+        }
+Line 441: aBytes[nIdx++] = 248 + (nChr >>> 24)
+Line 442: aBytes[nIdx++] = 128 + (nChr >>> 18 & 63)
+Line 443: aBytes[nIdx++] = 128 + (nChr >>> 12 & 63)
+Line 444: aBytes[nIdx++] = 128 + (nChr >>> 6 & 63)
+Line 445: aBytes[nIdx++] = 128 + (nChr & 63)
+Line 446: {
+            /* six bytes */
+            aBytes[nIdx++] = 252 + /* (nChr >>> 32) is not possible in ECMAScript! So...: */ (nChr / 1073741824);
+            aBytes[nIdx++] = 128 + (nChr >>> 24 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 18 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 12 & 63);
+            aBytes[nIdx++] = 128 + (nChr >>> 6 & 63);
+            aBytes[nIdx++] = 128 + (nChr & 63);
+        }
+Line 448: aBytes[nIdx++] = 252 + /* (nChr >>> 32) is not possible in ECMAScript! So...: */ (nChr / 1073741824)
+Line 449: aBytes[nIdx++] = 128 + (nChr >>> 24 & 63)
+Line 450: aBytes[nIdx++] = 128 + (nChr >>> 18 & 63)
+Line 451: aBytes[nIdx++] = 128 + (nChr >>> 12 & 63)
+Line 452: aBytes[nIdx++] = 128 + (nChr >>> 6 & 63)
+Line 453: aBytes[nIdx++] = 128 + (nChr & 63)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var DirectoryLister = require("./directory-lister")
+Line 2: var LoggerBuilder = require("./log")
+Line 3: var FsTools = require("./FsTools")
+Line 4: var HashTools = require("./hash-tools")
+Line 5: var NetworkApi = require("./network-api")
+Line 6: var NetworkApiNodeImpl = require("./network-api-node-impl")
+Line 7: var NetworkClientBrowserImpl = require("./network-client-browser-impl")
+Line 8: var OrderedJson = require("./ordered-json")
+Line 9: var Serialisation = require("./serialisation")
+Line 10: var ExpressTools = require("./express-tools")
+Line 11: var Tools = require("./tools")
+Line 12: var Queue = require("./queue/queue")
+Line 13: var StreamToQueue = require("./queue/pipe-stream-to-queue")
+Line 14: var Transport = require("./network-transport")
+
+// File: src/log.ts
+// ======================================================================
+Line 1: const ansiEscapes = require('ansi-escapes')
+Line 2: const ansiStyles = require('ansi-styles')
+Line 8: this.stack.push(ansiEscapes.cursorSavePosition)
+Line 13: this.stack.push(ansiEscapes.cursorRestorePosition)
+Line 18: this.stack.push(ansiEscapes.cursorUp(count))
+Line 23: this.stack.push(ansiEscapes.cursorDown(count))
+Line 29: this.stack.push(ansiEscapes.cursorLeft)
+Line 35: this.stack.push(ansiEscapes.scrollUp)
+Line 41: this.stack.push(ansiEscapes.scrollDown)
+Line 46: this.stack.push(ansiEscapes.eraseLine)
+Line 51: this.stack.push(ansiEscapes.eraseEndLine)
+Line 56: this.stack.push(ansiEscapes.eraseDown)
+Line 61: this.stack.push(str)
+Line 75: {
+        process.stdout.write(Buffer.from(this.stack.join(''), 'utf8'))
+    }
+Line 76: process.stdout.write(Buffer.from(this.stack.join(''), 'utf8'))
+Line 87: term()
+        .if(lines && statusShown && nbStatusLines != lines.length, t => {
+            if (lines.length > nbStatusLines)
+                t.scrollUp(lines.length - nbStatusLines)
+            else
+                t.scrollDown(nbStatusLines - lines.length)
+        })
+        .if(!statusShown, t => t.scrollUp(lines.length - 1))
+        .up(lines.length - 1)
+        .left(1000)
+        .then(t => printStatus(t, lines))
+Line 90: t.scrollUp(lines.length - nbStatusLines)
+Line 94: t.scrollUp(lines.length - 1)
+Line 106: {
+        if (i)
+            term.str('\n')
+        term.str(lines ? lines[i] : '')
+        term.eraseEndLine()
+    }
+Line 109: term.str(lines ? lines[i] : '')
+Line 110: term.eraseEndLine()
+Line 119: term()
+        .scrollDown(nbStatusLines - 1)
+        .left(1000)
+        .eraseEndLine()
+Line 128: term()
+            .scrollUp()
+            .up(nbStatusLines - 1)
+            .left(1000)
+            .then(t => printStatus(t, lastStatusLines))
+            .up(nbStatusLines)
+            .left(1000)
+            .str(text)
+            .eraseEndLine()
+            .down(nbStatusLines)
+Line 157: private statusCallback: () => string[] = null
+Line 158: private lastStatus: string[] = null
+Line 160: {
+        this.id = ('                  ' + id).slice(-17)
+    }
+Line 197: this.updateStatus()
+Line 202: {
+        if (this.statusCallback == null)
+            return
+
+        this.lastStatus = this.statusCallback()
+
+        updateStatus([
+            ``,
+            `${ansiStyles.green.open}[= HEXA-BACKUP =]${ansiStyles.green.close}`,
+            ``
+        ].concat(this.lastStatus))
+    }
+Line 208: updateStatus([
+            ``,
+            `${ansiStyles.green.open}[= HEXA-BACKUP =]${ansiStyles.green.close}`,
+            ``
+        ].concat(this.lastStatus))
+Line 209: _tmp_36.push("")
+Line 210: _tmp_36.push(<operator>.formatString("", ansiStyles.green.open, "[= HEXA-BACKUP =]", ansiStyles.green.close, ""))
+Line 211: _tmp_36.push("")
+Line 236: logger.conf(level, show)
+
+// File: src/network-api-node-impl.ts
+// ======================================================================
+Line 1: var NetworkApi = require("./network-api")
+Line 2: var WebSocket = require("ws")
+Line 3: var Request = require("request")
+Line 30: Request.post(
+                url, {
+                    method: 'POST',
+                    json: true,
+                    body: data
+                }, (error, response, body) => {
+                    if (error)
+                        reject(error)
+                    else
+                        resolve(body)
+                })
+
+// File: src/network-client-browser-impl.ts
+// ======================================================================
+Line 1: var NetworkApi = require("./network-api")
+Line 11: socket.addEventListener('message', event => listener(event.data))
+Line 13: socket.addEventListener(eventType, listener)
+Line 15: socket.send(data)
+Line 22: {
+            let request = new XMLHttpRequest()
+
+            request.onerror = error => reject(error)
+            request.onload = () => resolve(request.responseText == "" ? null : JSON.parse(request.responseText))
+            request.open("get", url)
+            request.send(null)
+        }
+Line 27: request.open("get", url)
+Line 28: request.send(null)
+Line 33: {
+            let request = new XMLHttpRequest()
+
+            request.onerror = error => reject(error)
+            request.onload = () => resolve(request.responseText == "" ? null : JSON.parse(request.responseText))
+            request.open("post", url)
+            request.setRequestHeader("Content-Type", "application/json")
+            request.send(JSON.stringify(data))
+        }
+Line 38: request.open("post", url)
+Line 39: request.setRequestHeader("Content-Type", "application/json")
+Line 40: request.send(JSON.stringify(data))
+
+// File: src/network-transport.ts
+// ======================================================================
+Line 1: var Queue = require("./queue/queue")
+Line 2: var NetworkApi = require("./network-api")
+Line 3: var Serialisation = require("./serialisation")
+Line 55: this.rxin()
+Line 56: {
+                        this.ws.send(Serialisation.serialize([TYPE_REPLY, id].concat(reply)))
+                    }
+Line 57: this.ws.send(Serialisation.serialize([TYPE_REPLY, id].concat(reply)))
+Line 60: console.warn(`error sending on ws (rx), will probably close soon`)
+Line 69: this.txin()
+Line 75: (this.nextMessageId++).toString()
+Line 78: {
+                        //Serialisation.serializeSend([TYPE_REQUEST, messageId].concat(request), this.ws)
+                        this.ws.send(Serialisation.serialize([TYPE_REQUEST, messageId].concat(request)))
+                    }
+Line 80: this.ws.send(Serialisation.serialize([TYPE_REQUEST, messageId].concat(request)))
+Line 83: console.warn(`error sending on ws (tx), will probably close soon`)
+
+// File: src/ordered-json.ts
+// ======================================================================
+Line 9: (data as any[]).map(item => stringify(item)).join(',')
+Line 12: Object.getOwnPropertyNames(data)
+            .sort()
+
+// File: src/queue/pipe-stream-to-queue.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var Readable = require("stream").Readable
+Line 3: var QueueWrite = require("./queue").QueueWrite
+Line 10: q.addLevelListener(high, 1, () => {
+            //console.log(`pause inputs`)
+            s.pause()
+        })
+Line 16: q.addLevelListener(low, -1, () => {
+            //console.log(`resume reading`)
+            s.resume()
+        })
+Line 26: this.q.push((chunk as any) as T)
+
+// File: src/queue/queue.ts
+// ======================================================================
+Line 1: var Log = require("../log")
+Line 9: {
+    let lastOutput = ''
+    setInterval(() => {
+        let output = [
+            `#### QUEUES DIAGNOSTIC`,
+            `${weakQueuesList.size} queues`
+        ]
+
+        weakQueuesList.forEach(queue => output.push(`- ${queue.diagnose()}`))
+
+        output.push(`###`)
+
+        let outputText = output.join('\n')
+        if (lastOutput != outputText) {
+            lastOutput = outputText
+            console.log(outputText)
+        }
+    }, 5000)
+}
+Line 11: setInterval(() => {
+        let output = [
+            `#### QUEUES DIAGNOSTIC`,
+            `${weakQueuesList.size} queues`
+        ]
+
+        weakQueuesList.forEach(queue => output.push(`- ${queue.diagnose()}`))
+
+        output.push(`###`)
+
+        let outputText = output.join('\n')
+        if (lastOutput != outputText) {
+            lastOutput = outputText
+            console.log(outputText)
+        }
+    }, 5000)
+Line 13: _tmp_1.push("#### QUEUES DIAGNOSTIC")
+Line 14: _tmp_1.push(<operator>.formatString("", weakQueuesList.size, " queues"))
+Line 17: output.push(`- ${queue.diagnose()}`)
+Line 19: output.push(`###`)
+Line 21: output.join('\n')
+Line 62: private queue: QueueItem<T>[] = []
+Line 69: {
+        if (IS_DIAGNOSTICS)
+            weakQueuesList.add(this)
+    }
+Line 81: this.size()
+Line 88: {
+        this.queue.push({ data })
+
+        IS_DIAGNOSTICS && this.statsCountPushedItems++
+        IS_DEBUG && this.displayState('push')
+
+        let listenersToCall = []
+
+        if (this.listenersUp.has(this.queue.length))
+            this.listenersUp.get(this.queue.length).forEach(listener => listenersToCall.push(listener))
+
+        if (this.listenersLevel.has(this.queue.length))
+            this.listenersLevel.get(this.queue.length).forEach(listener => listenersToCall.push(listener))
+
+        for (let listener of listenersToCall) {
+            listener()
+        }
+
+        return true
+    }
+Line 89: this.queue.push({ data })
+Line 92: this.displayState('push')
+Line 94: let listenersToCall = []
+Line 97: listenersToCall.push(listener)
+Line 100: listenersToCall.push(listener)
+Line 102: _iterator_0.next()
+Line 103: listener()
+Line 119: {
+        IS_DEBUG && this.displayState('pop')
+
+        let listenersToCall: QueueListener[] = []
+
+        if (this.listenersDown.has(this.queue.length))
+            this.listenersDown.get(this.queue.length).forEach(listener => listenersToCall.push(listener))
+
+        if (this.listenersLevel.has(this.queue.length))
+            this.listenersLevel.get(this.queue.length).forEach(listener => listenersToCall.push(listener))
+
+        for (let listener of listenersToCall) {
+            listener()
+        }
+    }
+Line 120: this.displayState('pop')
+Line 122: let listenersToCall: QueueListener[] = []
+Line 125: listenersToCall.push(listener)
+Line 128: listenersToCall.push(listener)
+Line 130: _iterator_1.next()
+Line 131: listener()
+Line 135: {
+        const resultIndex = this.queue.map(queueItem => queueItem.data).findIndex(filter)
+        if (resultIndex < 0)
+            throw 'not found item when popFilter'
+
+        let result = this.queue[resultIndex].data
+        this.queue.splice(resultIndex, 1)
+
+        this.updateAfterPop()
+        return result
+    }
+Line 140: let result = this.queue[resultIndex].data
+Line 189: q.addLevelListener(1, 1, () => {
+                l.forget()
+                resolve()
+            })
+Line 204: q.size()
+Line 206: q.addLevelListener(low, -1, () => {
+                l.forget()
+                resolve()
+            })
+Line 213: q.push(data)
+Line 218: q.push(data)
+Line 231: addShaInTxPusher(transformed)
+Line 238: q.addLevelListener(1, 1, () => {
+                l.forget()
+                resolve()
+            })
+Line 248: q.addLevelListener(level, front, () => {
+            l.forget()
+            resolve()
+        })
+Line 255: {
+    let sourceIndex = 0
+
+    let waitListeners: ListenerSubscription[] = []
+    let waiterPromiseResolver = null
+    sourceQueues.forEach(({ queue }) => {
+        waitListeners.push(queue.addLevelListener(1, 1, () => {
+            if (waiterPromiseResolver) {
+                let resolver = waiterPromiseResolver
+                waiterPromiseResolver = null
+                resolver()
+            }
+        }))
+    })
+
+    while (sourceQueues.length) {
+        if (sourceQueues.every(source => source.queue.empty())) {
+            await new Promise(resolve => {
+                waiterPromiseResolver = resolve
+            })
+        }
+        //await Tools.wait(10)
+        //await Promise.race(sourceQueues.map(source => waitForQueue(source.queue)))
+
+        let rpcRequest = null
+        for (let sourceOffset = 0; sourceOffset < sourceQueues.length; sourceOffset++) {
+            let i = (sourceOffset + sourceIndex) % sourceQueues.length
+            if (!sourceQueues[i].queue.empty()) {
+   ...
+Line 258: let waitListeners: ListenerSubscription[] = []
+Line 261: waitListeners.push(queue.addLevelListener(1, 1, () => {
+            if (waiterPromiseResolver) {
+                let resolver = waiterPromiseResolver
+                waiterPromiseResolver = null
+                resolver()
+            }
+        }))
+Line 265: resolver()
+Line 282: {
+                rpcRequest = sourceQueues[i].queue.pop()
+                sourceQueues[i].listener && sourceQueues[i].listener(rpcRequest)
+                if (rpcRequest) {
+                    await rpcTxPusher(rpcRequest)
+                }
+                else {
+                    log.dbg(`finished source ${sourceQueues[i].queue.name}`)
+                    sourceQueues.splice(i, 1)
+                }
+                break
+            }
+Line 283: rpcRequest = sourceQueues[i].queue.pop()
+Line 284: sourceQueues[i].listener && sourceQueues[i].listener(rpcRequest)
+Line 288: {
+                    log.dbg(`finished source ${sourceQueues[i].queue.name}`)
+                    sourceQueues.splice(i, 1)
+                }
+Line 289: log.dbg(`finished source ${sourceQueues[i].queue.name}`)
+
+// File: src/serialisation.ts
+// ======================================================================
+Line 1: var Stream = require("stream")
+Line 12: this.buffer.copy(result, 0, 0, size)
+Line 31: buffer.copy(this.buffer, offset + 4, 0, buffer.length)
+Line 37: Buffer.from(payload)
+Line 45: this.buffer.copy(newBuffer, 0, 0, this.buffer.length)
+Line 68: for (let p in args) {
+        let arg = args[p];
+
+        try {
+            if (arg === null) {
+                currentOffset += buffer.writeByte(currentOffset, TYPE_NULL)
+            }
+            else if (arg === undefined) {
+                currentOffset += buffer.writeByte(currentOffset, TYPE_UNDEFINED)
+            }
+            else if (arg instanceof Buffer) {
+                currentOffset += buffer.writeByte(currentOffset, TYPE_BUFFER)
+                currentOffset += buffer.writeBuffer(currentOffset, arg)
+            }
+            else {
+                currentOffset += buffer.writeByte(currentOffset, TYPE_ANY)
+                currentOffset += buffer.writeAny(currentOffset, arg)
+            }
+        }
+        catch (error) {
+            throw `error serializing param ${p} ${arg} ${JSON.stringify(arg)} in ${JSON.stringify(args)} : ${error}`;
+        }
+    }
+Line 69: let arg = args[p]
+Line 84: buffer.writeAny(currentOffset, arg)
+Line 97: {
+    sender.send(buffer.extract(buffer.writeByte(0, args.length)))
+
+    for (let p in args) {
+        let arg = args[p];
+
+        try {
+            if (arg === null) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_NULL)))
+            }
+            else if (arg === undefined) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_UNDEFINED)))
+            }
+            else if (arg instanceof Buffer) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_BUFFER)))
+                sender.send(arg)
+            }
+            else {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_ANY)))
+                sender.send(buffer.extract(buffer.writeAny(0, arg)))
+            }
+        }
+        catch (error) {
+            throw `error serializing param ${p} ${arg} ${JSON.stringify(arg)} in ${JSON.stringify(args)} : ${error}`;
+        }
+    }
+}
+Line 98: sender.send(buffer.extract(buffer.writeByte(0, args.length)))
+Line 100: for (let p in args) {
+        let arg = args[p];
+
+        try {
+            if (arg === null) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_NULL)))
+            }
+            else if (arg === undefined) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_UNDEFINED)))
+            }
+            else if (arg instanceof Buffer) {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_BUFFER)))
+                sender.send(arg)
+            }
+            else {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_ANY)))
+                sender.send(buffer.extract(buffer.writeAny(0, arg)))
+            }
+        }
+        catch (error) {
+            throw `error serializing param ${p} ${arg} ${JSON.stringify(arg)} in ${JSON.stringify(args)} : ${error}`;
+        }
+    }
+Line 101: let arg = args[p]
+Line 104: {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_NULL)))
+            }
+Line 105: sender.send(buffer.extract(buffer.writeByte(0, TYPE_NULL)))
+Line 107: {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_UNDEFINED)))
+            }
+Line 108: sender.send(buffer.extract(buffer.writeByte(0, TYPE_UNDEFINED)))
+Line 110: {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_BUFFER)))
+                sender.send(arg)
+            }
+Line 111: sender.send(buffer.extract(buffer.writeByte(0, TYPE_BUFFER)))
+Line 112: sender.send(arg)
+Line 114: {
+                sender.send(buffer.extract(buffer.writeByte(0, TYPE_ANY)))
+                sender.send(buffer.extract(buffer.writeAny(0, arg)))
+            }
+Line 115: sender.send(buffer.extract(buffer.writeByte(0, TYPE_ANY)))
+Line 116: sender.send(buffer.extract(buffer.writeAny(0, arg)))
+Line 132: {
+        let itemType = buffer.readUInt8(currentOffset)
+        currentOffset += 1
+
+        let param = null
+
+        if (itemType == TYPE_BUFFER) {
+            let chunkSize = buffer.readUInt32LE(currentOffset)
+            currentOffset += 4
+
+            param = buffer.slice(currentOffset, currentOffset + chunkSize)
+            currentOffset += chunkSize
+        }
+        else if (itemType == TYPE_ANY) {
+            let chunkSize = buffer.readUInt32LE(currentOffset)
+            currentOffset += 4
+
+            param = JSON.parse(buffer.slice(currentOffset, currentOffset + chunkSize).toString('utf8'))
+            currentOffset += chunkSize
+        }
+        else if (itemType == TYPE_NULL) {
+            param = null;
+        }
+        else if (itemType == TYPE_UNDEFINED) {
+            param = undefined;
+        }
+
+        result[i] = param;
+    }
+Line 139: buffer.readUInt32LE(currentOffset)
+Line 146: buffer.readUInt32LE(currentOffset)
+Line 149: param = JSON.parse(buffer.slice(currentOffset, currentOffset + chunkSize).toString('utf8'))
+Line 159: result[i] = param
+
+// File: src/tests.ts
+// ======================================================================
+Line 1: var ListenerSubscription = require("./queue/queue").ListenerSubscription
+Line 2: var StreamToQueuePipe = require("./queue/pipe-stream-to-queue").StreamToQueuePipe
+Line 3: var Readable = require("stream").Readable
+Line 5: var fs = require("fs")
+Line 6: var Tools = require("./express-tools")
+Line 7: var NetworkApiImpl = require("./network-api-node-impl")
+Line 8: var DirectoryLister = require("./directory-lister")
+Line 9: var Transport = require("./network-transport")
+Line 10: var HashTools = require("./hash-tools")
+Line 11: var Log = require("./log")
+Line 53: Tools.createExpressApp(8080)
+Line 62: directPusher(rpcRxOut)
+Line 72: rpcRxOut.push(null)
+Line 83: directPusher(rpcRxIn)
+Line 87: switch (request[0]) {
+                    case RequestType.AddShaInTx:
+                        return {
+                            id,
+                            reply: [0]
+                        }
+
+                    case RequestType.ShaBytes:
+                        return {
+                            id,
+                            reply: ['ok written']
+                        }
+
+                    case RequestType.Call:
+                        request.shift()
+                        let methodName = request.shift()
+                        let args = request
+
+                        let result = await rpcServer[methodName](...args)
+
+                        return {
+                            id,
+                            reply: result
+                        }
+                }
+Line 89: {
+                            id,
+                            reply: [0]
+                        }
+Line 91: _tmp_7.reply = [0]
+Line 95: {
+                            id,
+                            reply: ['ok written']
+                        }
+Line 97: _tmp_9.reply = ['ok written']
+Line 105: let result = await rpcServer[methodName](...args)
+Line 122: q.addLevelListener(1, 1, () => {
+                    l.forget()
+                    resolve()
+                })
+Line 132: Promise.race(sourceQueues.map(source => waitForQueue(source.queue)))
+Line 136: {
+                rpcRequest = sourceQueues[i].queue.pop()
+                sourceQueues[i].listener(rpcRequest)
+                if (rpcRequest) {
+                    await rpcTxPusher(rpcRequest)
+                }
+                else {
+                    console.log(`finished rpc source ${sourceQueues[i].queue.name}`)
+                    sourceQueues.splice(i, 1)
+                }
+                break
+            }
+Line 137: rpcRequest = sourceQueues[i].queue.pop()
+Line 138: sourceQueues[i].listener(rpcRequest)
+Line 142: {
+                    console.log(`finished rpc source ${sourceQueues[i].queue.name}`)
+                    sourceQueues.splice(i, 1)
+                }
+Line 143: console.log(`finished rpc source ${sourceQueues[i].queue.name}`)
+Line 165: directPusher(rpcRxOut)
+Line 176: rpcCalls.push(rpcCall)
+Line 212: fileInfos.push(null)
+Line 216: tunnelTransform(
+            waitPopper(fileInfos),
+            waitPusher(addShaInTx, 50, 8),
+            async i => {
+                return [
+                    RequestType.AddShaInTx,
+                    i.isDirectory ? '' : await HashTools.hashFile(i.name),
+                    i
+                ] as AddShaInTx
+            }
+        ).then(_ => {
+            console.log(`finished directory parsing`)
+            addShaInTx.push(null)
+        })
+Line 221: _tmp_36.push(RequestType.AddShaInTx)
+Line 222: _tmp_36.push(i.isDirectory ? "" : await HashTools.hashFile(i.name))
+Line 223: _tmp_36.push(i)
+Line 228: addShaInTx.push(null)
+Line 248: shaBytes.push(null)
+Line 258: multiInOneOutLoop([
+                { queue: rpcCalls, listener: (q) => 4 },
+                { queue: shaBytes, listener: q => null },
+                {
+                    queue: addShaInTx, listener: q => {
+                        if (q)
+                            nbAddShaInTxInTransport++
+                        else
+                            closedAddShaInTx = true
+                    }
+                }
+            ], rpcTxPusher).then(_ => rpcTxPusher(null))
+Line 259: _tmp_39.push({ queue: rpcCalls, listener: (q) => 4 })
+Line 260: _tmp_39.push({ queue: shaBytes, listener: q => null })
+Line 261: _tmp_39.push({
+                    queue: addShaInTx, listener: q => {
+                        if (q)
+                            nbAddShaInTxInTransport++
+                        else
+                            closedAddShaInTx = true
+                    }
+                })
+Line 286: {
+                                await shasToSendPusher({ sha: request[1], file: request[2], offset: remoteLength })
+                            }
+Line 287: await shasToSendPusher({ sha: request[1], file: request[2], offset: remoteLength })
+Line 292: shasToSendPusher(null)
+Line 332: FileStreamToQueuePipe = src/tests.ts::program:FileStreamToQueuePipe:<init>
+Line 338: this.s = fs.createReadStream(path, { flags: 'r', autoClose: true, start: offset, encoding: null })
+Line 343: q.addLevelListener(high, 1, () => {
+            //console.log(`pause inputs`)
+            paused = true
+            this.s.pause()
+        })
+Line 350: q.addLevelListener(low, -1, () => {
+            //console.log(`resume reading`)
+            if (paused)
+                this.s.resume()
+        })
+Line 362: this.q.push([
+                    RequestType.ShaBytes,
+                    this.sha,
+                    offset,
+                    chunk as Buffer
+                ])
+Line 363: _tmp_53.push(RequestType.ShaBytes)
+Line 364: _tmp_53.push(this.sha)
+Line 365: _tmp_53.push(offset)
+Line 366: _tmp_53.push(chunk as Buffer)
+
+// File: src/tools.ts
+// ======================================================================
+Line 3: {
+        setTimeout(() => resolve(), duration)
+    }
+Line 4: setTimeout(() => resolve(), duration)
+Line 11: v.toString(16)

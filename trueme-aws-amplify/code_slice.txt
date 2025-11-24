@@ -1,0 +1,923 @@
+// File: amplify/backend/function/connections/src/index.js
+// ======================================================================
+Line 1: const awsServerlessExpress = require('aws-serverless-express')
+Line 2: const app = require('./app')
+Line 4: awsServerlessExpress.createServer(app)
+
+// File: amplify/backend/function/explore/src/index.js
+// ======================================================================
+Line 1: const awsServerlessExpress = require('aws-serverless-express')
+Line 2: const app = require('./app')
+Line 4: awsServerlessExpress.createServer(app)
+
+// File: amplify/backend/function/klaviyo/src/app.js
+// ======================================================================
+Line 14: var axios = require('axios')
+Line 15: var express = require('express')
+Line 16: var bodyParser = require('body-parser')
+Line 17: var awsServerlessExpressMiddleware = require('aws-serverless-express/middleware')
+Line 21: bodyParser.json()
+Line 22: awsServerlessExpressMiddleware.eventContext()
+Line 28: next()
+Line 35: app.post('/subscribe', async function(req, res) {
+  const API_KEY = process.env.KLAVIYO_API_KEY
+  const LIST_ID = process.env.KLAVIYO_LIST_ID
+
+  try {
+    const response = await axios.post(`https://a.klaviyo.com/api/v2/list/${LIST_ID}/subscribe`, {
+      api_key: API_KEY,
+      profiles: [{
+        email: req.body.email,
+      }]
+    })
+    res.json({ status: 'success', request: req.body })
+  } catch (ex) {
+    res.json(500, { status: 'error', request: req.body, error: ex })
+  }
+})
+Line 40: const response = await axios.post(`https://a.klaviyo.com/api/v2/list/${LIST_ID}/subscribe`, {
+      api_key: API_KEY,
+      profiles: [{
+        email: req.body.email,
+      }]
+    })
+Line 42: _tmp_1.push({
+        email: req.body.email,
+      })
+Line 46: res.json({ status: 'success', request: req.body })
+Line 48: res.json(500, { status: 'error', request: req.body, error: ex })
+
+// File: amplify/backend/function/klaviyo/src/index.js
+// ======================================================================
+Line 1: const awsServerlessExpress = require('aws-serverless-express')
+Line 2: const app = require('./app')
+Line 4: awsServerlessExpress.createServer(app)
+
+// File: amplify/backend/function/report/src/index.js
+// ======================================================================
+Line 1: const awsServerlessExpress = require('aws-serverless-express')
+Line 2: const app = require('./app')
+Line 4: awsServerlessExpress.createServer(app)
+
+// File: amplify/backend/function/trueme901faaebPostConfirmation/src/add-to-group.js
+// ======================================================================
+Line 1: const aws = require('aws-sdk')
+Line 17: cognitoidentityserviceprovider.getGroup(groupParams)
+Line 24: callback(null, event)
+Line 26: callback(e)
+
+// File: amplify/backend/function/trueme901faaebPostConfirmation/src/index.js
+// ======================================================================
+Line 9: {
+    const { handler } = require(`./${modules[i]}`);
+    handler(event, context, callback);
+  }
+Line 10: const { handler } = require(`./${modules[i]}`)
+
+// File: models/connection.ts
+// ======================================================================
+Line 1: var ProfileStub = require("./profile").ProfileStub
+
+// File: models/explore.ts
+// ======================================================================
+Line 1: var ProfileStub = require("./profile").ProfileStub
+
+// File: models/index.ts
+// ======================================================================
+Line 1: var _connection = require("./connection")
+Line 2: var _explore = require("./explore")
+Line 3: var _profile = require("./profile")
+
+// File: models/profile.ts
+// ======================================================================
+Line 1: var CreateProfileInput = require("../api").CreateProfileInput
+
+// File: src/functions/connections/index.ts
+// ======================================================================
+Line 1: var deleteItem = require("../../lib/dynamo").deleteItem
+Line 2: var getConnectionsByProfileId = require("../../lib/connections").getConnectionsByProfileId
+Line 3: var authenticate = require("../../lib/cognito").authenticate
+Line 4: var app = require("../../lib/express").app
+Line 5: var connectionsTable = require("../../lib/tables").connectionsTable
+Line 6: var ProfileStub = require("../../../models").ProfileStub
+Line 8: app.post('/list', async (req, res) => {
+  await authenticate(req, res)
+  const { id, excludeIds } = req.body
+
+  if (!id) {
+    res.statusCode = 404
+    res.json({ error: 'Profile not found' })
+  }
+
+  const profile = await getItem<ProfileStub>(
+    profileTable,
+    id,
+  )
+
+  if (!profile) {
+    res.statusCode = 500
+    res.json({ error: 'Unauthorized' })
+  }
+
+  try {
+    const connections = await getConnectionsByProfileId(id, excludeIds)
+    res.json(connections)
+  } catch (ex) {
+    console.log(ex)
+    res.json({ error: 'Could not load items: ' + ex })
+  }
+})
+Line 9: authenticate(req, res)
+Line 14: res.json({ error: 'Profile not found' })
+Line 24: res.json({ error: 'Unauthorized' })
+Line 29: res.json(connections)
+Line 32: res.json({ error: 'Could not load items: ' + ex })
+Line 37: res.json(req.apiGateway.event.requestContext)
+Line 42: authenticate(req, res)
+Line 45: res.json({ success: true, id })
+Line 48: res.json({ succes: false, id })
+Line 54: authenticate(req, res)
+Line 57: res.json({ success: true, id })
+Line 60: res.json({ succes: false, id })
+Line 66: authenticate(req, res)
+Line 70: res.json({ success: false, id, message: 'Connection no longer exists' })
+Line 73: res.json({ success: true, id })
+Line 76: res.json({ succes: false, id })
+
+// File: src/functions/explore/index.ts
+// ======================================================================
+Line 1: var DescribeTableOutput = require("aws-sdk/clients/dynamodb").DescribeTableOutput
+Line 2: var ProfileSearchResults = require("../../../models").ProfileSearchResults
+Line 3: var FilterExpression = require("../../models").FilterExpression
+Line 4: var getConnectionsByProfileId = require("../../lib/connections").getConnectionsByProfileId
+Line 5: var convertProfileToStub = require("../../lib/convert").convertProfileToStub
+Line 6: var app = require("../../lib/express").app
+Line 7: var profileTable = require("../../lib/tables").profileTable
+Line 8: var mergeFilterExpression = require("../../lib/dynamo").mergeFilterExpression
+Line 10: {
+  const map = {
+    men: ['male'],
+    women: ['female'],
+    both: ['male', 'female']
+  }
+
+  return map[adjective]
+}
+Line 11: const map = {
+    men: ['male'],
+    women: ['female'],
+    both: ['male', 'female']
+  }
+Line 12: _tmp_0.men = ['male']
+Line 13: _tmp_0.women = ['female']
+Line 14: _tmp_0.both = ['male', 'female']
+Line 31: isConnection(connections, item.id)
+Line 38: convertDobsToAge(results)
+Line 40: limitResults(normalizedResult, limit)
+Line 57: {
+  if (!results.Items) {
+    return results
+  }
+
+  const items = results.Items.slice(0, limit)
+  const lastRecord = items[items.length-1]
+  const lastEvaluatedKey = lastRecord ? {
+    id: lastRecord.id,
+    status: lastRecord.status,
+    'updatedAt#createdAt': lastRecord['updatedAt#createdAt'],
+  } : null
+
+  const result = {
+    ...results,
+    Items: items,
+    LastEvaluatedKey: lastEvaluatedKey,
+  }
+
+  return result
+}
+Line 63: const lastRecord = items[items.length-1]
+Line 64: const lastEvaluatedKey = lastRecord ? {
+    id: lastRecord.id,
+    status: lastRecord.status,
+    'updatedAt#createdAt': lastRecord['updatedAt#createdAt'],
+  } : null
+Line 67: _tmp_10.updatedAt#createdAt = lastRecord["updatedAt#createdAt"]
+Line 84: {
+      if (typeof result[k] !== 'string') {
+        return
+      }
+      result[k] = result[k].trim()
+    }
+Line 88: result[k] = result[k].trim()
+Line 112: app.post('/profile', async (req, res) => {
+  const {
+    body: {
+      profileId,
+      id,
+      excludeIds,
+    }
+  } = req
+
+  try {
+    const result = await getItem<Profile>(
+      profileTable,
+      id,
+    )
+
+    const profile = convertDobToAge(convertProfileToStub(result))
+    const connections = await getConnectionsByProfileId(profileId, excludeIds)
+    profile.isConnection = await isConnection(connections, id)
+    profile.isPendingConnection = await isPendingConnection(connections, id)
+
+    return res.json(profile);
+  } catch (ex) {
+    return res.json({ error: 'Could not load items: ' + ex });
+  }
+})
+Line 127: convertProfileToStub(result)
+Line 129: isConnection(connections, id)
+Line 132: res.json(profile)
+Line 134: res.json({ error: 'Could not load items: ' + ex })
+Line 139: res.json({ success: true })
+Line 152: res.json(convertDobToAge(convertProfileToStub(result)))
+Line 154: res.json({ error: 'Could not load items: ' + ex })
+Line 158: {
+  console.log('request')
+  let filterExpression: FilterExpression[] = []
+
+  const {
+    body: {
+      profileId,
+      gender,
+      lastEvaluatedKey,
+      excludeIds,
+      limit = 10,
+    }
+  } = req
+
+  const expressionAttributeValues: any = {
+    ":status": "complete",
+  }
+
+  if (gender) {
+    const nouns = mapAdjectiveToNoun(gender)
+
+    if (nouns) {
+      filterExpression.push({
+        expression: '(',
+      })
+      nouns.forEach((noun: string, i: number) => {
+        filterExpression.push({
+          expression: `#gender = :${noun}`,
+          condition: (i == 0) ? undefined : 'Or',
+        })
+        expressionAttributeValues[`:${noun}`] = noun
+      })
+      filterExpression.push({
+        expression: ')',
+      })
+    }
+  }
+
+  if (excludeIds) {
+    if (Array.isArray(excludeIds)) {
+      excludeIds.forEach((id, i) => {
+        filterExpression.push({
+          expression: `AND (id <> :exclude${i})`
+        })
+        expressionAttributeValues[`:exclude${i}`] = id
+      ...
+Line 160: let filterExpression: FilterExpression[] = []
+Line 180: filterExpression.push({
+        expression: '(',
+      })
+Line 183: {
+        filterExpression.push({
+          expression: `#gender = :${noun}`,
+          condition: (i == 0) ? undefined : 'Or',
+        })
+        expressionAttributeValues[`:${noun}`] = noun
+      }
+Line 184: filterExpression.push({
+          expression: `#gender = :${noun}`,
+          condition: (i == 0) ? undefined : 'Or',
+        })
+Line 188: expressionAttributeValues[`:${noun}`] = noun
+Line 190: filterExpression.push({
+        expression: ')',
+      })
+Line 198: {
+        filterExpression.push({
+          expression: `AND (id <> :exclude${i})`
+        })
+        expressionAttributeValues[`:exclude${i}`] = id
+      }
+Line 199: filterExpression.push({
+          expression: `AND (id <> :exclude${i})`
+        })
+Line 202: expressionAttributeValues[`:exclude${i}`] = id
+Line 207: const owner = req.apiGateway.event.requestContext.identity.cognitoAuthenticationProvider.split(':CognitoSignIn:')[1]
+Line 208: filterExpression.push({
+    expression: `AND (#owner <> :owner)`
+  })
+Line 211: expressionAttributeValues[':owner'] = owner
+Line 213: {
+    const result = await query<ProfileSearchResults>(
+      profileTable,
+      '#status = :status',
+      'id, #name, #gender, dob, children, lookingFor, myStory, #location.#suburb, #securityPhoto, #photos, #status, #compositeKey',
+      {
+        "#name": "name",
+        "#securityPhoto": "securityPhoto",
+        "#photos": "photos",
+        "#gender": "gender",
+        "#location": "location",
+        "#suburb": "suburb",
+        "#status": "status",
+        "#compositeKey": "updatedAt#createdAt",
+        "#owner": "owner",
+      },
+      expressionAttributeValues,
+      'explore',
+      false,
+      mergeFilterExpression(filterExpression),
+      lastEvaluatedKey,
+    )
+
+    const tableInfo = await getTableInformation(profileTable)
+    const results = await processResults(result, limit, excludeIds, tableInfo, profileId)
+    return res.json(results)
+  }
+Line 214: const result = await query<ProfileSearchResults>(
+      profileTable,
+      '#status = :status',
+      'id, #name, #gender, dob, children, lookingFor, myStory, #location.#suburb, #securityPhoto, #photos, #status, #compositeKey',
+      {
+        "#name": "name",
+        "#securityPhoto": "securityPhoto",
+        "#photos": "photos",
+        "#gender": "gender",
+        "#location": "location",
+        "#suburb": "suburb",
+        "#status": "status",
+        "#compositeKey": "updatedAt#createdAt",
+        "#owner": "owner",
+      },
+      expressionAttributeValues,
+      'explore',
+      false,
+      mergeFilterExpression(filterExpression),
+      lastEvaluatedKey,
+    )
+Line 238: res.json(results)
+Line 242: res.json({ error: 'Could not load items: ' + ex })
+
+// File: src/functions/push/index.ts
+// ======================================================================
+Line 1: var DynamoDBStreamEvent = require("aws-lambda").DynamoDBStreamEvent
+Line 2: var DynamoDB = require("aws-sdk").DynamoDB
+Line 3: var getTableName = require("../../lib/dynamo").getTableName
+Line 4: var sendNotificationsToUsersDevices = require("../../lib/push").sendNotificationsToUsersDevices
+Line 5: var connectionsTable = require("../../lib/tables").connectionsTable
+Line 6: var Connection = require("../../../models/connection").Connection
+Line 7: var Profile = require("../../../models/profile").Profile
+Line 34: {
+    const record = event.Records[i]
+    const tableName = getTableName(record)
+
+    if (!tableName) {
+      return
+    }
+
+    const newImage = record.dynamodb.NewImage
+    const oldImage = record.dynamodb.OldImage
+
+    if (tableName === connectionsTable) {
+      if (record.eventName === 'INSERT') {
+        await sendMessageToNewConnection(
+          DynamoDB.Converter.unmarshall(newImage) as Connection
+        )
+      }
+
+      if (record.eventName === 'MODIFY') {
+        await sendMessageToAcceptedConnection(
+          DynamoDB.Converter.unmarshall(newImage) as Connection,
+          DynamoDB.Converter.unmarshall(oldImage) as Connection,
+        )
+      }
+    }
+  }
+Line 35: const record = event.Records[i]
+Line 36: getTableName(record)
+
+// File: src/functions/report/index.ts
+// ======================================================================
+Line 1: var authenticate = require("../../lib/cognito").authenticate
+Line 2: var deleteItem = require("../../lib/dynamo").deleteItem
+Line 3: var app = require("../../lib/express").app
+Line 4: var connectionsTable = require("../../lib/tables").connectionsTable
+Line 5: var ConnectionSearchResults = require("../../../models").ConnectionSearchResults
+Line 7: app.post('/user', async (req, res) => {
+  const { profileId, reportId } = req.body
+  console.log(profileId, reportId)
+  await authenticate(req, res)
+  try {
+    if (!profileId || !reportId) {
+      res.statusCode = 404
+      res.json({ error: 'Could not report profile' })
+    }
+
+    const profile = await getItem<ProfileStub>(
+      profileTable,
+      reportId,
+    )
+
+    if (!profile) {
+      res.statusCode = 500
+      return res.json({ succes: false, reportId })
+    }
+
+    const incomingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#to = :to',
+      'id, #to, #from, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#from': 'from',
+        '#to': 'to',
+      },
+      {
+        ':to': reportId,
+      },
+      'byTo'
+    )
+
+    const outgoingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#from = :from',
+      'id, #from, #to, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#...
+Line 10: authenticate(req, res)
+Line 11: {
+    if (!profileId || !reportId) {
+      res.statusCode = 404
+      res.json({ error: 'Could not report profile' })
+    }
+
+    const profile = await getItem<ProfileStub>(
+      profileTable,
+      reportId,
+    )
+
+    if (!profile) {
+      res.statusCode = 500
+      return res.json({ succes: false, reportId })
+    }
+
+    const incomingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#to = :to',
+      'id, #to, #from, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#from': 'from',
+        '#to': 'to',
+      },
+      {
+        ':to': reportId,
+      },
+      'byTo'
+    )
+
+    const outgoingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#from = :from',
+      'id, #from, #to, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#from': 'from',
+        '#to': 'to',
+      },
+      {
+        ':from': reportId,
+      },
+      'byFrom'
+    )
+
+    const connections = [...incomingConnecti...
+Line 14: res.json({ error: 'Could not report profile' })
+Line 24: res.json({ succes: false, reportId })
+Line 27: const incomingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#to = :to',
+      'id, #to, #from, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#from': 'from',
+        '#to': 'to',
+      },
+      {
+        ':to': reportId,
+      },
+      'byTo'
+    )
+Line 41: const outgoingConnections = await query<ConnectionSearchResults>(
+      connectionsTable,
+      '#from = :from',
+      'id, #from, #to, accepted, question, answer, updatedAt, createdAt',
+      {
+        '#from': 'from',
+        '#to': 'to',
+      },
+      {
+        ':from': reportId,
+      },
+      'byFrom'
+    )
+Line 55: const connections = [...incomingConnections.Items, ...outgoingConnections.Items]
+Line 65: res.json({ success: true, reportId })
+Line 69: res.json({ succes: false, reportId })
+
+// File: src/lib/clients.ts
+// ======================================================================
+Line 1: var AWSClient = require("aws-sdk").default
+
+// File: src/lib/cognito.ts
+// ======================================================================
+Line 1: var AWS = require("./clients").AWS
+Line 5: {
+  if (!req.apiGateway.event.requestContext.identity) {
+    res.statusCode = 401
+    res.json({ error: 'Unauthorized' })
+  }
+  const owner = req.apiGateway.event.requestContext.identity.cognitoAuthenticationProvider.split(':CognitoSignIn:')[1]
+
+  if (!owner) {
+    res.statusCode = 401
+    res.json({ error: 'Unauthorized' })
+  }
+
+  const request = {
+    UserPoolId: '' + process.env.AUTH_TRUEME901FAAEB_USERPOOLID,
+    Filter: `sub = "${owner}"`,
+    Limit: 1
+  }
+
+  let users = await cognito.listUsers(request).promise();
+
+  if (!users.Users) {
+    res.statusCode = 500
+    res.json({ error: 'Unauthorized' })
+  }
+}
+Line 8: res.json({ error: 'Unauthorized' })
+Line 10: const owner = req.apiGateway.event.requestContext.identity.cognitoAuthenticationProvider.split(':CognitoSignIn:')[1]
+Line 14: res.json({ error: 'Unauthorized' })
+Line 27: res.json({ error: 'Unauthorized' })
+
+// File: src/lib/connections.ts
+// ======================================================================
+Line 1: var connectionsTable = require("./tables").connectionsTable
+Line 2: var ConnectionSearchResults = require("../../models").ConnectionSearchResults
+Line 3: var AttributeValue = require("aws-sdk/clients/dynamodb").AttributeValue
+Line 4: var getItem = require("./dynamo").getItem
+Line 5: var convertProfileToStub = require("./convert").convertProfileToStub
+Line 17: {
+  const outgoingConnections = await query<ConnectionSearchResults>(
+    connectionsTable,
+    '#from = :from',
+    'id, #from, #to, accepted, question, answer, updatedAt, createdAt',
+    {
+      '#from': 'from',
+      '#to': 'to',
+    },
+    {
+      ':from': profileId as AttributeValue,
+    },
+    'byFrom',
+    false,
+  )
+
+  const incomingConnections = await query<ConnectionSearchResults>(
+    connectionsTable,
+    '#to = :to',
+    'id, #to, #from, accepted, question, answer, updatedAt, createdAt',
+    {
+      '#from': 'from',
+      '#to': 'to',
+    },
+    {
+      ':to': profileId as AttributeValue,
+    },
+    'byTo',
+    false,
+  )
+
+  const filterExcluded = (item: Connection) => {
+    if (!Array.isArray(excludeIds)) {
+      return true
+    }
+
+    return !excludeIds.includes(item.from) && !excludeIds.includes(item.to)
+  }
+
+  const pendingIncoming = incomingConnections.Items.filter(item => !item.accepted).filter(filterExcluded)
+  const acceptedIncoming = incomingConnections.Items.f...
+Line 18: const outgoingConnections = await query<ConnectionSearchResults>(
+    connectionsTable,
+    '#from = :from',
+    'id, #from, #to, accepted, question, answer, updatedAt, createdAt',
+    {
+      '#from': 'from',
+      '#to': 'to',
+    },
+    {
+      ':from': profileId as AttributeValue,
+    },
+    'byFrom',
+    false,
+  )
+Line 33: const incomingConnections = await query<ConnectionSearchResults>(
+    connectionsTable,
+    '#to = :to',
+    'id, #to, #from, accepted, question, answer, updatedAt, createdAt',
+    {
+      '#from': 'from',
+      '#to': 'to',
+    },
+    {
+      ':to': profileId as AttributeValue,
+    },
+    'byTo',
+    false,
+  )
+Line 53: excludeIds.includes(item.from)
+Line 62: {
+      const profile = await getItem<Profile>(
+        profileTable,
+        connection[key],
+      )
+
+      return {
+        connection,
+        profile: convertDobToAge(convertProfileToStub(profile))
+      }
+    }
+Line 63: const profile = await getItem<Profile>(
+        profileTable,
+        connection[key],
+      )
+Line 65: connection[key]
+Line 70: convertProfileToStub(profile)
+Line 82: {
+    incoming: {
+      accepted: acceptedIncomingProfiles.filter((item) => !!item) as ConnectionProfile[],
+      pending: pendingIncomingProfiles.filter((item) => !!item) as ConnectionProfile[],
+    },
+    outgoing: {
+      accepted: acceptedOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[],
+      pending: pendingOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[],
+    }
+  }
+Line 83: _tmp_17.incoming = {
+      accepted: acceptedIncomingProfiles.filter((item) => !!item) as ConnectionProfile[],
+      pending: pendingIncomingProfiles.filter((item) => !!item) as ConnectionProfile[],
+    }
+Line 84: _tmp_18.accepted = acceptedIncomingProfiles.filter((item) => !!item) as ConnectionProfile[]
+Line 85: _tmp_18.pending = pendingIncomingProfiles.filter((item) => !!item) as ConnectionProfile[]
+Line 87: _tmp_17.outgoing = {
+      accepted: acceptedOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[],
+      pending: pendingOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[],
+    }
+Line 88: _tmp_19.accepted = acceptedOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[]
+Line 89: _tmp_19.pending = pendingOutgoingProfiles.filter((item) => !!item) as ConnectionProfile[]
+
+// File: src/lib/convert.ts
+// ======================================================================
+Line 1: var ProfileStub = require("../../models").ProfileStub
+Line 2: var moment = require("moment")
+Line 4: {
+  acc[key] = obj[key]
+  return acc
+}
+Line 5: acc[key] = obj[key]
+Line 10: pick([
+    'id',
+    'name',
+    'gender',
+    'relationshipStatus',
+    'lookingFor',
+    'myStory',
+    'wantToMeet',
+    'dob',
+    'children',
+    'childrenStage',
+    'availability',
+    'location.suburb',
+    'city',
+    'height',
+    'occupation',
+    'questions',
+    'photos',
+    'securityPhoto',
+    'status',
+    'updatedAt#createdAt',
+  ], profile)
+Line 11: _tmp_1.push("id")
+Line 12: _tmp_1.push("name")
+Line 13: _tmp_1.push("gender")
+Line 14: _tmp_1.push("relationshipStatus")
+Line 15: _tmp_1.push("lookingFor")
+Line 16: _tmp_1.push("myStory")
+Line 17: _tmp_1.push("wantToMeet")
+Line 18: _tmp_1.push("dob")
+Line 19: _tmp_1.push("children")
+Line 20: _tmp_1.push("childrenStage")
+Line 21: _tmp_1.push("availability")
+Line 22: _tmp_1.push("location.suburb")
+Line 23: _tmp_1.push("city")
+Line 24: _tmp_1.push("height")
+Line 25: _tmp_1.push("occupation")
+Line 26: _tmp_1.push("questions")
+Line 27: _tmp_1.push("photos")
+Line 28: _tmp_1.push("securityPhoto")
+Line 29: _tmp_1.push("status")
+Line 30: _tmp_1.push("updatedAt#createdAt")
+Line 40: moment().diff(dob, 'years').toString()
+
+// File: src/lib/dynamo.ts
+// ======================================================================
+Line 1: var AWSError = require("aws-sdk").AWSError
+Line 2: var DescribeTableOutput = require("aws-sdk/clients/dynamodb").DescribeTableOutput
+Line 3: var dynamoDocumentClient = require("./clients").dynamoDocumentClient
+Line 4: var FilterExpression = require("src/models").FilterExpression
+Line 10: filterExpressions
+    .reduce((prev, curr) => {
+      return `${prev}${curr.condition ? `${curr.condition} ` : ` `}${curr.expression} `
+    }, '')
+    .trim()
+Line 33: dynamoDocumentClient.scan(params, async (err, data) => {
+      if (err) {
+        console.log(err)
+        console.log(params)
+        reject(err)
+        return
+      }
+
+      if (!data || !data.Items) {
+        reject()
+      }
+
+      resolve(data as T)
+    })
+Line 61: {
+  const params: QueryInput = {
+    TableName: table,
+    IndexName: indexName,
+    KeyConditionExpression: keyConditionExpression,
+    ProjectionExpression: projectionExpression,
+    ExpressionAttributeNames: expressionAttributeNames,
+    ExpressionAttributeValues: expressionAttributeValues,
+    ScanIndexForward: isAscending,
+    FilterExpression: filterExpression,
+    ExclusiveStartKey: exclusiveStartKey,
+  }
+
+  dynamoDocumentClient.query(params, async (err, data) => {
+    if (err) {
+      console.log(err)
+      console.log(params)
+      reject(err)
+      return
+    }
+
+    if (!data || !data.Items) {
+      reject()
+    }
+
+    resolve(data as T)
+  })
+}
+Line 74: dynamoDocumentClient.query(params, async (err, data) => {
+    if (err) {
+      console.log(err)
+      console.log(params)
+      reject(err)
+      return
+    }
+
+    if (!data || !data.Items) {
+      reject()
+    }
+
+    resolve(data as T)
+  })
+Line 139: {
+  const updateFields = Object.keys(fieldsToUpdate).map((key, index) => ({ index, key, value: fieldsToUpdate[key] }))
+  const updateFieldExpression = updateFields.map(field => `#${field.index} = :${field.index}`).join(', ')
+  const params = {
+      TableName: table,
+      Key: {
+          id,
+      },
+      UpdateExpression: `set ${updateFieldExpression}`,
+      ExpressionAttributeValues: updateFields.reduce(
+          (prev, current) => ({
+              ...prev,
+              [`:${current.index}`]: current.value,
+          }),
+          {}
+      ),
+      ExpressionAttributeNames: updateFields.reduce(
+          (prev, current) => ({
+              ...prev,
+              [`#${current.index}`]: current.key,
+          }),
+          {}
+      ),
+  }
+
+  return new Promise((resolve, reject) => {
+    dynamoDocumentClient.update(params, (err) => {
+      if (err) {
+        reject(err)
+        return
+      }
+
+      resolve(err)
+    })
+  })
+}
+Line 140: const updateFields = Object.keys(fieldsToUpdate).map((key, index) => ({ index, key, value: fieldsToUpdate[key] }))
+Line 141: updateFields.map(field => `#${field.index} = :${field.index}`).join(', ')
+Line 195: {
+  const matches = /arn:aws:dynamodb:(.+):(.+):table\/(.+)\/stream\/(.+)/.exec(record.eventSourceARN)
+
+  if (!matches) {
+      return
+  }
+
+  return matches[3]
+}
+Line 196: const matches = /arn:aws:dynamodb:(.+):(.+):table\/(.+)\/stream\/(.+)/.exec(record.eventSourceARN)
+
+// File: src/lib/express.ts
+// ======================================================================
+Line 1: var Express = require("express").Express
+Line 2: var bodyParser = require("body-parser")
+Line 3: var awsServerlessExpressMiddleware = require("aws-serverless-express/middleware")
+Line 6: bodyParser.json()
+Line 8: awsServerlessExpressMiddleware.eventContext()
+Line 14: next()
+
+// File: src/lib/push.ts
+// ======================================================================
+Line 1: var PushNotificationDeviceTokenInput = require("../../api").PushNotificationDeviceTokenInput
+Line 2: var AWS = require("./clients").AWS
+Line 8: {
+  if (!deviceTokensByService) {
+    return
+  }
+
+  (deviceTokensByService as PushNotificationDeviceTokenInput[]).map(async (deviceTokenService) => {
+    const tokens = deviceTokenService.deviceTokens
+
+    if (!tokens) {
+      return
+    }
+
+    await sendNotification(tokens, title, message, deviceTokenService.service as PushNotificationService)
+  })
+}
+Line 13: (deviceTokensByService as PushNotificationDeviceTokenInput[]).map(async (deviceTokenService) => {
+    const tokens = deviceTokenService.deviceTokens
+
+    if (!tokens) {
+      return
+    }
+
+    await sendNotification(tokens, title, message, deviceTokenService.service as PushNotificationService)
+  })
+Line 20: sendNotification(tokens, title, message, deviceTokenService.service as PushNotificationService)
+Line 35: createMessageRequest(tokens, service, title, message, priority, ttl, action, silent, url)
+Line 44: pinpoint.sendMessages(params, (err, data) => {
+    console.log(JSON.stringify(data))
+    resolve(data)
+    if (err) {
+      console.error(JSON.stringify(err))
+      reject(err)
+    }
+  })
+Line 55: {
+    if (!curr) {
+      return prev
+    }
+    prev[curr] = {
+      'ChannelType': channel,
+    }
+    return prev
+  }
+Line 59: prev[curr] = {
+      'ChannelType': channel,
+    }
+
+// File: src/models/index.ts
+// ======================================================================
+Line 1: var _dynamo = require("./dynamo")

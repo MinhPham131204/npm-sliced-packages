@@ -1,0 +1,802 @@
+// File: src/client.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var getBucketeerUrlFromSuperblocksUrl = require("@superblocksteam/util").getBucketeerUrlFromSuperblocksUrl
+Line 15: var AxiosRequestConfig = require("axios").AxiosRequestConfig
+Line 16: var FormData = require("form-data")
+Line 17: var isEmpty = require("lodash").isEmpty
+Line 18: var CommitAlreadyExistsError = require("./errors").CommitAlreadyExistsError
+Line 23: var signingEnabled = require("./flag").signingEnabled
+Line 24: var connectToISocketRPCServer = require("./socket").connectToISocketRPCServer
+Line 25: var RemoteCommitDto = require("./types").RemoteCommitDto
+Line 35: var getAgentUrl = require("./utils").getAgentUrl
+Line 123: function fetchApplication = async function fetchApplication({
+  cliVersion,
+  applicationId,
+  branch,
+  token,
+  superblocksBaseUrl,
+  viewMode,
+  commitId,
+  skipSigningVerification = false,
+  injectedHeaders = {},
+}: {
+  cliVersion: string;
+  applicationId: string;
+  branch?: string;
+  token: string;
+  superblocksBaseUrl: string;
+  viewMode: ViewMode;
+  commitId?: string;
+  skipSigningVerification?: boolean;
+  injectedHeaders: Record<string, string>;
+}): Promise<MultiPageApplicationWrapper | undefined> {
+  if (commitId && viewMode !== "export-commit") {
+    throw new Error(
+      `If commitId ${commitId} is provided, viewMode cannot be ${viewMode}`,
+    );
+  }
+  try {
+    const serverURL = branch
+      ? new URL(
+          `${BASE_SERVER_PUBLIC_API_URL_v2}/applications/${applicationId}/branches/${encodeURIComponent(
+            branch,
+          )}`,
+          superblocksBaseUrl,
+        )
+      : new URL(
+          `${BASE_SERVER_PUBLIC_API_URL_v2}/applications/${applicationId}`,
+          superblocksBaseU...
+Line 161: serverURL.search = new URLSearchParams({
+      viewMode,
+      ...(commitId ? { commitId } : {}),
+    }).toString()
+Line 187: serverURL.toString()
+Line 199: axios.isAxiosError(e)
+Line 210: function fetchApplicationBranches = async function fetchApplicationBranches({
+  cliVersion,
+  applicationId,
+  token,
+  superblocksBaseUrl,
+  injectedHeaders = {},
+}: {
+  cliVersion: string;
+  applicationId: string;
+  token: string;
+  superblocksBaseUrl: string;
+  injectedHeaders: Record<string, string>;
+}): Promise<Branches | undefined> {
+  const serverURL = new URL(
+    `public/applications/${applicationId}/branches`,
+    superblocksBaseUrl,
+  );
+  let serverResponse;
+
+  try {
+    const config: AxiosRequestConfig = {
+      method: "get",
+      url: serverURL.toString(),
+      headers: {
+        Authorization: "Bearer " + token,
+        [CLI_VERSION_HEADER]: cliVersion,
+        ...injectedHeaders,
+      },
+    };
+    serverResponse = await axios<ResponseWithMeta<Branches>>(config);
+  } catch (e: any) {
+    if (axios.isAxiosError(e) && e.response?.status === 404) {
+      throw new NotFoundError(`Application ${applicationId} was not found`);
+    }
+    throw new Error(`Could not fetch application branches: ${e.message}`...
+Line 232: serverURL.toString()
+Line 241: axios.isAxiosError(e)
+Line 250: function fetchApplicationWithComponents = async function fetchApplicationWithComponents({
+  cliVersion,
+  applicationId,
+  branch,
+  token,
+  superblocksBaseUrl,
+  viewMode,
+  commitId,
+  skipSigningVerification = false,
+  injectedHeaders = {},
+}: {
+  cliVersion: string;
+  applicationId: string;
+  branch: string;
+  token: string;
+  superblocksBaseUrl: string;
+  viewMode: ViewMode;
+  commitId?: string;
+  skipSigningVerification?: boolean;
+  injectedHeaders: Record<string, string>;
+}): Promise<
+  | (MultiPageApplicationWrapper & {
+      componentFiles: any;
+    })
+  | undefined
+> {
+  const applicationWrapper = await fetchApplication({
+    cliVersion,
+    applicationId,
+    branch,
+    token,
+    superblocksBaseUrl,
+    viewMode,
+    commitId,
+    skipSigningVerification,
+    injectedHeaders,
+  });
+
+  if (isEmpty(applicationWrapper)) {
+    return;
+  }
+
+  // if there are no custom components, just return here without trying to initialize them using bucketeer
+  if (isEmpty(applicationWrapper.application?.settings?.registeredComp...
+Line 276: const applicationWrapper = await fetchApplication({
+    cliVersion,
+    applicationId,
+    branch,
+    token,
+    superblocksBaseUrl,
+    viewMode,
+    commitId,
+    skipSigningVerification,
+    injectedHeaders,
+  })
+Line 305: new URL(
+    `${BASE_BUCKETEER_URL}/v1/components/${applicationId}${branchPath}?commit=${commitId}&viewMode=${viewMode}&multiPage=true`,
+    bucketeerBaseUrl,
+  ).toString()
+Line 338: axios.isAxiosError(e)
+Line 345: function fetchApplications = async function fetchApplications(
+  cliVersion: string,
+  token: string,
+  superblocksBaseUrl: string,
+  injectedHeaders: Record<string, string> = {},
+) {
+  try {
+    const config: AxiosRequestConfig = {
+      method: "get",
+      url: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/applications`,
+        superblocksBaseUrl,
+      ).toString(),
+      headers: {
+        Authorization: "Bearer " + token,
+        [CLI_VERSION_HEADER]: cliVersion,
+        ...injectedHeaders,
+      },
+    };
+    const response = await axios(config);
+    return response.data.data.applications;
+  } catch (e: any) {
+    let message: string;
+    if (e instanceof AxiosError) {
+      message =
+        (e.response?.data?.responseMeta?.message as string) ??
+        JSON.stringify(e.response?.data) ??
+        e.response?.statusText ??
+        e?.message;
+    } else {
+      message = `${e?.message ? e?.message : e}`;
+    }
+    throw new Error(`Could not fetch applications: ${message}`);
+  }
+}
+Line 354: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/applications`,
+        superblocksBaseUrl,
+      ).toString()
+Line 381: function fetchApi = async function fetchApi(
+  cliVersion: string,
+  apiId: string,
+  token: string,
+  superblocksBaseUrl: string,
+  viewMode: ViewMode,
+  branch?: string,
+  commitId?: string,
+  skipSigningVerification = false,
+) {
+  try {
+    const serverURL = branch
+      ? new URL(
+          `${BASE_SERVER_PUBLIC_API_URL_V1}/apis/${apiId}/branches/${encodeURIComponent(
+            branch,
+          )}`,
+          superblocksBaseUrl,
+        )
+      : new URL(
+          `${BASE_SERVER_PUBLIC_API_URL_V1}/apis/${apiId}`,
+          superblocksBaseUrl,
+        );
+    serverURL.search = new URLSearchParams({
+      viewMode,
+      ...(commitId ? { commitId } : {}),
+    }).toString();
+    const socket = !skipSigningVerification
+      ? await createSocketConnectionIfNeeded(
+          cliVersion,
+          token,
+          superblocksBaseUrl,
+        )
+      : undefined;
+
+    if (socket) {
+      try {
+        const resp = await socket.call.v1.public.api.get({
+          apiId,
+          viewMode,
+          bra...
+Line 403: serverURL.search = new URLSearchParams({
+      viewMode,
+      ...(commitId ? { commitId } : {}),
+    }).toString()
+Line 429: new URL(serverURL, superblocksBaseUrl).toString()
+Line 439: axios.isAxiosError(e)
+Line 450: function fetchApis = async function fetchApis(
+  cliVersion: string,
+  token: string,
+  superblocksBaseUrl: string,
+) {
+  try {
+    const config: AxiosRequestConfig = {
+      method: "get",
+      url: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/apis`,
+        superblocksBaseUrl,
+      ).toString(),
+      headers: {
+        Authorization: "Bearer " + token,
+        [CLI_VERSION_HEADER]: cliVersion,
+      },
+    };
+    const response = await axios(config);
+    return response.data.data.apis;
+  } catch {
+    throw new Error("Could not fetch apis");
+  }
+}
+Line 458: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/apis`,
+        superblocksBaseUrl,
+      ).toString()
+Line 504: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/${path}`,
+        superblocksBaseUrl,
+      ).toString()
+Line 518: validationResult.errors.join("\n")
+Line 538: message.includes("Please initialize git locally")
+Line 539: message.includes("Superblocks does not have a reference to")
+Line 540: message.includes("Branching is not enabled")
+Line 565: {
+      const resp = await socket.call.v1.public.application.component.register({
+        applicationId,
+        branchName: branch || "",
+        cliVersion: cliVersion,
+        componentEvent: injectedHeaders[COMPONENT_EVENT_HEADER],
+        components: componentConfigs,
+      });
+      socket.close();
+      return resp.data;
+    }
+Line 566: const resp = await socket.call.v1.public.application.component.register({
+        applicationId,
+        branchName: branch || "",
+        cliVersion: cliVersion,
+        componentEvent: injectedHeaders[COMPONENT_EVENT_HEADER],
+        components: componentConfigs,
+      })
+Line 570: _tmp_77.componentEvent = injectedHeaders[COMPONENT_EVENT_HEADER]
+Line 578: new URL(
+          `${BASE_SERVER_PUBLIC_API_URL_V1}/application/${applicationId}${branchPath}/components`,
+          superblocksBaseUrl,
+        ).toString()
+Line 660: new URL(
+    `${BASE_BUCKETEER_URL}/v2/components/upload`,
+    bucketeerBaseUrl,
+  ).toString()
+Line 669: const uploadFileStats = fs.statSync(uploadFile.filename)
+Line 671: fs.createReadStream(uploadFile.filename)
+Line 695: const uploadResponse = await axios.post(postURL, formData, config)
+Line 745: function fetchCurrentUser = async function fetchCurrentUser(
+  cliVersion: string,
+  token: string,
+  superblocksBaseUrl: string,
+): Promise<UserMeDto> {
+  try {
+    const config: AxiosRequestConfig = {
+      method: "get",
+      url: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/users/me`,
+        superblocksBaseUrl,
+      ).toString(),
+      headers: {
+        Authorization: "Bearer " + token,
+        [CLI_VERSION_HEADER]: cliVersion,
+        [COMPONENT_EVENT_HEADER]: ComponentEvent.LOGIN,
+      },
+    };
+    const response = await axios(config);
+    return response.data.data as UserMeDto;
+  } catch (e: any) {
+    let message: string;
+    if (e instanceof AxiosError) {
+      message =
+        (e.response?.data?.responseMeta?.message as string) ??
+        JSON.stringify(e.response?.data) ??
+        e.response?.statusText ??
+        e?.message;
+    } else {
+      message = `${e?.message ? e?.message : e}`;
+    }
+    throw new Error(`Could not fetch current user: ${message}`);
+  }
+}
+Line 753: new URL(
+        `${BASE_SERVER_PUBLIC_API_URL_V1}/users/me`,
+        superblocksBaseUrl,
+      ).toString()
+Line 784: {
+  const userMe = await fetchCurrentUser(cliVersion, token, superblocksBaseUrl);
+  const organization = userMe.organizations[0];
+  if (
+    organization.agentType == AgentType.ONPREMISE &&
+    signingEnabled(userMe.flagBootstrap)
+  ) {
+    const profile = process.env.SUPERBLOCKS_PROFILE;
+    const agentUrl = await getAgentUrl(
+      userMe.agents,
+      organization.agentType,
+      profile,
+    );
+    return await connectToISocketRPCServer({
+      agentUrl,
+      superblocksBaseUrl,
+      token,
+    });
+  }
+}
+Line 785: const userMe = await fetchCurrentUser(cliVersion, token, superblocksBaseUrl)
+Line 786: const organization = userMe.organizations[0]
+Line 870: serverURL.toString()
+Line 885: axios.isAxiosError(e)
+Line 974: serverURL.toString()
+Line 989: axios.isAxiosError(e)
+Line 1016: function fetchApplicationCommits = async function fetchApplicationCommits({
+  cliVersion,
+  applicationId,
+  branch,
+  token,
+  superblocksBaseUrl,
+  injectedHeaders = {},
+  limit,
+  offset,
+}: {
+  cliVersion: string;
+  applicationId: string;
+  branch?: string;
+  token: string;
+  superblocksBaseUrl: string;
+  injectedHeaders: Record<string, string>;
+  limit?: number;
+  offset?: number;
+}): Promise<GetCommitsResponseBody> {
+  try {
+    const serverURL = branch
+      ? new URL(
+          `${BASE_SERVER_API_URL_V2}/applications/${applicationId}/branches/${encodeURIComponent(
+            branch,
+          )}/commits`,
+          superblocksBaseUrl,
+        )
+      : new URL(
+          `${BASE_SERVER_API_URL_V2}/applications/${applicationId}/commits`,
+          superblocksBaseUrl,
+        );
+    serverURL.search = new URLSearchParams({
+      commitType: "commit",
+      ...(limit ? { limit: limit.toString() } : {}),
+      ...(offset ? { offset: offset.toString() } : {}),
+    }).toString();
+    const config: AxiosRequestConf...
+Line 1047: serverURL.search = new URLSearchParams({
+      commitType: "commit",
+      ...(limit ? { limit: limit.toString() } : {}),
+      ...(offset ? { offset: offset.toString() } : {}),
+    }).toString()
+Line 1049: limit.toString()
+Line 1050: offset.toString()
+Line 1054: serverURL.toString()
+Line 1065: axios.isAxiosError(e)
+Line 1072: function fetchApiCommits = async function fetchApiCommits({
+  cliVersion,
+  applicationId,
+  branch,
+  token,
+  superblocksBaseUrl,
+  injectedHeaders = {},
+  limit,
+  offset,
+}: {
+  cliVersion: string;
+  applicationId: string;
+  branch?: string;
+  token: string;
+  superblocksBaseUrl: string;
+  injectedHeaders: Record<string, string>;
+  limit?: number;
+  offset?: number;
+}): Promise<GetCommitsResponseBody> {
+  try {
+    const serverURL = branch
+      ? new URL(
+          `${BASE_SERVER_API_URL_V3}/apis/${applicationId}/branches/${encodeURIComponent(
+            branch,
+          )}/commits`,
+          superblocksBaseUrl,
+        )
+      : new URL(
+          `${BASE_SERVER_API_URL_V3}/apis/${applicationId}/commits`,
+          superblocksBaseUrl,
+        );
+    serverURL.search = new URLSearchParams({
+      commitType: "commit",
+      ...(limit ? { limit: limit.toString() } : {}),
+      ...(offset ? { offset: offset.toString() } : {}),
+    }).toString();
+    const config: AxiosRequestConfig = {
+      method: "ge...
+Line 1103: serverURL.search = new URLSearchParams({
+      commitType: "commit",
+      ...(limit ? { limit: limit.toString() } : {}),
+      ...(offset ? { offset: offset.toString() } : {}),
+    }).toString()
+Line 1105: limit.toString()
+Line 1106: offset.toString()
+Line 1110: serverURL.toString()
+Line 1121: axios.isAxiosError(e)
+Line 1183: new URL(apiBaseUrl, superblocksBaseUrl).toString()
+Line 1196: axios.isAxiosError(e)
+
+// File: src/flag.ts
+// ======================================================================
+Line 1: var FlagBootstrap = require("./types").FlagBootstrap
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _client = require("./client")
+Line 2: var _flag = require("./flag")
+Line 3: var _sdk = require("./sdk")
+Line 4: var _types = require("./types")
+
+// File: src/sdk.ts
+// ======================================================================
+Line 1: var SuperblocksResourceType = require("@superblocksteam/util").SuperblocksResourceType
+Line 6: var PushMultiPageApplicationWithCommitConfig = require("./client").PushMultiPageApplicationWithCommitConfig
+Line 26: var FeatureFlags = require("./flag").FeatureFlags
+Line 27: var UserMeDto = require("./types").UserMeDto
+Line 30: var _errors = require("./errors")
+Line 48: const user = await this.fetchCurrentUser()
+Line 69: fetchApplication({
+      cliVersion: this.cliVersion,
+      applicationId,
+      branch,
+      token: this.token,
+      superblocksBaseUrl: this.superblocksBaseUrl,
+      viewMode,
+      skipSigningVerification,
+      injectedHeaders: headers,
+    })
+Line 82: fetchApplicationBranches({
+      cliVersion: this.cliVersion,
+      applicationId,
+      token: this.token,
+      superblocksBaseUrl: this.superblocksBaseUrl,
+      injectedHeaders: headers,
+    })
+Line 191: fetchApi(
+      this.cliVersion,
+      apiId,
+      this.token,
+      this.superblocksBaseUrl,
+      viewMode,
+      branch,
+      commitId,
+      skipSigningVerification,
+    )
+Line 214: validateGitSetup(
+      this.cliVersion,
+      resourceId,
+      resourceType,
+      event,
+      localGitRepoState,
+      this.token,
+      this.superblocksBaseUrl,
+      injectedHeaders,
+    )
+Line 249: uploadComponents({
+      cliVersion: this.cliVersion,
+      applicationId,
+      componentConfigs,
+      files,
+      token: this.token,
+      superblocksBaseUrl: this.superblocksBaseUrl,
+      branch,
+    })
+Line 261: fetchCurrentUser(
+      this.cliVersion,
+      this.token,
+      this.superblocksBaseUrl,
+    )
+
+// File: src/socket/handlers.ts
+// ======================================================================
+Line 1: var LocalGitRepoState = require("@superblocksteam/util").LocalGitRepoState
+Line 2: var RemoteCommitDto = require("../types").RemoteCommitDto
+Line 12: var verifyResources = require("./signing").verifyResources
+Line 175: _tmp_3.push(<lambda>0)
+Line 187: signResource({
+                agentUrl,
+                token: token,
+                branchName,
+                resource: {
+                  literal: {
+                    data: toSign.rootHash,
+                  },
+                },
+              })
+Line 201: _tmp_9.push(<lambda>1)
+Line 207: {
+              const signatures: Signature[] = [];
+              for (const { apiPb } of toSign) {
+                if (!agentUrl) {
+                  throw new Error(
+                    "Agent url not specified. This shouldn't happen.",
+                  );
+                }
+                const signature = await signResource({
+                  agentUrl,
+                  token: token,
+                  branchName,
+                  resource: { api: apiPb },
+                });
+                signatures.push(signature);
+              }
+              return { signatures };
+            }
+Line 208: const signatures: Signature[] = []
+Line 209: _iterator_0.next()
+Line 215: signResource({
+                  agentUrl,
+                  token: token,
+                  branchName,
+                  resource: { api: apiPb },
+                })
+Line 221: signatures.push(signature)
+Line 227: _tmp_14.push(<lambda>2)
+Line 245: _tmp_17.push({
+                      literal: {
+                        data: toVerify.rootHash,
+                        signature: toVerify.signature,
+                      },
+                    })
+Line 261: _tmp_22.push(<lambda>3)
+
+// File: src/socket/index.ts
+// ======================================================================
+Line 1: var WebSocket = require("ws")
+Line 2: var RequestContextBase = require("../types").RequestContextBase
+Line 9: var createRequestHandlers = require("./handlers").createRequestHandlers
+Line 14: var createISocketClient = require("./socket").createISocketClient
+Line 115: connectWebSocket(wsUrl)
+Line 130: ws.addEventListener("open", () => {
+      // Resolve the promise with the WebSocket instance when the connection is open
+      resolve(ws);
+    })
+Line 137: ws.addEventListener("error", (error: Error) => {
+      // Reject the promise if there's an error
+      reject(error);
+    })
+
+// File: src/socket/signing.ts
+// ======================================================================
+Line 1: var AxiosRequestConfig = require("axios").AxiosRequestConfig
+Line 2: var SignatureResponse = require("../types").SignatureResponse
+Line 8: var getSanitizedApi = require("../utils").getSanitizedApi
+Line 91: url.toString()
+
+// File: src/socket/socket.ts
+// ======================================================================
+Line 1: var WebSocket = require("ws")
+Line 2: var SocketErrorException = require("../types").SocketErrorException
+Line 52: ISocket = src/socket/socket.ts::program:ISocket:<init>
+Line 102: this.ws.addEventListener(
+      "message",
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      async (event: WebSocket.MessageEvent) => {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+        const eventData: SocketMessage = JSON.parse(event.data.toString());
+        return this.handleMessage(eventData);
+      },
+    )
+Line 107: const eventData: SocketMessage = JSON.parse(event.data.toString())
+Line 119: for (const part of parts) {
+        handlers = handlers[part] as Record<string, unknown>;
+        if (!handlers) {
+          return this.respondError(message.request.id, {
+            code: 2,
+            message: `unknown method ${message.request.method}`,
+          });
+        }
+      }
+Line 120: handlers = handlers[part] as Record<string, unknown>
+Line 122: this.respondError(message.request.id, {
+            code: 2,
+            message: `unknown method ${message.request.method}`,
+          })
+Line 130: this.respondError(message.request.id, {
+          code: 2,
+          message: "unknown method",
+        })
+Line 135: _tmp_10.push(...this.globalMiddlewares)
+Line 195: (error as Error).toString()
+Line 196: this.respondError(message.request.id, socketError)
+Line 210: clearTimeout(responseHandler.timeout)
+Line 213: this.respondError(-1, {
+        code: 3,
+        message: "unknown request id",
+      })
+Line 240: {
+      const requestId = ++this.nxtRequestId;
+      this.responseHandler.set(requestId, {
+        resolve: (result) => resolve(result as Result),
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        reject: (error: SocketError) => reject(error),
+      });
+      const toSend: SocketMessage = {
+        request: {
+          method,
+          payload: params,
+          id: requestId,
+          setAuthorization: authorization,
+        },
+      };
+      this.ws.send(JSON.stringify(toSend));
+      this.resetNoResponseTimeout(requestId);
+    }
+Line 255: this.ws.send(JSON.stringify(toSend))
+Line 268: this.ws.send(JSON.stringify(toSend))
+Line 279: this.ws.send(JSON.stringify(toSend))
+Line 282: {
+    if (!this.timeouts?.connectionTimeoutInSeconds) {
+      return;
+    }
+    if (this.connectionTimeout) {
+      clearTimeout(this.connectionTimeout);
+    }
+    // Set a new timeout for the next message
+    this.connectionTimeout = setTimeout(
+      this.handleConnectionTimeout(),
+      this.timeouts?.connectionTimeoutInSeconds * 1000,
+    );
+  }
+Line 287: clearTimeout(this.connectionTimeout)
+Line 290: this.connectionTimeout = setTimeout(
+      this.handleConnectionTimeout(),
+      this.timeouts?.connectionTimeoutInSeconds * 1000,
+    )
+Line 305: {
+    if (!this.timeouts?.noResponseTimeoutInSeconds) {
+      return;
+    }
+    const responseHandler = this.responseHandler.get(requestId);
+    if (!responseHandler) {
+      return;
+    }
+    const noResponseTimeout = responseHandler.timeout;
+    const reject = responseHandler.reject;
+    if (responseHandler.timeout) {
+      clearTimeout(noResponseTimeout);
+    }
+    // Set a new timeout for the next message
+    responseHandler.timeout = setTimeout(
+      this.handleNoResponseTimeout(reject),
+      this.timeouts?.noResponseTimeoutInSeconds * 1000,
+    );
+  }
+Line 316: clearTimeout(noResponseTimeout)
+Line 319: responseHandler.timeout = setTimeout(
+      this.handleNoResponseTimeout(reject),
+      this.timeouts?.noResponseTimeoutInSeconds * 1000,
+    )
+Line 334: clearTimeout(this.connectionTimeout)
+Line 336: clearTimeout(handler.timeout)
+Line 376: path.endsWith(".apply") &&
+        args.length === 2 &&
+        Array.isArray(args[1])
+Line 378: Array.isArray(args[1])
+Line 379: {
+        path = path.slice(0, -".apply".length);
+        args = args[1];
+      }
+Line 381: args = args[1]
+
+// File: src/types/index.ts
+// ======================================================================
+Line 1: var _common = require("./common")
+Line 2: var _socket = require("./socket")
+Line 3: var _plugin = require("./plugin")
+Line 4: var _signing = require("./signing")
+
+// File: src/types/plugin.ts
+// ======================================================================
+Line 2: _tmp_0.push("checked")
+Line 3: _tmp_0.push("true")
+Line 4: _tmp_0.push(true)
+
+// File: src/types/signing.ts
+// ======================================================================
+Line 1: var Signature = require("./common").Signature
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var AxiosRequestConfig = require("axios").AxiosRequestConfig
+Line 2: var transcribeAudioToTextTranslateToEnglishTruthyValues = require("./types").transcribeAudioToTextTranslateToEnglishTruthyValues
+Line 24: a.tags.profile.includes(profile)
+Line 27: {
+    const coroutines: Promise<string>[] = [];
+    for (const agent of filtered) {
+      const p: Promise<string> = (async () => {
+        const url = new URL("health", agent.url);
+        const config: AxiosRequestConfig = {
+          url: url.toString(),
+          method: "get",
+          headers: {},
+        };
+        await axios(config);
+        return agent.url;
+      })();
+      coroutines.push(p);
+    }
+    try {
+      return await Promise.any(coroutines);
+    } catch {
+      throw new Error("No available agents");
+    }
+  }
+Line 28: const coroutines: Promise<string>[] = []
+Line 29: _iterator_0.next()
+Line 33: url.toString()
+Line 40: coroutines.push(p)
+Line 58: _iterator_1.next()
+Line 59: {
+        const value =
+          obj.step[OpenAiPluginId].transcribeAudioToTextTranslateToEnglish;
+        obj.step[OpenAiPluginId].transcribeAudioToTextTranslateToEnglish =
+          transcribeAudioToTextTranslateToEnglishTruthyValues.includes(value);
+      }
+Line 60: const value =
+          obj.step[OpenAiPluginId].transcribeAudioToTextTranslateToEnglish
+Line 61: obj.step[OpenAiPluginId].transcribeAudioToTextTranslateToEnglish
+Line 62: obj.step[OpenAiPluginId].transcribeAudioToTextTranslateToEnglish =
+          transcribeAudioToTextTranslateToEnglishTruthyValues.includes(value)
+Line 63: transcribeAudioToTextTranslateToEnglishTruthyValues.includes(value)
+Line 64: {
+        sanitizeV2RequestBody(obj[key]);
+      }
+Line 65: sanitizeV2RequestBody(obj[key])
+Line 69: traverseJSON(apiBody)
+Line 73: {
+  const sanitizedBlocks = (api.blocks ?? [])?.map(
+    (block: Record<string, unknown>) => sanitizeV2RequestBody(block),
+  );
+  return {
+    ...api,
+    blocks: sanitizedBlocks,
+  };
+}
+Line 74: const sanitizedBlocks = (api.blocks ?? [])?.map(
+    (block: Record<string, unknown>) => sanitizeV2RequestBody(block),
+  )

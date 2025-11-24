@@ -1,0 +1,155 @@
+// File: function.js
+// ======================================================================
+Line 3: var parser = require("esprima")
+Line 4: var Type = require("js-yaml").Type
+Line 6: function resolveJavascriptFunction = function resolveJavascriptFunction(data) {
+  if (data === null) return false;
+
+  try {
+    var source = "(" + data + ")",
+      ast = parser.parse(source, { range: true });
+
+    if (
+      ast.type !== "Program" ||
+      ast.body.length !== 1 ||
+      ast.body[0].type !== "ExpressionStatement" ||
+      (ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+        ast.body[0].expression.type !== "FunctionExpression")
+    ) {
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+Line 14: ast.type !== "Program" ||
+      ast.body.length !== 1 ||
+      ast.body[0].type !== "ExpressionStatement" ||
+      (ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+        ast.body[0].expression.type !== "FunctionExpression")
+Line 16: ast.body[0].type !== "ExpressionStatement"
+Line 17: ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+        ast.body[0].expression.type !== "FunctionExpression"
+Line 18: ast.body[0].expression.type !== "FunctionExpression"
+Line 29: function constructJavascriptFunction = function constructJavascriptFunction(data) {
+  /*jslint evil:true*/
+
+  var source = "(" + data + ")",
+    ast = parser.parse(source, { range: true }),
+    params = [],
+    body;
+
+  if (
+    ast.type !== "Program" ||
+    ast.body.length !== 1 ||
+    ast.body[0].type !== "ExpressionStatement" ||
+    (ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+      ast.body[0].expression.type !== "FunctionExpression")
+  ) {
+    throw new Error("Failed to resolve function");
+  }
+
+  ast.body[0].expression.params.forEach(function (param) {
+    params.push(param.name);
+  });
+
+  body = ast.body[0].expression.body.range;
+
+  // Parser's ranges include the first '{' and the last '}' characters on
+  // function expressions. So cut them out.
+  if (ast.body[0].expression.body.type === "BlockStatement") {
+    /*eslint-disable no-new-func*/
+    return new Function(params, source.slice(body[0] + 1, body[1] - 1));
+  }
+  // ES6 arrow functions can omit the BlockStatement. In that case, just return
+ ...
+Line 32: var source = "(" + data + ")",
+    ast = parser.parse(source, { range: true }),
+    params = [],
+    body;
+Line 34: var params = []
+Line 38: ast.type !== "Program" ||
+    ast.body.length !== 1 ||
+    ast.body[0].type !== "ExpressionStatement" ||
+    (ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+      ast.body[0].expression.type !== "FunctionExpression")
+Line 40: ast.body[0].type !== "ExpressionStatement"
+Line 41: ast.body[0].expression.type !== "ArrowFunctionExpression" &&
+      ast.body[0].expression.type !== "FunctionExpression"
+Line 42: ast.body[0].expression.type !== "FunctionExpression"
+Line 47: ast.body[0].expression.params.forEach(function (param) {
+    params.push(param.name);
+  })
+Line 48: params.push(param.name)
+Line 51: body = ast.body[0].expression.body.range
+Line 65: function representJavascriptFunction = function representJavascriptFunction(object /*, style*/) {
+  return object.toString();
+}
+Line 66: object.toString()
+Line 69: function isFunction = function isFunction(object) {
+  return Object.prototype.toString.call(object) === "[object Function]";
+}
+Line 70: Object.prototype.toString.call(object)
+Line 75: _tmp_8.resolve = resolveJavascriptFunction
+Line 76: _tmp_8.construct = constructJavascriptFunction
+Line 77: _tmp_8.predicate = isFunction
+Line 78: _tmp_8.represent = representJavascriptFunction
+
+// File: index.js
+// ======================================================================
+Line 3: var fn = require("./function.js")
+Line 4: var undef = require("./undefined.js")
+Line 5: var regexp = require("./regexp.js")
+Line 11: _tmp_0.push(regexp)
+
+// File: regexp.js
+// ======================================================================
+Line 3: var Type = require("js-yaml").Type
+Line 5: {
+  if (data === null) return false;
+  if (data.length === 0) return false;
+
+  var regexp = data,
+    tail = /\/([gim]*)$/.exec(data),
+    modifiers = "";
+
+  // if regexp starts with '/' it can have modifiers and must be properly closed
+  // `/foo/gim` - modifiers tail can be maximum 3 chars
+  if (regexp[0] === "/") {
+    if (tail) modifiers = tail[1];
+
+    if (modifiers.length > 3) return false;
+    // if expression starts with /, is should be properly terminated
+    if (regexp[regexp.length - modifiers.length - 1] !== "/") return false;
+  }
+
+  return true;
+}
+Line 9: var regexp = data,
+    tail = /\/([gim]*)$/.exec(data),
+    modifiers = "";
+Line 10: var tail = /\/([gim]*)$/.exec(data)
+Line 26: {
+  var regexp = data,
+    tail = /\/([gim]*)$/.exec(data),
+    modifiers = "";
+
+  // `/foo/gim` - tail can be maximum 4 chars
+  if (regexp[0] === "/") {
+    if (tail) modifiers = tail[1];
+    regexp = regexp.slice(1, regexp.length - modifiers.length - 1);
+  }
+
+  return new RegExp(regexp, modifiers);
+}
+Line 27: var regexp = data,
+    tail = /\/([gim]*)$/.exec(data),
+    modifiers = "";
+Line 28: var tail = /\/([gim]*)$/.exec(data)
+Line 51: Object.prototype.toString.call(object)
+
+// File: undefined.js
+// ======================================================================
+Line 2: var Type = require("js-yaml").Type

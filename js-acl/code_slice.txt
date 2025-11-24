@@ -1,0 +1,540 @@
+// File: src/acl-registry.js
+// ======================================================================
+Line 12: {
+        parents = typeof parents === 'undefined' ? null : parents;
+
+        if (self.has(item)) {
+            throw new Error('Item "' + item + '" already exists in the registry');
+        }
+
+        var itemParents = [];
+
+        if (parents !== null) {
+            if (!Array.isArray(parents)) {
+                parents = [parents];
+            }
+
+            parents.forEach(function (parent) {
+                if (!self.has(parent)) {
+                    throw new Error('Parent role "' + parent + '" for "' + item + '" not exists in the registry');
+                }
+
+                itemParents.push(parent);
+                _storage[parent].children.push(item);
+            });
+        }
+
+        _storage[item] = {
+            id: item,
+            parents: itemParents,
+            children: []
+        };
+
+        return self;
+    }
+Line 19: var itemParents = []
+Line 22: {
+                parents = [parents];
+            }
+Line 23: _tmp_2.push(parents)
+Line 26: {
+                if (!self.has(parent)) {
+                    throw new Error('Parent role "' + parent + '" for "' + item + '" not exists in the registry');
+                }
+
+                itemParents.push(parent);
+                _storage[parent].children.push(item);
+            }
+Line 31: itemParents.push(parent)
+Line 32: _storage[parent].children.push(item)
+Line 36: _storage[item] = {
+            id: item,
+            parents: itemParents,
+            children: []
+        }
+Line 65: {
+        onlyParents = typeof onlyParents === 'undefined' ? false : onlyParents;
+
+        if (!self.has(item) || !self.has(inherit)) {
+            throw new Error('Items not exists in the registry');
+        }
+
+        var inherits = _storage[item].parents.indexOf(inherit) !== -1;
+
+        if (inherits || onlyParents) {
+            return inherits;
+        }
+
+        for (var i = 0; i < _storage[item].parents.length; i++) {
+            var parent = _storage[item].parents[i];
+
+            if (self.inherits(parent, inherit)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+Line 72: var inherits = _storage[item].parents.indexOf(inherit) !== -1
+Line 78: {
+            var parent = _storage[item].parents[i];
+
+            if (self.inherits(parent, inherit)) {
+                return true;
+            }
+        }
+Line 79: var parent = _storage[item].parents[i]
+Line 81: self.inherits(parent, inherit)
+Line 89: {
+        if (!self.has(item)) {
+            throw new Error('Item "' + item + '" not exists in the registry');
+        }
+
+        _storage[item].children.forEach(function (child) {
+            var index = _storage[child].parents.indexOf(item);
+            if (index !== -1) {
+                _storage[child].parents.splice(index, 1);
+            }
+        });
+        _storage[item].parents.forEach(function (parent) {
+            var index = _storage[parent].children.indexOf(item);
+            if (index !== -1) {
+                _storage[parent].children.splice(index, 1);
+            }
+        });
+
+        delete _storage[item];
+
+        return self;
+    }
+Line 94: _storage[item].children.forEach(function (child) {
+            var index = _storage[child].parents.indexOf(item);
+            if (index !== -1) {
+                _storage[child].parents.splice(index, 1);
+            }
+        })
+Line 95: var index = _storage[child].parents.indexOf(item)
+Line 96: {
+                _storage[child].parents.splice(index, 1);
+            }
+Line 97: _storage[child].parents.splice(index, 1)
+Line 100: _storage[item].parents.forEach(function (parent) {
+            var index = _storage[parent].children.indexOf(item);
+            if (index !== -1) {
+                _storage[parent].children.splice(index, 1);
+            }
+        })
+Line 101: var index = _storage[parent].children.indexOf(item)
+Line 102: {
+                _storage[parent].children.splice(index, 1);
+            }
+Line 103: _storage[parent].children.splice(index, 1)
+Line 107: delete _storage[item]
+
+// File: src/index.js
+// ======================================================================
+Line 26: var AclRegistry = require('./acl-registry')
+Line 76: identity.getRoles()
+Line 225: {
+                // depth-first search on $role if it is not 'allRoles' pseudo-parent
+                if (role !== null && (result = roleDFSAllPrivileges(role, resource, privilege)) !== null) {
+                    return result;
+                }
+
+                // look for rule on 'allRoles' pseudo-parent
+                var rules;
+                if ((rules = getRules(resource, null)) !== null) {
+                    for (privilege in rules.byPrivilegeId) {
+                        if (self.TYPE_DENY === getRuleType(resource, null, privilege)) {
+                            return false;
+                        }
+                    }
+                    if (null !== (ruleTypeAllPrivileges = getRuleType(resource, null, null))) {
+                        return self.TYPE_ALLOW === ruleTypeAllPrivileges;
+                    }
+                }
+
+                // try next Resource
+                resource = _resources[resource].parent;
+            }
+Line 227: roleDFSAllPrivileges(role, resource, privilege)
+Line 233: getRules(resource, null)
+Line 234: _iterator_2.next()
+Line 245: resource = _resources[resource].parent
+Line 249: {
+                // depth-first search on $role if it is not 'allRoles' pseudo-parent
+                if (role !== null && null !== (result = roleDFSOnePrivilege(role, resource, privilege))) {
+                    return result;
+                }
+
+                // look for rule on 'allRoles' pseudo-parent
+                var ruleType;
+                if (null !== (ruleType = getRuleType(resource, null, privilege))) {
+                    return self.TYPE_ALLOW === ruleType;
+                } else if (null !== (ruleTypeAllPrivileges = getRuleType(resource, null, null))) {
+                    result = self.TYPE_ALLOW === ruleTypeAllPrivileges;
+                    if (result || null === resource) {
+                        return result;
+                    }
+                }
+
+                // try next Resource
+                resource = _resources[resource].parent;
+            }
+Line 267: resource = _resources[resource].parent
+Line 283: {
+        parent = typeof parent === 'undefined' ? null : parent;
+
+        if (typeof resource !== 'string' || resource === '') {
+            throw new Error('addResource() expects resource to be a not empty string');
+        }
+
+        var resourceId = resource;
+
+        if (self.hasResource(resourceId)) {
+            throw new Error("Resource '" + resourceId + "' already exists in the ACL");
+        }
+
+        if (parent !== null) {
+            if (!self.hasResource(parent)) {
+                throw new Error("Parent resource '" + parent + "' not exists in the ACL");
+            }
+
+            _resources[parent].children.push(resourceId);
+        }
+
+        _resources[resourceId] = {
+            id: resourceId,
+            parent: parent,
+            children: []
+        };
+
+        return self;
+    }
+Line 296: {
+            if (!self.hasResource(parent)) {
+                throw new Error("Parent resource '" + parent + "' not exists in the ACL");
+            }
+
+            _resources[parent].children.push(resourceId);
+        }
+Line 301: _resources[parent].children.push(resourceId)
+Line 304: _resources[resourceId] = {
+            id: resourceId,
+            parent: parent,
+            children: []
+        }
+Line 337: Object.keys(_resources)
+Line 376: {
+            parentId = _resources[resource].parent;
+            if (parentId === inherit) {
+                return true;
+            } else if (onlyParent) {
+                return false;
+            }
+        }
+Line 377: parentId = _resources[resource].parent
+Line 387: {
+            parentId = _resources[parentId].parent;
+            if (inherit === parentId) {
+                return true;
+            }
+        }
+Line 388: parentId = _resources[parentId].parent
+Line 405: {
+        if (!self.hasResource(resource)) {
+            throw new Error("Resource '" + resource + "' not found");
+        }
+
+        if (resource instanceof Object && typeof resource.getResourceId === 'function') {
+            resource = resource.getResourceId();
+        }
+
+        var resourcesRemoved = [resource],
+            resourceParent = _resources[resource].parent;
+
+        if (resourceParent !== null) {
+            _resources[resourceParent].children.splice(_resources[resourceParent].children.indexOf(resource), 1);
+        }
+
+        _resources[resource].children.forEach(function(child) {
+            self.removeResource(child);
+            resourcesRemoved.push(child);
+        });
+
+        resourcesRemoved.forEach(function(resourceRemoved) {
+            for (var resourceCurrent in _rules.byResourceId) {
+                if (resourceRemoved === resourceCurrent) {
+                    delete _rules.byResourceId[resourceCurrent];
+                }
+            }
+        });
+
+   ...
+Line 414: var resourcesRemoved = [resource],
+            resourceParent = _resources[resource].parent;
+Line 415: var resourceParent = _resources[resource].parent
+Line 417: {
+            _resources[resourceParent].children.splice(_resources[resourceParent].children.indexOf(resource), 1);
+        }
+Line 418: _resources[resourceParent].children.splice(_resources[resourceParent].children.indexOf(resource), 1)
+Line 421: _resources[resource].children.forEach(function(child) {
+            self.removeResource(child);
+            resourcesRemoved.push(child);
+        })
+Line 423: resourcesRemoved.push(child)
+Line 427: _iterator_3.next()
+Line 428: {
+                    delete _rules.byResourceId[resourceCurrent];
+                }
+Line 429: delete _rules.byResourceId[resourceCurrent]
+Line 434: delete _resources[resource]
+Line 445: _iterator_4.next()
+Line 446: _iterator_5.next()
+Line 447: {
+                    delete _rules.byResourceId[resourceIdCurrent];
+                }
+Line 448: delete _rules.byResourceId[resourceIdCurrent]
+Line 504: Object.keys(_roleRegistry.getItems())
+Line 536: _roleRegistry.inherits(role, inherit, onlyParents)
+Line 550: {
+            delete _rules.allResources.byRoleId[role];
+        }
+Line 551: delete _rules.allResources.byRoleId[role]
+Line 554: for (var resourceCurrent in _rules.byResourceId) {
+            var visitor = _rules.byResourceId[resourceCurrent];
+
+            if (visitor.byRoleId !== undefined && visitor.byRoleId[role] !== undefined) {
+                delete visitor.byRoleId[role];
+            }
+        }
+Line 555: var visitor = _rules.byResourceId[resourceCurrent]
+Line 557: {
+                delete visitor.byRoleId[role];
+            }
+Line 558: delete visitor.byRoleId[role]
+Line 573: for (var roleCurrent in _rules.allResources.byRoleId) {
+            delete _rules.allResources.byRoleId[roleCurrent];
+        }
+Line 574: delete _rules.allResources.byRoleId[roleCurrent]
+Line 577: for (var resourceCurrent in _rules.byResourceId) {
+            for (var roleIdCurrent in _rules.byResourceId[resourceCurrent].byRoleId) {
+                delete _rules.byResourceId[resourceCurrent].byRoleId[roleIdCurrent];
+            }
+        }
+Line 578: for (var roleIdCurrent in _rules.byResourceId[resourceCurrent].byRoleId) {
+                delete _rules.byResourceId[resourceCurrent].byRoleId[roleIdCurrent];
+            }
+Line 579: delete _rules.byResourceId[resourceCurrent].byRoleId[roleIdCurrent]
+Line 643: {
+        roles = typeof roles === 'undefined' ? null : roles;
+        resources = typeof resources === 'undefined' ? null : resources;
+        privileges = typeof privileges === 'undefined' ? null : privileges;
+        assert = typeof assert === 'undefined' ? null : assert;
+
+        // ensure that the rule type is valid; normalize input to uppercase
+        type = type.toUpperCase();
+        if (self.TYPE_ALLOW !== type && self.TYPE_DENY !== type) {
+            throw new Error('Unsupported rule type');
+        }
+
+        // ensure that all specified Roles exist; normalize input to array of Role objects or null
+        if (!Array.isArray(roles)) {
+            roles = [roles];
+        } else if (0 === roles.length) {
+            roles = [null];
+        }
+        var rolesTemp = roles;
+        roles = [];
+        rolesTemp.forEach(function (role) {
+            if (role !== null) {
+                roles.push(self.getRole(role));
+            } else {
+                roles.push(null);
+  ...
+Line 656: {
+            roles = [roles];
+        }
+Line 657: _tmp_1.push(roles)
+Line 658: {
+            roles = [null];
+        }
+Line 659: _tmp_2.push(null)
+Line 662: roles = []
+Line 665: roles.push(self.getRole(role))
+Line 667: roles.push(null)
+Line 673: Object.keys(_resources)
+Line 674: Object.keys(_resources)
+Line 679: {
+                resources = [resources];
+            }
+Line 680: resources = [resources]
+Line 682: {
+            resources = [null];
+        }
+Line 683: resources = [null]
+Line 686: resources = []
+Line 693: resources.push(resource)
+Line 695: resources.push(null)
+Line 700: {
+            privileges = [];
+        }
+Line 701: privileges = []
+Line 702: {
+            privileges = [privileges];
+        }
+Line 703: privileges = [privileges]
+Line 711: getRules(resource, role, true)
+Line 732: getRules(resource, role)
+Line 752: rules.byPrivilegeId !== undefined && rules.byPrivilegeId[privilege] !== undefined &&
+                                    rules.byPrivilegeId[privilege].type === type
+Line 753: rules.byPrivilegeId[privilege].type === type
+Line 754: {
+                                    delete rules.byPrivilegeId[privilege];
+                                }
+Line 755: delete rules.byPrivilegeId[privilege]
+Line 791: {
+            if (resource === null) {
+                visitor = _rules.allResources;
+                break;
+            }
+            //var resourceId = resource.getResourceId();
+            var resourceId = resource;
+            if (_rules.byResourceId[resourceId] === undefined) {
+                if (!create) {
+                    return null;
+                }
+                _rules.byResourceId[resourceId] = {};
+            }
+            visitor = _rules.byResourceId[resourceId];
+        }
+Line 798: {
+                if (!create) {
+                    return null;
+                }
+                _rules.byResourceId[resourceId] = {};
+            }
+Line 802: _rules.byResourceId[resourceId] = {}
+Line 804: visitor = _rules.byResourceId[resourceId]
+Line 874: {
+        resource = typeof resource === 'undefined' ? null : resource;
+        dfs = typeof dfs === 'undefined' ? null : dfs;
+
+        if (dfs === null) {
+            throw new Error('$dfs parameter may not be null');
+        }
+
+        var rules;
+        if ((rules = getRules(resource, role)) !== null) {
+            for (var privilege in rules.byPrivilegeId) {
+                if (self.TYPE_DENY === getRuleType(resource, role, privilege)) {
+                    return false;
+                }
+            }
+            var ruleTypeAllPrivileges;
+            if (null !== (ruleTypeAllPrivileges = getRuleType(resource, role, null))) {
+                return self.TYPE_ALLOW === ruleTypeAllPrivileges;
+            }
+        }
+
+        dfs.visited[role] = true;
+        _roleRegistry.getParents(role).forEach(function (roleParent) {
+            dfs.stack.push(roleParent);
+        });
+
+        return null;
+    }
+Line 883: getRules(resource, role)
+Line 884: _iterator_0.next()
+Line 895: dfs.visited[role] = true
+Line 897: dfs.stack.push(roleParent)
+Line 928: roleDFSVisitOnePrivilege(role, resource, privilege, dfs)
+Line 935: roleDFSVisitOnePrivilege(role, resource, privilege, dfs)
+Line 958: {
+        resource = typeof resource === 'undefined' ? null : resource;
+        privilege = typeof privilege === 'undefined' ? null : privilege;
+        dfs = typeof dfs === 'undefined' ? null : dfs;
+
+        if (privilege === null) {
+            throw new Error('$privilege parameter may not be null');
+        }
+
+        if (dfs === null) {
+            throw new Error('$dfs parameter may not be null');
+        }
+
+        var ruleTypeOnePrivilege, ruleTypeAllPrivileges;
+        if (null !== (ruleTypeOnePrivilege = getRuleType(resource, role, privilege))) {
+            return self.TYPE_ALLOW === ruleTypeOnePrivilege;
+        } else if (null !== (ruleTypeAllPrivileges = getRuleType(resource, role, null))) {
+            return self.TYPE_ALLOW === ruleTypeAllPrivileges;
+        }
+
+        dfs.visited[role] = true;
+        _roleRegistry.getParents(role).forEach(function (roleParent) {
+            dfs.stack.push(roleParent);
+        });
+
+        return null;
+    }
+Line 978: dfs.visited[role] = true
+Line 980: dfs.stack.push(roleParent)
+Line 1014: getRules(resource, role)
+Line 1028: {
+            rule = rules.byPrivilegeId[privilege];
+        }
+Line 1029: rule = rules.byPrivilegeId[privilege]
+Line 1036: assertion.call(
+                self,
+                _isAllowedRole === self.USER_IDENTITY_ROLE && self.getUserIdentity() !== null ? self.getUserIdentity() : role,
+                _isAllowedResource !== null ? _isAllowedResource : resource,
+                privilege
+            )
+Line 1061: {
+        var result = [], children = _resources[resource].children;
+        children.forEach(function (child) {
+            var childReturn = getChildResources(child);
+            childReturn.push(child);
+            result = result.concat(childReturn);
+        });
+
+        return result;
+    }
+Line 1062: var result = [], children = _resources[resource].children;
+Line 1065: childReturn.push(child)
+Line 1072: {
+        var pList = path.split('.'),
+            len = pList.length;
+
+        for (var i = 0; i < len - 1; i++) {
+            var elem = pList[i];
+            if(!schema[elem]) {
+                schema[elem] = {};
+            }
+            schema = schema[elem];
+        }
+
+        schema[pList[len - 1]] = value;
+    }
+Line 1076: {
+            var elem = pList[i];
+            if(!schema[elem]) {
+                schema[elem] = {};
+            }
+            schema = schema[elem];
+        }
+Line 1077: var elem = pList[i]
+Line 1078: {
+                schema[elem] = {};
+            }
+Line 1079: schema[elem] = {}
+Line 1081: schema = schema[elem]
+Line 1084: schema[pList[len - 1]] = value
+Line 1100: _iterator_1.next()
+Line 1105: {
+                var tmp = inputArr[lastKey];
+                delete(inputArr[lastKey]);
+                return tmp;
+            }
+Line 1106: var tmp = inputArr[lastKey]
+Line 1107: delete(inputArr[lastKey])

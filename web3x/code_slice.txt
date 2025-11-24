@@ -1,0 +1,5016 @@
+// File: account/account.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bip39_1 = tslib_1.__importDefault(require("bip39"))
+Line 21: const hdkey_1 = tslib_1.__importDefault(require("hdkey"))
+Line 22: const address_1 = require("../address")
+Line 23: const account_1 = require("../eth-lib/account")
+Line 24: const send_tx_1 = require("../eth/send-tx")
+Line 25: const utils_1 = require("../utils")
+Line 26: const sign_1 = require("../utils/sign")
+Line 27: const sign_transaction_1 = require("./sign-transaction")
+Line 34: utils_1.randomBuffer(32)
+Line 71: sign_1.sign(data, this.privateKey)
+
+// File: account/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: account/sign-transaction.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const rlp_1 = require("rlp")
+Line 21: const address_1 = require("../address")
+Line 22: const account_1 = tslib_1.__importDefault(require("../eth-lib/account"))
+Line 23: const bytes_1 = tslib_1.__importDefault(require("../eth-lib/bytes"))
+Line 24: const nat_1 = tslib_1.__importDefault(require("../eth-lib/nat"))
+Line 25: const rlp_2 = tslib_1.__importDefault(require("../eth-lib/rlp"))
+Line 26: const formatters_1 = require("../formatters")
+Line 27: const utils_1 = require("../utils")
+Line 28: {
+    if (!tx.gas) {
+        throw new Error('gas is missing or 0');
+    }
+    // Resolve immediately if nonce, chainId and price are provided
+    if (tx.nonce !== undefined && tx.chainId !== undefined && tx.gasPrice !== undefined) {
+        return sign(tx, privateKey);
+    }
+    // Otherwise, get the missing info from the Ethereum Node
+    const promises = [
+        isNot(tx.chainId) ? eth.getId() : Promise.resolve(tx.chainId),
+        isNot(tx.gasPrice) ? eth.getGasPrice() : Promise.resolve(tx.gasPrice),
+        isNot(tx.nonce)
+            ? eth.getTransactionCount(address_1.Address.fromString(account_1.default.fromPrivate(privateKey).address))
+            : Promise.resolve(tx.nonce),
+    ];
+    const [chainId, gasPrice, nonce] = await Promise.all(promises);
+    if (isNot(chainId) || isNot(gasPrice) || isNot(nonce)) {
+        throw new Error('One of the values chainId, gasPrice, or nonce could not be fetched');
+    }
+    return sign({ ...tx, chainId, gasPrice, nonce }, privateKey);
+}
+Line 34: sign(tx, privateKey)
+Line 38: _tmp_1.push(isNot(tx.chainId) ? eth.getId() : Promise.resolve(tx.chainId))
+Line 39: _tmp_1.push(isNot(tx.gasPrice) ? eth.getGasPrice() : Promise.resolve(tx.gasPrice))
+Line 40: _tmp_1.push(isNot(tx.nonce) ? eth.getTransactionCount(address_1.Address.fromString(account_1.default.fromPrivate(privateKey).address)) : Promise.resolve(tx.nonce))
+Line 44: const [chainId, gasPrice, nonce] = await Promise.all(promises)
+Line 48: sign({ ...tx, chainId, gasPrice, nonce }, privateKey)
+Line 51: {
+    const values = rlp_2.default.decode(rawTx);
+    const signature = account_1.default.encodeSignature(values.slice(6, 9));
+    const recovery = bytes_1.default.toNumber(values[6]);
+    const extraData = recovery < 35 ? [] : [bytes_1.default.fromNumber((recovery - 35) >> 1), '0x', '0x'];
+    const signingData = values.slice(0, 6).concat(extraData);
+    const signingDataHex = rlp_2.default.encode(signingData);
+    return account_1.default.recover(utils_1.sha3(signingDataHex), signature);
+}
+Line 54: const recovery = bytes_1.default.toNumber(values[6])
+Line 55: const extraData = recovery < 35 ? [] : [bytes_1.default.fromNumber((recovery - 35) >> 1), '0x', '0x']
+Line 58: utils_1.sha3(signingDataHex)
+Line 61: {
+    if (tx.nonce < 0 || tx.gas < 0 || tx.gasPrice < 0 || tx.chainId < 0) {
+        throw new Error('gas, gasPrice, nonce or chainId is lower than 0');
+    }
+    const chainId = utils_1.numberToHex(tx.chainId);
+    const toEncode = [
+        bytes_1.default.fromNat(utils_1.numberToHex(tx.nonce)),
+        bytes_1.default.fromNat(utils_1.numberToHex(tx.gasPrice)),
+        bytes_1.default.fromNat(utils_1.numberToHex(tx.gas)),
+        tx.to ? formatters_1.inputAddressFormatter(tx.to) : '0x',
+        bytes_1.default.fromNat(tx.value ? utils_1.numberToHex(tx.value) : '0x'),
+        tx.data ? utils_1.bufferToHex(tx.data) : '0x',
+        bytes_1.default.fromNat(chainId || '0x1'),
+        '0x',
+        '0x',
+    ];
+    const rlpEncoded = rlp_1.encode(toEncode);
+    const messageHash = utils_1.sha3(rlpEncoded);
+    const signature = account_1.default.makeSigner(nat_1.default.toNumber(chainId || '0x1') * 2 + 35)(messageHash, privateKey);
+    const rawTx = [...rlp_1.decode(rlpEncoded).slice(0,...
+Line 67: _tmp_16.push(bytes_1.default.fromNat(utils_1.numberToHex(tx.nonce)))
+Line 68: _tmp_16.push(bytes_1.default.fromNat(utils_1.numberToHex(tx.gasPrice)))
+Line 69: _tmp_16.push(bytes_1.default.fromNat(utils_1.numberToHex(tx.gas)))
+Line 70: _tmp_16.push(tx.to ? formatters_1.inputAddressFormatter(tx.to) : "0x")
+Line 71: _tmp_16.push(bytes_1.default.fromNat(tx.value ? utils_1.numberToHex(tx.value) : '0x'))
+Line 72: _tmp_16.push(tx.data ? utils_1.bufferToHex(tx.data) : "0x")
+Line 73: _tmp_16.push(bytes_1.default.fromNat(chainId || '0x1'))
+Line 74: _tmp_16.push("0x")
+Line 75: _tmp_16.push("0x")
+Line 78: utils_1.sha3(rlpEncoded)
+Line 79: nat_1.default.toNumber(chainId || '0x1')
+Line 80: const rawTx = [...rlp_1.decode(rlpEncoded).slice(0, 6), ...account_1.default.decodeSignature(signature)]
+Line 81: rawTx[6] = utils_1.makeHexEven(utils_1.trimHexLeadingZero(rawTx[6]))
+Line 82: rawTx[7] = utils_1.makeHexEven(utils_1.trimHexLeadingZero(rawTx[7]))
+Line 83: rawTx[8] = utils_1.makeHexEven(utils_1.trimHexLeadingZero(rawTx[8]))
+Line 86: {
+        messageHash,
+        v: utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[6])),
+        r: utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[7])),
+        s: utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[8])),
+        rawTransaction: utils_1.bufferToHex(rawTransaction),
+    }
+Line 88: _tmp_27.v = utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[6]))
+Line 89: _tmp_27.r = utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[7]))
+Line 90: _tmp_27.s = utils_1.trimHexLeadingZero(utils_1.bufferToHex(values[8]))
+
+// File: address/index.js
+// ======================================================================
+Line 3: const utils_1 = require("../utils")
+Line 23: Buffer.from(address.replace(/^0x/i, ''), 'hex')
+Line 26: /^(0x)?[0-9a-f]{40}$/i.test(address)
+Line 30: /^(0x|0X)?[0-9a-f]{40}$/.test(address)
+Line 35: Address.checkAddressChecksum(address)
+Line 40: utils_1.sha3(address.toLowerCase())
+Line 43: (parseInt(addressHash[i], 16) > 7 && address[i].toUpperCase() !== address[i]) ||
+                (parseInt(addressHash[i], 16) <= 7 && address[i].toLowerCase() !== address[i])
+Line 44: parseInt(addressHash[i], 16) <= 7 && address[i].toLowerCase() !== address[i]
+Line 55: utils_1.sha3(address)
+Line 59: {
+                checksumAddress += address[i].toUpperCase();
+            }
+Line 60: checksumAddress += address[i].toUpperCase()
+Line 62: {
+                checksumAddress += address[i];
+            }
+Line 63: checksumAddress += address[i]
+Line 72: this.toString()
+Line 82: this.buffer.copy(buffer, 12)
+
+// File: bzz/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const swarm_js_1 = tslib_1.__importDefault(require("swarm-js"))
+Line 30: swarm_js_1.default.at(this.provider).download(bzzHash, localPath)
+
+// File: contract/abi-coder/index.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const abi_coder_1 = require("../../ethers/abi-coder")
+Line 21: const utils_1 = require("../../utils")
+Line 28: util_1.isObject(value)
+Line 29: value.toString()
+Line 42: util_1.isObject(functionName)
+Line 45: utils_1.sha3(functionName)
+Line 55: util_1.isObject(functionName)
+Line 58: utils_1.sha3(functionName)
+Line 69: this.encodeParameters([type], [param])
+Line 80: this.mapTypes(types)
+Line 92: this.encodeParameters(jsonInterface.inputs, params)
+Line 103: this.decodeParameters([type], bytes)
+Line 117: this.mapTypes(outputs)
+Line 120: {
+            let decodedValue = res[returnValue.__length__];
+            decodedValue = decodedValue === '0x' ? null : decodedValue;
+            returnValue[i] = decodedValue;
+            if (util_1.isObject(output) && output.name) {
+                returnValue[output.name] = decodedValue;
+            }
+            returnValue.__length__++;
+        }
+Line 121: let decodedValue = res[returnValue.__length__]
+Line 123: returnValue[i] = decodedValue
+Line 124: {
+                returnValue[output.name] = decodedValue;
+            }
+Line 125: returnValue[output.name] = decodedValue
+Line 140: {
+        topics = util_1.isArray(topics) ? topics : [topics];
+        data = data || '';
+        const notIndexedInputs = [];
+        const indexedParams = [];
+        let topicCount = 0;
+        // TODO check for anonymous logs?
+        inputs.forEach((input, i) => {
+            if (input.indexed) {
+                indexedParams[i] = ['bool', 'int', 'uint', 'address', 'fixed', 'ufixed'].some(t => input.type.includes(t))
+                    ? this.decodeParameter(input.type, topics[topicCount])
+                    : topics[topicCount];
+                topicCount++;
+            }
+            else {
+                notIndexedInputs[i] = input;
+            }
+        });
+        const nonIndexedData = data;
+        const notIndexedParams = nonIndexedData && nonIndexedData !== '0x' ? this.decodeParameters(notIndexedInputs, nonIndexedData) : [];
+        const returnValue = {};
+        returnValue.__length__ = 0;
+        inputs.forEach((res, i) => {
+            returnValue[i] = res.type =...
+Line 141: topics = util_1.isArray(topics) ? topics : [topics]
+Line 143: const notIndexedInputs = []
+Line 144: const indexedParams = []
+Line 148: {
+                indexedParams[i] = ['bool', 'int', 'uint', 'address', 'fixed', 'ufixed'].some(t => input.type.includes(t))
+                    ? this.decodeParameter(input.type, topics[topicCount])
+                    : topics[topicCount];
+                topicCount++;
+            }
+Line 149: indexedParams[i] = ['bool', 'int', 'uint', 'address', 'fixed', 'ufixed'].some(t => input.type.includes(t))
+                    ? this.decodeParameter(input.type, topics[topicCount])
+                    : topics[topicCount]
+Line 150: this.decodeParameter(input.type, topics[topicCount])
+Line 151: topics[topicCount]
+Line 152: topicCount++
+Line 154: {
+                notIndexedInputs[i] = input;
+            }
+Line 155: notIndexedInputs[i] = input
+Line 159: const notIndexedParams = nonIndexedData && nonIndexedData !== '0x' ? this.decodeParameters(notIndexedInputs, nonIndexedData) : []
+Line 162: {
+            returnValue[i] = res.type === 'string' ? '' : null;
+            if (typeof notIndexedParams[i] !== 'undefined') {
+                returnValue[i] = notIndexedParams[i];
+            }
+            if (typeof indexedParams[i] !== 'undefined') {
+                returnValue[i] = indexedParams[i];
+            }
+            if (res.name) {
+                returnValue[res.name] = returnValue[i];
+            }
+            returnValue.__length__++;
+        }
+Line 163: returnValue[i] = res.type === 'string' ? '' : null
+Line 164: {
+                returnValue[i] = notIndexedParams[i];
+            }
+Line 165: returnValue[i] = notIndexedParams[i]
+Line 167: {
+                returnValue[i] = indexedParams[i];
+            }
+Line 168: returnValue[i] = indexedParams[i]
+Line 170: {
+                returnValue[res.name] = returnValue[i];
+            }
+Line 171: returnValue[res.name] = returnValue[i]
+Line 184: {
+        const mappedTypes = [];
+        types.forEach(type => {
+            if (this.isSimplifiedStructFormat(type)) {
+                const structName = Object.keys(type)[0];
+                mappedTypes.push(Object.assign(this.mapStructNameAndType(structName), {
+                    components: this.mapStructToCoderFormat(type[structName]),
+                }));
+                return;
+            }
+            mappedTypes.push(type);
+        });
+        return mappedTypes;
+    }
+Line 185: const mappedTypes = []
+Line 187: {
+                const structName = Object.keys(type)[0];
+                mappedTypes.push(Object.assign(this.mapStructNameAndType(structName), {
+                    components: this.mapStructToCoderFormat(type[structName]),
+                }));
+                return;
+            }
+Line 188: const structName = Object.keys(type)[0]
+Line 189: mappedTypes.push(Object.assign(this.mapStructNameAndType(structName), {
+                    components: this.mapStructToCoderFormat(type[structName]),
+                }))
+Line 190: _tmp_20.components = this.mapStructToCoderFormat(type[structName])
+Line 194: mappedTypes.push(type)
+Line 217: {
+            type = 'tuple[]';
+            structName = structName.slice(0, -2);
+        }
+Line 218: type = 'tuple[]'
+Line 230: {
+        const components = [];
+        Object.keys(struct).forEach(key => {
+            if (typeof struct[key] === 'object') {
+                components.push(Object.assign(this.mapStructNameAndType(key), {
+                    components: this.mapStructToCoderFormat(struct[key]),
+                }));
+                return;
+            }
+            components.push({
+                name: key,
+                type: struct[key],
+            });
+        });
+        return components;
+    }
+Line 231: const components = []
+Line 232: {
+            if (typeof struct[key] === 'object') {
+                components.push(Object.assign(this.mapStructNameAndType(key), {
+                    components: this.mapStructToCoderFormat(struct[key]),
+                }));
+                return;
+            }
+            components.push({
+                name: key,
+                type: struct[key],
+            });
+        }
+Line 233: {
+                components.push(Object.assign(this.mapStructNameAndType(key), {
+                    components: this.mapStructToCoderFormat(struct[key]),
+                }));
+                return;
+            }
+Line 234: components.push(Object.assign(this.mapStructNameAndType(key), {
+                    components: this.mapStructToCoderFormat(struct[key]),
+                }))
+Line 235: _tmp_23.components = this.mapStructToCoderFormat(struct[key])
+Line 239: components.push({
+                name: key,
+                type: struct[key],
+            })
+Line 241: _tmp_24.type = struct[key]
+Line 254: util_1.isObject(json)
+Line 257: flattenTypes(false, json.inputs).join(',')
+Line 269: {
+    // console.log("entered _flattenTypes. inputs/outputs: " + puts)
+    const types = [];
+    puts.forEach(param => {
+        if (typeof param.components === 'object') {
+            if (param.type.substring(0, 5) !== 'tuple') {
+                throw new Error('components found but type is not tuple; report on GitHub');
+            }
+            let suffix = '';
+            const arrayBracket = param.type.indexOf('[');
+            if (arrayBracket >= 0) {
+                suffix = param.type.substring(arrayBracket);
+            }
+            const result = flattenTypes(includeTuple, param.components);
+            // console.log("result should have things: " + result)
+            if (util_1.isArray(result) && includeTuple) {
+                // console.log("include tuple word, and its an array. joining...: " + result.types)
+                types.push('tuple(' + result.join(',') + ')' + suffix);
+            }
+            else if (!includeTuple) {
+                // console.log("don't ...
+Line 271: const types = []
+Line 282: flattenTypes(includeTuple, param.components)
+Line 286: types.push('tuple(' + result.join(',') + ')' + suffix)
+Line 290: types.push('(' + result.join(',') + ')' + suffix)
+Line 294: types.push('(' + result + ')')
+Line 299: types.push(param.type)
+
+// File: contract/abi/contract-abi.js
+// ======================================================================
+Line 19: const _1 = require(".")
+Line 20: const utils_1 = require("../../utils")
+Line 21: ContractAbi = contract/abi/contract-abi.js::program:ContractAbi:<init>
+Line 22: {
+        this.functions = definition.filter(e => e.type === 'function').map(entry => new _1.ContractFunctionEntry(entry));
+        this.events = definition.filter(e => e.type === 'event').map(entry => new _1.ContractEventEntry(entry));
+        const ctor = definition.find(e => e.type === 'constructor');
+        this.ctor = new _1.ContractFunctionEntry(ctor || { type: 'constructor' });
+        const fallback = definition.find(e => e.type === 'fallback');
+        if (fallback) {
+            this.fallback = new _1.ContractFunctionEntry(fallback);
+        }
+    }
+Line 23: this.functions = definition.filter(e => e.type === 'function').map(entry => new _1.ContractFunctionEntry(entry))
+Line 25: const ctor = definition.find(e => e.type === 'constructor')
+Line 26: this.ctor = new _1.ContractFunctionEntry(ctor || { type: 'constructor' })
+Line 27: const fallback = definition.find(e => e.type === 'fallback')
+Line 29: this.fallback = new _1.ContractFunctionEntry(fallback)
+Line 33: this.events.find(abiDef => abiDef.signature === log.topics[0])
+Line 42: {
+        const funcSig = utils_1.bufferToHex(data.slice(0, 4));
+        const func = this.functions.find(f => f.signature === funcSig);
+        return func ? func.decodeParameters(data.slice(4)) : undefined;
+    }
+Line 44: const func = this.functions.find(f => f.signature === funcSig)
+Line 45: func.decodeParameters(data.slice(4))
+
+// File: contract/abi/contract-entry.js
+// ======================================================================
+Line 19: const abi_coder_1 = require("../abi-coder")
+
+// File: contract/abi/contract-event-entry.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const abi_coder_1 = require("../abi-coder")
+Line 21: const contract_entry_1 = require("./contract-entry")
+Line 25: abi_coder_1.abiCoder.encodeEventSignature(abi_coder_1.abiCoder.abiMethodToString(entry))
+Line 27: {
+        const topics = [];
+        if (!this.entry.anonymous && this.signature) {
+            topics.push(this.signature);
+        }
+        const indexedTopics = (this.entry.inputs || [])
+            .filter(input => input.indexed === true)
+            .map(input => {
+            const value = filter[input.name];
+            if (!value) {
+                return null;
+            }
+            // TODO: https://github.com/ethereum/web3.js/issues/344
+            // TODO: deal properly with components
+            if (util_1.isArray(value)) {
+                return value.map(v => abi_coder_1.abiCoder.encodeParameter(input.type, v));
+            }
+            else {
+                return abi_coder_1.abiCoder.encodeParameter(input.type, value);
+            }
+        });
+        return [...topics, ...indexedTopics];
+    }
+Line 28: const topics = []
+Line 30: topics.push(this.signature)
+Line 32: const indexedTopics = (this.entry.inputs || [])
+            .filter(input => input.indexed === true)
+            .map(input => {
+            const value = filter[input.name];
+            if (!value) {
+                return null;
+            }
+            // TODO: https://github.com/ethereum/web3.js/issues/344
+            // TODO: deal properly with components
+            if (util_1.isArray(value)) {
+                return value.map(v => abi_coder_1.abiCoder.encodeParameter(input.type, v));
+            }
+            else {
+                return abi_coder_1.abiCoder.encodeParameter(input.type, value);
+            }
+        })
+Line 34: {
+            const value = filter[input.name];
+            if (!value) {
+                return null;
+            }
+            // TODO: https://github.com/ethereum/web3.js/issues/344
+            // TODO: deal properly with components
+            if (util_1.isArray(value)) {
+                return value.map(v => abi_coder_1.abiCoder.encodeParameter(input.type, v));
+            }
+            else {
+                return abi_coder_1.abiCoder.encodeParameter(input.type, value);
+            }
+        }
+Line 35: const value = filter[input.name]
+Line 48: _tmp_8.push(...indexedTopics)
+Line 56: {
+            ...formattedLog,
+            event: name,
+            returnValues,
+            signature: anonymous || !topics[0] ? null : topics[0],
+            raw: {
+                data,
+                topics,
+            },
+        }
+Line 60: _tmp_12.signature = anonymous || !topics[0] ? null : topics[0]
+
+// File: contract/abi/contract-function-entry.js
+// ======================================================================
+Line 19: const utils_1 = require("../../utils")
+Line 20: const abi_coder_1 = require("../abi-coder")
+Line 21: const contract_entry_1 = require("./contract-entry")
+Line 22: ContractFunctionEntry = contract/abi/contract-function-entry.js::program:ContractFunctionEntry:<init>
+Line 23: {
+        entry.inputs = entry.inputs || [];
+        super(entry);
+        this.signature =
+            entry.type === 'constructor'
+                ? 'constructor'
+                : abi_coder_1.abiCoder.encodeFunctionSignature(abi_coder_1.abiCoder.abiMethodToString(entry));
+    }
+Line 24: entry.inputs = entry.inputs || []
+Line 26: this.signature =
+            entry.type === 'constructor'
+                ? 'constructor'
+                : abi_coder_1.abiCoder.encodeFunctionSignature(abi_coder_1.abiCoder.abiMethodToString(entry))
+Line 44: abi_coder_1.abiCoder.decodeParameters(this.entry.outputs, returnValue)
+Line 54: _tmp_4.push(utils_1.hexToBuffer(this.signature))
+Line 57: abi_coder_1.abiCoder.encodeParameters(this.entry.inputs, args)
+Line 60: abi_coder_1.abiCoder.decodeParameters(this.entry.inputs, utils_1.bufferToHex(bytes))
+Line 63: exports.ContractFunctionEntry = ContractFunctionEntry
+
+// File: contract/abi/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: contract/contract.js
+// ======================================================================
+Line 19: const formatters_1 = require("../formatters")
+Line 20: const subscriptions_1 = require("../subscriptions")
+Line 21: const utils_1 = require("../utils")
+Line 22: const tx_1 = require("./tx")
+Line 23: const tx_deploy_1 = require("./tx-deploy")
+Line 40: this.buildMethods()
+Line 43: {
+        this.linkTable[name] = address;
+    }
+Line 44: this.linkTable[name] = address
+Line 47: address
+            .toString()
+Line 51: linkedData.includes('_')
+Line 59: callback(err, res, sub)
+Line 67: {
+        const logOptions = this.getLogOptions(event, options);
+        const { fromBlock, ...subLogOptions } = logOptions;
+        const params = [formatters_1.toRawLogRequest(subLogOptions)];
+        const subscription = new subscriptions_1.Subscription('eth', 'logs', params, this.eth.provider, (result, sub) => {
+            const output = formatters_1.fromRawLogResponse(result);
+            const eventLog = this.contractAbi.decodeEvent(output);
+            sub.emit(output.removed ? 'changed' : 'data', eventLog);
+            if (callback) {
+                callback(undefined, eventLog, sub);
+            }
+        }, false);
+        subscription.on('error', err => {
+            if (callback) {
+                callback(err, undefined, subscription);
+            }
+        });
+        if (fromBlock !== undefined) {
+            this.eth
+                .getPastLogs(logOptions)
+                .then(logs => {
+                logs.forEach(result => {
+                    const output = t...
+Line 70: const params = [formatters_1.toRawLogRequest(subLogOptions)]
+Line 74: sub.emit(output.removed ? 'changed' : 'data', eventLog)
+Line 76: callback(undefined, eventLog, sub)
+Line 81: callback(err, undefined, subscription)
+Line 85: this.eth
+                .getPastLogs(logOptions)
+                .then(logs => {
+                logs.forEach(result => {
+                    const output = this.contractAbi.decodeEvent(result);
+                    subscription.emit('data', output);
+                });
+                subscription.subscribe();
+            })
+Line 90: subscription.emit('data', output)
+Line 95: subscription.emit('error', err)
+Line 104: {
+            if (!this.address) {
+                throw new Error('No contract address.');
+            }
+            const firstMatchingOverload = functions.find(f => args.length === f.numArgs());
+            if (!firstMatchingOverload) {
+                throw new Error(`No matching method with ${args.length} arguments for ${functions[0].name}.`);
+            }
+            return new tx_1.Tx(this.eth, firstMatchingOverload, this.contractAbi, this.address, args, this.defaultOptions);
+        }
+Line 108: const firstMatchingOverload = functions.find(f => args.length === f.numArgs())
+Line 109: {
+                throw new Error(`No matching method with ${args.length} arguments for ${functions[0].name}.`);
+            }
+Line 110: throw new Error(`No matching method with ${args.length} arguments for ${functions[0].name}.`);
+Line 117: {
+            const executor = this.executorFactory([f]);
+            methods[f.asString()] = executor;
+            methods[f.signature] = executor;
+        }
+Line 118: const executor = this.executorFactory([f])
+Line 119: methods[f.asString()] = executor
+Line 120: methods[f.signature] = executor
+Line 122: {
+            const funcs = [...(acc[method.name] || []), method];
+            return { ...acc, [method.name]: funcs };
+        }
+Line 123: const funcs = [...(acc[method.name] || []), method]
+Line 126: {
+            methods[name] = this.executorFactory(funcs);
+        }
+Line 127: methods[name] = this.executorFactory(funcs)
+Line 133: {
+            const event = this.on.bind(this, e.signature);
+            if (!events[e.name]) {
+                events[e.name] = event;
+            }
+            events[e.asString()] = event;
+            events[e.signature] = event;
+        }
+Line 134: this.on.bind(this, e.signature)
+Line 135: {
+                events[e.name] = event;
+            }
+Line 136: events[e.name] = event
+Line 138: events[e.asString()] = event
+Line 139: events[e.signature] = event
+Line 141: this.on.bind(this, 'allevents')
+Line 144: {
+        if (!this.address) {
+            throw new Error('No contract address.');
+        }
+        if (eventName.toLowerCase() === 'allevents') {
+            return {
+                ...options,
+                address: this.address,
+            };
+        }
+        const event = this.contractAbi.events.find(e => e.name === eventName || e.signature === '0x' + eventName.replace('0x', ''));
+        if (!event) {
+            throw new Error(`Event ${eventName} not found.`);
+        }
+        return {
+            ...options,
+            address: this.address,
+            topics: event.getEventTopics(options.filter),
+        };
+    }
+Line 154: const event = this.contractAbi.events.find(e => e.name === eventName || e.signature === '0x' + eventName.replace('0x', ''))
+
+// File: contract/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: contract/sent-contract-tx.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const eth_1 = require("../eth")
+Line 34: {
+            if (isAnonymous(log)) {
+                return a;
+            }
+            const ev = this.contractAbi.decodeEvent(log);
+            a[ev.event] = a[ev.event] || [];
+            a[ev.event].push(ev);
+            return a;
+        }
+Line 39: a[ev.event] = a[ev.event] || []
+Line 40: a[ev.event].push(ev)
+
+// File: contract/sent-deploy-contract-tx.js
+// ======================================================================
+Line 19: const contract_1 = require("./contract")
+Line 20: const sent_contract_tx_1 = require("./sent-contract-tx")
+
+// File: contract/tx-deploy.js
+// ======================================================================
+Line 19: const sent_deploy_contract_tx_1 = require("./sent-deploy-contract-tx")
+Line 20: const tx_1 = require("./tx")
+Line 27: {
+        const sentTx = super.send(options);
+        return new sent_deploy_contract_tx_1.SentDeployContractTx(this.eth, this.contractAbi, sentTx.getTxHash(), this.onDeployed);
+    }
+Line 28: const sentTx = super.send(options)
+Line 32: _tmp_4.push(this.contractEntry.encodeParameters(this.args))
+
+// File: contract/tx.js
+// ======================================================================
+Line 19: const sent_contract_tx_1 = require("./sent-contract-tx")
+Line 33: this.eth.call(this.getTx(options), block)
+Line 37: this.eth.request.call(this.getTx(options), block)
+
+// File: ens/contracts/EnsRegistry.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 4: const contract_1 = require("../../contract")
+Line 5: const EnsRegistryAbi_1 = tslib_1.__importDefault(require("./EnsRegistryAbi"))
+
+// File: ens/contracts/EnsRegistryAbi.js
+// ======================================================================
+Line 3: const contract_1 = require("../../contract")
+Line 5: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "resolver",
+        "outputs": [
+            {
+                "name": "",
+                "type": "address"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 8: _tmp_4.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 15: _tmp_6.push({
+                "name": "",
+                "type": "address"
+            })
+Line 23: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "owner",
+        "outputs": [
+            {
+                "name": "",
+                "type": "address"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 26: _tmp_9.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 33: _tmp_11.push({
+                "name": "",
+                "type": "address"
+            })
+Line 41: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "label",
+                "type": "bytes32"
+            },
+            {
+                "name": "owner",
+                "type": "address"
+            }
+        ],
+        "name": "setSubnodeOwner",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 44: _tmp_14.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 48: _tmp_14.push({
+                "name": "label",
+                "type": "bytes32"
+            })
+Line 52: _tmp_14.push({
+                "name": "owner",
+                "type": "address"
+            })
+Line 62: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "ttl",
+                "type": "uint64"
+            }
+        ],
+        "name": "setTTL",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 65: _tmp_19.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 69: _tmp_19.push({
+                "name": "ttl",
+                "type": "uint64"
+            })
+Line 79: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "ttl",
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint64"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 82: _tmp_23.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 89: _tmp_25.push({
+                "name": "",
+                "type": "uint64"
+            })
+Line 97: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "resolver",
+                "type": "address"
+            }
+        ],
+        "name": "setResolver",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 100: _tmp_28.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 104: _tmp_28.push({
+                "name": "resolver",
+                "type": "address"
+            })
+Line 114: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "owner",
+                "type": "address"
+            }
+        ],
+        "name": "setOwner",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 117: _tmp_32.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 121: _tmp_32.push({
+                "name": "owner",
+                "type": "address"
+            })
+Line 131: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "owner",
+                "type": "address"
+            }
+        ],
+        "name": "Transfer",
+        "type": "event"
+    })
+Line 134: _tmp_36.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 139: _tmp_36.push({
+                "indexed": false,
+                "name": "owner",
+                "type": "address"
+            })
+Line 148: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": true,
+                "name": "label",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "owner",
+                "type": "address"
+            }
+        ],
+        "name": "NewOwner",
+        "type": "event"
+    })
+Line 151: _tmp_40.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 156: _tmp_40.push({
+                "indexed": true,
+                "name": "label",
+                "type": "bytes32"
+            })
+Line 161: _tmp_40.push({
+                "indexed": false,
+                "name": "owner",
+                "type": "address"
+            })
+Line 170: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "resolver",
+                "type": "address"
+            }
+        ],
+        "name": "NewResolver",
+        "type": "event"
+    })
+Line 173: _tmp_45.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 178: _tmp_45.push({
+                "indexed": false,
+                "name": "resolver",
+                "type": "address"
+            })
+Line 187: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "ttl",
+                "type": "uint64"
+            }
+        ],
+        "name": "NewTTL",
+        "type": "event"
+    })
+Line 190: _tmp_49.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 195: _tmp_49.push({
+                "indexed": false,
+                "name": "ttl",
+                "type": "uint64"
+            })
+
+// File: ens/contracts/EnsResolver.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 4: const contract_1 = require("../../contract")
+Line 5: const EnsResolverAbi_1 = tslib_1.__importDefault(require("./EnsResolverAbi"))
+
+// File: ens/contracts/EnsResolverAbi.js
+// ======================================================================
+Line 3: const contract_1 = require("../../contract")
+Line 5: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "interfaceID",
+                "type": "bytes4"
+            }
+        ],
+        "name": "supportsInterface",
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 8: _tmp_4.push({
+                "name": "interfaceID",
+                "type": "bytes4"
+            })
+Line 15: _tmp_6.push({
+                "name": "",
+                "type": "bool"
+            })
+Line 23: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "contentTypes",
+                "type": "uint256"
+            }
+        ],
+        "name": "ABI",
+        "outputs": [
+            {
+                "name": "contentType",
+                "type": "uint256"
+            },
+            {
+                "name": "data",
+                "type": "bytes"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 26: _tmp_9.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 30: _tmp_9.push({
+                "name": "contentTypes",
+                "type": "uint256"
+            })
+Line 37: _tmp_12.push({
+                "name": "contentType",
+                "type": "uint256"
+            })
+Line 41: _tmp_12.push({
+                "name": "data",
+                "type": "bytes"
+            })
+Line 49: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "hash",
+                "type": "bytes"
+            }
+        ],
+        "name": "setMultihash",
+        "outputs": [],
+        "payable": false,
+        "stateMutability": "nonpayable",
+        "type": "function"
+    })
+Line 52: _tmp_16.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 56: _tmp_16.push({
+                "name": "hash",
+                "type": "bytes"
+            })
+Line 67: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "multihash",
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes"
+            }
+        ],
+        "payable": false,
+        "stateMutability": "view",
+        "type": "function"
+    })
+Line 70: _tmp_20.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 77: _tmp_22.push({
+                "name": "",
+                "type": "bytes"
+            })
+Line 86: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "x",
+                "type": "bytes32"
+            },
+            {
+                "name": "y",
+                "type": "bytes32"
+            }
+        ],
+        "name": "setPubkey",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 89: _tmp_25.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 93: _tmp_25.push({
+                "name": "x",
+                "type": "bytes32"
+            })
+Line 97: _tmp_25.push({
+                "name": "y",
+                "type": "bytes32"
+            })
+Line 107: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "content",
+        "outputs": [
+            {
+                "name": "ret",
+                "type": "bytes32"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 110: _tmp_30.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 117: _tmp_32.push({
+                "name": "ret",
+                "type": "bytes32"
+            })
+Line 125: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "addr",
+        "outputs": [
+            {
+                "name": "ret",
+                "type": "address"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 128: _tmp_35.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 135: _tmp_37.push({
+                "name": "ret",
+                "type": "address"
+            })
+Line 143: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "contentType",
+                "type": "uint256"
+            },
+            {
+                "name": "data",
+                "type": "bytes"
+            }
+        ],
+        "name": "setABI",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 146: _tmp_40.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 150: _tmp_40.push({
+                "name": "contentType",
+                "type": "uint256"
+            })
+Line 154: _tmp_40.push({
+                "name": "data",
+                "type": "bytes"
+            })
+Line 164: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "name",
+        "outputs": [
+            {
+                "name": "ret",
+                "type": "string"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 167: _tmp_45.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 174: _tmp_47.push({
+                "name": "ret",
+                "type": "string"
+            })
+Line 182: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "name",
+                "type": "string"
+            }
+        ],
+        "name": "setName",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 185: _tmp_50.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 189: _tmp_50.push({
+                "name": "name",
+                "type": "string"
+            })
+Line 199: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "hash",
+                "type": "bytes32"
+            }
+        ],
+        "name": "setContent",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 202: _tmp_54.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 206: _tmp_54.push({
+                "name": "hash",
+                "type": "bytes32"
+            })
+Line 216: _tmp_2.push({
+        "constant": true,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            }
+        ],
+        "name": "pubkey",
+        "outputs": [
+            {
+                "name": "x",
+                "type": "bytes32"
+            },
+            {
+                "name": "y",
+                "type": "bytes32"
+            }
+        ],
+        "payable": false,
+        "type": "function"
+    })
+Line 219: _tmp_58.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 226: _tmp_60.push({
+                "name": "x",
+                "type": "bytes32"
+            })
+Line 230: _tmp_60.push({
+                "name": "y",
+                "type": "bytes32"
+            })
+Line 238: _tmp_2.push({
+        "constant": false,
+        "inputs": [
+            {
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "name": "addr",
+                "type": "address"
+            }
+        ],
+        "name": "setAddr",
+        "outputs": [],
+        "payable": false,
+        "type": "function"
+    })
+Line 241: _tmp_64.push({
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 245: _tmp_64.push({
+                "name": "addr",
+                "type": "address"
+            })
+Line 255: _tmp_2.push({
+        "inputs": [
+            {
+                "name": "ensAddr",
+                "type": "address"
+            }
+        ],
+        "payable": false,
+        "type": "constructor"
+    })
+Line 257: _tmp_68.push({
+                "name": "ensAddr",
+                "type": "address"
+            })
+Line 265: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "a",
+                "type": "address"
+            }
+        ],
+        "name": "AddrChanged",
+        "type": "event"
+    })
+Line 268: _tmp_71.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 273: _tmp_71.push({
+                "indexed": false,
+                "name": "a",
+                "type": "address"
+            })
+Line 282: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "hash",
+                "type": "bytes32"
+            }
+        ],
+        "name": "ContentChanged",
+        "type": "event"
+    })
+Line 285: _tmp_75.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 290: _tmp_75.push({
+                "indexed": false,
+                "name": "hash",
+                "type": "bytes32"
+            })
+Line 299: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "name",
+                "type": "string"
+            }
+        ],
+        "name": "NameChanged",
+        "type": "event"
+    })
+Line 302: _tmp_79.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 307: _tmp_79.push({
+                "indexed": false,
+                "name": "name",
+                "type": "string"
+            })
+Line 316: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": true,
+                "name": "contentType",
+                "type": "uint256"
+            }
+        ],
+        "name": "ABIChanged",
+        "type": "event"
+    })
+Line 319: _tmp_83.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 324: _tmp_83.push({
+                "indexed": true,
+                "name": "contentType",
+                "type": "uint256"
+            })
+Line 333: _tmp_2.push({
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "x",
+                "type": "bytes32"
+            },
+            {
+                "indexed": false,
+                "name": "y",
+                "type": "bytes32"
+            }
+        ],
+        "name": "PubkeyChanged",
+        "type": "event"
+    })
+Line 336: _tmp_87.push({
+                "indexed": true,
+                "name": "node",
+                "type": "bytes32"
+            })
+Line 341: _tmp_87.push({
+                "indexed": false,
+                "name": "x",
+                "type": "bytes32"
+            })
+Line 346: _tmp_87.push({
+                "indexed": false,
+                "name": "y",
+                "type": "bytes32"
+            })
+
+// File: ens/ens.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const net_1 = require("../net")
+Line 21: const config_1 = require("./config")
+Line 22: const registry_1 = require("./registry")
+Line 23: const namehash_1 = require("./registry/namehash")
+Line 45: this.registry.resolver(name)
+Line 56: this.registry.resolver(name)
+Line 57: resolver.methods.addr(namehash_1.namehash(name)).call()
+Line 70: this.registry.resolver(name)
+Line 71: resolver.methods.setAddr(namehash_1.namehash(name), address).send(sendOptions)
+Line 82: this.registry.resolver(name)
+Line 83: resolver.methods.pubkey(namehash_1.namehash(name)).call()
+Line 97: this.registry.resolver(name)
+Line 98: resolver.methods.setPubkey(namehash_1.namehash(name), x, y).send(sendOptions)
+Line 109: this.registry.resolver(name)
+Line 110: resolver.methods.content(namehash_1.namehash(name)).call()
+Line 123: this.registry.resolver(name)
+Line 124: resolver.methods.setContent(namehash_1.namehash(name), hash).send(sendOptions)
+Line 135: this.registry.resolver(name)
+Line 136: resolver.methods.multihash(namehash_1.namehash(name)).call()
+Line 149: this.registry.resolver(name)
+Line 150: resolver.methods.setMultihash(namehash_1.namehash(name), hash).send(sendOptions)
+Line 158: {
+        const block = await this.eth.getBlock('latest');
+        const headAge = new Date().getTime() / 1000 - block.timestamp;
+        if (headAge > 3600) {
+            throw new Error('Network not synced; last block was ' + headAge + ' seconds ago');
+        }
+        const networkType = await this.net.getNetworkType();
+        const addr = config_1.config.addresses[networkType];
+        if (typeof addr === 'undefined') {
+            throw new Error('ENS is not supported on network ' + networkType);
+        }
+        return address_1.Address.fromString(addr);
+    }
+Line 159: this.eth.getBlock('latest')
+Line 165: const addr = config_1.config.addresses[networkType]
+
+// File: ens/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: ens/registry/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: ens/registry/namehash.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const idna_uts46_hx_1 = tslib_1.__importDefault(require("idna-uts46-hx"))
+Line 21: const utils_1 = require("../../utils")
+Line 31: {
+            const labelSha = utils_1.sha3(labels[i]).slice(2);
+            node = utils_1.sha3(new Buffer(node + labelSha, 'hex')).slice(2);
+        }
+Line 32: const labelSha = utils_1.sha3(labels[i]).slice(2)
+Line 33: utils_1.sha3(new Buffer(node + labelSha, 'hex'))
+
+// File: ens/registry/registry.js
+// ======================================================================
+Line 19: const EnsRegistry_1 = require("../contracts/EnsRegistry")
+Line 20: const EnsResolver_1 = require("../contracts/EnsResolver")
+Line 21: const namehash_1 = require("./namehash")
+Line 32: ens.checkNetwork().then(address => new EnsRegistry_1.EnsRegistry(ens.eth, address))
+Line 44: contract.methods.owner(namehash_1.namehash(name)).call()
+Line 55: contract.methods.resolver(namehash_1.namehash(name)).call()
+
+// File: eth-lib/account.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bytes_1 = tslib_1.__importDefault(require("./bytes"))
+Line 21: const nat_1 = tslib_1.__importDefault(require("./nat"))
+Line 22: const elliptic_1 = tslib_1.__importDefault(require("elliptic"))
+Line 23: const hash_1 = require("./hash")
+Line 26: entropy.toString('hex')
+Line 29: Buffer.from(outerHex.slice(2), 'hex')
+Line 35: parseInt(addressHash[i + 2], 16)
+Line 40: Buffer.from(ecKey.getPublic(false, 'hex'), 'hex')
+Line 49: _tmp_12.push(bytes_1.default.pad(32, r))
+Line 51: _tmp_15.push(bytes_1.default.slice(64, bytes_1.default.length(hex), hex))
+Line 52: _tmp_15.push(bytes_1.default.slice(0, 32, hex))
+Line 53: _tmp_15.push(bytes_1.default.slice(32, 64, hex))
+Line 56: secp256k1.keyFromPrivate(privateKey).sign(Buffer.from(hash.slice(2), 'hex'), { canonical: true })
+Line 58: _tmp_22.push(nat_1.default.fromString(bytes_1.default.fromNumber(addToV + signature.recoveryParam)))
+Line 59: _tmp_22.push(bytes_1.default.pad(32, bytes_1.default.fromNat('0x' + signature.r.toString(16))))
+Line 60: _tmp_22.push(bytes_1.default.pad(32, bytes_1.default.fromNat('0x' + signature.s.toString(16))))
+Line 64: {
+    const vals = exports.decodeSignature(signature);
+    const vrs = { v: bytes_1.default.toNumber(vals[0]), r: vals[1].slice(2), s: vals[2].slice(2) };
+    const ecPublicKey = secp256k1.recoverPubKey(Buffer.from(hash.slice(2), 'hex'), vrs, vrs.v < 2 ? vrs.v : 1 - (vrs.v % 2)); // because odd vals mean v=0... sadly that means v=0 means v=1... I hate that
+    const publicKey = '0x' + ecPublicKey.encode('hex', false).slice(2);
+    const publicHash = hash_1.keccak256(publicKey);
+    const address = exports.toChecksum('0x' + publicHash.slice(-40));
+    return address;
+}
+Line 66: const vrs = { v: bytes_1.default.toNumber(vals[0]), r: vals[1].slice(2), s: vals[2].slice(2) }
+Line 67: Buffer.from(hash.slice(2), 'hex')
+
+// File: eth-lib/bytes.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const randombytes_1 = tslib_1.__importDefault(require("randombytes"))
+Line 21: parseInt(bytes.slice(index * 2 + 2, index * 2 + 4), 16)
+Line 26: rnd[i].toString(16)
+Line 40: padRight(l, hex + '0')
+Line 41: {
+    let arr = [];
+    for (let i = 2, l = hex.length; i < l; i += 2)
+        arr.push(parseInt(hex.slice(i, i + 2), 16));
+    return arr;
+}
+Line 42: let arr = []
+Line 44: arr.push(parseInt(hex.slice(i, i + 2), 16))
+Line 49: {
+        let b = arr[i];
+        hex += (b < 16 ? '0' : '') + b.toString(16);
+    }
+Line 50: let b = arr[i]
+Line 51: b.toString(16)
+Line 56: [].slice.call(arr, 0)
+Line 58: num.toString(16)
+Line 61: parseInt(hex.slice(2), 16)
+Line 68: ascii.charCodeAt(i).toString(16)
+Line 74: String.fromCharCode(parseInt(hex.slice(i, i + 2), 16))
+Line 80: uint8.toString(16)
+Line 84: ci++
+Line 87: makeByte(c)
+Line 91: makeByte((c >> 6) | 192)
+Line 95: ++ci
+Line 101: makeByte((c >> 18) | 240)
+Line 102: makeByte(((c >> 12) & 63) | 128)
+Line 106: makeByte((c >> 12) | 224)
+Line 108: makeByte(((c >> 6) & 63) | 128)
+Line 110: makeByte((c & 63) | 128)
+Line 141: String.fromCharCode(c)
+Line 144: String.fromCharCode((c >> 10) | 0xd800)
+Line 145: String.fromCharCode((c & 0x3ff) | 0xdc00)
+
+// File: eth-lib/hash.js
+// ======================================================================
+Line 31: _tmp_2.push(16777216)
+Line 32: _tmp_3.push(16)
+Line 34: _tmp_4.push(1)
+Line 35: _tmp_4.push(0)
+Line 36: _tmp_4.push(32898)
+Line 37: _tmp_4.push(0)
+Line 38: _tmp_4.push(32906)
+Line 39: _tmp_4.push(2147483648)
+Line 40: _tmp_4.push(2147516416)
+Line 41: _tmp_4.push(2147483648)
+Line 42: _tmp_4.push(32907)
+Line 43: _tmp_4.push(0)
+Line 44: _tmp_4.push(2147483649)
+Line 45: _tmp_4.push(0)
+Line 46: _tmp_4.push(2147516545)
+Line 47: _tmp_4.push(2147483648)
+Line 48: _tmp_4.push(32777)
+Line 49: _tmp_4.push(2147483648)
+Line 50: _tmp_4.push(138)
+Line 51: _tmp_4.push(0)
+Line 52: _tmp_4.push(136)
+Line 53: _tmp_4.push(0)
+Line 54: _tmp_4.push(2147516425)
+Line 55: _tmp_4.push(0)
+Line 56: _tmp_4.push(2147483658)
+Line 57: _tmp_4.push(0)
+Line 58: _tmp_4.push(2147516555)
+Line 59: _tmp_4.push(0)
+Line 60: _tmp_4.push(139)
+Line 61: _tmp_4.push(2147483648)
+Line 62: _tmp_4.push(32905)
+Line 63: _tmp_4.push(2147483648)
+Line 64: _tmp_4.push(32771)
+Line 65: _tmp_4.push(2147483648)
+Line 66: _tmp_4.push(32770)
+Line 67: _tmp_4.push(2147483648)
+Line 68: _tmp_4.push(128)
+Line 69: _tmp_4.push(2147483648)
+Line 70: _tmp_4.push(32778)
+Line 71: _tmp_4.push(0)
+Line 72: _tmp_4.push(2147483658)
+Line 73: _tmp_4.push(2147483648)
+Line 74: _tmp_4.push(2147516545)
+Line 75: _tmp_4.push(2147483648)
+Line 76: _tmp_4.push(32896)
+Line 77: _tmp_4.push(2147483648)
+Line 78: _tmp_4.push(2147483649)
+Line 79: _tmp_4.push(0)
+Line 80: _tmp_4.push(2147516424)
+Line 81: _tmp_4.push(2147483648)
+Line 90: {
+        let x = [];
+        return x.concat(s, s, s, s, s);
+    }
+Line 91: let x = []
+Line 93: _tmp_6.push(0)
+Line 95: {
+    var length = message.length, blocks = state.blocks, byteCount = state.blockCount << 2, blockCount = state.blockCount, outputBlocks = state.outputBlocks, s = state.s, index = 0, i, code;
+    // update
+    while (index < length) {
+        if (state.reset) {
+            state.reset = false;
+            blocks[0] = state.block;
+            for (i = 1; i < blockCount + 1; ++i) {
+                blocks[i] = 0;
+            }
+        }
+        if (typeof message !== 'string') {
+            for (i = state.start; index < length && i < byteCount; ++index) {
+                blocks[i >> 2] |= message[index] << SHIFT[i++ & 3];
+            }
+        }
+        else {
+            for (i = state.start; index < length && i < byteCount; ++index) {
+                code = message.charCodeAt(index);
+                if (code < 0x80) {
+                    blocks[i >> 2] |= code << SHIFT[i++ & 3];
+                }
+                else if (code < 0x800) {
+                    blocks[i >> 2] |= (0xc0 | (...
+Line 99: {
+            state.reset = false;
+            blocks[0] = state.block;
+            for (i = 1; i < blockCount + 1; ++i) {
+                blocks[i] = 0;
+            }
+        }
+Line 101: blocks[0] = state.block
+Line 102: {
+                blocks[i] = 0;
+            }
+Line 103: blocks[i] = 0
+Line 107: {
+                blocks[i >> 2] |= message[index] << SHIFT[i++ & 3];
+            }
+Line 108: blocks[i >> 2] |= message[index] << SHIFT[i++ & 3]
+Line 114: {
+                    blocks[i >> 2] |= code << SHIFT[i++ & 3];
+                }
+Line 115: blocks[i >> 2] |= code << SHIFT[i++ & 3]
+Line 117: {
+                    blocks[i >> 2] |= (0xc0 | (code >> 6)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+                }
+Line 118: blocks[i >> 2] |= (0xc0 | (code >> 6)) << SHIFT[i++ & 3]
+Line 119: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 121: {
+                    blocks[i >> 2] |= (0xe0 | (code >> 12)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+                }
+Line 122: blocks[i >> 2] |= (0xe0 | (code >> 12)) << SHIFT[i++ & 3]
+Line 123: blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3]
+Line 124: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 126: {
+                    code = 0x10000 + (((code & 0x3ff) << 10) | (message.charCodeAt(++index) & 0x3ff));
+                    blocks[i >> 2] |= (0xf0 | (code >> 18)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | ((code >> 12) & 0x3f)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3];
+                    blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+                }
+Line 128: blocks[i >> 2] |= (0xf0 | (code >> 18)) << SHIFT[i++ & 3]
+Line 129: blocks[i >> 2] |= (0x80 | ((code >> 12) & 0x3f)) << SHIFT[i++ & 3]
+Line 130: blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3]
+Line 131: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 136: {
+            state.start = i - byteCount;
+            state.block = blocks[blockCount];
+            for (i = 0; i < blockCount; ++i) {
+                s[i] ^= blocks[i];
+            }
+            f(s);
+            state.reset = true;
+        }
+Line 138: state.block = blocks[blockCount]
+Line 139: {
+                s[i] ^= blocks[i];
+            }
+Line 140: s[i] ^= blocks[i]
+Line 151: blocks[i >> 2] |= KECCAK_PADDING[i & 3]
+Line 152: {
+        blocks[0] = blocks[blockCount];
+        for (i = 1; i < blockCount + 1; ++i) {
+            blocks[i] = 0;
+        }
+    }
+Line 153: blocks[0] = blocks[blockCount]
+Line 154: {
+            blocks[i] = 0;
+        }
+Line 155: blocks[i] = 0
+Line 158: blocks[blockCount - 1] |= 0x80000000
+Line 159: {
+        s[i] ^= blocks[i];
+    }
+Line 160: s[i] ^= blocks[i]
+Line 166: {
+            block = s[i];
+            hex +=
+                HEX_CHARS[(block >> 4) & 0x0f] +
+                    HEX_CHARS[block & 0x0f] +
+                    HEX_CHARS[(block >> 12) & 0x0f] +
+                    HEX_CHARS[(block >> 8) & 0x0f] +
+                    HEX_CHARS[(block >> 20) & 0x0f] +
+                    HEX_CHARS[(block >> 16) & 0x0f] +
+                    HEX_CHARS[(block >> 28) & 0x0f] +
+                    HEX_CHARS[(block >> 24) & 0x0f];
+        }
+Line 167: block = s[i]
+Line 168: hex +=
+                HEX_CHARS[(block >> 4) & 0x0f] +
+                    HEX_CHARS[block & 0x0f] +
+                    HEX_CHARS[(block >> 12) & 0x0f] +
+                    HEX_CHARS[(block >> 8) & 0x0f] +
+                    HEX_CHARS[(block >> 20) & 0x0f] +
+                    HEX_CHARS[(block >> 16) & 0x0f] +
+                    HEX_CHARS[(block >> 28) & 0x0f] +
+                    HEX_CHARS[(block >> 24) & 0x0f]
+Line 169: HEX_CHARS[(block >> 4) & 0x0f] +
+                    HEX_CHARS[block & 0x0f] +
+                    HEX_CHARS[(block >> 12) & 0x0f] +
+                    HEX_CHARS[(block >> 8) & 0x0f] +
+                    HEX_CHARS[(block >> 20) & 0x0f] +
+                    HEX_CHARS[(block >> 16) & 0x0f] +
+                    HEX_CHARS[(block >> 28) & 0x0f] +
+                    HEX_CHARS[(block >> 24) & 0x0f]
+Line 170: HEX_CHARS[block & 0x0f]
+Line 171: HEX_CHARS[(block >> 12) & 0x0f]
+Line 172: HEX_CHARS[(block >> 8) & 0x0f]
+Line 173: HEX_CHARS[(block >> 20) & 0x0f]
+Line 174: HEX_CHARS[(block >> 16) & 0x0f]
+Line 175: HEX_CHARS[(block >> 28) & 0x0f]
+Line 176: HEX_CHARS[(block >> 24) & 0x0f]
+Line 187: {
+        c0 = s[0] ^ s[10] ^ s[20] ^ s[30] ^ s[40];
+        c1 = s[1] ^ s[11] ^ s[21] ^ s[31] ^ s[41];
+        c2 = s[2] ^ s[12] ^ s[22] ^ s[32] ^ s[42];
+        c3 = s[3] ^ s[13] ^ s[23] ^ s[33] ^ s[43];
+        c4 = s[4] ^ s[14] ^ s[24] ^ s[34] ^ s[44];
+        c5 = s[5] ^ s[15] ^ s[25] ^ s[35] ^ s[45];
+        c6 = s[6] ^ s[16] ^ s[26] ^ s[36] ^ s[46];
+        c7 = s[7] ^ s[17] ^ s[27] ^ s[37] ^ s[47];
+        c8 = s[8] ^ s[18] ^ s[28] ^ s[38] ^ s[48];
+        c9 = s[9] ^ s[19] ^ s[29] ^ s[39] ^ s[49];
+        h = c8 ^ ((c2 << 1) | (c3 >>> 31));
+        l = c9 ^ ((c3 << 1) | (c2 >>> 31));
+        s[0] ^= h;
+        s[1] ^= l;
+        s[10] ^= h;
+        s[11] ^= l;
+        s[20] ^= h;
+        s[21] ^= l;
+        s[30] ^= h;
+        s[31] ^= l;
+        s[40] ^= h;
+        s[41] ^= l;
+        h = c0 ^ ((c4 << 1) | (c5 >>> 31));
+        l = c1 ^ ((c5 << 1) | (c4 >>> 31));
+        s[2] ^= h;
+        s[3] ^= l;
+        s[12] ^= h;
+        s[13] ^= l;
+        s[22] ^= h;
+        s[23]...
+Line 188: c0 = s[0] ^ s[10] ^ s[20] ^ s[30] ^ s[40]
+Line 189: c1 = s[1] ^ s[11] ^ s[21] ^ s[31] ^ s[41]
+Line 190: c2 = s[2] ^ s[12] ^ s[22] ^ s[32] ^ s[42]
+Line 191: c3 = s[3] ^ s[13] ^ s[23] ^ s[33] ^ s[43]
+Line 192: c4 = s[4] ^ s[14] ^ s[24] ^ s[34] ^ s[44]
+Line 193: c5 = s[5] ^ s[15] ^ s[25] ^ s[35] ^ s[45]
+Line 194: c6 = s[6] ^ s[16] ^ s[26] ^ s[36] ^ s[46]
+Line 195: c7 = s[7] ^ s[17] ^ s[27] ^ s[37] ^ s[47]
+Line 196: c8 = s[8] ^ s[18] ^ s[28] ^ s[38] ^ s[48]
+Line 197: c9 = s[9] ^ s[19] ^ s[29] ^ s[39] ^ s[49]
+Line 200: s[0] ^= h
+Line 201: s[1] ^= l
+Line 202: s[10] ^= h
+Line 203: s[11] ^= l
+Line 204: s[20] ^= h
+Line 205: s[21] ^= l
+Line 206: s[30] ^= h
+Line 207: s[31] ^= l
+Line 208: s[40] ^= h
+Line 209: s[41] ^= l
+Line 212: s[2] ^= h
+Line 213: s[3] ^= l
+Line 214: s[12] ^= h
+Line 215: s[13] ^= l
+Line 216: s[22] ^= h
+Line 217: s[23] ^= l
+Line 218: s[32] ^= h
+Line 219: s[33] ^= l
+Line 220: s[42] ^= h
+Line 221: s[43] ^= l
+Line 224: s[4] ^= h
+Line 225: s[5] ^= l
+Line 226: s[14] ^= h
+Line 227: s[15] ^= l
+Line 228: s[24] ^= h
+Line 229: s[25] ^= l
+Line 230: s[34] ^= h
+Line 231: s[35] ^= l
+Line 232: s[44] ^= h
+Line 233: s[45] ^= l
+Line 236: s[6] ^= h
+Line 237: s[7] ^= l
+Line 238: s[16] ^= h
+Line 239: s[17] ^= l
+Line 240: s[26] ^= h
+Line 241: s[27] ^= l
+Line 242: s[36] ^= h
+Line 243: s[37] ^= l
+Line 244: s[46] ^= h
+Line 245: s[47] ^= l
+Line 248: s[8] ^= h
+Line 249: s[9] ^= l
+Line 250: s[18] ^= h
+Line 251: s[19] ^= l
+Line 252: s[28] ^= h
+Line 253: s[29] ^= l
+Line 254: s[38] ^= h
+Line 255: s[39] ^= l
+Line 256: s[48] ^= h
+Line 257: s[49] ^= l
+Line 258: b0 = s[0]
+Line 259: b1 = s[1]
+Line 260: b32 = (s[11] << 4) | (s[10] >>> 28)
+Line 261: b33 = (s[10] << 4) | (s[11] >>> 28)
+Line 262: b14 = (s[20] << 3) | (s[21] >>> 29)
+Line 263: b15 = (s[21] << 3) | (s[20] >>> 29)
+Line 264: b46 = (s[31] << 9) | (s[30] >>> 23)
+Line 265: b47 = (s[30] << 9) | (s[31] >>> 23)
+Line 266: b28 = (s[40] << 18) | (s[41] >>> 14)
+Line 267: b29 = (s[41] << 18) | (s[40] >>> 14)
+Line 268: b20 = (s[2] << 1) | (s[3] >>> 31)
+Line 269: b21 = (s[3] << 1) | (s[2] >>> 31)
+Line 270: b2 = (s[13] << 12) | (s[12] >>> 20)
+Line 271: b3 = (s[12] << 12) | (s[13] >>> 20)
+Line 272: b34 = (s[22] << 10) | (s[23] >>> 22)
+Line 273: b35 = (s[23] << 10) | (s[22] >>> 22)
+Line 274: b16 = (s[33] << 13) | (s[32] >>> 19)
+Line 275: b17 = (s[32] << 13) | (s[33] >>> 19)
+Line 276: b48 = (s[42] << 2) | (s[43] >>> 30)
+Line 277: b49 = (s[43] << 2) | (s[42] >>> 30)
+Line 278: b40 = (s[5] << 30) | (s[4] >>> 2)
+Line 279: b41 = (s[4] << 30) | (s[5] >>> 2)
+Line 280: b22 = (s[14] << 6) | (s[15] >>> 26)
+Line 281: b23 = (s[15] << 6) | (s[14] >>> 26)
+Line 282: b4 = (s[25] << 11) | (s[24] >>> 21)
+Line 283: b5 = (s[24] << 11) | (s[25] >>> 21)
+Line 284: b36 = (s[34] << 15) | (s[35] >>> 17)
+Line 285: b37 = (s[35] << 15) | (s[34] >>> 17)
+Line 286: b18 = (s[45] << 29) | (s[44] >>> 3)
+Line 287: b19 = (s[44] << 29) | (s[45] >>> 3)
+Line 288: b10 = (s[6] << 28) | (s[7] >>> 4)
+Line 289: b11 = (s[7] << 28) | (s[6] >>> 4)
+Line 290: b42 = (s[17] << 23) | (s[16] >>> 9)
+Line 291: b43 = (s[16] << 23) | (s[17] >>> 9)
+Line 292: b24 = (s[26] << 25) | (s[27] >>> 7)
+Line 293: b25 = (s[27] << 25) | (s[26] >>> 7)
+Line 294: b6 = (s[36] << 21) | (s[37] >>> 11)
+Line 295: b7 = (s[37] << 21) | (s[36] >>> 11)
+Line 296: b38 = (s[47] << 24) | (s[46] >>> 8)
+Line 297: b39 = (s[46] << 24) | (s[47] >>> 8)
+Line 298: b30 = (s[8] << 27) | (s[9] >>> 5)
+Line 299: b31 = (s[9] << 27) | (s[8] >>> 5)
+Line 300: b12 = (s[18] << 20) | (s[19] >>> 12)
+Line 301: b13 = (s[19] << 20) | (s[18] >>> 12)
+Line 302: b44 = (s[29] << 7) | (s[28] >>> 25)
+Line 303: b45 = (s[28] << 7) | (s[29] >>> 25)
+Line 304: b26 = (s[38] << 8) | (s[39] >>> 24)
+Line 305: b27 = (s[39] << 8) | (s[38] >>> 24)
+Line 306: b8 = (s[48] << 14) | (s[49] >>> 18)
+Line 307: b9 = (s[49] << 14) | (s[48] >>> 18)
+Line 308: s[0] = b0 ^ (~b2 & b4)
+Line 309: s[1] = b1 ^ (~b3 & b5)
+Line 310: s[10] = b10 ^ (~b12 & b14)
+Line 311: s[11] = b11 ^ (~b13 & b15)
+Line 312: s[20] = b20 ^ (~b22 & b24)
+Line 313: s[21] = b21 ^ (~b23 & b25)
+Line 314: s[30] = b30 ^ (~b32 & b34)
+Line 315: s[31] = b31 ^ (~b33 & b35)
+Line 316: s[40] = b40 ^ (~b42 & b44)
+Line 317: s[41] = b41 ^ (~b43 & b45)
+Line 318: s[2] = b2 ^ (~b4 & b6)
+Line 319: s[3] = b3 ^ (~b5 & b7)
+Line 320: s[12] = b12 ^ (~b14 & b16)
+Line 321: s[13] = b13 ^ (~b15 & b17)
+Line 322: s[22] = b22 ^ (~b24 & b26)
+Line 323: s[23] = b23 ^ (~b25 & b27)
+Line 324: s[32] = b32 ^ (~b34 & b36)
+Line 325: s[33] = b33 ^ (~b35 & b37)
+Line 326: s[42] = b42 ^ (~b44 & b46)
+Line 327: s[43] = b43 ^ (~b45 & b47)
+Line 328: s[4] = b4 ^ (~b6 & b8)
+Line 329: s[5] = b5 ^ (~b7 & b9)
+Line 330: s[14] = b14 ^ (~b16 & b18)
+Line 331: s[15] = b15 ^ (~b17 & b19)
+Line 332: s[24] = b24 ^ (~b26 & b28)
+Line 333: s[25] = b25 ^ (~b27 & b29)
+Line 334: s[34] = b34 ^ (~b36 & b38)
+Line 335: s[35] = b35 ^ (~b37 & b39)
+Line 336: s[44] = b44 ^ (~b46 & b48)
+Line 337: s[45] = b45 ^ (~b47 & b49)
+Line 338: s[6] = b6 ^ (~b8 & b0)
+Line 339: s[7] = b7 ^ (~b9 & b1)
+Line 340: s[16] = b16 ^ (~b18 & b10)
+Line 341: s[17] = b17 ^ (~b19 & b11)
+Line 342: s[26] = b26 ^ (~b28 & b20)
+Line 343: s[27] = b27 ^ (~b29 & b21)
+Line 344: s[36] = b36 ^ (~b38 & b30)
+Line 345: s[37] = b37 ^ (~b39 & b31)
+Line 346: s[46] = b46 ^ (~b48 & b40)
+Line 347: s[47] = b47 ^ (~b49 & b41)
+Line 348: s[8] = b8 ^ (~b0 & b2)
+Line 349: s[9] = b9 ^ (~b1 & b3)
+Line 350: s[18] = b18 ^ (~b10 & b12)
+Line 351: s[19] = b19 ^ (~b11 & b13)
+Line 352: s[28] = b28 ^ (~b20 & b22)
+Line 353: s[29] = b29 ^ (~b21 & b23)
+Line 354: s[38] = b38 ^ (~b30 & b32)
+Line 355: s[39] = b39 ^ (~b31 & b33)
+Line 356: s[48] = b48 ^ (~b40 & b42)
+Line 357: s[49] = b49 ^ (~b41 & b43)
+Line 358: s[0] ^= RC[n]
+Line 359: s[1] ^= RC[n + 1]
+Line 364: {
+        msg = [];
+        for (var i = 2, l = str.length; i < l; i += 2)
+            msg.push(parseInt(str.slice(i, i + 2), 16));
+    }
+Line 365: msg = []
+Line 367: msg.push(parseInt(str.slice(i, i + 2), 16))
+
+// File: eth-lib/nat.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const bytes_1 = tslib_1.__importDefault(require("./bytes"))
+Line 22: bn.toString('hex')
+Line 25: (str.slice(0, 2) === '0x' ? new bn_js_1.default(str.slice(2), 16) : new bn_js_1.default(str, 10)).toString('hex')
+Line 28: toNumber(div(wei, fromString('10000000000')))
+Line 30: toBN(a).toString(10)
+Line 31: new bn_js_1.default(a).toString('hex')
+Line 32: toBN(a).toNumber()
+Line 34: toBN(b)
+
+// File: eth-lib/rlp.js
+// ======================================================================
+Line 30: num.toString(16)
+Line 31: uint(add + uint(len).length / 2 + 55)
+Line 39: tree.map(dataTree).join('')
+Line 44: dataTree(tree)
+Line 52: parseHex()
+Line 55: parseInt(hex.slice(i, (i += 2)), 16)
+Line 56: parseInt(hex.slice(i, (i += (len - 55) * 2)), 16)
+Line 62: {
+        const lim = parseLength() * 2 + i;
+        let list = [];
+        while (i < lim)
+            list.push(parseTree());
+        return list;
+    }
+Line 64: let list = []
+Line 66: list.push(parseTree())
+
+// File: eth/eth-request-payloads.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const formatters_1 = require("../formatters")
+Line 22: const utils_1 = require("../utils")
+Line 44: identity()
+Line 50: identity()
+Line 62: identity()
+Line 96: {
+            method: 'eth_getBalance',
+            params: [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: formatters_1.outputBigNumberFormatter,
+        }
+Line 98: _tmp_11.params = [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 106: _tmp_15.push(address.toString().toLowerCase())
+Line 107: _tmp_15.push(utils_1.numberToHex(position))
+Line 108: _tmp_15.push(formatters_1.inputBlockNumberFormatter(this.resolveBlock(block)))
+Line 110: identity()
+Line 114: {
+            method: 'eth_getCode',
+            params: [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: identity(),
+        }
+Line 116: _tmp_17.params = [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 117: identity()
+Line 121: {
+            method: util_1.isString(block) && utils_1.isHexStrict(block) ? 'eth_getBlockByHash' : 'eth_getBlockByNumber',
+            params: [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block)), returnTransactionObjects],
+            format: formatters_1.fromRawBlockResponse,
+        }
+Line 122: util_1.isString(block)
+Line 123: _tmp_20.params = [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block)), returnTransactionObjects]
+Line 128: {
+            method: util_1.isString(block) && utils_1.isHexStrict(block) ? 'eth_getUncleByBlockHashAndIndex' : 'eth_getUncleByBlockNumberAndIndex',
+            params: [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block)), utils_1.numberToHex(uncleIndex), returnTransactionObjects],
+            format: formatters_1.fromRawBlockResponse,
+        }
+Line 129: util_1.isString(block)
+Line 130: _tmp_22.params = [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block)), utils_1.numberToHex(uncleIndex), returnTransactionObjects]
+Line 135: {
+            method: util_1.isString(block) && utils_1.isHexStrict(block)
+                ? 'eth_getBlockTransactionCountByHash'
+                : 'eth_getBlockTransactionCountByNumber',
+            params: [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: utils_1.hexToNumber,
+        }
+Line 136: util_1.isString(block)
+Line 139: _tmp_24.params = [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 144: {
+            method: util_1.isString(block) && utils_1.isHexStrict(block) ? 'eth_getUncleCountByBlockHash' : 'eth_getUncleCountByBlockNumber',
+            params: [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: utils_1.hexToNumber,
+        }
+Line 145: util_1.isString(block)
+Line 146: _tmp_26.params = [formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 151: {
+            method: 'eth_getTransactionByHash',
+            params: [hash],
+            format: formatters_1.fromRawTransactionResponse,
+        }
+Line 153: _tmp_28.params = [hash]
+Line 158: {
+            method: util_1.isString(block) && utils_1.isHexStrict(block)
+                ? 'eth_getTransactionByBlockHashAndIndex'
+                : 'eth_getTransactionByBlockNumberAndIndex',
+            params: [formatters_1.inputBlockNumberFormatter(block), utils_1.numberToHex(index)],
+            format: formatters_1.fromRawTransactionResponse,
+        }
+Line 159: util_1.isString(block)
+Line 162: _tmp_30.params = [formatters_1.inputBlockNumberFormatter(block), utils_1.numberToHex(index)]
+Line 167: {
+            method: 'eth_getTransactionReceipt',
+            params: [hash],
+            format: formatters_1.fromRawTransactionReceipt,
+        }
+Line 169: _tmp_32.params = [hash]
+Line 174: {
+            method: 'eth_getTransactionCount',
+            params: [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: utils_1.hexToNumber,
+        }
+Line 176: _tmp_34.params = [address.toString().toLowerCase(), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 182: {
+            method: 'eth_signTransaction',
+            params: [formatters_1.toRawTransactionRequest(tx)],
+            format: identity(),
+        }
+Line 184: _tmp_37.params = [formatters_1.toRawTransactionRequest(tx)]
+Line 185: identity()
+Line 189: {
+            method: 'eth_sendRawTransaction',
+            params: [data],
+            format: identity(),
+        }
+Line 191: _tmp_39.params = [data]
+Line 192: identity()
+Line 200: {
+            method: 'eth_sendTransaction',
+            params: [formatters_1.toRawTransactionRequest({ ...tx, from })],
+            format: identity(),
+        }
+Line 202: _tmp_42.params = [formatters_1.toRawTransactionRequest({ ...tx, from })]
+Line 203: identity()
+Line 207: {
+            method: 'eth_sign',
+            params: [address.toString().toLowerCase(), formatters_1.inputSignFormatter(dataToSign)],
+            format: identity(),
+        }
+Line 209: _tmp_45.params = [address.toString().toLowerCase(), formatters_1.inputSignFormatter(dataToSign)]
+Line 210: identity()
+Line 214: {
+            method: 'eth_signTypedData',
+            params: [dataToSign, address.toString().toLowerCase()],
+            format: identity(),
+        }
+Line 216: _tmp_48.params = [dataToSign, address.toString().toLowerCase()]
+Line 217: identity()
+Line 222: {
+            method: 'eth_call',
+            params: [formatters_1.toRawCallRequest(tx), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))],
+            format: identity(),
+        }
+Line 224: _tmp_51.params = [formatters_1.toRawCallRequest(tx), formatters_1.inputBlockNumberFormatter(this.resolveBlock(block))]
+Line 225: identity()
+Line 230: {
+            method: 'eth_estimateGas',
+            params: [formatters_1.toRawEstimateRequest(tx)],
+            format: utils_1.hexToNumber,
+        }
+Line 232: _tmp_53.params = [formatters_1.toRawEstimateRequest(tx)]
+Line 237: {
+            method: 'eth_submitWork',
+            params: [nonce, powHash, digest],
+            format: identity(),
+        }
+Line 239: _tmp_55.params = [nonce, powHash, digest]
+Line 240: identity()
+Line 246: identity()
+Line 250: {
+            method: 'eth_getLogs',
+            params: [formatters_1.toRawLogRequest(options)],
+            format: (result) => result.map(formatters_1.fromRawLogResponse),
+        }
+Line 252: _tmp_58.params = [formatters_1.toRawLogRequest(options)]
+
+// File: eth/eth.js
+// ======================================================================
+Line 19: const providers_1 = require("../providers")
+Line 20: const eth_request_payloads_1 = require("./eth-request-payloads")
+Line 21: const send_tx_1 = require("./send-tx")
+Line 22: const logs_1 = require("./subscriptions/logs")
+Line 23: const new_heads_1 = require("./subscriptions/new-heads")
+Line 24: const new_pending_transactions_1 = require("./subscriptions/new-pending-transactions")
+Line 25: const syncing_1 = require("./subscriptions/syncing")
+Line 48: this.provider.send(method, params)
+Line 51: this.send(this.request.getId())
+Line 54: this.send(this.request.getNodeInfo())
+Line 57: this.send(this.request.getProtocolVersion())
+Line 60: this.send(this.request.getCoinbase())
+Line 63: this.send(this.request.isMining())
+Line 66: this.send(this.request.getHashrate())
+Line 69: this.send(this.request.isSyncing())
+Line 72: this.send(this.request.getGasPrice())
+Line 75: this.send(this.request.getAccounts())
+Line 78: this.send(this.request.getBlockNumber())
+Line 81: this.send(this.request.getBalance(address, block))
+Line 84: this.send(this.request.getStorageAt(address, position, block))
+Line 87: this.send(this.request.getCode(address, block))
+Line 90: this.send(this.request.getBlock(block, returnTxs))
+Line 93: this.send(this.request.getUncle(block, uncleIndex, returnTxs))
+Line 96: this.send(this.request.getBlockTransactionCount(block))
+Line 99: this.send(this.request.getBlockUncleCount(block))
+Line 102: this.send(this.request.getTransaction(hash))
+Line 105: this.send(this.request.getTransactionFromBlock(block, index))
+Line 108: this.send(this.request.getTransactionReceipt(txHash))
+Line 111: this.send(this.request.getTransactionCount(address, block))
+Line 114: this.send(this.request.signTransaction(tx))
+Line 116: {
+        const { method, params } = this.request.sendSignedTransaction(data);
+        const txHashPromise = this.provider.send(method, params);
+        return new send_tx_1.SentTransaction(this, txHashPromise);
+    }
+Line 118: const txHashPromise = this.provider.send(method, params)
+Line 128: {
+                    const { method, params, format } = this.request.sendTransaction(tx);
+                    const txHash = format(await this.provider.send(method, params));
+                    resolve(txHash);
+                }
+Line 130: const txHash = format(await this.provider.send(method, params))
+Line 133: {
+                    const { from, ...fromlessTx } = tx;
+                    const signedTx = await account.signTransaction(fromlessTx, this);
+                    const { method, params, format } = this.request.sendSignedTransaction(signedTx.rawTransaction);
+                    const txHash = format(await this.provider.send(method, params));
+                    resolve(txHash);
+                }
+Line 137: const txHash = format(await this.provider.send(method, params))
+Line 156: this.send(this.request.sign(address, dataToSign))
+Line 159: account.sign(dataToSign)
+Line 164: this.send(this.request.signTypedData(address, dataToSign))
+Line 167: this.send(this.request.call(tx, block))
+Line 170: this.send(this.request.estimateGas(tx))
+Line 173: this.send(this.request.submitWork(nonce, powHash, digest))
+Line 176: this.send(this.request.getWork())
+Line 179: this.send(this.request.getPastLogs(options))
+Line 184: logs_1.subscribeForLogs(this, ...args)
+Line 188: new_heads_1.subscribeForNewHeads(this.provider)
+
+// File: eth/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: eth/send-tx.js
+// ======================================================================
+Line 40: confirmationCallback(1, this.receipt)
+Line 66: confirmationCallback(confirmations, this.receipt)
+
+// File: eth/subscriptions/logs.js
+// ======================================================================
+Line 19: const formatters_1 = require("../../formatters")
+Line 20: const subscriptions_1 = require("../../subscriptions")
+Line 21: {
+    const { fromBlock, ...subscriptionLogRequest } = logRequest;
+    const params = [formatters_1.toRawLogRequest(subscriptionLogRequest)];
+    const subscription = new subscriptions_1.Subscription('eth', 'logs', params, eth.provider, (result, sub) => {
+        const output = formatters_1.fromRawLogResponse(result);
+        sub.emit(output.removed ? 'changed' : 'data', output, sub);
+    }, false);
+    if (fromBlock !== undefined) {
+        eth
+            .getPastLogs(logRequest)
+            .then(logs => {
+            logs.forEach(log => subscription.emit('data', log, subscription));
+            subscription.subscribe();
+        })
+            .catch(err => {
+            subscription.emit('error', err, subscription);
+        });
+    }
+    else {
+        subscription.subscribe();
+    }
+    return subscription;
+}
+Line 23: const params = [formatters_1.toRawLogRequest(subscriptionLogRequest)]
+Line 26: sub.emit(output.removed ? 'changed' : 'data', output, sub)
+Line 29: eth
+            .getPastLogs(logRequest)
+            .then(logs => {
+            logs.forEach(log => subscription.emit('data', log, subscription));
+            subscription.subscribe();
+        })
+Line 32: subscription.emit('data', log, subscription)
+Line 36: subscription.emit('error', err, subscription)
+
+// File: eth/subscriptions/new-heads.js
+// ======================================================================
+Line 19: const formatters_1 = require("../../formatters")
+Line 20: const subscriptions_1 = require("../../subscriptions")
+Line 24: sub.emit('data', output, sub)
+
+// File: eth/subscriptions/new-pending-transactions.js
+// ======================================================================
+Line 19: const subscriptions_1 = require("../../subscriptions")
+Line 22: sub.emit('data', result, sub)
+
+// File: eth/subscriptions/syncing.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const formatters_1 = require("../../formatters")
+Line 21: const subscriptions_1 = require("../../subscriptions")
+Line 25: sub.emit(util_1.isBoolean(output) ? 'changed' : 'data', output, sub)
+
+// File: ethers/abi-coder.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 5: const constants_1 = require("./constants")
+Line 6: const errors = tslib_1.__importStar(require("./errors"))
+Line 7: const address_1 = require("./address")
+Line 8: const bignumber_1 = require("./bignumber")
+Line 9: const bytes_1 = require("./bytes")
+Line 10: const utf8_1 = require("./utf8")
+Line 11: const properties_1 = require("./properties")
+Line 12: const address_2 = require("../address")
+Line 13: const util_1 = require("util")
+Line 20: parseInt(match[2])
+Line 21: value.toNumber()
+Line 40: {
+        throw new Error('unexpected character "' + param[i] + '" at position ' + i + ' in "' + param + '"');
+    }
+Line 41: throw new Error('unexpected character "' + param[i] + '" at position ' + i + ' in "' + param + '"');
+Line 45: {
+        var c = param[i];
+        switch (c) {
+            case '(':
+                if (!node.state.allowParams) {
+                    throwError(i);
+                }
+                node.state.allowType = false;
+                node.type = verifyType(node.type);
+                node.components = [{ type: '', name: '', parent: node, state: { allowType: true } }];
+                node = node.components[0];
+                break;
+            case ')':
+                delete node.state;
+                if (allowIndexed && node.name === 'indexed') {
+                    node.indexed = true;
+                    node.name = '';
+                }
+                node.type = verifyType(node.type);
+                var child = node;
+                node = node.parent;
+                if (!node) {
+                    throwError(i);
+                }
+                delete child.parent;
+                node.state.allowParams = false;
+                node.state.allowName = true;
+             ...
+Line 46: var c = param[i]
+Line 47: switch (c) {
+            case '(':
+                if (!node.state.allowParams) {
+                    throwError(i);
+                }
+                node.state.allowType = false;
+                node.type = verifyType(node.type);
+                node.components = [{ type: '', name: '', parent: node, state: { allowType: true } }];
+                node = node.components[0];
+                break;
+            case ')':
+                delete node.state;
+                if (allowIndexed && node.name === 'indexed') {
+                    node.indexed = true;
+                    node.name = '';
+                }
+                node.type = verifyType(node.type);
+                var child = node;
+                node = node.parent;
+                if (!node) {
+                    throwError(i);
+                }
+                delete child.parent;
+                node.state.allowParams = false;
+                node.state.allowName = true;
+                node.state.allowArray = true;
+   ...
+Line 54: node.components = [{ type: '', name: '', parent: node, state: { allowType: true } }]
+Line 55: node = node.components[0]
+Line 82: node.parent.components.push(sibling)
+Line 158: {
+    var abi = {
+        anonymous: false,
+        inputs: [],
+        name: '',
+        type: 'event',
+    };
+    var match = fragment.match(regexParen);
+    if (!match) {
+        throw new Error('invalid event: ' + fragment);
+    }
+    abi.name = match[1].trim();
+    splitNesting(match[2]).forEach(function (param) {
+        param = parseParam(param, true);
+        param.indexed = !!param.indexed;
+        abi.inputs.push(param);
+    });
+    match[3].split(' ').forEach(function (modifier) {
+        switch (modifier) {
+            case 'anonymous':
+                abi.anonymous = true;
+                break;
+            case '':
+                break;
+            default:
+                console.log('unknown modifier: ' + modifier);
+        }
+    });
+    if (abi.name && !abi.name.match(regexIdentifier)) {
+        throw new Error('invalid identifier: "' + abi.name + '"');
+    }
+    return abi;
+}
+Line 169: abi.name = match[1].trim()
+Line 170: splitNesting(match[2]).forEach(function (param) {
+        param = parseParam(param, true);
+        param.indexed = !!param.indexed;
+        abi.inputs.push(param);
+    })
+Line 173: abi.inputs.push(param)
+Line 175: match[3].split(' ').forEach(function (modifier) {
+        switch (modifier) {
+            case 'anonymous':
+                abi.anonymous = true;
+                break;
+            case '':
+                break;
+            default:
+                console.log('unknown modifier: ' + modifier);
+        }
+    })
+Line 191: function parseSignatureFunction = function parseSignatureFunction(fragment) {
+    var abi = {
+        constant: false,
+        gas: null,
+        inputs: [],
+        name: '',
+        outputs: [],
+        payable: false,
+        stateMutability: null,
+        type: 'function',
+    };
+    let comps = fragment.split('@');
+    if (comps.length !== 1) {
+        if (comps.length > 2) {
+            throw new Error('invalid signature');
+        }
+        if (!comps[1].match(/^[0-9]+$/)) {
+            throw new Error('invalid signature gas');
+        }
+        abi.gas = bignumber_1.bigNumberify(comps[1]);
+        fragment = comps[0];
+    }
+    comps = fragment.split(' returns ');
+    var left = comps[0].match(regexParen);
+    if (!left) {
+        throw new Error('invalid signature');
+    }
+    abi.name = left[1].trim();
+    if (!abi.name.match(regexIdentifier)) {
+        throw new Error('invalid identifier: "' + left[1] + '"');
+    }
+    splitNesting(left[2]).forEach(function (param) {
+        abi.inputs.push(parseParam(par...
+Line 203: {
+        if (comps.length > 2) {
+            throw new Error('invalid signature');
+        }
+        if (!comps[1].match(/^[0-9]+$/)) {
+            throw new Error('invalid signature gas');
+        }
+        abi.gas = bignumber_1.bigNumberify(comps[1]);
+        fragment = comps[0];
+    }
+Line 210: abi.gas = bignumber_1.bigNumberify(comps[1])
+Line 211: fragment = comps[0]
+Line 214: var left = comps[0].match(regexParen)
+Line 218: abi.name = left[1].trim()
+Line 219: {
+        throw new Error('invalid identifier: "' + left[1] + '"');
+    }
+Line 220: throw new Error('invalid identifier: "' + left[1] + '"');
+Line 222: splitNesting(left[2]).forEach(function (param) {
+        abi.inputs.push(parseParam(param));
+    })
+Line 223: abi.inputs.push(parseParam(param))
+Line 225: left[3].split(' ').forEach(function (modifier) {
+        switch (modifier) {
+            case 'constant':
+                abi.constant = true;
+                break;
+            case 'payable':
+                abi.payable = true;
+                abi.stateMutability = 'payable';
+                break;
+            case 'pure':
+                abi.constant = true;
+                abi.stateMutability = 'pure';
+                break;
+            case 'view':
+                abi.constant = true;
+                abi.stateMutability = 'view';
+                break;
+            case 'external':
+            case 'public':
+            case '':
+                break;
+            default:
+                console.log('unknown modifier: ' + modifier);
+        }
+    })
+Line 251: {
+        var right = comps[1].match(regexParen);
+        if (right[1].trim() != '' || right[3].trim() != '') {
+            throw new Error('unexpected tokens');
+        }
+        splitNesting(right[2]).forEach(function (param) {
+            abi.outputs.push(parseParam(param));
+        });
+    }
+Line 252: var right = comps[1].match(regexParen)
+Line 253: right[1].trim()
+Line 256: splitNesting(right[2]).forEach(function (param) {
+            abi.outputs.push(parseParam(param));
+        })
+Line 257: abi.outputs.push(parseParam(param))
+Line 281: fragment.inputs.map(i => formatParamType(i)).join(',')
+Line 291: fragment.trim()
+Line 293: fragment.substring(6).trim()
+Line 299: fragment.trim()
+Line 332: bytes_1.arrayify([])
+Line 353: bignumber_1.bigNumberify(value)
+Line 369: v.fromTwos(this.size * 8)
+Line 371: bytes_1.padZeros(bytes_1.arrayify(v), 32)
+Line 390: bignumber_1.bigNumberify(data.slice(offset + junkLength, offset + 32))
+Line 392: value.fromTwos(this.size * 8)
+Line 445: bytes_1.arrayify(value)
+Line 480: util_1.isString(value)
+Line 482: bytes_1.arrayify(value.toBuffer())
+Line 508: Math.ceil(value.length / 32)
+Line 510: _tmp_46.push(uint256Coder.encode(value.length))
+Line 522: length.toNumber()
+Line 528: length.toString()
+Line 539: Math.ceil(length / 32)
+Line 549: bytes_1.arrayify(value)
+Line 581: utf8_1.toUtf8String(result.value)
+Line 586: Math.ceil(size / 32)
+Line 588: {
+    if (Array.isArray(values)) {
+        // do nothing
+    }
+    else if (values && typeof values === 'object') {
+        var arrayValues = [];
+        coders.forEach(function (coder) {
+            arrayValues.push(values[coder.localName]);
+        });
+        values = arrayValues;
+    }
+    else {
+        errors.throwError('invalid tuple value', errors.INVALID_ARGUMENT, {
+            coderType: 'tuple',
+            value: values,
+        });
+    }
+    if (coders.length !== values.length) {
+        errors.throwError('types/value length mismatch', errors.INVALID_ARGUMENT, {
+            coderType: 'tuple',
+            value: values,
+        });
+    }
+    var parts = [];
+    coders.forEach(function (coder, index) {
+        parts.push({ dynamic: coder.dynamic, value: coder.encode(values[index]) });
+    });
+    var staticSize = 0, dynamicSize = 0;
+    parts.forEach(function (part) {
+        if (part.dynamic) {
+            staticSize += 32;
+            dynamicSize += alignSize(part.valu...
+Line 592: {
+        var arrayValues = [];
+        coders.forEach(function (coder) {
+            arrayValues.push(values[coder.localName]);
+        });
+        values = arrayValues;
+    }
+Line 593: var arrayValues = []
+Line 594: {
+            arrayValues.push(values[coder.localName]);
+        }
+Line 595: arrayValues.push(values[coder.localName])
+Line 611: var parts = []
+Line 612: {
+        parts.push({ dynamic: coder.dynamic, value: coder.encode(values[index]) });
+    }
+Line 613: parts.push({ dynamic: coder.dynamic, value: coder.encode(values[index]) })
+Line 644: {
+    var baseOffset = offset;
+    var consumed = 0;
+    var value = [];
+    coders.forEach(function (coder) {
+        if (coder.dynamic) {
+            var dynamicOffset = uint256Coder.decode(data, offset);
+            var result = coder.decode(data, baseOffset + dynamicOffset.value.toNumber());
+            // The dynamic part is leap-frogged somewhere else; doesn't count towards size
+            result.consumed = dynamicOffset.consumed;
+        }
+        else {
+            var result = coder.decode(data, offset);
+        }
+        if (result.value != undefined) {
+            value.push(result.value);
+        }
+        offset += result.consumed;
+        consumed += result.consumed;
+    });
+    coders.forEach(function (coder, index) {
+        let name = coder.localName;
+        if (!name) {
+            return;
+        }
+        if (name === 'length') {
+            name = '_length';
+        }
+        if (value[name] != null) {
+            return;
+        }
+        value[name] = value[...
+Line 647: var value = []
+Line 651: dynamicOffset.value.toNumber()
+Line 659: value.push(result.value)
+Line 664: {
+        let name = coder.localName;
+        if (!name) {
+            return;
+        }
+        if (name === 'length') {
+            name = '_length';
+        }
+        if (value[name] != null) {
+            return;
+        }
+        value[name] = value[index];
+    }
+Line 675: value[name] = value[index]
+Line 683: {
+        const type = coder.type + '[' + (length >= 0 ? length : '') + ']';
+        const dynamic = length === -1 || coder.dynamic;
+        super(coerceFunc, 'array', type, localName, dynamic);
+        this.coder = coder;
+        this.length = length;
+    }
+Line 684: const type = coder.type + '[' + (length >= 0 ? length : '') + ']'
+Line 690: {
+        if (!Array.isArray(value)) {
+            errors.throwError('expected array value', errors.INVALID_ARGUMENT, {
+                arg: this.localName,
+                coderType: 'array',
+                value: value,
+            });
+        }
+        var count = this.length;
+        var result = new Uint8Array(0);
+        if (count === -1) {
+            count = value.length;
+            result = uint256Coder.encode(count);
+        }
+        errors.checkArgumentCount(count, value.length, 'in coder array' + (this.localName ? ' ' + this.localName : ''));
+        var coders = [];
+        for (var i = 0; i < value.length; i++) {
+            coders.push(this.coder);
+        }
+        return bytes_1.concat([result, pack(coders, value)]);
+    }
+Line 705: var coders = []
+Line 707: coders.push(this.coder)
+Line 709: _tmp_111.push(pack(coders, value))
+Line 711: {
+        // @TODO:
+        //if (data.length < offset + length * 32) { throw new Error('invalid array'); }
+        var consumed = 0;
+        var count = this.length;
+        if (count === -1) {
+            try {
+                var decodedLength = uint256Coder.decode(data, offset);
+            }
+            catch (error) {
+                return errors.throwError('insufficient data for dynamic array length', errors.INVALID_ARGUMENT, {
+                    arg: this.localName,
+                    coderType: 'array',
+                    value: error.value,
+                });
+            }
+            try {
+                count = decodedLength.value.toNumber();
+            }
+            catch (error) {
+                errors.throwError('array count too large', errors.INVALID_ARGUMENT, {
+                    arg: this.localName,
+                    coderType: 'array',
+                    value: decodedLength.value.toString(),
+                });
+            }
+            consumed += de...
+Line 728: decodedLength.value.toNumber()
+Line 734: decodedLength.value.toString()
+Line 740: var coders = []
+Line 742: coders.push(new CoderAnonymous(this.coder))
+Line 751: {
+        var dynamic = false;
+        var types = [];
+        coders.forEach(function (coder) {
+            if (coder.dynamic) {
+                dynamic = true;
+            }
+            types.push(coder.type);
+        });
+        var type = 'tuple(' + types.join(',') + ')';
+        super(coerceFunc, 'tuple', type, localName, dynamic);
+        this.coders = coders;
+    }
+Line 753: var types = []
+Line 758: types.push(coder.type)
+Line 760: types.join(',')
+Line 765: pack(this.coders, value)
+Line 779: {
+    value = value.trim();
+    var result = [];
+    var accum = '';
+    var depth = 0;
+    for (var offset = 0; offset < value.length; offset++) {
+        var c = value[offset];
+        if (c === ',' && depth === 0) {
+            result.push(accum);
+            accum = '';
+        }
+        else {
+            accum += c;
+            if (c === '(') {
+                depth++;
+            }
+            else if (c === ')') {
+                depth--;
+                if (depth === -1) {
+                    throw new Error('unbalanced parenthsis');
+                }
+            }
+        }
+    }
+    if (accum) {
+        result.push(accum);
+    }
+    return result;
+}
+Line 780: value.trim()
+Line 781: var result = []
+Line 784: {
+        var c = value[offset];
+        if (c === ',' && depth === 0) {
+            result.push(accum);
+            accum = '';
+        }
+        else {
+            accum += c;
+            if (c === '(') {
+                depth++;
+            }
+            else if (c === ')') {
+                depth--;
+                if (depth === -1) {
+                    throw new Error('unbalanced parenthsis');
+                }
+            }
+        }
+    }
+Line 785: var c = value[offset]
+Line 787: result.push(accum)
+Line 804: result.push(accum)
+Line 815: {
+    if (!components) {
+        components = [];
+    }
+    var coders = [];
+    components.forEach(function (component) {
+        coders.push(getParamCoder(coerceFunc, component));
+    });
+    return new CoderTuple(coerceFunc, coders, localName);
+}
+Line 816: {
+        components = [];
+    }
+Line 817: components = []
+Line 819: var coders = []
+Line 821: coders.push(getParamCoder(coerceFunc, component))
+Line 825: {
+    var coder = paramTypeSimple[param.type];
+    if (coder) {
+        return new coder(coerceFunc, param.name);
+    }
+    var match = param.type.match(paramTypeNumber);
+    if (match) {
+        let size = parseInt(match[2] || '256');
+        if (size === 0 || size > 256 || size % 8 !== 0) {
+            return errors.throwError('invalid ' + match[1] + ' bit length', errors.INVALID_ARGUMENT, {
+                arg: 'param',
+                value: param,
+            });
+        }
+        return new CoderNumber(coerceFunc, size / 8, match[1] === 'int', param.name);
+    }
+    var match = param.type.match(paramTypeBytes);
+    if (match) {
+        let size = parseInt(match[1]);
+        if (size === 0 || size > 32) {
+            errors.throwError('invalid bytes length', errors.INVALID_ARGUMENT, {
+                arg: 'param',
+                value: param,
+            });
+        }
+        return new CoderFixedBytes(coerceFunc, size, param.name);
+    }
+    var match = param.type.match(param...
+Line 826: var coder = paramTypeSimple[param.type]
+Line 831: {
+        let size = parseInt(match[2] || '256');
+        if (size === 0 || size > 256 || size % 8 !== 0) {
+            return errors.throwError('invalid ' + match[1] + ' bit length', errors.INVALID_ARGUMENT, {
+                arg: 'param',
+                value: param,
+            });
+        }
+        return new CoderNumber(coerceFunc, size / 8, match[1] === 'int', param.name);
+    }
+Line 832: let size = parseInt(match[2] || '256')
+Line 842: {
+        let size = parseInt(match[1]);
+        if (size === 0 || size > 32) {
+            errors.throwError('invalid bytes length', errors.INVALID_ARGUMENT, {
+                arg: 'param',
+                value: param,
+            });
+        }
+        return new CoderFixedBytes(coerceFunc, size, param.name);
+    }
+Line 843: let size = parseInt(match[1])
+Line 853: {
+        let size = parseInt(match[2] || '-1');
+        param = properties_1.shallowCopy(param);
+        param.type = match[1];
+        param = properties_1.deepCopy(param);
+        return new CoderArray(coerceFunc, getParamCoder(coerceFunc, param), size, param.name);
+    }
+Line 854: let size = parseInt(match[2] || '-1')
+Line 856: param.type = match[1]
+Line 857: properties_1.deepCopy(param)
+Line 873: errors.checkNew(this, AbiCoder)
+Line 879: {
+        if (types.length !== values.length) {
+            errors.throwError('types/values length mismatch', errors.INVALID_ARGUMENT, {
+                count: { types: types.length, values: values.length },
+                value: { types: types, values: values },
+            });
+        }
+        var coders = [];
+        types.forEach(function (type) {
+            // Convert types to type objects
+            //   - "uint foo" => { type: "uint", name: "foo" }
+            //   - "tuple(uint, uint)" => { type: "tuple", components: [ { type: "uint" }, { type: "uint" }, ] }
+            let typeObject;
+            if (typeof type === 'string') {
+                typeObject = parseParam(type);
+            }
+            else {
+                typeObject = type;
+            }
+            coders.push(getParamCoder(this.coerceFunc, typeObject));
+        }, this);
+        return bytes_1.hexlify(new CoderTuple(this.coerceFunc, coders, '_').encode(values));
+    }
+Line 886: var coders = []
+Line 898: coders.push(getParamCoder(this.coerceFunc, typeObject))
+Line 902: {
+        var coders = [];
+        types.forEach(function (type) {
+            // See encode for details
+            let typeObject;
+            if (typeof type === 'string') {
+                typeObject = parseParam(type);
+            }
+            else {
+                typeObject = properties_1.deepCopy(type);
+            }
+            coders.push(getParamCoder(this.coerceFunc, typeObject));
+        }, this);
+        return new CoderTuple(this.coerceFunc, coders, '_').decode(bytes_1.arrayify(data), 0).value;
+    }
+Line 903: var coders = []
+Line 911: properties_1.deepCopy(type)
+Line 913: coders.push(getParamCoder(this.coerceFunc, typeObject))
+Line 915: bytes_1.arrayify(data)
+
+// File: ethers/address.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 5: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 6: const bytes_1 = require("./bytes")
+Line 7: const hash_1 = require("../eth-lib/hash")
+Line 8: const rlp_1 = require("./rlp")
+Line 9: const errors = tslib_1.__importStar(require("./errors"))
+Line 10: const address_1 = require("../address")
+Line 23: {
+    ibanLookup[String(i)] = String(i);
+}
+Line 24: ibanLookup[String(i)] = String(i)
+Line 26: {
+    ibanLookup[String.fromCharCode(65 + i)] = String(10 + i);
+}
+Line 27: ibanLookup[String.fromCharCode(65 + i)] = String(10 + i)
+Line 35: {
+        expanded += ibanLookup[c];
+    }
+Line 36: expanded += ibanLookup[c]
+Line 41: parseInt(block, 10)
+Line 43: parseInt(expanded, 10)
+Line 63: ibanChecksum(address)
+Line 66: new bn_js_1.default(address.substring(4), 36).toString(16)
+Line 78: new bn_js_1.default(address_1.Address.fromString(address).toBuffer()).toString(36)
+Line 82: ibanChecksum('XE00' + base36)
+Line 91: _tmp_15.push(bytes_1.stripZeros(bytes_1.hexlify(nonce)))
+
+// File: ethers/bignumber.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 11: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 12: const bytes_1 = require("./bytes")
+Line 13: const properties_1 = require("./properties")
+Line 14: const errors = tslib_1.__importStar(require("./errors"))
+Line 17: bn.toString(16)
+Line 30: bigNumberify(value)
+Line 45: errors.checkNew(this, BigNumber)
+Line 68: parseInt(String(value))
+Line 73: parseInt(String(value))
+Line 91: toBN(value.toHexString())
+Line 104: _bnify(this).fromTwos(value)
+Line 110: toBN(other)
+Line 113: toBN(other)
+Line 116: bigNumberify(other)
+Line 120: toBN(other)
+Line 123: toBN(other)
+Line 126: toBN(other)
+Line 129: toBN(other)
+Line 135: toBN(other)
+Line 138: toBN(other)
+Line 141: toBN(other)
+Line 144: toBN(other)
+Line 147: toBN(other)
+Line 154: _bnify(this).toNumber()
+Line 165: _bnify(this).toString(10)
+Line 176: bn_js_1.default.isBN(value)
+Line 177: value.toString()
+
+// File: ethers/bytes.js
+// ======================================================================
+Line 7: const tslib_1 = require("tslib")
+Line 8: const errors = tslib_1.__importStar(require("./errors"))
+Line 19: Array.prototype.slice.call(arguments)
+Line 25: parseInt(String(value.length))
+Line 28: {
+        var v = value[i];
+        if (v < 0 || v >= 256 || parseInt(String(v)) != v) {
+            return false;
+        }
+    }
+Line 29: var v = value[i]
+Line 30: parseInt(String(v))
+Line 44: {
+        let match = value.match(/^(0x)?[0-9a-fA-F]*$/);
+        if (!match) {
+            return errors.throwError('invalid hexidecimal string', errors.INVALID_ARGUMENT, { arg: 'value', value: value });
+        }
+        if (match[1] !== '0x') {
+            return errors.throwError('hex string must have 0x prefix', errors.INVALID_ARGUMENT, {
+                arg: 'value',
+                value: value,
+            });
+        }
+        value = value.substring(2);
+        if (value.length % 2) {
+            value = '0' + value;
+        }
+        var result = [];
+        for (var i = 0; i < value.length; i += 2) {
+            result.push(parseInt(value.substr(i, 2), 16));
+        }
+        return addSlice(new Uint8Array(result));
+    }
+Line 45: let match = value.match(/^(0x)?[0-9a-fA-F]*$/)
+Line 59: var result = []
+Line 61: result.push(parseInt(value.substr(i, 2), 16))
+Line 63: addSlice(new Uint8Array(result))
+Line 66: addSlice(new Uint8Array(value))
+Line 71: {
+    var arrays = [];
+    var length = 0;
+    for (var i = 0; i < objects.length; i++) {
+        var object = arrayify(objects[i]);
+        arrays.push(object);
+        length += object.length;
+    }
+    var result = new Uint8Array(length);
+    var offset = 0;
+    for (var i = 0; i < arrays.length; i++) {
+        result.set(arrays[i], offset);
+        offset += arrays[i].length;
+    }
+    return addSlice(result);
+}
+Line 72: var arrays = []
+Line 74: {
+        var object = arrayify(objects[i]);
+        arrays.push(object);
+        length += object.length;
+    }
+Line 75: var object = arrayify(objects[i])
+Line 76: arrays.push(object)
+Line 81: {
+        result.set(arrays[i], offset);
+        offset += arrays[i].length;
+    }
+Line 82: result.set(arrays[i], offset)
+Line 83: offset += arrays[i].length
+Line 85: addSlice(result)
+Line 89: arrayify(value)
+Line 106: arrayify(value)
+Line 112: addSlice(result)
+Line 135: {
+            hex = HexCharacters[value & 0x0f] + hex;
+            value = Math.floor(value / 16);
+        }
+Line 136: hex = HexCharacters[value & 0x0f] + hex
+Line 147: {
+        let match = value.match(/^(0x)?[0-9a-fA-F]*$/);
+        if (!match) {
+            return errors.throwError('invalid hexidecimal string', errors.INVALID_ARGUMENT, { arg: 'value', value: value });
+        }
+        if (match[1] !== '0x') {
+            return errors.throwError('hex string must have 0x prefix', errors.INVALID_ARGUMENT, {
+                arg: 'value',
+                value: value,
+            });
+        }
+        if (value.length % 2) {
+            value = '0x0' + value.substring(2);
+        }
+        return value;
+    }
+Line 148: let match = value.match(/^(0x)?[0-9a-fA-F]*$/)
+Line 163: {
+        var result = [];
+        for (var i = 0; i < value.length; i++) {
+            var v = value[i];
+            result.push(HexCharacters[(v & 0xf0) >> 4] + HexCharacters[v & 0x0f]);
+        }
+        return '0x' + result.join('');
+    }
+Line 164: var result = []
+Line 165: {
+            var v = value[i];
+            result.push(HexCharacters[(v & 0xf0) >> 4] + HexCharacters[v & 0x0f]);
+        }
+Line 166: var v = value[i]
+Line 167: result.push(HexCharacters[(v & 0xf0) >> 4] + HexCharacters[v & 0x0f])
+Line 169: result.join('')
+Line 232: parseInt(v, 16)
+Line 240: {
+        let bytes = arrayify(signature);
+        if (bytes.length !== 65) {
+            throw new Error('invalid signature');
+        }
+        r = hexlify(bytes.slice(0, 32));
+        s = hexlify(bytes.slice(32, 64));
+        v = bytes[64];
+        if (v !== 27 && v !== 28) {
+            v = 27 + (v % 2);
+        }
+    }
+Line 241: arrayify(signature)
+Line 247: v = bytes[64]
+Line 262: _tmp_23.push(signature.recoveryParam ? "0x1c" : "0x1b")
+
+// File: ethers/constants.js
+// ======================================================================
+Line 3: const bignumber_1 = require("./bignumber")
+Line 13: bignumber_1.bigNumberify(-1)
+Line 15: bignumber_1.bigNumberify(0)
+Line 17: bignumber_1.bigNumberify(1)
+Line 19: bignumber_1.bigNumberify(2)
+Line 21: bignumber_1.bigNumberify('1000000000000000000')
+Line 23: bignumber_1.bigNumberify('0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff')
+
+// File: ethers/errors.js
+// ======================================================================
+Line 50: {
+    if (_censorErrors) {
+        throw new Error('unknown error');
+    }
+    let messageDetails = [];
+    Object.keys(params).forEach(key => {
+        try {
+            messageDetails.push(key + '=' + JSON.stringify(params[key]));
+        }
+        catch (error) {
+            messageDetails.push(key + '=' + JSON.stringify(params[key].toString()));
+        }
+    });
+    messageDetails.push('version=1');
+    let reason = message;
+    if (messageDetails.length) {
+        message += ' (' + messageDetails.join(', ') + ')';
+    }
+    // @TODO: Any??
+    let error = new Error(message);
+    error.reason = reason;
+    error.code = code;
+    Object.keys(params).forEach(function (key) {
+        error[key] = params[key];
+    });
+    throw error;
+}
+Line 54: let messageDetails = []
+Line 55: Object.keys(params)
+Line 56: {
+            messageDetails.push(key + '=' + JSON.stringify(params[key]));
+        }
+Line 57: messageDetails.push(key + '=' + JSON.stringify(params[key]))
+Line 59: catch (error) {
+            messageDetails.push(key + '=' + JSON.stringify(params[key].toString()));
+        }
+Line 60: messageDetails.push(key + '=' + JSON.stringify(params[key].toString()))
+Line 63: messageDetails.push('version=1')
+Line 66: messageDetails.join(', ')
+Line 72: {
+        error[key] = params[key];
+    }
+Line 73: error[key] = params[key]
+
+// File: ethers/properties.js
+// ======================================================================
+Line 3: const tslib_1 = require("tslib")
+Line 4: const errors = tslib_1.__importStar(require("./errors"))
+Line 23: {
+    let result = {};
+    let promises = [];
+    Object.keys(object).forEach(key => {
+        let value = object[key];
+        if (value instanceof Promise) {
+            promises.push(value.then(value => {
+                result[key] = value;
+            }));
+        }
+        else {
+            result[key] = value;
+        }
+    });
+    return Promise.all(promises).then(() => {
+        return result;
+    });
+}
+Line 25: let promises = []
+Line 26: {
+        let value = object[key];
+        if (value instanceof Promise) {
+            promises.push(value.then(value => {
+                result[key] = value;
+            }));
+        }
+        else {
+            result[key] = value;
+        }
+    }
+Line 27: let value = object[key]
+Line 29: promises.push(value.then(value => {
+                result[key] = value;
+            }))
+Line 30: result[key] = value
+Line 33: {
+            result[key] = value;
+        }
+Line 34: result[key] = value
+Line 37: Promise.all(promises).then(() => {
+        return result;
+    })
+Line 49: Object.keys(object)
+Line 62: for (var key in object) {
+        result[key] = object[key];
+    }
+Line 63: result[key] = object[key]
+Line 76: deepCopy(item, frozen)
+Line 94: for (let key in object) {
+            let value = object[key];
+            if (value === undefined) {
+                continue;
+            }
+            defineReadOnly(result, key, deepCopy(value, frozen));
+        }
+Line 95: let value = object[key]
+Line 99: deepCopy(value, frozen)
+Line 127: inherits(child, parent)
+
+// File: ethers/rlp.js
+// ======================================================================
+Line 4: const bytes_1 = require("./bytes")
+Line 5: {
+    var result = [];
+    while (value) {
+        result.unshift(value & 0xff);
+        value >>= 8;
+    }
+    return result;
+}
+Line 6: var result = []
+Line 15: {
+        result = result * 256 + data[offset + i];
+    }
+Line 16: result = result * 256 + data[offset + i]
+Line 21: {
+        var payload = [];
+        object.forEach(function (child) {
+            payload = payload.concat(_encode(child));
+        });
+        if (payload.length <= 55) {
+            payload.unshift(0xc0 + payload.length);
+            return payload;
+        }
+        var length = arrayifyInteger(payload.length);
+        length.unshift(0xf7 + length.length);
+        return length.concat(payload);
+    }
+Line 22: var payload = []
+Line 34: Array.prototype.slice.call(bytes_1.arrayify(object))
+Line 50: {
+    var result = [];
+    while (childOffset < offset + 1 + length) {
+        var decoded = _decode(data, childOffset);
+        result.push(decoded.result);
+        childOffset += decoded.consumed;
+        if (childOffset > offset + 1 + length) {
+            throw new Error('invalid rlp');
+        }
+    }
+    return { consumed: 1 + length, result: result };
+}
+Line 51: var result = []
+Line 54: result.push(decoded.result)
+Line 68: {
+        var lengthLength = data[offset] - 0xf7;
+        if (offset + 1 + lengthLength > data.length) {
+            throw new Error('too short');
+        }
+        var length = unarrayifyInteger(data, offset + 1, lengthLength);
+        if (offset + 1 + lengthLength + length > data.length) {
+            throw new Error('to short');
+        }
+        return _decodeChildren(data, offset, offset + 1 + lengthLength, lengthLength + length);
+    }
+Line 69: var lengthLength = data[offset] - 0xf7
+Line 79: {
+        var length = data[offset] - 0xc0;
+        if (offset + 1 + length > data.length) {
+            throw new Error('invalid rlp data');
+        }
+        return _decodeChildren(data, offset, offset + 1, length);
+    }
+Line 80: var length = data[offset] - 0xc0
+Line 86: {
+        var lengthLength = data[offset] - 0xb7;
+        if (offset + 1 + lengthLength > data.length) {
+            throw new Error('invalid rlp data');
+        }
+        var length = unarrayifyInteger(data, offset + 1, lengthLength);
+        if (offset + 1 + lengthLength + length > data.length) {
+            throw new Error('invalid rlp data');
+        }
+        var result = bytes_1.hexlify(data.slice(offset + 1 + lengthLength, offset + 1 + lengthLength + length));
+        return { consumed: 1 + lengthLength + length, result: result };
+    }
+Line 87: var lengthLength = data[offset] - 0xb7
+Line 98: {
+        var length = data[offset] - 0x80;
+        if (offset + 1 + length > data.length) {
+            throw new Error('invlaid rlp data');
+        }
+        var result = bytes_1.hexlify(data.slice(offset + 1, offset + 1 + length));
+        return { consumed: 1 + length, result: result };
+    }
+Line 99: var length = data[offset] - 0x80
+Line 109: bytes_1.arrayify(data)
+
+// File: ethers/utf8.js
+// ======================================================================
+Line 3: const constants_1 = require("./constants")
+Line 4: const bytes_1 = require("./bytes")
+Line 7: {
+    UnicodeNormalizationForm["current"] = "";
+    UnicodeNormalizationForm["NFC"] = "NFC";
+    UnicodeNormalizationForm["NFD"] = "NFD";
+    UnicodeNormalizationForm["NFKC"] = "NFKC";
+    UnicodeNormalizationForm["NFKD"] = "NFKD";
+}
+Line 8: UnicodeNormalizationForm["current"] = ""
+Line 9: UnicodeNormalizationForm["NFC"] = "NFC"
+Line 10: UnicodeNormalizationForm["NFD"] = "NFD"
+Line 11: UnicodeNormalizationForm["NFKC"] = "NFKC"
+Line 12: UnicodeNormalizationForm["NFKD"] = "NFKD"
+Line 15: {
+    if (form != UnicodeNormalizationForm.current) {
+        str = str.normalize(form);
+    }
+    var result = [];
+    for (var i = 0; i < str.length; i++) {
+        var c = str.charCodeAt(i);
+        if (c < 0x80) {
+            result.push(c);
+        }
+        else if (c < 0x800) {
+            result.push((c >> 6) | 0xc0);
+            result.push((c & 0x3f) | 0x80);
+        }
+        else if ((c & 0xfc00) == 0xd800) {
+            i++;
+            let c2 = str.charCodeAt(i);
+            if (i >= str.length || (c2 & 0xfc00) !== 0xdc00) {
+                throw new Error('invalid utf-8 string');
+            }
+            // Surrogate Pair
+            c = 0x10000 + ((c & 0x03ff) << 10) + (c2 & 0x03ff);
+            result.push((c >> 18) | 0xf0);
+            result.push(((c >> 12) & 0x3f) | 0x80);
+            result.push(((c >> 6) & 0x3f) | 0x80);
+            result.push((c & 0x3f) | 0x80);
+        }
+        else {
+            result.push((c >> 12) | 0xe0);
+            result.push(((c >...
+Line 19: var result = []
+Line 23: result.push(c)
+Line 26: result.push((c >> 6) | 0xc0)
+Line 27: result.push((c & 0x3f) | 0x80)
+Line 37: result.push((c >> 18) | 0xf0)
+Line 38: result.push(((c >> 12) & 0x3f) | 0x80)
+Line 39: result.push(((c >> 6) & 0x3f) | 0x80)
+Line 40: result.push((c & 0x3f) | 0x80)
+Line 43: result.push((c >> 12) | 0xe0)
+Line 44: result.push(((c >> 6) & 0x3f) | 0x80)
+Line 45: result.push((c & 0x3f) | 0x80)
+Line 48: bytes_1.arrayify(result)
+Line 53: bytes_1.arrayify(bytes)
+Line 57: {
+        var c = bytes[i++];
+        // 0xxx xxxx
+        if (c >> 7 === 0) {
+            result += String.fromCharCode(c);
+            continue;
+        }
+        // Multibyte; how many bytes left for this character?
+        let extraLength;
+        let overlongMask;
+        // 110x xxxx 10xx xxxx
+        if ((c & 0xe0) === 0xc0) {
+            extraLength = 1;
+            overlongMask = 0x7f;
+            // 1110 xxxx 10xx xxxx 10xx xxxx
+        }
+        else if ((c & 0xf0) === 0xe0) {
+            extraLength = 2;
+            overlongMask = 0x7ff;
+            // 1111 0xxx 10xx xxxx 10xx xxxx 10xx xxxx
+        }
+        else if ((c & 0xf8) === 0xf0) {
+            extraLength = 3;
+            overlongMask = 0xffff;
+        }
+        else {
+            if (!ignoreErrors) {
+                if ((c & 0xc0) === 0x80) {
+                    throw new Error('invalid utf8 byte sequence; unexpected continuation byte');
+                }
+                throw new Error('invalid utf8 byte seque...
+Line 58: var c = bytes[i++]
+Line 61: String.fromCharCode(c)
+Line 106: {
+            var nextChar = bytes[i];
+            // Invalid continuation byte
+            if ((nextChar & 0xc0) != 0x80) {
+                res = null;
+                break;
+            }
+            res = (res << 6) | (nextChar & 0x3f);
+            i++;
+        }
+Line 107: var nextChar = bytes[i]
+Line 144: String.fromCharCode(res)
+Line 148: String.fromCharCode(((res >> 10) & 0x3ff) + 0xd800, (res & 0x3ff) + 0xdc00)
+Line 161: _tmp_10.push(constants_1.HashZero)
+Line 165: bytes_1.arrayify(bytes)
+Line 179: toUtf8String(data.slice(0, length))
+
+// File: formatters/block-response-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const utils_1 = require("../utils")
+Line 22: const transaction_response_formatter_1 = require("./transaction-response-formatter")
+Line 28: block.miner.toString()
+Line 45: toRawBlockHeaderResponse(block)
+Line 48: transaction_response_formatter_1.toRawTransactionResponse(tx)
+Line 78: util_1.isString(tx)
+
+// File: formatters/call-request-formatter.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const utils_1 = require("../utils")
+Line 24: from.toString()
+Line 25: to.toString()
+
+// File: formatters/estimate-request-formatter.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const utils_1 = require("../utils")
+Line 24: from.toString()
+Line 25: to.toString()
+
+// File: formatters/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: formatters/input-address-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const iban_1 = require("../iban")
+Line 23: util_1.isString(address)
+Line 25: iban.isDirect()
+Line 26: iban
+                .toAddress()
+                .toString()
+Line 32: address_1.Address.fromString(address)
+                .toString()
+Line 39: address
+            .toAddress()
+            .toString()
+Line 45: address.toString()
+
+// File: formatters/input-block-number-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const utils_1 = require("../utils")
+Line 31: util_1.isString(block)
+
+// File: formatters/input-post-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const utils_1 = require("../utils")
+Line 40: {
+        post.topics = post.topics ? [post.topics] : [];
+    }
+Line 41: post.topics = post.topics ? [post.topics] : []
+
+// File: formatters/input-sign-formatter.js
+// ======================================================================
+Line 19: const utils_1 = require("../utils")
+
+// File: formatters/log-request-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const utils_1 = require("../utils")
+Line 22: const input_block_number_formatter_1 = require("./input-block-number-formatter")
+Line 23: {
+    const rawLogRequest = {};
+    if (logRequest.fromBlock !== undefined) {
+        rawLogRequest.fromBlock = input_block_number_formatter_1.inputBlockNumberFormatter(logRequest.fromBlock);
+    }
+    if (logRequest.toBlock !== undefined) {
+        rawLogRequest.toBlock = input_block_number_formatter_1.inputBlockNumberFormatter(logRequest.toBlock);
+    }
+    // Convert topics to hex.
+    rawLogRequest.topics = (logRequest.topics || []).map(topic => {
+        const toTopic = value => {
+            if (value === null || typeof value === 'undefined') {
+                return null;
+            }
+            value = String(value);
+            return value.indexOf('0x') === 0 ? value : utils_1.utf8ToHex(value);
+        };
+        return util_1.isArray(topic) ? topic.map(toTopic) : toTopic(topic);
+    });
+    if (logRequest.address) {
+        rawLogRequest.address = util_1.isArray(logRequest.address)
+            ? logRequest.address.map(a => a.toString().toLowerCase())
+            : logRe...
+Line 32: rawLogRequest.topics = (logRequest.topics || []).map(topic => {
+        const toTopic = value => {
+            if (value === null || typeof value === 'undefined') {
+                return null;
+            }
+            value = String(value);
+            return value.indexOf('0x') === 0 ? value : utils_1.utf8ToHex(value);
+        };
+        return util_1.isArray(topic) ? topic.map(toTopic) : toTopic(topic);
+    })
+Line 44: a.toString()
+Line 45: logRequest.address.toString()
+
+// File: formatters/log-response-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const utils_1 = require("../utils")
+Line 28: utils_1.sha3(log.blockHash.replace('0x', '') + log.transactionHash.replace('0x', '') + log.logIndex.replace('0x', ''))
+Line 34: util_1.isString(log.address)
+Line 43: util_1.isNumber(blockNumber)
+Line 44: util_1.isNumber(transactionIndex)
+Line 45: util_1.isNumber(logIndex)
+Line 46: address.toString()
+
+// File: formatters/output-big-number-formatter.js
+// ======================================================================
+Line 19: const utils_1 = require("../utils")
+Line 28: utils_1.toBN(num).toString(10)
+
+// File: formatters/output-post-formatter.js
+// ======================================================================
+Line 19: const utils_1 = require("../utils")
+Line 38: {
+        post.topics = [];
+    }
+Line 39: post.topics = []
+
+// File: formatters/output-syncing-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const utils_1 = require("../utils")
+
+// File: formatters/transaction-receipt-formatter.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const address_1 = require("../address")
+Line 21: const utils_1 = require("../utils")
+Line 22: const log_response_formatter_1 = require("./log-response-formatter")
+Line 37: util_1.isString(receipt.status)
+Line 44: receipt.to.toString()
+Line 45: receipt.from.toString()
+Line 51: receipt.contractAddress.toString()
+
+// File: formatters/transaction-request-formatter.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const utils_1 = require("../utils")
+Line 24: from.toString()
+Line 25: to.toString()
+
+// File: formatters/transaction-response-formatter.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const utils_1 = require("../utils")
+Line 21: const output_big_number_formatter_1 = require("./output-big-number-formatter")
+Line 29: output_big_number_formatter_1.outputBigNumberFormatter(tx.gasPrice)
+Line 30: output_big_number_formatter_1.outputBigNumberFormatter(tx.value)
+Line 45: tx.to.toString()
+Line 46: tx.from.toString()
+
+// File: iban/iban.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const address_1 = require("../address")
+Line 42: iban
+        .split('')
+        .map(n => {
+        const code = n.charCodeAt(0);
+        if (code >= A && code <= Z) {
+            // A = 10, B = 11, ... Z = 35
+            return code - A + 10;
+        }
+        else {
+            return n;
+        }
+    })
+        .join('')
+Line 68: parseInt(block, 10)
+Line 70: parseInt(remainder, 10)
+Line 90: iban.isDirect()
+Line 103: Iban.fromAddress(address).toString()
+Line 113: address.toBuffer()
+Line 114: asBn.toString(36)
+Line 116: Iban.fromBban(padded.toUpperCase())
+Line 119: address_1.Address.fromString(address).toBuffer()
+Line 120: asBn.toString(36)
+Line 122: Iban.fromBban(padded.toUpperCase())
+Line 147: Iban.fromBban('ETH' + options.institution + options.identifier)
+Line 167: /^XE[0-9]{2}(ETH[0-9A-Z]{13}|[0-9A-Z]{30,31})$/.test(this.iban)
+Line 224: this.isDirect()
+Line 227: asBn.toString(16, 20)
+
+// File: iban/index.js
+// ======================================================================
+Line 19: var iban_1 = require("./iban")
+
+// File: net/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: net/net-request-payloads.js
+// ======================================================================
+Line 19: const utils_1 = require("../utils")
+
+// File: net/net.js
+// ======================================================================
+Line 19: const utils_1 = require("../utils")
+Line 20: const net_request_payloads_1 = require("./net-request-payloads")
+Line 27: this.eth.provider.send(method, params)
+Line 30: const payload = this.request.getId()
+Line 31: this.send(payload)
+Line 35: this.send(payload)
+Line 38: const payload = this.request.getPeerCount()
+Line 39: this.send(payload)
+Line 42: this.eth.getBlock(0)
+
+// File: personal/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: personal/personal-request-payloads.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const formatters_1 = require("../formatters")
+Line 21: const utils_1 = require("../utils")
+Line 31: {
+            method: 'personal_newAccount',
+            params: [password],
+            format: address_1.Address.fromString,
+        }
+Line 33: _tmp_2.params = [password]
+Line 38: {
+            method: 'personal_unlockAccount',
+            params: [address.toString().toLowerCase(), password, duration],
+            format: identity(),
+        }
+Line 40: _tmp_4.params = [address.toString().toLowerCase(), password, duration]
+Line 41: identity()
+Line 45: {
+            method: 'personal_lockAccount',
+            params: [address.toString().toLowerCase()],
+            format: identity(),
+        }
+Line 47: _tmp_7.params = [address.toString().toLowerCase()]
+Line 48: identity()
+Line 52: {
+            method: 'personal_importRawKey',
+            params: [utils_1.bufferToHex(privateKey), password],
+            format: address_1.Address.fromString,
+        }
+Line 53: _tmp_10.method = "personal_importRawKey"
+Line 54: _tmp_10.params = [utils_1.bufferToHex(privateKey), password]
+Line 59: {
+            method: 'personal_sendTransaction',
+            params: [{ ...formatters_1.toRawTransactionRequest(tx), condition: tx.condition }, password],
+            format: identity(),
+        }
+Line 61: _tmp_12.params = [{ ...formatters_1.toRawTransactionRequest(tx), condition: tx.condition }, password]
+Line 62: identity()
+Line 66: {
+            method: 'personal_signTransaction',
+            params: [{ ...formatters_1.toRawTransactionRequest(tx), condition: tx.condition }, password],
+            format: identity(),
+        }
+Line 68: _tmp_15.params = [{ ...formatters_1.toRawTransactionRequest(tx), condition: tx.condition }, password]
+Line 69: identity()
+Line 73: {
+            method: 'personal_sign',
+            params: [formatters_1.inputSignFormatter(message), address.toString().toLowerCase(), password],
+            format: identity(),
+        }
+Line 75: _tmp_18.params = [formatters_1.inputSignFormatter(message), address.toString().toLowerCase(), password]
+Line 76: identity()
+Line 80: {
+            method: 'personal_ecRecover',
+            params: [formatters_1.inputSignFormatter(message), signedData],
+            format: address_1.Address.fromString,
+        }
+Line 82: _tmp_21.params = [formatters_1.inputSignFormatter(message), signedData]
+
+// File: personal/personal.js
+// ======================================================================
+Line 19: const personal_request_payloads_1 = require("./personal-request-payloads")
+Line 26: this.provider.send(method, params)
+Line 29: const payload = this.request.getAccounts()
+Line 30: this.send(payload)
+Line 34: this.send(payload)
+Line 38: this.send(payload)
+Line 42: this.send(payload)
+Line 45: const payload = this.request.importRawKey(privateKey, password)
+Line 46: this.send(payload)
+Line 50: this.send(payload)
+Line 54: this.send(payload)
+Line 57: this.request.sign(message, address, password)
+Line 58: this.send(payload)
+Line 62: this.send(payload)
+
+// File: providers/http.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const http_1 = tslib_1.__importDefault(require("http"))
+Line 21: const https_1 = tslib_1.__importDefault(require("https"))
+Line 22: const isomorphic_fetch_1 = tslib_1.__importDefault(require("isomorphic-fetch"))
+Line 23: const legacy_provider_adapter_1 = require("./legacy-provider-adapter")
+Line 34: this.host = host || 'http://localhost:8545'
+Line 36: /^https/.test(this.host)
+Line 42: (_tmp_9 = isomorphic_fetch_1.default(this.host, {
+            ...this.options,
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                ...this.options.headers,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+        })
+            .then(response => response.json())
+            .then(json => callback(undefined, json)))
+Line 52: response.json()
+Line 53: callback(undefined, json)
+
+// File: providers/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: providers/ipc.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const legacy_provider_adapter_1 = require("./legacy-provider-adapter")
+Line 27: LegacyIpcProvider = providers/ipc.js::program:LegacyIpcProvider:<init>
+Line 28: {
+        this.path = path;
+        this.responseCallbacks = {};
+        this.notificationCallbacks = [];
+        this.path = path;
+        this.connected = false;
+        this.connection = net.connect({ path: this.path });
+        this.addDefaultEvents();
+        // LISTEN FOR CONNECTION RESPONSES
+        const callback = function (result) {
+            let id = null;
+            // get the id which matches the returned id
+            if (util_1.isArray(result)) {
+                result.forEach(load => {
+                    if (this.responseCallbacks[load.id]) {
+                        id = load.id;
+                    }
+                });
+            }
+            else {
+                id = result.id;
+            }
+            // notification
+            if (!id && result.method.indexOf('_subscription') !== -1) {
+                this.notificationCallbacks.forEach(callback => {
+                    if (util_1.isFunction(callback)) {
+                        callback(result);
+      ...
+Line 31: this.notificationCallbacks = []
+Line 34: this.connection = net.connect({ path: this.path })
+Line 35: this.addDefaultEvents()
+Line 54: callback(result)
+Line 59: {
+                this.responseCallbacks[id](null, result);
+                delete this.responseCallbacks[id];
+            }
+Line 60: this.responseCallbacks[id](null, result)
+Line 61: delete this.responseCallbacks[id]
+Line 65: data.toString()
+Line 85: {
+        const returnValues = [];
+        // DE-CHUNKER
+        const dechunkedData = data
+            .replace(/\}[\n\r]?\{/g, '}|--|{') // }{
+            .replace(/\}\][\n\r]?\[\{/g, '}]|--|[{') // }][{
+            .replace(/\}[\n\r]?\[\{/g, '}|--|[{') // }[{
+            .replace(/\}\][\n\r]?\{/g, '}]|--|{') // }]{
+            .split('|--|');
+        dechunkedData.forEach(data => {
+            // prepend the last chunk
+            if (this.lastChunk) {
+                data = this.lastChunk + data;
+            }
+            let result = null;
+            try {
+                result = JSON.parse(data);
+            }
+            catch (e) {
+                this.lastChunk = data;
+                // start timeout to cancel all requests
+                clearTimeout(this.lastChunkTimeout);
+                this.lastChunkTimeout = setTimeout(() => {
+                    this._timeout();
+                    throw new Error('Timeout');
+                }, 1000 * 15);
+                return;
+...
+Line 86: const returnValues = []
+Line 101: result = JSON.parse(data)
+Line 103: catch (e) {
+                this.lastChunk = data;
+                // start timeout to cancel all requests
+                clearTimeout(this.lastChunkTimeout);
+                this.lastChunkTimeout = setTimeout(() => {
+                    this._timeout();
+                    throw new Error('Timeout');
+                }, 1000 * 15);
+                return;
+            }
+Line 106: clearTimeout(this.lastChunkTimeout)
+Line 107: this.lastChunkTimeout = setTimeout(() => {
+                    this._timeout();
+                    throw new Error('Timeout');
+                }, 1000 * 15)
+Line 114: clearTimeout(this.lastChunkTimeout)
+Line 117: returnValues.push(result)
+Line 122: {
+        const id = payload.id || payload[0].id;
+        const method = payload.method || payload[0].method;
+        this.responseCallbacks[id] = callback;
+        this.responseCallbacks[id].method = method;
+    }
+Line 123: const id = payload.id || payload[0].id
+Line 124: const method = payload.method || payload[0].method
+Line 125: this.responseCallbacks[id] = callback
+Line 126: this.responseCallbacks[id].method = method
+Line 129: _iterator_0.next()
+Line 130: {
+                this.responseCallbacks[key](new Error(`CONNECTION ERROR: Couldn't connect to node on IPC.`));
+                delete this.responseCallbacks[key];
+            }
+Line 131: this.responseCallbacks[key](new Error(`CONNECTION ERROR: Couldn't connect to node on IPC.`))
+Line 132: delete this.responseCallbacks[key]
+Line 139: {
+        // try reconnect, when connection is gone
+        if (!this.connection.writable) {
+            this.connection.connect({ path: this.path });
+        }
+        this.connection.write(JSON.stringify(payload));
+        this._addResponseCallback(payload, callback);
+    }
+Line 144: this.connection.write(JSON.stringify(payload))
+Line 153: this.notificationCallbacks.push(callback)
+Line 165: this.connection.once(type, callback)
+Line 182: switch (type) {
+            case 'data':
+                this.notificationCallbacks = [];
+                break;
+            default:
+                this.connection.removeAllListeners(type);
+                break;
+        }
+Line 184: this.notificationCallbacks = []
+Line 191: {
+        this._timeout();
+        this.notificationCallbacks = [];
+        this.connection.removeAllListeners('error');
+        this.connection.removeAllListeners('end');
+        this.connection.removeAllListeners('timeout');
+        this.addDefaultEvents();
+    }
+Line 193: this.notificationCallbacks = []
+Line 197: this.addDefaultEvents()
+
+// File: providers/jsonrpc.js
+// ======================================================================
+Line 32: {
+        jsonrpc: '2.0',
+        id: JsonRpc.messageId,
+        method,
+        params: params || [],
+    }
+Line 36: _tmp_0.params = params || []
+Line 51: createJsonRpcPayload(message.method, message.params)
+
+// File: providers/legacy-provider-adapter.js
+// ======================================================================
+Line 3: const events_1 = require("events")
+Line 4: const jsonrpc_1 = require("./jsonrpc")
+Line 19: this.eventEmitter.emit('notification', result.params)
+Line 23: {
+            const payload = jsonrpc_1.createJsonRpcPayload(method, params);
+            this.provider.send(payload, (err, message) => {
+                if (err) {
+                    return reject(err);
+                }
+                if (!message) {
+                    return reject(new Error('No response.'));
+                }
+                if (!jsonrpc_1.isValidJsonRpcResponse(message)) {
+                    const msg = message.error && message.error.message
+                        ? message.error.message
+                        : 'Invalid JSON RPC response: ' + JSON.stringify(message);
+                    return reject(new Error(msg));
+                }
+                const response = message;
+                if (response.error) {
+                    const message = response.error.message ? response.error.message : JSON.stringify(response);
+                    return reject(new Error('Returned error: ' + message));
+                }
+                if (response.id && payl...
+Line 24: jsonrpc_1.createJsonRpcPayload(method, params)
+Line 25: this.provider.send(payload, (err, message) => {
+                if (err) {
+                    return reject(err);
+                }
+                if (!message) {
+                    return reject(new Error('No response.'));
+                }
+                if (!jsonrpc_1.isValidJsonRpcResponse(message)) {
+                    const msg = message.error && message.error.message
+                        ? message.error.message
+                        : 'Invalid JSON RPC response: ' + JSON.stringify(message);
+                    return reject(new Error(msg));
+                }
+                const response = message;
+                if (response.error) {
+                    const message = response.error.message ? response.error.message : JSON.stringify(response);
+                    return reject(new Error('Returned error: ' + message));
+                }
+                if (response.id && payload.id !== response.id) {
+                    return reject(new Error(`Wrong response id $...
+
+// File: providers/legacy-provider.js
+// ======================================================================
+Line 19: var ws_1 = require("./ws")
+Line 21: var http_1 = require("./http")
+Line 23: var ipc_1 = require("./ipc")
+
+// File: providers/ws.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const isomorphic_ws_1 = tslib_1.__importDefault(require("isomorphic-ws"))
+Line 21: const util_1 = require("util")
+Line 22: const legacy_provider_adapter_1 = require("./legacy-provider-adapter")
+Line 35: {
+        this.responseCallbacks = {};
+        this.notificationCallbacks = [];
+        this.lastChunk = '';
+        this.connected = false;
+        this.onOpen = () => {
+            this.connected = true;
+        };
+        this.onError = () => {
+            this.timeout();
+        };
+        this.onClose = () => {
+            this.timeout();
+            this.reset();
+            this.connected = false;
+        };
+        this.onMessage = (e) => {
+            const data = typeof e.data === 'string' ? e.data : '';
+            this.parseResponse(data).forEach(result => {
+                let id = null;
+                // get the id which matches the returned id
+                if (util_1.isArray(result)) {
+                    result.forEach((load) => {
+                        if (this.responseCallbacks[load.id]) {
+                            id = load.id;
+                        }
+                    });
+                }
+                else {
+                    id = result.id;
+    ...
+Line 37: this.notificationCallbacks = []
+Line 69: callback(result)
+Line 73: {
+                    this.responseCallbacks[id].callback(undefined, result);
+                    delete this.responseCallbacks[id];
+                }
+Line 74: this.responseCallbacks[id].callback(undefined, result)
+Line 75: delete this.responseCallbacks[id]
+Line 86: {
+        const returnValues = [];
+        // DE-CHUNKER
+        const dechunkedData = data
+            .replace(/\}[\n\r]?\{/g, '}|--|{') // }{
+            .replace(/\}\][\n\r]?\[\{/g, '}]|--|[{') // }][{
+            .replace(/\}[\n\r]?\[\{/g, '}|--|[{') // }[{
+            .replace(/\}\][\n\r]?\{/g, '}]|--|{') // }]{
+            .split('|--|');
+        dechunkedData.forEach(data => {
+            // prepend the last chunk
+            if (this.lastChunk) {
+                data = this.lastChunk + data;
+            }
+            let result = null;
+            try {
+                result = JSON.parse(data);
+            }
+            catch (e) {
+                this.lastChunk = data;
+                // start timeout to cancel all requests
+                clearTimeout(this.lastChunkTimeout);
+                this.lastChunkTimeout = setTimeout(() => {
+                    this.timeout();
+                    throw new Error(`Invalid response data: ${data}`);
+                }, 1000 * 15);
+  ...
+Line 87: const returnValues = []
+Line 102: result = JSON.parse(data)
+Line 104: catch (e) {
+                this.lastChunk = data;
+                // start timeout to cancel all requests
+                clearTimeout(this.lastChunkTimeout);
+                this.lastChunkTimeout = setTimeout(() => {
+                    this.timeout();
+                    throw new Error(`Invalid response data: ${data}`);
+                }, 1000 * 15);
+                return;
+            }
+Line 107: clearTimeout(this.lastChunkTimeout)
+Line 108: this.lastChunkTimeout = setTimeout(() => {
+                    this.timeout();
+                    throw new Error(`Invalid response data: ${data}`);
+                }, 1000 * 15)
+Line 115: clearTimeout(this.lastChunkTimeout)
+Line 118: returnValues.push(result)
+Line 123: {
+        const id = payload.id || payload[0].id;
+        const method = payload.method || payload[0].method;
+        this.responseCallbacks[id] = { callback, method };
+        // schedule triggering the error response if a custom timeout is set
+        if (this.options.timeout) {
+            setTimeout(() => {
+                if (this.responseCallbacks[id]) {
+                    this.responseCallbacks[id].callback(new Error('Connection timeout'), undefined);
+                    delete this.responseCallbacks[id];
+                }
+            }, this.options.timeout);
+        }
+    }
+Line 124: const id = payload.id || payload[0].id
+Line 125: const method = payload.method || payload[0].method
+Line 126: this.responseCallbacks[id] = { callback, method }
+Line 128: {
+            setTimeout(() => {
+                if (this.responseCallbacks[id]) {
+                    this.responseCallbacks[id].callback(new Error('Connection timeout'), undefined);
+                    delete this.responseCallbacks[id];
+                }
+            }, this.options.timeout);
+        }
+Line 129: setTimeout(() => {
+                if (this.responseCallbacks[id]) {
+                    this.responseCallbacks[id].callback(new Error('Connection timeout'), undefined);
+                    delete this.responseCallbacks[id];
+                }
+            }, this.options.timeout)
+Line 130: {
+                    this.responseCallbacks[id].callback(new Error('Connection timeout'), undefined);
+                    delete this.responseCallbacks[id];
+                }
+Line 131: this.responseCallbacks[id].callback(new Error('Connection timeout'), undefined)
+Line 132: delete this.responseCallbacks[id]
+Line 138: _iterator_0.next()
+Line 139: {
+                this.responseCallbacks[key].callback(new Error('Connection error'), undefined);
+                delete this.responseCallbacks[key];
+            }
+Line 140: this.responseCallbacks[key].callback(new Error('Connection error'), undefined)
+Line 141: delete this.responseCallbacks[key]
+Line 145: {
+        if (this.connection.readyState === this.connection.CONNECTING) {
+            setTimeout(() => {
+                this.send(payload, callback);
+            }, 10);
+            return;
+        }
+        if (this.connection.readyState !== this.connection.OPEN) {
+            // tslint:disable-next-line:no-console
+            console.error('connection not open on send()');
+            this.onError();
+            callback(new Error('connection not open'), undefined);
+            return;
+        }
+        this.connection.send(JSON.stringify(payload));
+        this.addResponseCallback(payload, callback);
+    }
+Line 146: {
+            setTimeout(() => {
+                this.send(payload, callback);
+            }, 10);
+            return;
+        }
+Line 147: setTimeout(() => {
+                this.send(payload, callback);
+            }, 10)
+Line 148: this.send(payload, callback)
+Line 156: callback(new Error('connection not open'), undefined)
+Line 159: this.connection.send(JSON.stringify(payload))
+Line 165: this.notificationCallbacks.push(callback)
+Line 184: switch (type) {
+            case 'data':
+                this.notificationCallbacks = [];
+                break;
+            default:
+                throw new Error('Only supports data.');
+        }
+Line 186: this.notificationCallbacks = []
+Line 192: {
+        this.timeout();
+        this.notificationCallbacks = [];
+    }
+Line 194: this.notificationCallbacks = []
+
+// File: shh/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: shh/shh-request-payloads.js
+// ======================================================================
+Line 33: {
+            method: 'shh_setMaxMessageSize',
+            params: [size],
+            format: identity,
+        }
+Line 35: _tmp_2.params = [size]
+Line 40: {
+            method: 'shh_setMinPow',
+            params: [pow],
+            format: identity,
+        }
+Line 42: _tmp_4.params = [pow]
+Line 47: {
+            method: 'shh_markTrustedPeer',
+            params: [enode],
+            format: identity,
+        }
+Line 49: _tmp_6.params = [enode]
+Line 60: {
+            method: 'shh_addPrivateKey',
+            params: [privateKey],
+            format: identity,
+        }
+Line 62: _tmp_9.params = [privateKey]
+Line 67: {
+            method: 'shh_deleteKeyPair',
+            params: [id],
+            format: identity,
+        }
+Line 69: _tmp_11.params = [id]
+Line 74: {
+            method: 'shh_hasKeyPair',
+            params: [id],
+            format: identity,
+        }
+Line 76: _tmp_13.params = [id]
+Line 81: {
+            method: 'shh_getPublicKey',
+            params: [id],
+            format: identity,
+        }
+Line 83: _tmp_15.params = [id]
+Line 88: {
+            method: 'shh_getPrivateKey',
+            params: [id],
+            format: identity,
+        }
+Line 90: _tmp_17.params = [id]
+Line 101: {
+            method: 'shh_addSymKey',
+            params: [symKey],
+            format: identity,
+        }
+Line 103: _tmp_20.params = [symKey]
+Line 108: {
+            method: 'shh_generateSymKeyFromPassword',
+            params: [password],
+            format: identity,
+        }
+Line 110: _tmp_22.params = [password]
+Line 115: {
+            method: 'shh_hasSymKey',
+            params: [id],
+            format: identity,
+        }
+Line 117: _tmp_24.params = [id]
+Line 122: {
+            method: 'shh_getSymKey',
+            params: [id],
+            format: identity,
+        }
+Line 124: _tmp_26.params = [id]
+Line 129: {
+            method: 'shh_deleteSymKey',
+            params: [id],
+            format: identity,
+        }
+Line 131: _tmp_28.params = [id]
+Line 136: {
+            method: 'shh_newMessageFilter',
+            params: [options],
+            format: identity,
+        }
+Line 138: _tmp_30.params = [options]
+Line 143: {
+            method: 'shh_getFilterMessages',
+            params: [id],
+            format: identity,
+        }
+Line 145: _tmp_32.params = [id]
+Line 150: {
+            method: 'shh_deleteMessageFilter',
+            params: [id],
+            format: identity,
+        }
+Line 152: _tmp_34.params = [id]
+Line 157: {
+            method: 'shh_post',
+            params: [post],
+            format: identity,
+        }
+Line 159: _tmp_36.params = [post]
+Line 164: {
+            method: 'shh_unsubscribe',
+            params: [id],
+            format: identity,
+        }
+Line 166: _tmp_38.params = [id]
+
+// File: shh/shh.js
+// ======================================================================
+Line 19: const subscriptions_1 = require("../subscriptions")
+Line 26: this.provider.send(method, params)
+Line 29: const payload = this.request.getVersion()
+Line 30: this.send(payload)
+Line 33: const payload = this.request.getInfo()
+Line 34: this.send(payload)
+Line 38: this.send(payload)
+Line 42: this.send(payload)
+Line 46: this.send(payload)
+Line 50: this.send(payload)
+Line 54: this.send(payload)
+Line 58: this.send(payload)
+Line 62: this.send(payload)
+Line 65: const payload = this.request.getPublicKey(id)
+Line 66: this.send(payload)
+Line 69: const payload = this.request.getPrivateKey(id)
+Line 70: this.send(payload)
+Line 74: this.send(payload)
+Line 78: this.send(payload)
+Line 82: this.send(payload)
+Line 86: this.send(payload)
+Line 89: const payload = this.request.getSymKey(id)
+Line 90: this.send(payload)
+Line 93: this.request.deleteSymKey(id)
+Line 94: this.send(payload)
+Line 97: this.request.newMessageFilter(options)
+Line 98: this.send(payload)
+Line 101: const payload = this.request.getFilterMessages(id)
+Line 102: this.send(payload)
+Line 106: this.send(payload)
+Line 109: this.request.post(post)
+Line 110: this.send(payload)
+Line 113: sub.emit('data', message)
+
+// File: subscriptions/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: subscriptions/subscription.js
+// ======================================================================
+Line 19: const events_1 = require("events")
+Line 20: const util_1 = require("util")
+Line 37: {
+            this.listener = params => this.notificationHandler(params);
+            this.provider.on('notification', this.listener);
+            this.id = await this.provider.send(`${this.type}_subscribe`, [this.subscription, ...this.params]);
+            if (!this.id) {
+                throw new Error(`Failed to subscribe to ${this.subscription}.`);
+            }
+        }
+Line 40: this.id = await this.provider.send(`${this.type}_subscribe`, [this.subscription, ...this.params])
+Line 46: this.emit('error', err, this)
+Line 50: {
+        const { subscription, result } = params;
+        if (subscription !== this.id) {
+            return;
+        }
+        if (result instanceof Error) {
+            this.unsubscribe();
+            this.emit('error', result, this);
+            return;
+        }
+        const resultArr = util_1.isArray(result) ? result : [result];
+        resultArr.forEach(resultItem => {
+            this.callback(resultItem, this);
+        });
+    }
+Line 57: this.emit('error', result, this)
+Line 60: const resultArr = util_1.isArray(result) ? result : [result]
+Line 62: this.callback(resultItem, this)
+Line 69: {
+            this.provider.send(`${this.type}_unsubscribe`, [this.id]);
+        }
+Line 70: this.provider.send(`${this.type}_unsubscribe`, [this.id])
+
+// File: utils/bloom.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const sha3_1 = require("./sha3")
+Line 21: const topic_1 = require("./topic")
+Line 46: sha3_1.sha3(bytes)
+Line 49: parseInt(hash.substr(i + 2, 2), 16)
+Line 105: /^(0x)?[0-9a-f]{512}$/i.test(bloom)
+Line 108: /^(0x)?[0-9a-f]{512}$/.test(bloom)
+
+// File: utils/bn.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const number_to_bn_1 = require("./number-to-bn")
+Line 58: toBN(num)
+            .toTwos(256)
+            .toString(16, 64)
+
+// File: utils/encryption.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const browserify_aes_1 = tslib_1.__importDefault(require("browserify-aes"))
+Line 21: const randombytes_1 = tslib_1.__importDefault(require("randombytes"))
+Line 22: const util_1 = require("util")
+Line 23: const uuid_1 = tslib_1.__importDefault(require("uuid"))
+Line 24: const _1 = require(".")
+Line 25: {
+    if (!util_1.isString(password)) {
+        throw new Error('No password given.');
+    }
+    const json = !util_1.isString(v3Keystore) ? v3Keystore : JSON.parse(nonStrict ? v3Keystore.toLowerCase() : v3Keystore);
+    if (json.version !== 3) {
+        throw new Error('Not a valid V3 wallet');
+    }
+    let derivedKey;
+    if (json.crypto.kdf === 'scrypt') {
+        const { n, r, p, dklen, salt } = json.crypto.kdfparams;
+        derivedKey = await _1.scrypt(Buffer.from(password), Buffer.from(salt, 'hex'), n, r, p, dklen);
+    }
+    else if (json.crypto.kdf === 'pbkdf2') {
+        const { prf, c, dklen, salt } = json.crypto.kdfparams;
+        if (prf !== 'hmac-sha256') {
+            throw new Error('Unsupported parameters to PBKDF2');
+        }
+        derivedKey = await _1.pbkdf2(Buffer.from(password), Buffer.from(salt, 'hex'), c, dklen);
+    }
+    else {
+        throw new Error('Unsupported key derivation scheme');
+    }
+    const ciphertext = Buffer.from(json.crypto.ciphertext, ...
+Line 26: util_1.isString(password)
+Line 29: const json = !util_1.isString(v3Keystore) ? v3Keystore : JSON.parse(nonStrict ? v3Keystore.toLowerCase() : v3Keystore)
+Line 36: Buffer.from(salt, 'hex')
+Line 43: Buffer.from(salt, 'hex')
+Line 48: Buffer.from(json.crypto.ciphertext, 'hex')
+Line 49: const mac = _1.sha3(Buffer.concat([derivedKey.slice(16, 32), ciphertext])).replace('0x', '')
+Line 53: Buffer.from(json.crypto.cipherparams.iv, 'hex')
+Line 55: browserify_aes_1.default.createDecipheriv(json.crypto.cipher, aesKey, iv)
+Line 56: _tmp_10.push(decipher.update(ciphertext))
+Line 59: {
+    const cipherAlgo = options.cipher || 'aes-128-ctr';
+    const salt = options.salt ? Buffer.from(options.salt, 'hex') : randombytes_1.default(32);
+    const iv = options.iv ? Buffer.from(options.iv, 'hex') : randombytes_1.default(16);
+    const kdf = options.kdf || 'scrypt';
+    const id = options.id || uuid_1.default.v4({ random: options.uuid || randombytes_1.default(16) });
+    if (cipherAlgo !== 'aes-128-ctr') {
+        throw new Error('Unsupported cipher');
+    }
+    let derivedKey;
+    let kdfparams;
+    if (kdf === 'pbkdf2') {
+        const { c = 262144, dklen = 32 } = options;
+        derivedKey = await _1.pbkdf2(Buffer.from(password), salt, c, dklen);
+        kdfparams = { c, dklen, prf: 'hmac-sha256', salt: salt.toString('hex') };
+    }
+    else if (kdf === 'scrypt') {
+        const { n = 8192, r = 8, p = 1, dklen = 32 } = options;
+        derivedKey = await _1.scrypt(Buffer.from(password), salt, n, r, p, dklen);
+        kdfparams = { n, r, p, dklen, salt: salt.toStrin...
+Line 61: Buffer.from(options.salt, 'hex')
+Line 62: Buffer.from(options.iv, 'hex')
+Line 72: Buffer.from(password)
+Line 73: salt.toString('hex')
+Line 77: Buffer.from(password)
+Line 78: salt.toString('hex')
+Line 88: const ciphertext = Buffer.concat([cipher.update(privateKey), cipher.final()])
+Line 89: const mac = _1.sha3(Buffer.concat([derivedKey.slice(16, 32), ciphertext])).replace('0x', '')
+Line 93: address
+            .toString()
+Line 98: ciphertext.toString('hex')
+Line 100: iv.toString('hex')
+Line 105: mac.toString()
+
+// File: utils/hash-message.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const _1 = require(".")
+Line 21: const hash_1 = tslib_1.__importDefault(require("../eth-lib/hash"))
+Line 22: {
+    const message = _1.isHexStrict(data) ? _1.hexToBytes(data) : data;
+    const messageBuffer = Buffer.from(message);
+    const preamble = '\x19Ethereum Signed Message:\n' + message.length;
+    const preambleBuffer = Buffer.from(preamble);
+    const ethMessage = Buffer.concat([preambleBuffer, messageBuffer]);
+    return hash_1.default.keccak256s(ethMessage);
+}
+Line 24: Buffer.from(message)
+Line 26: Buffer.from(preamble)
+Line 27: const ethMessage = Buffer.concat([preambleBuffer, messageBuffer])
+
+// File: utils/hex-ascii.js
+// ======================================================================
+Line 19: const hex_1 = require("./hex")
+Line 38: parseInt(hex.substr(i, 2), 16)
+Line 39: String.fromCharCode(code)
+Line 57: code.toString(16)
+
+// File: utils/hex-buffer.js
+// ======================================================================
+Line 3: const hex_1 = require("./hex")
+Line 4: const padding_1 = require("./padding")
+Line 12: Buffer.from(value.slice(2), 'hex')
+Line 16: value.toString('hex')
+
+// File: utils/hex-bytes.js
+// ======================================================================
+Line 19: const hex_1 = require("./hex")
+Line 29: {
+    const hex = [];
+    for (const byte of bytes) {
+        /* jshint ignore:start */
+        hex.push((byte >>> 4).toString(16));
+        hex.push((byte & 0xf).toString(16));
+        /* jshint ignore:end */
+    }
+    return prefix ? '0x' + hex.join('') : hex.join('');
+}
+Line 30: const hex = []
+Line 31: _iterator_0.next()
+Line 33: hex.push((byte >>> 4).toString(16))
+Line 34: hex.push((byte & 0xf).toString(16))
+Line 37: hex.join('')
+Line 49: {
+    if ((prefix && !hex_1.isHexStrict(hex)) || !hex_1.isHex(hex)) {
+        throw new Error('Given value "' + hex + '" is not a valid hex string.');
+    }
+    hex = hex.replace(/^0x/i, '');
+    const bytes = [];
+    for (let c = 0; c < hex.length; c += 2) {
+        bytes.push(parseInt(hex.substr(c, 2), 16));
+    }
+    return bytes;
+}
+Line 54: const bytes = []
+Line 56: bytes.push(parseInt(hex.substr(c, 2), 16))
+
+// File: utils/hex-number.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const bn_1 = require("./bn")
+Line 30: bn_1.toBN(value).toNumber()
+Line 41: bn_1.toBN(value).toString(10)
+Line 52: bn_1.toBN(value)
+Line 53: num.toString(16)
+
+// File: utils/hex-utf8.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const utf8_1 = tslib_1.__importDefault(require("utf8"))
+Line 21: const hex_1 = require("./hex")
+Line 34: str
+        .split('')
+        .reverse()
+        .join('')
+Line 39: str
+        .split('')
+        .reverse()
+        .join('')
+Line 46: code.toString(16)
+Line 68: hex
+        .split('')
+        .reverse()
+        .join('')
+Line 73: hex
+        .split('')
+        .reverse()
+        .join('')
+Line 79: parseInt(hex.substr(i, 2), 16)
+Line 81: String.fromCharCode(code)
+
+// File: utils/hex.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const randombytes_1 = tslib_1.__importDefault(require("randombytes"))
+Line 21: const util_1 = require("util")
+Line 22: const address_1 = require("../address")
+Line 23: const bn_1 = require("./bn")
+Line 24: const hex_number_1 = require("./hex-number")
+Line 25: const hex_utf8_1 = require("./hex-utf8")
+Line 30: /^(-)?0x[0-9a-f]*$/i.test(hex)
+Line 37: /^(-0x|0x)?[0-9a-f]*$/i.test(hex)
+Line 45: util_1.isString(value)
+Line 51: util_1.isObject(value)
+Line 55: util_1.isString(value)
+Line 62: isFinite(+value)
+Line 73: randombytes_1.default(size).toString('hex')
+
+// File: utils/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: utils/number-to-bn.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 27: String(arg)
+            .toLowerCase()
+            .trim()
+Line 37: (!stringArg.match(/^-?[0-9]+$/) && stringArg.match(/^[0-9A-Fa-f]+$/)) ||
+            stringArg.match(/^[a-fA-F]+$/) ||
+            (isHexPrefixed === true && stringArg.match(/^[0-9A-Fa-f]+$/))
+Line 38: stringArg.match(/^[a-fA-F]+$/)
+Line 39: isHexPrefixed === true && stringArg.match(/^[0-9A-Fa-f]+$/)
+Line 47: arg.toString(10)
+Line 48: arg.toString(10)
+
+// File: utils/padding.js
+// ======================================================================
+Line 29: /^0x/i.test(str)
+Line 30: str.toString()
+Line 32: new Array(padding).join(sign ? sign : '0')
+Line 44: /^0x/i.test(str)
+Line 45: str.toString()
+Line 47: new Array(padding).join(sign ? sign : '0')
+
+// File: utils/pbkdf2.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const pbkdf2_1 = tslib_1.__importDefault(require("pbkdf2"))
+
+// File: utils/scrypt.js
+// ======================================================================
+Line 19: const pbkdf2_1 = require("./pbkdf2")
+Line 27: blockxor(BY, i * 16, _X, 16)
+Line 43: {
+        x[4] ^= R(x[0] + x[12], 7);
+        x[8] ^= R(x[4] + x[0], 9);
+        x[12] ^= R(x[8] + x[4], 13);
+        x[0] ^= R(x[12] + x[8], 18);
+        x[9] ^= R(x[5] + x[1], 7);
+        x[13] ^= R(x[9] + x[5], 9);
+        x[1] ^= R(x[13] + x[9], 13);
+        x[5] ^= R(x[1] + x[13], 18);
+        x[14] ^= R(x[10] + x[6], 7);
+        x[2] ^= R(x[14] + x[10], 9);
+        x[6] ^= R(x[2] + x[14], 13);
+        x[10] ^= R(x[6] + x[2], 18);
+        x[3] ^= R(x[15] + x[11], 7);
+        x[7] ^= R(x[3] + x[15], 9);
+        x[11] ^= R(x[7] + x[3], 13);
+        x[15] ^= R(x[11] + x[7], 18);
+        x[1] ^= R(x[0] + x[3], 7);
+        x[2] ^= R(x[1] + x[0], 9);
+        x[3] ^= R(x[2] + x[1], 13);
+        x[0] ^= R(x[3] + x[2], 18);
+        x[6] ^= R(x[5] + x[4], 7);
+        x[7] ^= R(x[6] + x[5], 9);
+        x[4] ^= R(x[7] + x[6], 13);
+        x[5] ^= R(x[4] + x[7], 18);
+        x[11] ^= R(x[10] + x[9], 7);
+        x[8] ^= R(x[11] + x[10], 9);
+        x[9] ^= R(x[8] + x[11], 13);
+        x[10] ...
+Line 44: x[4] ^= R(x[0] + x[12], 7)
+Line 45: x[8] ^= R(x[4] + x[0], 9)
+Line 46: x[12] ^= R(x[8] + x[4], 13)
+Line 47: x[0] ^= R(x[12] + x[8], 18)
+Line 48: x[9] ^= R(x[5] + x[1], 7)
+Line 49: x[13] ^= R(x[9] + x[5], 9)
+Line 50: x[1] ^= R(x[13] + x[9], 13)
+Line 51: x[5] ^= R(x[1] + x[13], 18)
+Line 52: x[14] ^= R(x[10] + x[6], 7)
+Line 53: x[2] ^= R(x[14] + x[10], 9)
+Line 54: x[6] ^= R(x[2] + x[14], 13)
+Line 55: x[10] ^= R(x[6] + x[2], 18)
+Line 56: x[3] ^= R(x[15] + x[11], 7)
+Line 57: x[7] ^= R(x[3] + x[15], 9)
+Line 58: x[11] ^= R(x[7] + x[3], 13)
+Line 59: x[15] ^= R(x[11] + x[7], 18)
+Line 60: x[1] ^= R(x[0] + x[3], 7)
+Line 61: x[2] ^= R(x[1] + x[0], 9)
+Line 62: x[3] ^= R(x[2] + x[1], 13)
+Line 63: x[0] ^= R(x[3] + x[2], 18)
+Line 64: x[6] ^= R(x[5] + x[4], 7)
+Line 65: x[7] ^= R(x[6] + x[5], 9)
+Line 66: x[4] ^= R(x[7] + x[6], 13)
+Line 67: x[5] ^= R(x[4] + x[7], 18)
+Line 68: x[11] ^= R(x[10] + x[9], 7)
+Line 69: x[8] ^= R(x[11] + x[10], 9)
+Line 70: x[9] ^= R(x[8] + x[11], 13)
+Line 71: x[10] ^= R(x[9] + x[8], 18)
+Line 72: x[12] ^= R(x[15] + x[14], 7)
+Line 73: x[13] ^= R(x[12] + x[15], 9)
+Line 74: x[14] ^= R(x[13] + x[12], 13)
+Line 75: x[15] ^= R(x[14] + x[13], 18)
+Line 77: {
+        B[i] += x[i];
+    }
+Line 78: B[i] += x[i]
+Line 83: {
+        D[i] ^= S[Si + i];
+    }
+Line 84: D[i] ^= S[Si + i]
+Line 88: {
+        dest[destPos++] = src[srcPos++];
+    }
+Line 89: dest[destPos++] = src[srcPos++]
+Line 93: parseInt(value, 10)
+Line 102: {
+        N = ensureInteger(N, 'N');
+        r = ensureInteger(r, 'r');
+        p = ensureInteger(p, 'p');
+        dkLen = ensureInteger(dkLen, 'dkLen');
+        if (N === 0 || (N & (N - 1)) !== 0) {
+            reject(new Error('N must be power of 2'));
+        }
+        if (N > MAX_VALUE / 128 / r) {
+            reject(new Error('N too large'));
+        }
+        if (r > MAX_VALUE / 128 / p) {
+            reject(new Error('r too large'));
+        }
+        let b = [...(await pbkdf2_1.pbkdf2(password, salt, 1, p * 128 * r))];
+        const B = new Uint32Array(p * 32 * r);
+        for (let i = 0; i < B.length; i++) {
+            const j = i * 4;
+            B[i] =
+                ((b[j + 3] & 0xff) << 24) | ((b[j + 2] & 0xff) << 16) | ((b[j + 1] & 0xff) << 8) | ((b[j + 0] & 0xff) << 0);
+        }
+        const XY = new Uint32Array(64 * r);
+        const V = new Uint32Array(32 * r * N);
+        const Yi = 32 * r;
+        // scratch space
+        const x = new Uint32Array(16); // sals...
+Line 116: _tmp_5.push(...(await pbkdf2_1.pbkdf2(password, salt, 1, p * 128 * r)))
+Line 118: {
+            const j = i * 4;
+            B[i] =
+                ((b[j + 3] & 0xff) << 24) | ((b[j + 2] & 0xff) << 16) | ((b[j + 1] & 0xff) << 8) | ((b[j + 0] & 0xff) << 0);
+        }
+Line 120: B[i] =
+                ((b[j + 3] & 0xff) << 24) | ((b[j + 2] & 0xff) << 16) | ((b[j + 1] & 0xff) << 8) | ((b[j + 0] & 0xff) << 0)
+Line 121: ((b[j + 3] & 0xff) << 24) | ((b[j + 2] & 0xff) << 16) | ((b[j + 1] & 0xff) << 8) | ((b[j + 0] & 0xff) << 0)
+Line 148: callback(currentOp / totalOps)
+Line 153: switch (state) {
+                case 0:
+                    // for (var i = 0; i < p; i++)...
+                    Bi = i0 * 32 * r;
+                    arraycopy(B, Bi, XY, 0, Yi); // ROMix - 1
+                    state = 1; // Move to ROMix 2
+                    i1 = 0;
+                // Fall through
+                case 1: {
+                    // Run up to 1000 steps of the first inner smix loop
+                    let steps = N - i1;
+                    if (steps > limit) {
+                        steps = limit;
+                    }
+                    for (let i = 0; i < steps; i++) {
+                        // ROMix - 2
+                        arraycopy(XY, 0, V, (i1 + i) * Yi, Yi); // ROMix - 3
+                        blockmix_salsa8(XY, Yi, r, x, _X); // ROMix - 4
+                    }
+                    // for (var i = 0; i < N; i++)
+                    i1 += steps;
+                    currentOp += steps;
+                    // Call the callback with the progress (optio...
+Line 179: callback(currentOp / totalOps)
+Line 193: {
+                    // Run up to 1000 steps of the second inner smix loop
+                    let steps = N - i1;
+                    if (steps > limit) {
+                        steps = limit;
+                    }
+                    for (let i = 0; i < steps; i++) {
+                        // ROMix - 6
+                        const offset = (2 * r - 1) * 16; // ROMix - 7
+                        const j = XY[offset] & (N - 1);
+                        blockxor(V, j * Yi, XY, Yi); // ROMix - 8 (inner)
+                        blockmix_salsa8(XY, Yi, r, x, _X); // ROMix - 9 (outer)
+                    }
+                    // for (var i = 0; i < N; i++)...
+                    i1 += steps;
+                    currentOp += steps;
+                    // Call the callback with the progress (optionally stopping us)
+                    const percent10 = Math.trunc((1000 * currentOp) / totalOps);
+                    if (percent10 !== lastPercent10) {
+                        if (callback) {...
+Line 199: {
+                        // ROMix - 6
+                        const offset = (2 * r - 1) * 16; // ROMix - 7
+                        const j = XY[offset] & (N - 1);
+                        blockxor(V, j * Yi, XY, Yi); // ROMix - 8 (inner)
+                        blockmix_salsa8(XY, Yi, r, x, _X); // ROMix - 9 (outer)
+                    }
+Line 202: const j = XY[offset] & (N - 1)
+Line 203: blockxor(V, j * Yi, XY, Yi)
+Line 213: callback(currentOp / totalOps)
+Line 225: i0++
+Line 230: b = []
+Line 231: _iterator_0.next()
+Line 232: b.push((bb >> 0) & 0xff)
+Line 233: b.push((bb >> 8) & 0xff)
+Line 234: b.push((bb >> 16) & 0xff)
+Line 235: b.push((bb >> 24) & 0xff)
+Line 237: Buffer.from(b)
+Line 240: callback(1.0)
+Line 247: nextTick(incrementalSMix)
+
+// File: utils/sha3.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const hash_1 = tslib_1.__importDefault(require("../eth-lib/hash"))
+Line 34: Buffer.from(hash_1.default.keccak256(value).slice(2), 'hex')
+
+// File: utils/sign.js
+// ======================================================================
+Line 19: const address_1 = require("../address")
+Line 20: const account_1 = require("../eth-lib/account")
+Line 21: const hash_message_1 = require("./hash-message")
+Line 24: account_1.sign(messageHash, privateKey)
+Line 26: {
+        message: data,
+        messageHash,
+        v: vrs[0],
+        r: vrs[1],
+        s: vrs[2],
+        signature,
+    }
+Line 29: _tmp_0.v = vrs[0]
+Line 30: _tmp_0.r = vrs[1]
+Line 31: _tmp_0.s = vrs[2]
+Line 38: recoverFromSigString(messageHash, account_1.encodeSignature([v, r, s]), true)
+Line 45: recoverFromSigString(message, account_1.encodeSignature([v, r, s]), true)
+Line 58: recoverFromSignature(args[0])
+Line 61: recoverFromSigString(args[0], args[1], args[2])
+
+// File: utils/solidity-sha3.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const util_1 = require("util")
+Line 22: const address_1 = require("../address")
+Line 23: const bn_1 = require("./bn")
+Line 24: const hex_1 = require("./hex")
+Line 25: const hex_utf8_1 = require("./hex-utf8")
+Line 26: const padding_1 = require("./padding")
+Line 27: const sha3_1 = require("./sha3")
+Line 57: {
+    const typesize = /^\D+(\d+).*$/.exec(type);
+    return typesize ? parseInt(typesize[1], 10) : null;
+}
+Line 58: const typesize = /^\D+(\d+).*$/.exec(type)
+Line 59: parseInt(typesize[1], 10)
+Line 62: {
+    const arraySize = /^\D+\d*\[(\d+)\]$/.exec(type);
+    return arraySize ? parseInt(arraySize[1], 10) : null;
+}
+Line 63: const arraySize = /^\D+\d*\[(\d+)\]$/.exec(type)
+Line 64: parseInt(arraySize[1], 10)
+Line 79: bn_1.isBN(arg)
+Line 117: {
+            throw new Error('bytes[] not yet supported in solidity');
+        }
+Line 118: throw new Error('bytes[] not yet supported in solidity');
+Line 127: padding_1.rightPad(value, size * 2)
+Line 138: num.toString()
+Line 140: num.toString('hex')
+Line 151: num.toTwos(size).toString('hex')
+Line 154: num.toString('hex')
+Line 172: util_1.isObject(arg)
+Line 185: /^(-)?0x/i.test(value)
+Line 200: solidityPack(type, val, arraySize)
+                .toString('hex')
+Line 204: hexArg.join('')
+Line 207: solidityPack(type, value, arraySize)
+Line 208: hexArg.toString('hex')
+Line 222: sha3_1.sha3('0x' + hexArgs.join(''))
+
+// File: utils/topic.js
+// ======================================================================
+Line 29: /^(0x)?[0-9a-f]{64}$/i.test(topic)
+Line 32: /^(0x)?[0-9A-F]{64}$/.test(topic)
+
+// File: utils/units.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+Line 20: const bn_js_1 = tslib_1.__importDefault(require("bn.js"))
+Line 21: const util_1 = require("util")
+Line 22: const bn_1 = require("./bn")
+Line 23: const number_to_bn_1 = require("./number-to-bn")
+Line 74: getUnitValue(unit)
+Line 75: util_1.isString(num)
+Line 78: ethjsFromWei(num, unit)
+Line 82: getUnitValue(unit)
+Line 83: util_1.isString(num)
+Line 86: ethjsToWei(num, unit).toString(10)
+Line 97: {
+    const unit = unitInput ? unitInput.toLowerCase() : 'ether';
+    const unitValue = exports.unitMap[unit]; // eslint-disable-line
+    if (typeof unitValue !== 'string') {
+        throw new Error(`[ethjs-unit] the unit provided ${unitInput} doesn't exists, please use the one of the following units ${JSON.stringify(exports.unitMap, null, 2)}`);
+    }
+    return new bn_js_1.default(unitValue, 10);
+}
+Line 99: const unitValue = exports.unitMap[unit]
+Line 100: {
+        throw new Error(`[ethjs-unit] the unit provided ${unitInput} doesn't exists, please use the one of the following units ${JSON.stringify(exports.unitMap, null, 2)}`);
+    }
+Line 101: throw new Error(`[ethjs-unit] the unit provided ${unitInput} doesn't exists, please use the one of the following units ${JSON.stringify(exports.unitMap, null, 2)}`);
+Line 107: {
+            throw new Error(`while converting number to string, invalid number value '${arg}', should be a number matching (^-?[0-9.]+).`);
+        }
+Line 108: throw new Error(`while converting number to string, invalid number value '${arg}', should be a number matching (^-?[0-9.]+).`);
+Line 121: arg.toString(10)
+Line 126: {
+    let wei = number_to_bn_1.numberToBN(weiInput); // eslint-disable-line
+    const negative = wei.lt(zero); // eslint-disable-line
+    const base = getValueOfUnit(unit);
+    const baseLength = exports.unitMap[unit].length - 1 || 1;
+    const options = optionsInput || {};
+    if (negative) {
+        wei = wei.mul(negative1);
+    }
+    let fraction = wei.mod(base).toString(10); // eslint-disable-line
+    while (fraction.length < baseLength) {
+        fraction = `0${fraction}`;
+    }
+    if (!options.pad) {
+        fraction = fraction.match(/^([0-9]*[1-9]|0)(0*)/)[1];
+    }
+    let whole = wei.div(base).toString(10); // eslint-disable-line
+    if (options.commify) {
+        whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    let value = `${whole}${fraction === '0' ? '' : `.${fraction}`}`; // eslint-disable-line
+    if (negative) {
+        value = `-${value}`;
+    }
+    return value;
+}
+Line 130: const baseLength = exports.unitMap[unit].length - 1 || 1
+Line 135: wei.mod(base).toString(10)
+Line 139: {
+        fraction = fraction.match(/^([0-9]*[1-9]|0)(0*)/)[1];
+    }
+Line 140: fraction = fraction.match(/^([0-9]*[1-9]|0)(0*)/)[1]
+Line 142: wei.div(base).toString(10)
+Line 152: {
+    let ether = numberToString(etherInput); // eslint-disable-line
+    const base = getValueOfUnit(unit);
+    const baseLength = exports.unitMap[unit].length - 1 || 1;
+    // Is it negative?
+    const negative = ether.substring(0, 1) === '-'; // eslint-disable-line
+    if (negative) {
+        ether = ether.substring(1);
+    }
+    if (ether === '.') {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, invalid value`);
+    }
+    // Split it into a whole and fractional part
+    const comps = ether.split('.'); // eslint-disable-line
+    if (comps.length > 2) {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei,  too many decimal points`);
+    }
+    let whole = comps[0];
+    let fraction = comps[1];
+    if (!whole) {
+        whole = '0';
+    }
+    if (!fraction) {
+        fraction = '0';
+    }
+    if (fraction.length > baseLength) {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, too ma...
+Line 155: const baseLength = exports.unitMap[unit].length - 1 || 1
+Line 161: {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, invalid value`);
+    }
+Line 162: throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, invalid value`);
+Line 166: {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei,  too many decimal points`);
+    }
+Line 167: throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei,  too many decimal points`);
+Line 169: let whole = comps[0]
+Line 170: let fraction = comps[1]
+Line 177: {
+        throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, too many decimal places`);
+    }
+Line 178: throw new Error(`[ethjs-unit] while converting number ${etherInput} to wei, too many decimal places`);
+Line 189: wei.toString(10)
+
+// File: wallet/index.js
+// ======================================================================
+Line 19: const tslib_1 = require("tslib")
+
+// File: wallet/wallet.js
+// ======================================================================
+Line 19: const util_1 = require("util")
+Line 20: const account_1 = require("../account")
+Line 21: const encryption_1 = require("../utils/encryption")
+Line 24: {
+        this.length = 0;
+        this.accounts = [];
+        this.create(numberOfAccounts);
+    }
+Line 26: this.accounts = []
+Line 72: util_1.isNumber(addressOrIndex)
+Line 75: this.accounts.find(a => a && a.address.toString().toLowerCase() === addressOrIndex.toString().toLowerCase())
+Line 78: util_1.isNumber(addressOrIndex)
+Line 81: addressOrIndex.toString()
+Line 83: {
+        const account = Buffer.isBuffer(accountOrKey) ? account_1.Account.fromPrivate(accountOrKey) : accountOrKey;
+        const existing = this.get(account.address);
+        if (existing) {
+            return existing;
+        }
+        const index = this.findSafeIndex();
+        this.accounts[index] = account;
+        this.length++;
+        return account;
+    }
+Line 84: Buffer.isBuffer(accountOrKey)
+Line 90: this.accounts[index] = account
+Line 94: {
+        const index = this.indexOf(addressOrIndex);
+        if (index === -1) {
+            return false;
+        }
+        delete this.accounts[index];
+        this.length--;
+        return true;
+    }
+Line 99: delete this.accounts[index]
+Line 103: {
+        this.accounts = [];
+        this.length = 0;
+    }
+Line 104: this.accounts = []
+Line 134: Object.keys(this.accounts)

@@ -1,0 +1,1005 @@
+// File: src/I18n.ts
+// ======================================================================
+Line 3: var get = require("lodash/get")
+Line 4: var has = require("lodash/has")
+Line 5: var merge = require("lodash/merge")
+Line 7: var MissingPlaceholderHandler = require("./typing").MissingPlaceholderHandler
+Line 28: var Locales = require("./Locales").Locales
+Line 29: var Pluralization = require("./Pluralization").Pluralization
+Line 30: var MissingTranslation = require("./MissingTranslation").MissingTranslation
+Line 31: var createTranslationOptions = require("./helpers").createTranslationOptions
+Line 81: public onChangeHandlers: OnChangeHandler[] = [];
+Line 203: {
+    const {
+      locale,
+      enableFallback,
+      missingBehavior,
+      missingTranslationPrefix,
+      missingPlaceholder,
+      nullPlaceholder,
+      defaultLocale,
+      defaultSeparator,
+      placeholder,
+      transformKey,
+    }: I18nOptions = {
+      ...DEFAULT_I18N_OPTIONS,
+      ...options,
+    };
+
+    this.locale = locale;
+    this.defaultLocale = defaultLocale;
+    this.defaultSeparator = defaultSeparator;
+    this.enableFallback = enableFallback;
+    this.locale = locale;
+    this.missingBehavior = missingBehavior;
+    this.missingTranslationPrefix = missingTranslationPrefix;
+    this.missingPlaceholder = missingPlaceholder;
+    this.nullPlaceholder = nullPlaceholder;
+    this.placeholder = placeholder;
+    this.pluralization = new Pluralization(this);
+    this.locales = new Locales(this);
+    this.missingTranslation = new MissingTranslation(this);
+    this.transformKey = transformKey;
+    this.interpolate = interpolate;
+
+    this.store(translations);
+  }
+Line 350: createTranslationOptions(
+      this,
+      scope,
+      options,
+    )
+Line 360: translationOptions.some(
+      (translationOption: TranslateOptions) => {
+        if (isSet(translationOption.scope)) {
+          translation = lookup(this, translationOption.scope as Scope, options);
+        } else if (isSet(translationOption.message)) {
+          translation = translationOption.message;
+        }
+
+        return translation !== undefined && translation !== null;
+      },
+    )
+Line 388: getFullScope(this, scope, options)
+Line 431: getFullScope(this, scope, options ?? {})
+Line 472: this.numberToCurrency(value as number)
+Line 475: formatNumber(value as number, {
+          delimiter: ",",
+          precision: 3,
+          separator: ".",
+          significant: false,
+          stripInsignificantZeros: false,
+          ...lookup(this, "number.format"),
+        })
+Line 493: (value as string | number | Date).toString()
+Line 519: date.toString()
+Line 520: date.toString()
+Line 524: date.toString()
+Line 527: this.strftime(date, format)
+Line 627: formatNumber(input, {
+      delimiter: ",",
+      format: "%u%n",
+      precision: 2,
+      separator: ".",
+      significant: false,
+      stripInsignificantZeros: false,
+      unit: "$",
+      ...camelCaseKeys<Partial<FormatNumberOptions>>(this.get("number.format")),
+      ...camelCaseKeys<Partial<NumberToCurrencyOptions>>(
+        this.get("number.currency.format"),
+      ),
+      ...options,
+    } as FormatNumberOptions)
+Line 711: formatNumber(input, {
+      delimiter: "",
+      format: "%n%",
+      precision: 3,
+      stripInsignificantZeros: false,
+      separator: ".",
+      significant: false,
+      ...camelCaseKeys<Partial<FormatNumberOptions>>(this.get("number.format")),
+      ...camelCaseKeys<Partial<NumberToPercentageOptions>>(
+        this.get("number.percentage.format"),
+      ),
+      ...options,
+    } as FormatNumberOptions)
+Line 1088: formatNumber(input, {
+      unit: "",
+      precision: 3,
+      significant: false,
+      separator: ".",
+      delimiter: "",
+      stripInsignificantZeros: false,
+      ...options,
+    } as FormatNumberOptions)
+Line 1191: callback()
+Line 1217: strftime(date, format, {
+      ...camelCaseKeys(lookup(this, "date")),
+      meridian: {
+        am: lookup(this, "time.am") || "AM",
+        pm: lookup(this, "time.pm") || "PM",
+      },
+      ...options,
+    })
+Line 1261: {
+    if (options.strict && !has(this.translations, path)) {
+      throw new Error(`The path "${path}" is not currently defined`);
+    }
+
+    const currentNode = get(this.translations, path);
+    const currentType = inferType(currentNode);
+    const overrideType = inferType(override);
+
+    if (options.strict && currentType !== overrideType) {
+      throw new Error(
+        `The current type for "${path}" is "${currentType}", but you're trying to override it with "${overrideType}"`,
+      );
+    }
+
+    let newNode: unknown;
+
+    if (overrideType === "object") {
+      newNode = { ...currentNode, ...override };
+    } else {
+      newNode = override;
+    }
+
+    const components = path.split(this.defaultSeparator);
+    const prop = components.pop();
+    let buffer = this.translations;
+
+    for (const component of components) {
+      if (!buffer[component]) {
+        buffer[component] = {};
+      }
+
+      buffer = buffer[component];
+    }
+
+    buffer[prop as keyof typeof buffer] = newNode...
+Line 1288: for (const component of components) {
+      if (!buffer[component]) {
+        buffer[component] = {};
+      }
+
+      buffer = buffer[component];
+    }
+Line 1289: {
+        buffer[component] = {};
+      }
+Line 1290: buffer[component] = {}
+Line 1293: buffer = buffer[component]
+Line 1296: buffer[prop as keyof typeof buffer] = newNode
+Line 1350: items.join(twoWordsConnector)
+Line 1353: (_tmp_45 = [
+          items.slice(0, size - 1).join(wordsConnector),
+          lastWordConnector,
+          items[size - 1],
+        ]).join
+Line 1354: _tmp_46.push(items.slice(0, size - 1).join(wordsConnector))
+Line 1355: _tmp_46.push(lastWordConnector)
+Line 1356: _tmp_46.push(items[size - 1])
+Line 1402: this.onChangeHandlers.push(callback)
+Line 1451: formatNumber(input, options as FormatNumberOptions)
+Line 1469: callback(this)
+Line 1480: this.runCallbacks()
+
+// File: src/Locales.ts
+// ======================================================================
+Line 1: var uniq = require("lodash/uniq")
+Line 3: var LocaleResolver = require("./typing").LocaleResolver
+Line 4: var I18n = require("./I18n").I18n
+Line 30: {
+  const locales = [];
+  const list: string[] = [];
+
+  // Handle the inline locale option that can be provided to
+  // the `I18n.t` options.
+  locales.push(locale);
+
+  // Add the current locale to the list.
+  if (!locale) {
+    locales.push(i18n.locale);
+  }
+
+  // Add the default locale if fallback strategy is enabled.
+  if (i18n.enableFallback) {
+    locales.push(i18n.defaultLocale);
+  }
+
+  // Compute each locale with its country code.
+  // So this will return an array containing both
+  // `de-DE` and `de` locales.
+  //
+  // We also need to support locales with region code (e.g. zh-Hant-TW).
+  // In that case, the list should be `["zh-hant-tw", "zh-hant", "zh"]`.
+  locales
+    .filter(Boolean)
+    .map((entry) => entry.toString())
+    .forEach(function (currentLocale: string) {
+      if (!list.includes(currentLocale)) {
+        list.push(currentLocale);
+      }
+
+      if (!i18n.enableFallback) {
+        return;
+      }
+
+      const codes = currentLocale.split("-");
+
+      if (code...
+Line 31: const locales = []
+Line 32: const list: string[] = []
+Line 36: locales.push(locale)
+Line 40: locales.push(i18n.locale)
+Line 45: locales.push(i18n.defaultLocale)
+Line 56: entry.toString()
+Line 57: {
+      if (!list.includes(currentLocale)) {
+        list.push(currentLocale);
+      }
+
+      if (!i18n.enableFallback) {
+        return;
+      }
+
+      const codes = currentLocale.split("-");
+
+      if (codes.length === 3) {
+        list.push(`${codes[0]}-${codes[1]}`);
+      }
+
+      list.push(codes[0]);
+    }
+Line 58: list.includes(currentLocale)
+Line 59: list.push(currentLocale)
+Line 68: {
+        list.push(`${codes[0]}-${codes[1]}`);
+      }
+Line 69: list.push(`${codes[0]}-${codes[1]}`)
+Line 72: list.push(codes[0])
+Line 75: uniq(list)
+Line 86: this.register("default", defaultLocaleResolver)
+Line 110: {
+    if (typeof localeResolver !== "function") {
+      const result = localeResolver;
+      localeResolver = (() => result) as LocaleResolver;
+    }
+
+    this.registry[locale] = localeResolver;
+  }
+Line 116: this.registry[locale] = localeResolver
+Line 133: {
+    let locales =
+      this.registry[locale] ||
+      this.registry[this.i18n.locale] ||
+      this.registry.default;
+
+    if (typeof locales === "function") {
+      locales = locales(this.i18n, locale);
+    }
+
+    if (!(locales instanceof Array)) {
+      locales = [locales];
+    }
+    return locales;
+  }
+Line 134: let locales =
+      this.registry[locale] ||
+      this.registry[this.i18n.locale] ||
+      this.registry.default
+Line 135: this.registry[locale] ||
+      this.registry[this.i18n.locale] ||
+      this.registry.default
+Line 136: this.registry[this.i18n.locale]
+Line 143: {
+      locales = [locales];
+    }
+Line 144: _tmp_3.push(locales)
+
+// File: src/MissingTranslation.ts
+// ======================================================================
+Line 1: var MissingTranslationStrategy = require("./typing").MissingTranslationStrategy
+Line 2: var getFullScope = require("./helpers").getFullScope
+Line 3: var I18n = require("./I18n").I18n
+Line 20: {
+  if (scope instanceof Array) {
+    scope = scope.join(i18n.defaultSeparator);
+  }
+
+  // Get only the last portion of the scope.
+  const message = scope.split(i18n.defaultSeparator).slice(-1)[0];
+
+  // Replace underscore with space and camelcase with space and
+  // lowercase letter.
+  return (
+    i18n.missingTranslationPrefix +
+    message
+      .replace("_", " ")
+      .replace(
+        /([a-z])([A-Z])/g,
+        (_match: string, p1: string, p2: string) => `${p1} ${p2.toLowerCase()}`,
+      )
+  );
+}
+Line 22: scope.join(i18n.defaultSeparator)
+Line 26: const message = scope.split(i18n.defaultSeparator).slice(-1)[0]
+Line 61: getFullScope(i18n, scope, options)
+Line 65: [
+    localeType == "string" ? locale : localeType,
+    fullScope,
+  ].join(i18n.defaultSeparator)
+Line 66: _tmp_3.push(localeType == "string" ? locale : localeType)
+Line 67: _tmp_3.push(fullScope)
+Line 92: {
+  const fullScope = getFullScope(i18n, scope, options);
+  const fullScopeWithLocale = [i18n.locale, fullScope].join(
+    i18n.defaultSeparator,
+  );
+
+  throw new Error(`Missing translation: ${fullScopeWithLocale}`);
+}
+Line 93: getFullScope(i18n, scope, options)
+Line 94: const fullScopeWithLocale = [i18n.locale, fullScope].join(
+    i18n.defaultSeparator,
+  )
+Line 109: this.register("guess", guessStrategy)
+Line 110: this.register("message", messageStrategy)
+Line 111: this.register("error", errorStrategy)
+Line 138: {
+    this.registry[name] = strategy;
+  }
+Line 139: this.registry[name] = strategy
+
+// File: src/Pluralization.ts
+// ======================================================================
+Line 1: var en = require("make-plural").en
+Line 3: var MakePlural = require("./typing").MakePlural
+Line 4: var I18n = require("./I18n").I18n
+Line 28: _tmp_1.push(includeZero && count === 0 ? "zero" : "")
+Line 29: _tmp_1.push(pluralizer(count, ordinal))
+Line 104: this.register("default", defaultPluralizer)
+Line 142: {
+    this.registry[locale] = pluralizer;
+  }
+Line 143: this.registry[locale] = pluralizer
+Line 158: this.registry[locale] ||
+      this.registry[this.i18n.locale] ||
+      this.registry["default"]
+Line 159: this.registry[this.i18n.locale]
+Line 160: this.registry["default"]
+
+// File: src/helpers/camelCaseKeys.ts
+// ======================================================================
+Line 1: var camelCase = require("lodash/camelCase")
+Line 3: var Dict = require("../typing").Dict
+Line 20: {
+    (buffer as Dict)[camelCase(key)] = (target as Dict)[key];
+    return buffer;
+  }
+Line 21: (buffer as Dict)[camelCase(key)] = (target as Dict)[key]
+
+// File: src/helpers/createTranslationOptions.ts
+// ======================================================================
+Line 1: var TranslateOptions = require("../typing").TranslateOptions
+Line 2: var I18n = require("../I18n").I18n
+Line 3: var isSet = require("./isSet").isSet
+Line 24: {
+  let translationOptions: Dict[] = [{ scope }];
+
+  // Defaults should be an array of hashes containing either
+  // fallback scopes or messages
+  if (isSet(options.defaults)) {
+    translationOptions = translationOptions.concat(options.defaults);
+  }
+
+  // Maintain support for defaultValue. Since it is always a message
+  // insert it in to the translation options as such.
+  if (isSet(options.defaultValue)) {
+    const message =
+      typeof options.defaultValue === "function"
+        ? options.defaultValue(i18n, scope, options)
+        : options.defaultValue;
+
+    translationOptions.push({ message });
+    delete options.defaultValue;
+  }
+
+  return translationOptions as unknown as TranslateOptions[];
+}
+Line 25: let translationOptions: Dict[] = [{ scope }]
+Line 38: options.defaultValue(i18n, scope, options)
+Line 41: translationOptions.push({ message })
+
+// File: src/helpers/expandRoundMode.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 2: var RoundingMode = require("../typing").RoundingMode
+
+// File: src/helpers/formatNumber.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 2: var repeat = require("lodash/repeat")
+Line 4: var FormatNumberOptions = require("../typing").FormatNumberOptions
+Line 5: var roundNumber = require("./roundNumber").roundNumber
+Line 44: {
+  const originalNumber = new BigNumber(input);
+
+  if (options.raise && !originalNumber.isFinite()) {
+    throw new Error(`"${input}" is not a valid numeric value`);
+  }
+
+  const roundedNumber = roundNumber(originalNumber, options);
+  const numeric = new BigNumber(roundedNumber);
+  const isNegative = numeric.lt(0);
+  const isZero = numeric.isZero();
+  let [whole, significand] = roundedNumber.split(".");
+  const buffer: string[] = [];
+  let formattedNumber: string;
+  const positiveFormat = options.format ?? "%n";
+  const negativeFormat = options.negativeFormat ?? `-${positiveFormat}`;
+  const format = isNegative && !isZero ? negativeFormat : positiveFormat;
+
+  whole = whole.replace("-", "");
+
+  while (whole.length > 0) {
+    buffer.unshift(whole.substr(Math.max(0, whole.length - 3), 3));
+    whole = whole.substr(0, whole.length - 3);
+  }
+
+  whole = buffer.join("");
+  formattedNumber = buffer.join(options.delimiter);
+
+  if (options.significant) {
+    significand = computeSignificand(...
+Line 47: originalNumber.isFinite()
+Line 55: let [whole, significand] = roundedNumber.split(".")
+Line 56: const buffer: string[] = []
+Line 69: buffer.join("")
+Line 70: buffer.join(options.delimiter)
+Line 87: input.toString()
+Line 90: originalNumber.isFinite()
+
+// File: src/helpers/getFullScope.ts
+// ======================================================================
+Line 1: var Scope = require("../typing").Scope
+Line 2: var I18n = require("../I18n").I18n
+Line 23: {
+    result = (scope as string[]).join(i18n.defaultSeparator);
+  }
+Line 24: result = (scope as string[]).join(i18n.defaultSeparator)
+Line 31: {
+    result = [options.scope, result].join(i18n.defaultSeparator);
+  }
+Line 32: result = [options.scope, result].join(i18n.defaultSeparator)
+
+// File: src/helpers/index.ts
+// ======================================================================
+Line 1: var _camelCaseKeys = require("./camelCaseKeys")
+Line 2: var _createTranslationOptions = require("./createTranslationOptions")
+Line 3: var _expandRoundMode = require("./expandRoundMode")
+Line 4: var _formatNumber = require("./formatNumber")
+Line 5: var _getFullScope = require("./getFullScope")
+Line 6: var _inferType = require("./inferType")
+Line 7: var _interpolate = require("./interpolate")
+Line 8: var _isSet = require("./isSet")
+Line 9: var _lookup = require("./lookup")
+Line 10: var _numberToDelimited = require("./numberToDelimited")
+Line 11: var _numberToHuman = require("./numberToHuman")
+Line 12: var _numberToHumanSize = require("./numberToHumanSize")
+Line 13: var _parseDate = require("./parseDate")
+Line 14: var _pluralize = require("./pluralize")
+Line 15: var _roundNumber = require("./roundNumber")
+Line 16: var _strftime = require("./strftime")
+Line 17: var _timeAgoInWords = require("./timeAgoInWords")
+
+// File: src/helpers/interpolate.ts
+// ======================================================================
+Line 1: var TranslateOptions = require("../typing").TranslateOptions
+Line 2: var I18n = require("../I18n").I18n
+Line 3: var isSet = require("./isSet").isSet
+Line 24: {
+    buffer[i18n.transformKey(key)] = options[key];
+    return buffer;
+  }
+Line 25: buffer[i18n.transformKey(key)] = options[key]
+Line 39: {
+      value = options[name].toString().replace(/\$/gm, "_#$#_");
+    }
+Line 40: value = options[name].toString().replace(/\$/gm, "_#$#_")
+
+// File: src/helpers/lookup.ts
+// ======================================================================
+Line 1: var Scope = require("../typing").Scope
+Line 2: var I18n = require("../I18n").I18n
+Line 3: var isSet = require("./isSet").isSet
+Line 4: var getFullScope = require("./getFullScope").getFullScope
+Line 5: var inferType = require("./inferType").inferType
+Line 32: getFullScope(i18n, scope, options)
+Line 34: i18n.transformKey(component)
+Line 40: entries.push(options.defaultValue)
+Line 42: entries.find((entry) => isSet(entry))
+
+// File: src/helpers/numberToDelimited.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 3: var NumberToDelimitedOptions = require("../typing").NumberToDelimitedOptions
+Line 19: {
+  const numeric = new BigNumber(input);
+
+  if (!numeric.isFinite()) {
+    return input.toString();
+  }
+
+  if (!options.delimiterPattern.global) {
+    throw new Error(
+      `options.delimiterPattern must be a global regular expression; received ${options.delimiterPattern}`,
+    );
+  }
+
+  // eslint-disable-next-line prefer-const
+  let [left, right] = numeric.toString().split(".");
+
+  left = left.replace(
+    options.delimiterPattern,
+    (digitToDelimiter) => `${digitToDelimiter}${options.delimiter}`,
+  );
+
+  return [left, right].filter(Boolean).join(options.separator);
+}
+Line 22: numeric.isFinite()
+Line 23: input.toString()
+Line 33: let [left, right] = numeric.toString().split(".")
+Line 40: [left, right].filter(Boolean).join(options.separator)
+
+// File: src/helpers/numberToHuman.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 2: var sortBy = require("lodash/sortBy")
+Line 3: var zipObject = require("lodash/zipObject")
+Line 5: var I18n = require("../I18n").I18n
+Line 6: var NumberToHumanOptions = require("../typing").NumberToHumanOptions
+Line 7: var getFullScope = require("./getFullScope").getFullScope
+Line 8: var lookup = require("./lookup").lookup
+Line 9: var roundNumber = require("./roundNumber").roundNumber
+Line 10: var inferType = require("./inferType").inferType
+Line 35: Object.keys(DECIMAL_UNITS)
+Line 71: getFullScope(
+          i18n,
+          scope,
+          {},
+        )
+Line 85: sortBy(
+      Object.keys(units).map((name) => INVERTED_DECIMAL_UNITS[name]),
+      (numeric) => numeric * -1,
+    )
+Line 86: Object.keys(units).map((name) => INVERTED_DECIMAL_UNITS[name])
+Line 93: num.abs().toNumber()
+Line 95: unitExponents(units).find((exp) => exponent >= exp)
+Line 98: {
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-ignore
+    const expName = DECIMAL_UNITS[exponent.toString()];
+
+    return units[expName] || "";
+  }
+Line 101: const expName = DECIMAL_UNITS[exponent.toString()]
+Line 114: {
+    // eslint-disable-next-line prefer-const
+    let [whole, significand] = formattedNumber.split(".");
+    significand = (significand || "").replace(/0+$/, "");
+
+    formattedNumber = whole;
+
+    if (significand) {
+      formattedNumber += `${options.separator}${significand}`;
+    }
+  }
+Line 116: let [whole, significand] = formattedNumber.split(".")
+Line 126: options.format
+    .replace("%n", formattedNumber || "0")
+    .replace("%u", unit)
+    .trim()
+
+// File: src/helpers/numberToHumanSize.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 3: var I18n = require("../I18n").I18n
+Line 4: var NumberToHumanSizeOptions = require("../typing").NumberToHumanSizeOptions
+Line 5: var roundNumber = require("./roundNumber").roundNumber
+Line 6: var expandRoundMode = require("./expandRoundMode").expandRoundMode
+Line 11: _tmp_0.push("byte")
+Line 37: new BigNumber(Math.log(numeric.toNumber()))
+      .div(Math.log(base))
+      .integerValue(BigNumber.ROUND_DOWN)
+      .toNumber()
+Line 45: {
+    const keyEnd = smallerThanBase ? "byte" : units[exponent];
+    return `number.human.storage_units.units.${keyEnd}`;
+  }
+Line 46: const keyEnd = smallerThanBase ? "byte" : units[exponent]
+Line 53: num.integerValue()
+Line 69: num.integerValue().toNumber()
+
+// File: src/helpers/parseDate.ts
+// ======================================================================
+Line 1: var DateTime = require("../typing").DateTime
+Line 52: {
+    const parts = matches.slice(1, 8).map((match) => parseInt(match, 10) || 0);
+
+    // month starts on 0
+    parts[1] -= 1;
+
+    const [year, month, day, hour, minute, second, milliseconds] = parts;
+    const timezone = matches[8];
+
+    if (timezone) {
+      return new Date(
+        Date.UTC(year, month, day, hour, minute, second, milliseconds),
+      );
+    } else {
+      return new Date(year, month, day, hour, minute, second, milliseconds);
+    }
+  }
+Line 53: parseInt(match, 10)
+Line 56: parts[1] -= 1
+Line 58: const [year, month, day, hour, minute, second, milliseconds] = parts
+Line 59: const timezone = matches[8]
+Line 74: {
+    // This format `Wed Jul 20 13:03:39 +0000 2011` is parsed by
+    // webkit/firefox, but not by IE, so we must parse it manually.
+    const date = new Date();
+    date.setTime(
+      Date.parse(
+        [RegExp.$1, RegExp.$2, RegExp.$3, RegExp.$6, RegExp.$4, RegExp.$5].join(
+          " ",
+        ),
+      ),
+    );
+  }
+Line 78: date.setTime(
+      Date.parse(
+        [RegExp.$1, RegExp.$2, RegExp.$3, RegExp.$6, RegExp.$4, RegExp.$5].join(
+          " ",
+        ),
+      ),
+    )
+Line 79: Date.parse(
+        [RegExp.$1, RegExp.$2, RegExp.$3, RegExp.$6, RegExp.$4, RegExp.$5].join(
+          " ",
+        ),
+      )
+Line 80: [RegExp.$1, RegExp.$2, RegExp.$3, RegExp.$6, RegExp.$4, RegExp.$5].join(
+          " ",
+        )
+
+// File: src/helpers/pluralize.ts
+// ======================================================================
+Line 1: var TranslateOptions = require("../typing").TranslateOptions
+Line 2: var I18n = require("../I18n").I18n
+Line 4: var isSet = require("./isSet").isSet
+Line 5: var lookup = require("./lookup").lookup
+Line 36: {
+  options = { ...options };
+  let translations;
+  let message;
+
+  if (typeof scope === "object" && scope) {
+    translations = scope;
+  } else {
+    translations = lookup(i18n, scope, options);
+  }
+
+  if (!translations) {
+    return i18n.missingTranslation.get(scope, options);
+  }
+
+  const pluralizer = i18n.pluralization.get(options.locale);
+  const keys = pluralizer(i18n, count);
+  const missingKeys: typeof keys = [];
+
+  while (keys.length) {
+    const key = keys.shift() as string;
+
+    if (isSet(translations[key])) {
+      message = translations[key];
+      break;
+    }
+
+    missingKeys.push(key);
+  }
+
+  if (!isSet(message)) {
+    return i18n.missingTranslation.get(
+      baseScope.split(i18n.defaultSeparator).concat([missingKeys[0]]),
+      options,
+    );
+  }
+
+  options.count = count;
+
+  return i18n.interpolate(i18n, message, options);
+}
+Line 53: const missingKeys: typeof keys = []
+Line 58: {
+      message = translations[key];
+      break;
+    }
+Line 59: message = translations[key]
+Line 63: missingKeys.push(key)
+Line 67: i18n.missingTranslation.get(
+      baseScope.split(i18n.defaultSeparator).concat([missingKeys[0]]),
+      options,
+    )
+Line 68: baseScope.split(i18n.defaultSeparator).concat([missingKeys[0]])
+
+// File: src/helpers/roundNumber.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 3: var RoundingMode = require("../typing").RoundingMode
+Line 4: var expandRoundMode = require("./expandRoundMode").expandRoundMode
+Line 17: numeric.abs().toNumber()
+Line 46: getAbsolutePrecision(numeric, options)
+Line 49: numeric.toString()
+Line 66: numeric.toString()
+
+// File: src/helpers/strftime.ts
+// ======================================================================
+Line 1: var StrftimeOptions = require("../typing").StrftimeOptions
+Line 3: const DEFAULT_OPTIONS: StrftimeOptions = {
+  meridian: { am: "AM", pm: "PM" },
+  dayNames: [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ],
+  abbrDayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  monthNames: [
+    null,
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+  abbrMonthNames: [
+    null,
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ],
+}
+Line 6: _tmp_2.push("Sunday")
+Line 7: _tmp_2.push("Monday")
+Line 8: _tmp_2.push("Tuesday")
+Line 9: _tmp_2.push("Wednesday")
+Line 10: _tmp_2.push("Thursday")
+Line 11: _tmp_2.push("Friday")
+Line 12: _tmp_2.push("Saturday")
+Line 14: _tmp_0.abbrDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+Line 16: _tmp_4.push(null)
+Line 17: _tmp_4.push("January")
+Line 18: _tmp_4.push("February")
+Line 19: _tmp_4.push("March")
+Line 20: _tmp_4.push("April")
+Line 21: _tmp_4.push("May")
+Line 22: _tmp_4.push("June")
+Line 23: _tmp_4.push("July")
+Line 24: _tmp_4.push("August")
+Line 25: _tmp_4.push("September")
+Line 26: _tmp_4.push("October")
+Line 27: _tmp_4.push("November")
+Line 28: _tmp_4.push("December")
+Line 31: _tmp_5.push(null)
+Line 32: _tmp_5.push("Jan")
+Line 33: _tmp_5.push("Feb")
+Line 34: _tmp_5.push("Mar")
+Line 35: _tmp_5.push("Apr")
+Line 36: _tmp_5.push("May")
+Line 37: _tmp_5.push("Jun")
+Line 38: _tmp_5.push("Jul")
+Line 39: _tmp_5.push("Aug")
+Line 40: _tmp_5.push("Sep")
+Line 41: _tmp_5.push("Oct")
+Line 42: _tmp_5.push("Nov")
+Line 43: _tmp_5.push("Dec")
+Line 99: {
+  const {
+    abbrDayNames,
+    dayNames,
+    abbrMonthNames,
+    monthNames,
+    meridian: AM_PM,
+    utc,
+  } = { ...DEFAULT_OPTIONS, ...options };
+
+  if (isNaN(date.getTime())) {
+    throw new Error(
+      "strftime() requires a valid date object, but received an invalid date.",
+    );
+  }
+
+  const weekDay = utc ? date.getUTCDay() : date.getDay();
+  const day = utc ? date.getUTCDate() : date.getDate();
+  const year = utc ? date.getUTCFullYear() : date.getFullYear();
+  const month = (utc ? date.getUTCMonth() : date.getMonth()) + 1;
+  const hour = utc ? date.getUTCHours() : date.getHours();
+  let hour12 = hour;
+  const meridian = hour > 11 ? "pm" : "am";
+  const secs = utc ? date.getUTCSeconds() : date.getSeconds();
+  const mins = utc ? date.getUTCMinutes() : date.getMinutes();
+  const offset = utc ? 0 : date.getTimezoneOffset();
+  const absOffsetHours = Math.floor(Math.abs(offset / 60));
+  const absOffsetMinutes = Math.abs(offset) - absOffsetHours * 60;
+  const timezoneoffset =
+...
+Line 118: date.getMonth()
+Line 119: date.getHours()
+Line 129: absOffsetHours.toString()
+Line 132: absOffsetMinutes.toString()
+Line 142: format = format.replace("%a", abbrDayNames[weekDay])
+Line 143: format = format.replace("%A", dayNames[weekDay])
+Line 144: format = format.replace("%b", abbrMonthNames[month] as string)
+Line 145: format = format.replace("%B", monthNames[month] as string)
+Line 146: day.toString().padStart(2, "0")
+Line 147: day.toString()
+Line 148: day.toString()
+Line 149: hour.toString().padStart(2, "0")
+Line 150: hour.toString()
+Line 151: hour.toString()
+Line 152: hour12.toString().padStart(2, "0")
+Line 153: hour12.toString()
+Line 154: hour12.toString()
+Line 155: month.toString().padStart(2, "0")
+Line 156: month.toString()
+Line 157: mins.toString().padStart(2, "0")
+Line 158: mins.toString()
+Line 159: format = format.replace("%p", AM_PM[meridian])
+Line 160: format = format.replace("%P", AM_PM[meridian].toLowerCase())
+Line 161: secs.toString().padStart(2, "0")
+Line 162: secs.toString()
+Line 163: weekDay.toString()
+Line 164: year.toString().padStart(2, "0")
+Line 167: year.toString().padStart(2, "0")
+Line 169: year.toString()
+
+// File: src/helpers/timeAgoInWords.ts
+// ======================================================================
+Line 1: var range = require("lodash/range")
+Line 3: var I18n = require("../I18n").I18n
+Line 4: var TimeAgoInWordsOptions = require("../typing").TimeAgoInWordsOptions
+Line 5: var parseDate = require("./parseDate").parseDate
+Line 40: {
+    [fromTime, toTime, fromInSeconds, toInSeconds] = [
+      toTime,
+      fromTime,
+      toInSeconds,
+      fromInSeconds,
+    ];
+  }
+Line 41: [fromTime, toTime, fromInSeconds, toInSeconds] = [
+      toTime,
+      fromTime,
+      toInSeconds,
+      fromInSeconds,
+    ]
+Line 42: _tmp_2.push(toTime)
+Line 43: _tmp_2.push(fromTime)
+Line 44: _tmp_2.push(toInSeconds)
+Line 45: _tmp_2.push(fromInSeconds)
+Line 118: fromTime.getMonth()
+Line 124: toTime.getMonth()
+Line 132: new Date(year, 1, 29).getMonth()
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _I18n = require("./I18n")
+Line 2: var _Locales = require("./Locales")
+Line 3: var _MissingTranslation = require("./MissingTranslation")
+Line 4: var _Pluralization = require("./Pluralization")
+Line 5: var _typing = require("./typing")
+
+// File: src/lodash.ts
+// ======================================================================
+Line 1: var _uniq = require("lodash/uniq")
+Line 2: var _camelCase = require("lodash/camelCase")
+Line 3: var _snakeCase = require("lodash/snakeCase")
+Line 4: var _repeat = require("lodash/repeat")
+Line 5: var _sortBy = require("lodash/sortBy")
+Line 6: var _zipObject = require("lodash/zipObject")
+Line 7: var _isObject = require("lodash/isObject")
+Line 8: var _flattenDeep = require("lodash/flattenDeep")
+Line 9: var _get = require("lodash/get")
+Line 10: var _has = require("lodash/has")
+Line 11: var _merge = require("lodash/merge")
+
+// File: src/make-plural.ts
+// ======================================================================
+Line 1: var _plurals = require("make-plural/plurals")
+
+// File: src/pluralize/ru.ts
+// ======================================================================
+Line 1: var I18n = require("../I18n").I18n
+Line 2: var Pluralizer = require("../typing").Pluralizer
+Line 4: {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  let key;
+
+  const one = mod10 === 1 && mod100 !== 11;
+  const few = [2, 3, 4].includes(mod10) && ![12, 13, 14].includes(mod100);
+  const many =
+    mod10 === 0 ||
+    [5, 6, 7, 8, 9].includes(mod10) ||
+    [11, 12, 13, 14].includes(mod100);
+
+  if (one) {
+    key = "one";
+  } else if (few) {
+    key = "few";
+  } else if (many) {
+    key = "many";
+  } else {
+    key = "other";
+  }
+
+  return [key];
+}
+Line 10: const few = [2, 3, 4].includes(mod10) && ![12, 13, 14].includes(mod100)
+Line 11: const many =
+    mod10 === 0 ||
+    [5, 6, 7, 8, 9].includes(mod10) ||
+    [11, 12, 13, 14].includes(mod100)
+Line 12: mod10 === 0 ||
+    [5, 6, 7, 8, 9].includes(mod10) ||
+    [11, 12, 13, 14].includes(mod100)
+Line 13: [5, 6, 7, 8, 9].includes(mod10)
+Line 14: [11, 12, 13, 14].includes(mod100)
+Line 26: _tmp_8.push(key)
+
+// File: src/pluralize/westSlavic.ts
+// ======================================================================
+Line 1: var I18n = require("../I18n").I18n
+Line 2: var Pluralizer = require("../typing").Pluralizer
+Line 4: {
+  const few = [2, 3, 4];
+  let key;
+
+  if (count == 1) {
+    key = "one";
+  } else if (few.includes(count)) {
+    key = "few";
+  } else {
+    key = "other";
+  }
+
+  return [key];
+}
+Line 5: const few = [2, 3, 4]
+Line 10: few.includes(count)
+Line 16: _tmp_1.push(key)
+
+// File: src/typing.ts
+// ======================================================================
+Line 1: var BigNumber = require("bignumber.js").BigNumber
+Line 3: var I18n = require("./I18n").I18n

@@ -1,0 +1,1563 @@
+// File: lib/Card.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-Card')
+Line 5: const isEmpty = require('lodash.isempty')
+Line 7: const utils = require('./utils')
+Line 8: const config = require('./config')
+Line 10: const Store = require('./store/Store')
+Line 11: const FileStore = require('./store/FileStore')
+Line 12: const codeUtils = require('./code')
+Line 14: const wxConfig = config.getDefaultConfiguration()
+Line 42: config.checkPassedConfiguration(options)
+Line 49: {
+      debug('[Card]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    }
+Line 50: debug('[Card]Store not provided, using default FileStore...')
+Line 76: utils
+      .sendWechatRequest(this.wechatConfig.ticketUrl, {
+        query: params,
+      })
+      .then(data => {
+        data = Object.assign({ modifyDate: new Date() }, data);
+        data.errcode = undefined;
+        data.errmsg = undefined;
+        return this.store.updateCardTicket(data);
+      })
+Line 84: this.store.updateCardTicket(data)
+Line 102: utils
+        .getGlobalAccessToken(cfg.appId, cfg.appSecret, cfg.accessTokenUrl)
+        .then(globalToken => {
+          const info = {
+            modifyDate: new Date(),
+            accessToken: globalToken.access_token,
+          };
+          return this.store.updateGlobalToken(info);
+        })
+Line 113: this.store.getGlobalToken().then(globalToken => {
+      if (
+        !globalToken ||
+        !globalToken.accessToken ||
+        utils.isExpired(globalToken.modifyDate)
+      ) {
+        debug(
+          'global access token was expired, getting new global access token now...'
+        );
+        return utils
+          .getGlobalAccessToken(cfg.appId, cfg.appSecret, cfg.accessTokenUrl)
+          .then(globalToken => {
+            const info = {
+              modifyDate: new Date(),
+              accessToken: globalToken.access_token,
+            };
+            return this.store.updateGlobalToken(info);
+          });
+        // .then(info => Promise.reject(info));
+      }
+      return Promise.resolve(globalToken);
+    })
+Line 122: utils
+          .getGlobalAccessToken(cfg.appId, cfg.appSecret, cfg.accessTokenUrl)
+          .then(globalToken => {
+            const info = {
+              modifyDate: new Date(),
+              accessToken: globalToken.access_token,
+            };
+            return this.store.updateGlobalToken(info);
+          })
+Line 142: this.store
+      .getCardTicket()
+      .then(ticketInfo => {
+        if (
+          ticketInfo &&
+          ticketInfo.ticket &&
+          !utils.isExpired(ticketInfo.modifyDate)
+        ) {
+          return Promise.resolve(ticketInfo);
+        }
+        return this.getGlobalToken().then(info => Promise.reject(info));
+      })
+Line 152: this.getGlobalToken().then(info => Promise.reject(info))
+Line 156: this.getApiTicketRemotely(globalToken.accessToken)
+Line 173: utils.nonceStr()
+Line 177: this.getApiTicket()
+      .then(ticketInfo => {
+        infoForCardSign.api_ticket = ticketInfo.ticket;
+        const keys = Object.keys(infoForCardSign);
+        const values = keys.map(key => infoForCardSign[key]);
+        values.sort();
+        infoForCardSign.cardSign = utils.genSHA1(values.join(''));
+        infoForCardSign.appid = undefined;
+        infoForCardSign.api_ticket = undefined;
+        infoForCardSign.signType = 'SHA1';
+        return Promise.resolve(infoForCardSign);
+      })
+Line 178: {
+        infoForCardSign.api_ticket = ticketInfo.ticket;
+        const keys = Object.keys(infoForCardSign);
+        const values = keys.map(key => infoForCardSign[key]);
+        values.sort();
+        infoForCardSign.cardSign = utils.genSHA1(values.join(''));
+        infoForCardSign.appid = undefined;
+        infoForCardSign.api_ticket = undefined;
+        infoForCardSign.signType = 'SHA1';
+        return Promise.resolve(infoForCardSign);
+      }
+Line 180: Object.keys(infoForCardSign)
+Line 181: const values = keys.map(key => infoForCardSign[key])
+Line 182: values.sort()
+Line 183: values.join('')
+Line 210: utils.nonceStr()
+Line 227: this.getApiTicket()
+      .then(ticketInfo => {
+        infoForCardExt.api_ticket = ticketInfo.ticket;
+        const keys = Object.keys(infoForCardExt);
+        const values = keys.map(key => infoForCardExt[key]);
+        infoForCardExt.signature = utils.genSHA1(values.sort().join(''));
+        fixed_begintimestamp &&
+          (infoForCardExt.fixed_begintimestamp = fixed_begintimestamp);
+        outer_str && (infoForCardExt.outer_str = outer_str);
+        infoForCardExt.api_ticket = undefined;
+        return Promise.resolve(JSON.stringify(infoForCardExt));
+      })
+Line 228: {
+        infoForCardExt.api_ticket = ticketInfo.ticket;
+        const keys = Object.keys(infoForCardExt);
+        const values = keys.map(key => infoForCardExt[key]);
+        infoForCardExt.signature = utils.genSHA1(values.sort().join(''));
+        fixed_begintimestamp &&
+          (infoForCardExt.fixed_begintimestamp = fixed_begintimestamp);
+        outer_str && (infoForCardExt.outer_str = outer_str);
+        infoForCardExt.api_ticket = undefined;
+        return Promise.resolve(JSON.stringify(infoForCardExt));
+      }
+Line 230: Object.keys(infoForCardExt)
+Line 231: const values = keys.map(key => infoForCardExt[key])
+Line 232: values.sort().join('')
+Line 268: this.getGlobalToken().then(info => {
+      const accessToken = info.accessToken;
+      const params = {
+        access_token: accessToken,
+      };
+      return this.sendDecodeRequest(encryptCode, params).catch(reason => {
+        debug('decode card encrypt_code failed!');
+        //retry when access token error
+        if (codeUtils.errorByAccessTokenRelated(reason.errcode)) {
+          return this.getGlobalToken(true).then(info => {
+            const accessToken = info.accessToken;
+            const params = {
+              access_token: accessToken,
+            };
+            return this.sendDecodeRequest(encryptCode, params).catch(reason => {
+              debug(
+                'decode card encrypt_code failed again, tray again later!!!'
+              );
+              return Promise.reject(reason);
+            });
+          });
+        }
+        return Promise.reject(reason);
+      });
+    })
+Line 277: this.getGlobalToken(true).then(info => {
+            const accessToken = info.accessToken;
+            const params = {
+              access_token: accessToken,
+            };
+            return this.sendDecodeRequest(encryptCode, params).catch(reason => {
+              debug(
+                'decode card encrypt_code failed again, tray again later!!!'
+              );
+              return Promise.reject(reason);
+            });
+          })
+
+// File: lib/JSSDK.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-JSSDK')
+Line 5: const isEmpty = require('lodash.isempty')
+Line 6: const urlParser = require('url')
+Line 8: const utils = require('./utils')
+Line 9: const config = require('./config')
+Line 11: const Store = require('./store/Store')
+Line 12: const FileStore = require('./store/FileStore')
+Line 14: const wxConfig = config.getDefaultConfiguration()
+Line 24: {
+    config.checkPassedConfiguration(options);
+    this.refreshedTimes = 0;
+    this.wechatConfig = isEmpty(options)
+      ? /* istanbul ignore next  */ wxConfig
+      : Object.assign({}, wxConfig, options);
+
+    //no custom store provided, using default FileStore
+    /* istanbul ignore if  */
+    if (!options.store || !(options.store instanceof Store)) {
+      debug('[JSSDK]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    } else {
+      this.store = options.store;
+    }
+
+    //clear the counter every 2 hour
+    setInterval(
+      () => (this.refreshedTimes = 0),
+      options.clearCountInterval || 1000 * 7200
+    );
+  }
+Line 25: config.checkPassedConfiguration(options)
+Line 33: {
+      debug('[JSSDK]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    }
+Line 34: debug('[JSSDK]Store not provided, using default FileStore...')
+Line 41: setInterval(
+      () => (this.refreshedTimes = 0),
+      options.clearCountInterval || 1000 * 7200
+    )
+Line 63: utils.nonceStr()
+Line 110: JSSDK.normalizeUrl(url)
+Line 123: {
+    const keys = [
+      this.wechatConfig.wechatToken,
+      query['timestamp'],
+      query['nonce'],
+    ];
+    let str = keys.sort().join('');
+    str = utils.genSHA1(str);
+    return str === query.signature;
+  }
+Line 124: const keys = [
+      this.wechatConfig.wechatToken,
+      query['timestamp'],
+      query['nonce'],
+    ]
+Line 125: _tmp_5.push(this.wechatConfig.wechatToken)
+Line 126: _tmp_5.push(query["timestamp"])
+Line 127: _tmp_5.push(query["nonce"])
+Line 129: keys.sort().join('')
+Line 140: utils.getGlobalAccessToken(
+      cfg.appId,
+      cfg.appSecret,
+      cfg.accessTokenUrl
+    )
+Line 157: utils
+      .sendWechatRequest(this.wechatConfig.ticketUrl, {
+        query: params,
+      })
+      .then(data => data)
+Line 196: this.getAccessToken()
+      .then(result => {
+        accessToken = result.access_token;
+        return accessToken;
+      })
+      .catch(reason => {
+        debug('get new global token failed!');
+        return Promise.reject(reason);
+      })
+      .then(receivedAccessToken => {
+        return this.getJsApiTicket(receivedAccessToken);
+      })
+      .then(ticketResult => {
+        return this.updateAccessTokenOrTicketGlobally(
+          accessToken,
+          ticketResult.ticket
+        );
+      })
+Line 226: this.store.getGlobalToken().then(globalToken => {
+      if (
+        !globalToken ||
+        !globalToken.accessToken ||
+        JSSDK.isTokenExpired(globalToken.modifyDate)
+      ) {
+        debug(
+          'global access token was expired, getting new global access token and ticket now...'
+        );
+        return this.getGlobalTokenAndTicket(true);
+      }
+      debug('global ticket exists, use cached access token');
+      return Promise.resolve(globalToken);
+    })
+Line 251: this.store
+      .isSignatureExisting(signature.url)
+      .then(existing => {
+        if (existing) {
+          debug('wechat url signature existed, try updating the signature...');
+          return this.updateSignature(signature.url, signature);
+        }
+        return this.store.saveSignature(signature.signatureName, signature);
+      })
+      .then(sig => {
+        debug('create/update wechat signature finished');
+        return Promise.resolve(sig);
+      })
+Line 273: JSSDK.normalizeUrl(url)
+Line 278: this.store.updateSignature(url, info).then(sig => {
+      debug('update wechat signature finished');
+      return Promise.resolve(sig);
+    })
+Line 291: JSSDK.normalizeUrl(url)
+Line 292: this.store.getSignature(url).then(signature => {
+      if (
+        !forceNewSignature &&
+        signature &&
+        !JSSDK.isTokenExpired(signature.modifyDate)
+      ) {
+        signature = this.filterSignature(signature);
+        return Promise.resolve(signature);
+      }
+      return this.createSignature(url);
+    })
+Line 311: this.prepareGlobalToken()
+      .then(data => {
+        const ret = JSSDK.generateSignature(
+          url,
+          data.accessToken,
+          data.jsapi_ticket
+        );
+        ret.signatureName = ret.url;
+        return this.saveSignature(ret);
+      })
+      .then(sig => this.filterSignature(sig))
+Line 330: JSSDK.normalizeUrl(url)
+Line 331: this.store.getSignature(url).then(signature => {
+      return Promise.resolve(this.filterSignature(signature));
+    })
+
+// File: lib/MiniProgram.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-MiniProgram')
+Line 4: const crypto = require('crypto')
+Line 5: const isEmpty = require('lodash.isempty')
+Line 7: const utils = require('./utils')
+Line 8: const config = require('./config')
+Line 10: const Store = require('./store/Store')
+Line 11: const FileStore = require('./store/FileStore')
+Line 13: const wxConfig = config.getDefaultConfiguration()
+Line 55: {
+      debug('[MiniProgram]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    }
+Line 56: debug('[MiniProgram]Store not provided, using default FileStore...')
+Line 70: utils
+      .sendWechatRequest(this.miniProgramOptions.GET_SESSION_KEY_URL, {
+        query: {
+          appid: this.appId,
+          secret: this.appSecret,
+          js_code: code,
+          grant_type: 'authorization_code',
+        },
+      })
+      .then(data => {
+        return this.store.setMPSession(key || data.openid, data).then(() => {
+          return Promise.resolve(data);
+        });
+      })
+Line 80: this.store.setMPSession(key || data.openid, data).then(() => {
+          return Promise.resolve(data);
+        })
+Line 115: this.genSignature(rawData, sessionKey).then(genSig => {
+      if (genSig === signature) {
+        return Promise.resolve();
+      }
+      return Promise.reject(
+        new Error(
+          `verify signature failed: 
+          expected: ${signature}
+          generated: ${genSig}
+        `
+        )
+      );
+    })
+Line 154: (_tmp_17 = p
+      .then(sessionKey => {
+        const aesKey = utils.createBufferFromBase64(sessionKey);
+        const aesIV = utils.createBufferFromBase64(iv);
+        let decoded;
+        try {
+          const decipher = crypto.createDecipheriv(
+            'aes-128-cbc',
+            aesKey,
+            aesIV
+          );
+          decipher.setAutoPadding(true);
+          decoded = decipher.update(data, 'binary', 'utf8');
+          decoded += decipher.final('utf8');
+          decoded = JSON.parse(decoded);
+        } catch (err) {
+          /* istanbul ignore next */
+          debug(err);
+          return Promise.reject(err);
+        }
+        /* istanbul ignore if  */
+        if (!decoded.watermark || decoded.watermark.appid !== this.appId) {
+          const msg = 'appId not match in watermark';
+          debug(msg);
+          return Promise.reject(new Error(msg));
+        }
+        return Promise.resolve(decoded);
+      }))
+Line 160: crypto.createDecipheriv(
+            'aes-128-cbc',
+            aesKey,
+            aesIV
+          )
+Line 168: decoded = JSON.parse(decoded)
+
+// File: lib/OAuth.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-OAuth')
+Line 5: const qs = require('querystring')
+Line 6: const isEmpty = require('lodash.isempty')
+Line 8: const utils = require('./utils')
+Line 9: const config = require('./config')
+Line 11: const Store = require('./store/Store')
+Line 12: const FileStore = require('./store/FileStore')
+Line 14: const wxConfig = config.getDefaultConfiguration()
+Line 35: config.checkPassedConfiguration(options)
+Line 47: {
+      debug('[OAuth]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    }
+Line 48: debug('[OAuth]Store not provided, using default FileStore...')
+Line 62: utils
+      .sendWechatRequest('/sns/userinfo', {
+        baseUrl: this.wechatConfig.apiUrl,
+        query: {
+          access_token: tokenInfo.access_token,
+          openid: tokenInfo.openid,
+          lang: 'zh_CN',
+        },
+      })
+      .then(data => {
+        debug('user info received');
+        return withToken ? Object.assign({}, tokenInfo, data) : data;
+      })
+Line 101: {
+    let url = this.oAuthUrl;
+    const tempObj = {
+      appid: this.wechatConfig.appId,
+    };
+    const oauthState = state || this.wechatConfig.oAuthState || 'userAuth';
+    const tempOAuthParams = Object.assign(tempObj, oAuthDefaultParams, {
+      redirect_uri: redirectUrl,
+      state: oauthState,
+    });
+    tempOAuthParams.scope = scope
+      ? scope
+      : /* istanbul ignore next  */ oauthScope.USER_INFO;
+
+    const keys = Object.keys(tempOAuthParams);
+    //sort the keys for correct order on url query
+    keys.sort();
+    const oauthParams = {};
+    keys.forEach(key => (oauthParams[key] = tempOAuthParams[key]));
+
+    url += qs.stringify(oauthParams);
+    url += REDIRECT_HASH;
+    return url;
+  }
+Line 115: Object.keys(tempOAuthParams)
+Line 117: keys.sort()
+Line 119: keys.forEach(key => (oauthParams[key] = tempOAuthParams[key]))
+Line 133: this.getAccessToken(code, key).then(data => data)
+Line 144: this.getAccessToken(code, key).then(tokenInfo => {
+      return this.getUserInfoRemotely(tokenInfo, withToken);
+    })
+Line 159: this.store.getOAuthAccessToken(key).then(tokenInfo => {
+      //nothing in cache, or token is expired
+      if (!tokenInfo) {
+        const err = new Error('please get new code!');
+        debug(err);
+        return Promise.reject(err);
+      }
+      if (OAuth.isAccessTokenExpired(tokenInfo)) {
+        return this.refreshAccessToken(key, tokenInfo);
+      }
+      return tokenInfo;
+    })
+Line 166: OAuth.isAccessTokenExpired(tokenInfo)
+Line 181: utils
+      .sendWechatRequest('/sns/oauth2/access_token', {
+        baseUrl: this.wechatConfig.apiUrl,
+        query: {
+          appid: this.wechatConfig.appId,
+          secret: this.wechatConfig.appSecret,
+          code: code,
+          grant_type: 'authorization_code',
+        },
+      })
+      .then(data => {
+        OAuth.setAccessTokenExpirationTime(data);
+        const oauthKey = key || data.openid;
+        data.key = oauthKey;
+        data.createDate = new Date();
+        data.modifyDate = data.createDate;
+        return this.store.saveOAuthAccessToken(oauthKey, data);
+      })
+Line 192: OAuth.setAccessTokenExpirationTime(data)
+Line 197: this.store.saveOAuthAccessToken(oauthKey, data)
+Line 212: utils
+      .sendWechatRequest('/sns/oauth2/refresh_token', {
+        baseUrl: this.wechatConfig.apiUrl,
+        query: {
+          appid: this.wechatConfig.appId,
+          refresh_token: tokenInfo.refresh_token,
+          grant_type: 'refresh_token',
+        },
+      })
+      .then(data => {
+        OAuth.setAccessTokenExpirationTime(data);
+        const oauthKey = key || data.openid;
+        data.modifyDate = new Date();
+        return this.store.updateOAuthAccessToken(oauthKey, data);
+      })
+Line 222: OAuth.setAccessTokenExpirationTime(data)
+Line 257: this.generateOAuthUrl(temp, oauthScope.USER_INFO)
+Line 258: this.generateOAuthUrl(temp, oauthScope.BASE)
+
+// File: lib/Payment.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-Payment')
+Line 5: const isEmpty = require('lodash.isempty')
+Line 6: const crypto = require('crypto')
+Line 7: const https = require('https')
+Line 9: const utils = require('./utils')
+Line 10: const config = require('./config')
+Line 12: const Store = require('./store/Store')
+Line 13: const FileStore = require('./store/FileStore')
+Line 14: const got = require('got')
+Line 16: const wxConfig = config.getDefaultConfiguration()
+Line 83: config.checkPassedConfiguration(options)
+Line 116: {
+      debug('[Payment]Store not provided, using default FileStore...');
+      this.store = new FileStore(options.storeOptions);
+    }
+Line 117: debug('[Payment]Store not provided, using default FileStore...')
+Line 219: utils.nonceStr()
+Line 241: Object.keys(params)
+Line 242: {
+      const val = params[key];
+      return (
+        typeof key === 'string' &&
+        val !== undefined &&
+        val !== '' &&
+        val !== null
+      );
+    }
+Line 243: const val = params[key]
+Line 252: {
+      newParams[key] = params[key];
+    }
+Line 253: newParams[key] = params[key]
+Line 294: utils.nonceStr()
+Line 316: this.simpleRequest(this.paymentUrls.UNIFIED_ORDER, data)
+      .then(result => {
+        const responseData = result.responseData;
+        if (!responseData.out_trade_no) {
+          responseData.out_trade_no = data.out_trade_no;
+        }
+        debug('unified result ok');
+        return Promise.resolve(result);
+      })
+Line 378: utils
+      .buildXML(data)
+      .then(xmlData => {
+        return utils.sendWechatPaymentRequest(this.paymentUrls.REFUND, {
+          body: xmlData,
+          agent: { https: this.getPaymentAgent() },
+        });
+      })
+      .then(rawData => {
+        return utils.parseXML(rawData);
+      })
+Line 381: utils.sendWechatPaymentRequest(this.paymentUrls.REFUND, {
+          body: xmlData,
+          agent: { https: this.getPaymentAgent() },
+        })
+Line 387: utils.parseXML(rawData)
+Line 431: this.download(
+      data,
+      {
+        decompress: !noGzip,
+        encoding: null, // get zip file as buffer
+      },
+      this.paymentUrls.DOWNLOAD_BILL
+    )
+Line 460: this.download(
+      data,
+      {
+        agent: { https: this.getPaymentAgent() },
+        decompress: !noGzip,
+      },
+      this.paymentUrls.DOWNLOAD_FUND_FLOW
+    )
+Line 489: utils.buildXML(data).then(xmlData => {
+      const myOptions = Object.assign(
+        {
+          json: false,
+          decompress: true,
+          method: 'POST',
+          body: xmlData,
+        },
+        requestOptions
+      );
+      return new Promise((resolve, reject) => {
+        const stream = got.stream(url, myOptions);
+        const chunks = [];
+        let body = '';
+        let response;
+        stream.on('response', res => {
+          response = res;
+        });
+        stream.on('data', chunk => {
+          chunks.push(chunk);
+        });
+        stream.on('end', () => {
+          const ret = Buffer.concat(chunks);
+          body = ret.toString();
+          if (!response || response.statusCode != 200) {
+            let str = 'request failed';
+            if (response) {
+              str += ' with status code: ' + response.statusCode;
+            }
+            debug(str);
+            reject({ error: new Error(str) });
+            return;
+          }
+          if (body...
+Line 499: {
+        const stream = got.stream(url, myOptions);
+        const chunks = [];
+        let body = '';
+        let response;
+        stream.on('response', res => {
+          response = res;
+        });
+        stream.on('data', chunk => {
+          chunks.push(chunk);
+        });
+        stream.on('end', () => {
+          const ret = Buffer.concat(chunks);
+          body = ret.toString();
+          if (!response || response.statusCode != 200) {
+            let str = 'request failed';
+            if (response) {
+              str += ' with status code: ' + response.statusCode;
+            }
+            debug(str);
+            reject({ error: new Error(str) });
+            return;
+          }
+          if (body && String(body).indexOf('return_code') >= 0) {
+            const msg = 'download failed!';
+            debug(msg);
+            debug(body);
+            reject({
+              error: new Error(msg),
+              msg: body,
+            });
+            return;
+          }
+       ...
+Line 501: const chunks = []
+Line 508: chunks.push(chunk)
+Line 512: ret.toString()
+Line 532: resolve({
+            //return the request stream
+            data: stream,
+            body,
+            digest: response.headers['digest'],
+          })
+Line 536: _tmp_47.digest = response.headers["digest"]
+Line 562: utils.nonceStr()
+Line 565: utils
+      .buildXML(data)
+      .then(xmlData => {
+        // console.log('sandbox key request:', xmlData);
+        return utils.sendWechatPaymentRequest(this.paymentUrls.SIGN_KEY, {
+          body: xmlData,
+        });
+      })
+      .then(rawData => {
+        // console.log(rawData);
+        return utils.parseXML(rawData);
+      })
+      .then(jsonData => {
+        this.wechatConfig.paymentSandBoxKey = jsonData.sandbox_signkey;
+        return Promise.resolve(jsonData);
+      })
+Line 569: utils.sendWechatPaymentRequest(this.paymentUrls.SIGN_KEY, {
+          body: xmlData,
+        })
+Line 575: utils.parseXML(rawData)
+Line 610: utils
+      .buildXML(data)
+      .then(xmlData => {
+        // console.log(xmlData);
+        return utils.sendWechatPaymentRequest(apiUrl, {
+          body: xmlData,
+        });
+      })
+      .then(rawData => {
+        // console.log('wechat response:', rawData);
+        return utils.parseXML(rawData);
+      })
+      .then(jsonData => {
+        if (jsonData.return_code == RESULT_CODE.FAIL) {
+          debug(jsonData.return_msg);
+          //sandbox key error, try get new key and try one more time
+          if (
+            String(jsonData.return_msg).indexOf(SANDBOX_SIGN_KEY_ERROR_MSG) >= 0
+          ) {
+            debug(
+              'sandbox sign key error, try get new key and try one more time...'
+            );
+            return this.getSandboxSignKey().then(() => {
+              return this.simpleRequest(apiUrl, info, attempts + 1);
+            });
+          }
+          return Promise.reject(jsonData);
+        }
+        if (jsonData.result_code == RESULT_CODE.FAIL) {
+     ...
+Line 614: utils.sendWechatPaymentRequest(apiUrl, {
+          body: xmlData,
+        })
+Line 620: utils.parseXML(rawData)
+Line 632: this.getSandboxSignKey().then(() => {
+              return this.simpleRequest(apiUrl, info, attempts + 1);
+            })
+Line 638: {
+          debug('ErrorCode[%s]: %s', jsonData.err_code, jsonData.err_code_des);
+          return Promise.reject(jsonData);
+        }
+Line 639: debug('ErrorCode[%s]: %s', jsonData.err_code, jsonData.err_code_des)
+Line 661: utils.nonceStr()
+Line 674: utils.parseXML(data)
+Line 690: utils.buildXML(result)
+Line 721: utils.parseXML(xmlResult).then(data => {
+      const originalData = data;
+      const md5Key = utils.genMD5(this.getAPISignKey());
+      data = utils.createBufferFromBase64(data.req_info);
+      let decoded;
+      const decipher = crypto.createDecipheriv('aes-256-ecb', md5Key, Buffer.alloc(0));
+      decipher.setAutoPadding(true);
+      decoded = decipher.update(data, 'binary', 'utf8');
+      decoded += decipher.final('utf8');
+      return utils.parseXML(decoded).then(ret =>{
+        return Promise.resolve({
+          parsedXMLData: originalData,
+          decryptedData: ret,
+        });
+      });
+    })
+Line 726: crypto.createDecipheriv('aes-256-ecb', md5Key, Buffer.alloc(0))
+Line 730: utils.parseXML(decoded).then(ret =>{
+        return Promise.resolve({
+          parsedXMLData: originalData,
+          decryptedData: ret,
+        });
+      })
+Line 760: utils
+      .buildXML(data)
+      .then(xmlData => {
+        return utils.sendWechatPaymentRequest(
+          this.paymentUrls.BATCH_QUERY_COMMENT,
+          {
+            body: xmlData,
+            agent: { https: this.getPaymentAgent() },
+          }
+        );
+      })
+      .then(data => {
+        //not ok if has xml tag
+        if (String(data).indexOf('<xml>') >= 0) {
+          return utils.parseXML(data).then(parsedData => {
+            return Promise.reject(parsedData);
+          });
+        }
+        return Promise.resolve(data);
+      })
+Line 763: utils.sendWechatPaymentRequest(
+          this.paymentUrls.BATCH_QUERY_COMMENT,
+          {
+            body: xmlData,
+            agent: { https: this.getPaymentAgent() },
+          }
+        )
+Line 774: utils.parseXML(data).then(parsedData => {
+            return Promise.reject(parsedData);
+          })
+
+// File: lib/Wechat.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat')
+Line 4: _tmp_0 = require('./config')
+Line 5: const JSSDK = require('./JSSDK')
+Line 6: const OAuth = require('./OAuth')
+Line 7: const Card = require('./Card')
+Line 8: const Payment = require('./Payment')
+Line 9: const MiniProgram = require('./MiniProgram')
+Line 10: const Store = require('./store/Store')
+Line 11: const FileStore = require('./store/FileStore')
+
+// File: lib/client.js
+// ======================================================================
+Line 14: _tmp_0.push("updateAppMessageShareData")
+Line 15: _tmp_0.push("updateTimelineShareData")
+Line 16: _tmp_0.push("onMenuShareTimeline")
+Line 17: _tmp_0.push("onMenuShareAppMessage")
+Line 21: _tmp_1.push("wx-open-subscribe")
+Line 118: {
+      const ele = document.createElement('script');
+      ele.type = 'text/javascript';
+      ele.async = true;
+      ele.onload = () => {
+        console.log('Wechat script loaded successfully!');
+        //init the wechat config
+        this.signSignature()
+          .then(instance => {
+            resolve(instance);
+          })
+          .catch(err => {
+            reject(err);
+          });
+      };
+      ele.onerror = err => {
+        console.error('Failed to load wechat script!');
+        console.error(err);
+        this.debug && alert('Cannot load wechat script!');
+        reject(err);
+      };
+      const linkEle = document.getElementsByTagName('script')[0];
+      linkEle.parentNode.insertBefore(ele, linkEle);
+      ele.src = this.sdkUrl;
+    }
+Line 125: this.signSignature()
+          .then(instance => {
+            resolve(instance);
+          })
+Line 139: const linkEle = document.getElementsByTagName('script')[0]
+Line 140: linkEle.parentNode.insertBefore(ele, linkEle)
+Line 185: {
+    if (!apiName) return this;
+    const debug = this.debug;
+    if (this.config.jsApiList.indexOf(apiName) < 0) {
+      debug &&
+        alert(
+          'the wechat api [' +
+            apiName +
+            '] you call was not registered, \npls add the api into your [jsApiList] config'
+        );
+      return this;
+    }
+    const wx = this.getOriginalWx();
+    let customAPI = wx[apiName];
+    if (!customAPI || 'function' !== typeof customAPI) {
+      debug && alert('no such api [' + apiName + '] found!');
+      return this;
+    }
+    customAPI(config, cb);
+    return this;
+  }
+Line 198: let customAPI = wx[apiName]
+Line 199: {
+      debug && alert('no such api [' + apiName + '] found!');
+      return this;
+    }
+Line 200: debug && alert('no such api [' + apiName + '] found!')
+
+// File: lib/code.js
+// ======================================================================
+Line 13: _tmp_1.push(code.APP_SECRET_INVALID)
+Line 14: _tmp_1.push(code.ACCESS_TOKEN_INVALID)
+Line 15: _tmp_1.push(code.ACCESS_TOKEN_EXPIRED)
+Line 16: _tmp_1.push(code.ACCESS_TOKEN_REFRESH_NEEDED)
+
+// File: lib/config.js
+// ======================================================================
+Line 3: const isEmpty = require('lodash.isempty')
+Line 7: _tmp_0.wechatRedirectHost = "http://127.0.0.1"
+Line 17: _tmp_0.ticketUrl = "https://api.weixin.qq.com/cgi-bin/ticket/getticket"
+Line 18: _tmp_0.accessTokenUrl = "https://api.weixin.qq.com/cgi-bin/token"
+Line 19: _tmp_0.oAuthUrl = "https://open.weixin.qq.com/connect/oauth2/authorize"
+Line 20: _tmp_0.apiUrl = "https://api.weixin.qq.com"
+Line 23: _tmp_0.paymentNotifyUrl = "http://127.0.0.1/api/wechat/payment/"
+Line 29: _tmp_1.UNIFIED_ORDER = "https://api.mch.weixin.qq.com/pay/unifiedorder"
+Line 30: _tmp_1.QUERY_ORDER = "https://api.mch.weixin.qq.com/pay/orderquery"
+Line 31: _tmp_1.CLOSE_ORDER = "https://api.mch.weixin.qq.com/pay/closeorder"
+Line 32: _tmp_1.REFUND = "https://api.mch.weixin.qq.com/secapi/pay/refund"
+Line 33: _tmp_1.QUERY_REFUND = "https://api.mch.weixin.qq.com/pay/refundquery"
+Line 34: _tmp_1.DOWNLOAD_BILL = "https://api.mch.weixin.qq.com/pay/downloadbill"
+Line 35: _tmp_1.SHORT_URL = "https://api.mch.weixin.qq.com/tools/shorturl"
+Line 36: _tmp_1.REPORT = "https://api.mch.weixin.qq.com/payitil/report"
+Line 37: _tmp_1.SIGN_KEY = "https://api.mch.weixin.qq.com/pay/getsignkey"
+Line 38: _tmp_1.DOWNLOAD_FUND_FLOW = "https://api.mch.weixin.qq.com/pay/downloadfundflow"
+Line 39: _tmp_1.BATCH_QUERY_COMMENT = "https://api.mch.weixin.qq.com/billcommentsp/batchquerycomment"
+Line 41: _tmp_1.QUERY_SETTLEMENT = "https://api.mch.weixin.qq.com/pay/settlementquery"
+Line 43: _tmp_1.QUERY_EXCHANGE_RATE = "https://api.mch.weixin.qq.com/pay/queryexchagerate"
+Line 45: _tmp_0.decodeCardCodeUrl = "https://api.weixin.qq.com/card/code/decrypt"
+Line 51: _tmp_2.GET_SESSION_KEY_URL = "https://api.weixin.qq.com/sns/jscode2session"
+Line 55: _tmp_3.push("wechatRedirectUrl")
+Line 62: {
+  const ret = {};
+  compareKeys.forEach(k => (ret[k] = wechatConfig[k]));
+  return ret;
+}
+Line 64: compareKeys.forEach(k => (ret[k] = wechatConfig[k]))
+Line 107: {
+    const key = compareKeys[i];
+    if (newConfig[key] != oldConfig[key]) {
+      isBreaking = true;
+      break;
+    }
+  }
+Line 108: const key = compareKeys[i]
+
+// File: lib/index.js
+// ======================================================================
+Line 3: _tmp_0 = require('./config')
+Line 7: exports.Wechat = require('./Wechat')
+Line 8: exports.JSSDK = require('./JSSDK')
+Line 9: exports.OAuth = require('./OAuth')
+Line 10: exports.Card = require('./Card')
+Line 11: exports.Payment = require('./Payment')
+Line 12: exports.MiniProgram = require('./MiniProgram')
+Line 13: exports.Store = require('./store/Store')
+Line 14: exports.FileStore = require('./store/FileStore')
+Line 15: exports.MongoStore = require('./store/MongoStore')
+
+// File: lib/store/FileStore.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-FileStore')
+Line 4: const fs = require('fs')
+Line 5: const path = require('path')
+Line 7: const Store = require('./Store')
+Line 8: _tmp_0 = require('../config')
+Line 27: {
+    debug('using FileStore[%s]...', this.fileStorePath);
+
+    const emptyStore = Object.assign({}, this.store);
+    let hasExistFile = true;
+    let storeWechatConfig = getConfigFromCompareKeys(
+      wechatConfig,
+      options.compareConfigKeys
+    );
+
+    try {
+      fs.statSync(this.fileStorePath);
+    } catch (e) {
+      //write the default empty store object to file
+      emptyStore.wechatConfig = storeWechatConfig;
+      hasExistFile = false;
+      fs.writeFileSync(this.fileStorePath, JSON.stringify(emptyStore, null, 2));
+      debug('create wechat info file finished');
+    } finally {
+      const storeStr = fs.readFileSync(this.fileStorePath);
+      /* istanbul ignore else */
+      if (storeStr) {
+        try {
+          this.store = JSON.parse(storeStr);
+        } catch (e) {
+          /* istanbul ignore next */
+          debug('wechat json file invalid! Will use empty store instead');
+        }
+      }
+      /* istanbul ignore if */
+      if (
+        (hasExistFile && op...
+Line 28: debug('using FileStore[%s]...', this.fileStorePath)
+Line 32: getConfigFromCompareKeys(
+      wechatConfig,
+      options.compareConfigKeys
+    )
+Line 38: fs.statSync(this.fileStorePath)
+Line 46: const storeStr = fs.readFileSync(this.fileStorePath)
+Line 50: this.store = JSON.parse(storeStr)
+Line 92: {
+    super.destroy();
+    debug('fileStore destroyed!');
+  }
+Line 93: super.destroy()
+
+// File: lib/store/MongoStore.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-MongoStore')
+Line 4: const isEmpty = require('lodash.isempty')
+Line 5: const mongoose = require('mongoose')
+Line 11: const Store = require('./Store')
+Line 100: mongoose.createConnection(
+      this.dbAddress,
+      Object.assign(
+        {
+          useNewUrlParser: true,
+          useUnifiedTopology: true,
+          useCreateIndex: true,
+          useFindAndModify: false,
+        },
+        options.dbOptions
+      )
+    )
+Line 113: conn
+      .then(() => {
+        // we're connected!
+        debug('Mongodb connected!');
+        //Models
+        this.Signature = conn.model('Signature', SignatureSchema);
+        this.GlobalToken = conn.model('GlobalToken', GlobalTokenSchema);
+        this.OAuthToken = conn.model('OAuthToken', OAuthTokenSchema);
+        this.CardTicket = conn.model('CardTicket', CardTicketSchema);
+        // this.Signature.syncIndexes();
+        this.initializeTokenFromDB();
+      })
+Line 135: Promise.all([
+      this.getGlobalToken(true),
+      this.getUrlSignatures(),
+      this.getOAuthTokens(),
+      this.getCardTicket(true),
+    ])
+      .then(results => {
+        /* istanbul ignore if */
+        if (!isEmpty(results[0])) {
+          this.store.globalToken = results[0];
+          debug('global token initialized from DB!');
+        }
+        /* istanbul ignore if */
+        if (!isEmpty(results[1])) {
+          this.store.urls = results[1];
+          debug('signatures initialized from DB!');
+        }
+        /* istanbul ignore if */
+        if (!isEmpty(results[2])) {
+          this.store.oauth = results[2];
+          debug('user oauth tokens initialized from DB!');
+        }
+        /* istanbul ignore if */
+        if (!isEmpty(results[3])) {
+          this.store.card = results[3];
+          debug('card_ticket initialized from DB!');
+        }
+        this.emit('initialized');
+      })
+Line 136: _tmp_18.push(this.getGlobalToken(true))
+Line 137: _tmp_18.push(this.getUrlSignatures())
+Line 138: _tmp_18.push(this.getOAuthTokens())
+Line 139: _tmp_18.push(this.getCardTicket(true))
+Line 143: {
+          this.store.globalToken = results[0];
+          debug('global token initialized from DB!');
+        }
+Line 144: this.store.globalToken = results[0]
+Line 148: {
+          this.store.urls = results[1];
+          debug('signatures initialized from DB!');
+        }
+Line 149: this.store.urls = results[1]
+Line 153: {
+          this.store.oauth = results[2];
+          debug('user oauth tokens initialized from DB!');
+        }
+Line 154: this.store.oauth = results[2]
+Line 158: {
+          this.store.card = results[3];
+          debug('card_ticket initialized from DB!');
+        }
+Line 159: this.store.card = results[3]
+Line 162: this.emit('initialized')
+Line 166: this.emit('initialized')
+Line 176: this.GlobalToken.findOne().then(token => {
+      debug('global token received!');
+      return Promise.resolve(this.toObject(token));
+    })
+Line 178: this.toObject(token)
+Line 188: this.CardTicket.findOne().then(cardTicket => {
+      debug('card_ticket received!');
+      // console.log('cardTicket: ', this.toObject(cardTicket));
+      return Promise.resolve(this.toObject(cardTicket));
+    })
+Line 191: this.toObject(cardTicket)
+Line 196: this.Signature.find({})
+      .limit(limit || this.initLimit)
+      .then(signatures => {
+        const temp = {};
+        signatures.forEach(sig => {
+          /* istanbul ignore next */
+          temp[sig.url] = this.toObject(sig);
+        });
+        debug(`[${signatures.length}] signatures received!`);
+        return Promise.resolve(temp);
+      })
+Line 198: {
+        const temp = {};
+        signatures.forEach(sig => {
+          /* istanbul ignore next */
+          temp[sig.url] = this.toObject(sig);
+        });
+        debug(`[${signatures.length}] signatures received!`);
+        return Promise.resolve(temp);
+      }
+Line 200: {
+          /* istanbul ignore next */
+          temp[sig.url] = this.toObject(sig);
+        }
+Line 202: temp[sig.url] = this.toObject(sig)
+Line 204: debug(`[${signatures.length}] signatures received!`)
+Line 210: this.OAuthToken.find({})
+      .limit(limit || this.initLimit)
+      .then(oauthTokens => {
+        const temp = {};
+        oauthTokens.forEach(token => {
+          /* istanbul ignore next */
+          temp[token.key] = this.toObject(token);
+        });
+        debug(`[${oauthTokens.length}] user oauth tokens received!`);
+        return Promise.resolve(temp);
+      })
+Line 212: {
+        const temp = {};
+        oauthTokens.forEach(token => {
+          /* istanbul ignore next */
+          temp[token.key] = this.toObject(token);
+        });
+        debug(`[${oauthTokens.length}] user oauth tokens received!`);
+        return Promise.resolve(temp);
+      }
+Line 214: {
+          /* istanbul ignore next */
+          temp[token.key] = this.toObject(token);
+        }
+Line 216: temp[token.key] = this.toObject(token)
+Line 218: debug(`[${oauthTokens.length}] user oauth tokens received!`)
+Line 226: this.GlobalToken.findOneAndUpdate({}, Object.assign({}, info), {
+      new: true,
+      upsert: true,
+    }).then(() => {
+      debug('global token updated!');
+      // Promise.resolve(newResult);
+    })
+Line 241: this.CardTicket.findOneAndUpdate({}, Object.assign({}, ticketInfo), {
+      new: true,
+      upsert: true,
+    })
+      .then(() => {
+        debug('card_ticket updated!');
+        // Promise.resolve(newResult);
+      })
+Line 255: super.updateCardTicket(ticketInfo)
+Line 260: newSignature
+      .save()
+      .then(() => {
+        debug(`new signature for [${url}] saved to DB`);
+      })
+Line 262: {
+        debug(`new signature for [${url}] saved to DB`);
+      }
+Line 263: debug(`new signature for [${url}] saved to DB`)
+Line 274: super.getSignature(url).then(sig => {
+      if (!isEmpty(sig)) {
+        return Promise.resolve(this.toObject(sig));
+      }
+      return this.Signature.findOne({ url: url }).then(sig => {
+        if (!isEmpty(sig)) {
+          debug('got signature from db');
+          sig = this.toObject(sig);
+          this.store.urls[url] = sig;
+        }
+        return Promise.resolve(sig);
+      });
+    })
+Line 276: this.toObject(sig)
+Line 278: this.Signature.findOne({ url: url }).then(sig => {
+        if (!isEmpty(sig)) {
+          debug('got signature from db');
+          sig = this.toObject(sig);
+          this.store.urls[url] = sig;
+        }
+        return Promise.resolve(sig);
+      })
+Line 279: {
+          debug('got signature from db');
+          sig = this.toObject(sig);
+          this.store.urls[url] = sig;
+        }
+Line 281: this.toObject(sig)
+Line 282: this.store.urls[url] = sig
+Line 290: this.Signature.findOneAndUpdate({ url }, Object.assign({}, newInfo), {
+      upsert: true,
+    })
+      .then(() => {
+        debug('update signature to DB finished!');
+      })
+Line 304: super.getOAuthAccessToken(key).then(token => {
+      if (!isEmpty(token)) {
+        return Promise.resolve(token);
+      }
+      return this.OAuthToken.findOne({ key: key }).then(token => {
+        if (!isEmpty(token)) {
+          debug('got oauth token from db');
+          token = this.toObject(token);
+          this.store.oauth[key] = token;
+        }
+        return Promise.resolve(token);
+      });
+    })
+Line 308: this.OAuthToken.findOne({ key: key }).then(token => {
+        if (!isEmpty(token)) {
+          debug('got oauth token from db');
+          token = this.toObject(token);
+          this.store.oauth[key] = token;
+        }
+        return Promise.resolve(token);
+      })
+Line 309: {
+          debug('got oauth token from db');
+          token = this.toObject(token);
+          this.store.oauth[key] = token;
+        }
+Line 311: this.toObject(token)
+Line 312: this.store.oauth[key] = token
+Line 321: newOAuthToken
+      .save()
+      .then(() => {
+        debug(`new oauth token saved to DB`);
+      })
+Line 332: super.saveOAuthAccessToken(key, info)
+Line 336: this.OAuthToken.findOneAndUpdate({ key }, Object.assign({}, newInfo), {
+      upsert: true,
+    })
+      .then(() => {
+        debug('update oauth token to DB finished!');
+      })
+Line 353: this.GlobalToken.findOneAndUpdate({}, Object.assign({}, gt), {
+        new: true,
+        upsert: true,
+      })
+        .then(() => {
+          debug('global token flushed!');
+          return Promise.resolve();
+        })
+Line 373: this.CardTicket.updateOne({}, Object.assign({}, ct), {
+        new: true,
+        upsert: true,
+      }).then(() => {
+        debug('global token flushed!');
+        // Promise.resolve(newResult);
+      })
+Line 387: {
+      const keys = Object.keys(signatures);
+      const bulk = this.Signature.collection.initializeOrderedBulkOp();
+      const batchedKeys = [];
+      keys.forEach(key => {
+        const sig = signatures[key];
+        if (!sig.updated) return;
+        const temp = Object.assign({}, sig);
+        temp._id && (temp._id = undefined);
+        temp.hasOwnProperty('__v') && (temp.__v = undefined);
+        temp.hasOwnProperty('updated') && (temp.updated = undefined);
+        batchedKeys.push(key);
+        bulk.find({ url: temp.url }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        );
+      });
+      return new Promise(function(resolve, reject) {
+        try {
+          if (batchedKeys.length <= 0) {
+            return resolve(true);
+          }
+          bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] signatures flushed!`);
+            }
+            res...
+Line 388: Object.keys(signatures)
+Line 390: const batchedKeys = []
+Line 391: {
+        const sig = signatures[key];
+        if (!sig.updated) return;
+        const temp = Object.assign({}, sig);
+        temp._id && (temp._id = undefined);
+        temp.hasOwnProperty('__v') && (temp.__v = undefined);
+        temp.hasOwnProperty('updated') && (temp.updated = undefined);
+        batchedKeys.push(key);
+        bulk.find({ url: temp.url }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        );
+      }
+Line 392: const sig = signatures[key]
+Line 398: batchedKeys.push(key)
+Line 399: bulk.find({ url: temp.url }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        )
+Line 407: {
+          if (batchedKeys.length <= 0) {
+            return resolve(true);
+          }
+          bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] signatures flushed!`);
+            }
+            resolve(true);
+          });
+        }
+Line 411: bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] signatures flushed!`);
+            }
+            resolve(true);
+          })
+Line 414: {
+              debug(`[${keys.length}] signatures flushed!`);
+            }
+Line 415: debug(`[${keys.length}] signatures flushed!`)
+Line 431: {
+      const keys = Object.keys(oauthTokens);
+      const bulk = this.OAuthToken.collection.initializeOrderedBulkOp();
+      const batchedKeys = [];
+      keys.forEach(key => {
+        const token = oauthTokens[key];
+        if (!token.updated) return;
+        const temp = Object.assign({}, token);
+        temp._id && (temp._id = undefined);
+        temp.hasOwnProperty('__v') && (temp.__v = undefined);
+        temp.hasOwnProperty('updated') && (temp.updated = undefined);
+        batchedKeys.push(key);
+        bulk.find({ key: temp.key }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        );
+      });
+      return new Promise(function(resolve, reject) {
+        try {
+          if (batchedKeys.length <= 0) {
+            return resolve(true);
+          }
+          bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] oauth tokens flushed!`);
+            }
+    ...
+Line 432: Object.keys(oauthTokens)
+Line 434: const batchedKeys = []
+Line 435: {
+        const token = oauthTokens[key];
+        if (!token.updated) return;
+        const temp = Object.assign({}, token);
+        temp._id && (temp._id = undefined);
+        temp.hasOwnProperty('__v') && (temp.__v = undefined);
+        temp.hasOwnProperty('updated') && (temp.updated = undefined);
+        batchedKeys.push(key);
+        bulk.find({ key: temp.key }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        );
+      }
+Line 436: const token = oauthTokens[key]
+Line 442: batchedKeys.push(key)
+Line 443: bulk.find({ key: temp.key }).updateOne(
+          {
+            $set: temp,
+          },
+          { upsert: true }
+        )
+Line 451: {
+          if (batchedKeys.length <= 0) {
+            return resolve(true);
+          }
+          bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] oauth tokens flushed!`);
+            }
+            resolve(true);
+          });
+        }
+Line 455: bulk.execute(function(err) {
+            if (err) {
+              debug(err);
+            } else {
+              debug(`[${keys.length}] oauth tokens flushed!`);
+            }
+            resolve(true);
+          })
+Line 458: {
+              debug(`[${keys.length}] oauth tokens flushed!`);
+            }
+Line 459: debug(`[${keys.length}] oauth tokens flushed!`)
+Line 475: Promise.all([
+      this.flushGlobalToken(),
+      this.flushSignatures(),
+      this.flushOAuthTokens(),
+      this.flushCardTicket(),
+    ])
+      .then(() => super.flush())
+Line 476: _tmp_107.push(this.flushGlobalToken())
+Line 477: _tmp_107.push(this.flushSignatures())
+Line 478: _tmp_107.push(this.flushOAuthTokens())
+Line 479: _tmp_107.push(this.flushCardTicket())
+Line 486: {
+    this.connection.close(err => {
+      if (err) {
+        debug(err);
+      }
+    });
+    this.Signature = null;
+    this.GlobalToken = null;
+    this.OAuthToken = null;
+    this.CardTicket = null;
+    super.destroy();
+    debug('mongoStore destroyed!');
+  }
+Line 496: super.destroy()
+Line 507: doc.toObject({
+      versionKey: false,
+    })
+
+// File: lib/store/Store.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat-Store')
+Line 4: const EventEmitter = require('events')
+Line 97: {
+      //store to file every 10 minutes by default
+      this.wechatInterval = setInterval(
+        /* istanbul ignore next */ () => this.flush(),
+        options.interval || 1000 * 60 * 10
+      );
+    }
+Line 99: this.wechatInterval = setInterval(
+        /* istanbul ignore next */ () => this.flush(),
+        options.interval || 1000 * 60 * 10
+      )
+Line 149: {
+    signatureInfo.updated = true;
+    this.store.urls[url] = signatureInfo;
+    return Promise.resolve(signatureInfo);
+  }
+Line 151: this.store.urls[url] = signatureInfo
+Line 161: {
+    newInfo.updated = true;
+    const newSig = Object.assign({}, this.store.urls[url], newInfo);
+    this.store.urls[url] = newSig;
+    return Promise.resolve(newSig);
+  }
+Line 163: const newSig = Object.assign({}, this.store.urls[url], newInfo)
+Line 164: this.store.urls[url] = newSig
+Line 194: {
+    this.store.oauth[key] = info;
+    return Promise.resolve(info);
+  }
+Line 195: this.store.oauth[key] = info
+Line 205: {
+    newInfo.updated = true;
+    const newToken = Object.assign({}, this.store.oauth[key], newInfo);
+    this.store.oauth[key] = newToken;
+    return Promise.resolve(newToken);
+  }
+Line 207: const newToken = Object.assign({}, this.store.oauth[key], newInfo)
+Line 208: this.store.oauth[key] = newToken
+Line 236: {
+    const session = this.store.mp[key] || {};
+    return Promise.resolve(session.session_key);
+  }
+Line 237: const session = this.store.mp[key] || {}
+Line 258: {
+    /* istanbul ignore if */
+    if (!key) {
+      return Promise.reject(new Error('missing key for the session!'));
+    }
+    const oldSession = this.store.mp[key];
+    this.store.mp[key] = data;
+    return Promise.resolve(oldSession);
+  }
+Line 263: const oldSession = this.store.mp[key]
+Line 264: this.store.mp[key] = data
+
+// File: lib/utils.js
+// ======================================================================
+Line 3: const debug = require('debug')('wechat')
+Line 4: const crypto = require('crypto')
+Line 6: const xml2js = require('xml2js')
+Line 7: const dateFormat = require('date-fns/format')
+Line 8: const url = require('url')
+Line 9: const got = require('got')
+Line 62: Object.keys(args)
+Line 63: keys.sort()
+Line 65: {
+    const temp = noLowerCase ? key : key.toLowerCase();
+    newArgs[temp] = args[key];
+  }
+Line 67: newArgs[temp] = args[key]
+Line 71: _iterator_0.next()
+Line 73: {
+      str += '&' + k + '=' + newArgs[k];
+    }
+Line 74: str += '&' + k + '=' + newArgs[k]
+Line 89: got(url, myOptions)
+    .then(response => {
+      const body = response.body;
+      if (body.hasOwnProperty('errcode') && body.errcode != 0) {
+        return Promise.reject(body);
+      }
+      return Promise.resolve(body);
+    })
+Line 121: got(url, myOptions)
+    .then(response => {
+      return Promise.resolve(response.body);
+    })
+Line 138: Math.random()
+    .toString(36)
+Line 148: parseInt(new Date().getTime() / 1000)
+Line 177: utils
+    .sendWechatRequest(accessTokenUrl, {
+      query: params,
+    })
+    .then(data => data)
+Line 249: Object.keys(paymentUrls)
+Line 251: {
+    const paymentUrl = paymentUrls[urlKey];
+    const obj = url.parse(paymentUrl);
+    newUrls[urlKey] = [
+      obj.protocol,
+      '//',
+      obj.host,
+      '/sandboxnew',
+      obj.pathname,
+    ].join('');
+  }
+Line 252: const paymentUrl = paymentUrls[urlKey]
+Line 253: const obj = url.parse(paymentUrl)
+Line 254: newUrls[urlKey] = [
+      obj.protocol,
+      '//',
+      obj.host,
+      '/sandboxnew',
+      obj.pathname,
+    ].join('')
+Line 255: _tmp_29.push(obj.protocol)
+Line 256: _tmp_29.push("//")
+Line 257: _tmp_29.push(obj.host)
+Line 258: _tmp_29.push("/sandboxnew")
+Line 259: _tmp_29.push(obj.pathname)
+Line 275: Buffer.from(str, encode)
+Line 284: utils.createBuffer(base64Str, 'base64')

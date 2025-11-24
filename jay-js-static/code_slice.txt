@@ -1,0 +1,309 @@
+// File: index.js
+// ======================================================================
+Line 1: var _index.js = require("./vite-plugin/index.js")
+
+// File: vite-plugin/index.js
+// ======================================================================
+Line 1: var _jay-js-vite-static.js = require("./modules/jay-js-vite-static.js")
+Line 2: var _index.js = require("./types/index.js")
+
+// File: vite-plugin/modules/jay-js-vite-static.js
+// ======================================================================
+Line 1: var extname = require("node:path").extname
+Line 2: var jayJsViteDefineOptions = require("../options/jay-js-vite-define-options.js").jayJsViteDefineOptions
+Line 3: var buildCollection = require("../services/build-collection.js").buildCollection
+Line 4: var extractUseCollectionData = require("../utils/extract-use-collection-data.js").extractUseCollectionData
+Line 5: var hmrLogger = require("../utils/hmr-logger.js").hmrLogger
+Line 6: var hmrManager = require("../utils/hmr-manager.js").hmrManager
+Line 7: var parseMarkdown = require("../utils/parse-markdown.js").parseMarkdown
+Line 19: [
+                ".md",
+                ".mdx"
+            ].includes(extname(id))
+Line 20: _tmp_2.push(".md")
+Line 21: _tmp_2.push(".mdx")
+Line 34: [
+                ".ts",
+                ".js",
+                ".tsx",
+                ".jsx"
+            ].includes(extname(id))
+Line 35: _tmp_5.push(".ts")
+Line 36: _tmp_5.push(".js")
+Line 37: _tmp_5.push(".tsx")
+Line 38: _tmp_5.push(".jsx")
+Line 40: extractUseCollectionData(src)
+Line 52: [
+                ".md",
+                ".mdx"
+            ].includes(extname(file))
+Line 53: _tmp_9.push(".md")
+Line 54: _tmp_9.push(".mdx")
+Line 67: hmrManager.handleMarkdownChange(file)
+Line 74: file.includes(".collection.")
+Line 75: hmrLogger.info(`Collection file changed: ${file}`)
+
+// File: vite-plugin/options/jay-js-vite-define-options.js
+// ======================================================================
+Line 9: {
+        obj[key] = value;
+    }
+Line 10: obj[key] = value
+Line 15: {
+        var source = arguments[i] != null ? arguments[i] : {};
+        var ownKeys = Object.keys(source);
+        if (typeof Object.getOwnPropertySymbols === "function") {
+            ownKeys = ownKeys.concat(Object.getOwnPropertySymbols(source).filter(function(sym) {
+                return Object.getOwnPropertyDescriptor(source, sym).enumerable;
+            }));
+        }
+        ownKeys.forEach(function(key) {
+            _define_property(target, key, source[key]);
+        });
+    }
+Line 16: var source = arguments[i] != null ? arguments[i] : {}
+Line 17: Object.keys(source)
+Line 20: Object.getOwnPropertyDescriptor(source, sym)
+Line 23: {
+            _define_property(target, key, source[key]);
+        }
+Line 24: _define_property(target, key, source[key])
+
+// File: vite-plugin/services/build-collection.js
+// ======================================================================
+Line 1: var readFileSync = require("node:fs").readFileSync
+Line 2: var join = require("node:path").join
+Line 3: var jayJsViteOptions = require("../options/jay-js-vite-define-options.js").jayJsViteOptions
+Line 4: var reduceMetadata = require("../utils/reduce-metadata.js").reduceMetadata
+Line 5: var getParsedFileContent = require("./get-parsed-file-content.js").getParsedFileContent
+Line 6: var writeCollection = require("./write-collection.js").writeCollection
+Line 7: {
+    const collectionPath = join(jayJsViteOptions.contentPath, dir);
+    const collectionFile = join(jayJsViteOptions.contentPath, `${dir}.${suffix}.${format}`);
+    const files = readdirSync(collectionPath);
+    const collection = [];
+    files.forEach((file)=>{
+        const filePath = join(collectionPath, file);
+        const fileContent = readFileSync(filePath, "utf-8");
+        const parsedContent = getParsedFileContent(file, fileContent);
+        const reducedMetadata = reduceMetadata(parsedContent, metadata);
+        collection.push(reducedMetadata);
+    });
+    writeCollection(collection, collectionFile, format);
+    return collection;
+}
+Line 8: join(jayJsViteOptions.contentPath, dir)
+Line 9: join(jayJsViteOptions.contentPath, `${dir}.${suffix}.${format}`)
+Line 11: const collection = []
+Line 13: join(collectionPath, file)
+Line 14: readFileSync(filePath, "utf-8")
+Line 15: getParsedFileContent(file, fileContent)
+Line 17: collection.push(reducedMetadata)
+
+// File: vite-plugin/services/get-parsed-file-content.js
+// ======================================================================
+Line 2: var extractMetadata = require("../utils/extract-metadata.js").extractMetadata
+Line 4: file.endsWith(".js")
+Line 5: const runContent = new Function(`return ${src.replace("export default ", "")}`)
+Line 8: file.endsWith(".json")
+Line 11: file.endsWith(".mdx")
+
+// File: vite-plugin/services/write-collection.js
+// ======================================================================
+Line 2: var writeFileSync = require("node:fs").writeFileSync
+
+// File: vite-plugin/utils/extract-metadata.js
+// ======================================================================
+Line 3: var matter = require("gray-matter")
+
+// File: vite-plugin/utils/extract-module-parameter.js
+// ======================================================================
+Line 1: {
+    const regex = new RegExp(`"${module}\\(([^")]+)\\)"`);
+    const match = line.match(regex);
+    return match ? match[1].trim() : null;
+}
+Line 2: const regex = new RegExp(`"${module}\\(([^")]+)\\)"`)
+Line 4: match[1].trim()
+
+// File: vite-plugin/utils/extract-use-collection-data.js
+// ======================================================================
+Line 1: {
+    //const useCollectionRegex = /(\w+)\.collection\s*=\s*\useCollection({([\s\S]*?)\})/;
+    //  const useCollectionRegex = /(\w+)\.collection\s*=\s*useCollection(?:<\w+>)?\({([\s\S]*?)\})/;
+    const useCollectionRegex = /(\w+)\.collection\s*=\s*useCollection(?:<\w+>)?\(\{([\s\S]*?)\}\)/;
+    const match = src.match(useCollectionRegex);
+    if (match) {
+        const objectName = match[1];
+        const content = match[2];
+        //const contentPathRegex = /contentPath:\s*['"](.+?)['"],/;
+        // const formatRegex = /format:\s*['"](.+?)['"],/;
+        const dirRegex = /dir:\s*['"](.+?)['"]/;
+        const metadataRegex = /metadata:\s*\[([\s\S]*?)\]/;
+        //const contentPathMatch = content.match(contentPathRegex);
+        // const formatMatch = content.match(formatRegex);
+        const dirMatch = content.match(dirRegex);
+        const metadataMatch = content.match(metadataRegex);
+        if (dirMatch) {
+            // contentPathMatch && formatMatch
+            const meta...
+Line 4: const useCollectionRegex = /(\w+)\.collection\s*=\s*useCollection(?:<\w+>)?\(\{([\s\S]*?)\}\)/
+Line 6: {
+        const objectName = match[1];
+        const content = match[2];
+        //const contentPathRegex = /contentPath:\s*['"](.+?)['"],/;
+        // const formatRegex = /format:\s*['"](.+?)['"],/;
+        const dirRegex = /dir:\s*['"](.+?)['"]/;
+        const metadataRegex = /metadata:\s*\[([\s\S]*?)\]/;
+        //const contentPathMatch = content.match(contentPathRegex);
+        // const formatMatch = content.match(formatRegex);
+        const dirMatch = content.match(dirRegex);
+        const metadataMatch = content.match(metadataRegex);
+        if (dirMatch) {
+            // contentPathMatch && formatMatch
+            const metadata = metadataMatch ? metadataMatch[1].split(",").map((item)=>item.trim().replace(/['"]/g, "")) : [];
+            return {
+                objectName,
+                contentPath: "../collection",
+                format: "js",
+                dir: dirMatch[1],
+                metadata
+            };
+        }
+    }
+Line 7: const objectName = match[1]
+Line 8: const content = match[2]
+Line 11: const dirRegex = /dir:\s*['"](.+?)['"]/
+Line 12: const metadataRegex = /metadata:\s*\[([\s\S]*?)\]/
+Line 17: {
+            // contentPathMatch && formatMatch
+            const metadata = metadataMatch ? metadataMatch[1].split(",").map((item)=>item.trim().replace(/['"]/g, "")) : [];
+            return {
+                objectName,
+                contentPath: "../collection",
+                format: "js",
+                dir: dirMatch[1],
+                metadata
+            };
+        }
+Line 19: const metadata = metadataMatch ? metadataMatch[1].split(",").map((item)=>item.trim().replace(/['"]/g, "")) : []
+Line 20: {
+                objectName,
+                contentPath: "../collection",
+                format: "js",
+                dir: dirMatch[1],
+                metadata
+            }
+Line 24: _tmp_3.dir = dirMatch[1]
+
+// File: vite-plugin/utils/hmr-logger.js
+// ======================================================================
+Line 9: {
+        obj[key] = value;
+    }
+Line 10: obj[key] = value
+Line 16: {
+            console.log(`[jay-js-vite] ${message}`, ...args);
+        }
+Line 17: console.log(`[jay-js-vite] ${message}`, ...args)
+Line 21: {
+            console.log(`✅ [jay-js-vite] ${message}`, ...args);
+        }
+Line 22: console.log(`✅ [jay-js-vite] ${message}`, ...args)
+Line 26: {
+            console.warn(`⚠️  [jay-js-vite] ${message}`, ...args);
+        }
+Line 27: console.warn(`⚠️  [jay-js-vite] ${message}`, ...args)
+Line 30: {
+        console.error(`❌ [jay-js-vite] ${message}`, error);
+    }
+Line 31: console.error(`❌ [jay-js-vite] ${message}`, error)
+
+// File: vite-plugin/utils/hmr-manager.js
+// ======================================================================
+Line 9: {
+        obj[key] = value;
+    }
+Line 10: obj[key] = value
+Line 14: var existsSync = require("node:fs").existsSync
+Line 15: var basename = require("node:path").basename
+Line 16: var jayJsViteOptions = require("../options/jay-js-vite-define-options.js").jayJsViteOptions
+Line 17: var hmrLogger = require("./hmr-logger.js").hmrLogger
+Line 43: _tmp_7.push(<operator>.formatString("", collectionName, ".collection.js"))
+Line 44: _tmp_7.push(<operator>.formatString("", collectionName, ".collection.json"))
+Line 48: join(jayJsViteOptions.contentPath, filename)
+Line 52: this.server.reloadModule(module)
+Line 63: {
+        if (!this.server) return [];
+        const modules = [];
+        const collectionFiles = [
+            `${collectionName}.collection.js`,
+            `${collectionName}.collection.json`
+        ];
+        for (const filename of collectionFiles){
+            const collectionPath = join(jayJsViteOptions.contentPath, filename);
+            const module = this.server.moduleGraph.getModuleById(collectionPath);
+            if (module === null || module === void 0 ? void 0 : module.importers) {
+                for (const importer of module.importers){
+                    modules.push(importer);
+                }
+            }
+        }
+        return modules;
+    }
+Line 65: const modules = []
+Line 67: _tmp_11.push(<operator>.formatString("", collectionName, ".collection.js"))
+Line 68: _tmp_11.push(<operator>.formatString("", collectionName, ".collection.json"))
+Line 70: _iterator_0.next()
+Line 71: join(jayJsViteOptions.contentPath, filename)
+Line 74: _iterator_1 = <operator>.iterator(module.importers)
+Line 75: modules.push(importer)
+Line 84: basename(filePath)
+Line 85: this.invalidateCollection(collectionName)
+Line 90: {
+        const filename = basename(filePath);
+        const collectionName = filename.split(".collection.")[0];
+        return this.getAffectedModules(collectionName);
+    }
+Line 91: basename(filePath)
+Line 92: const collectionName = filename.split(".collection.")[0]
+
+// File: vite-plugin/utils/parse-markdown.js
+// ======================================================================
+Line 10: {
+        obj[key] = value;
+    }
+Line 11: obj[key] = value
+Line 16: {
+        var source = arguments[i] != null ? arguments[i] : {};
+        var ownKeys = Object.keys(source);
+        if (typeof Object.getOwnPropertySymbols === "function") {
+            ownKeys = ownKeys.concat(Object.getOwnPropertySymbols(source).filter(function(sym) {
+                return Object.getOwnPropertyDescriptor(source, sym).enumerable;
+            }));
+        }
+        ownKeys.forEach(function(key) {
+            _define_property(target, key, source[key]);
+        });
+    }
+Line 17: var source = arguments[i] != null ? arguments[i] : {}
+Line 18: Object.keys(source)
+Line 21: Object.getOwnPropertyDescriptor(source, sym)
+Line 24: {
+            _define_property(target, key, source[key]);
+        }
+Line 25: _define_property(target, key, source[key])
+Line 31: Object.keys(object)
+Line 36: Object.getOwnPropertyDescriptor(object, sym)
+Line 46: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+Line 49: Object.getOwnPropertyDescriptor(source, key)
+Line 54: var matter = require("gray-matter")
+Line 55: var marked = require("marked").marked
+
+// File: vite-plugin/utils/reduce-metadata.js
+// ======================================================================
+Line 5: {
+        acc[item] = parsedContent[item];
+        return acc;
+    }
+Line 6: acc[item] = parsedContent[item]

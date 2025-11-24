@@ -1,0 +1,2606 @@
+// File: eslint.config.mjs
+// ======================================================================
+Line 3: var config = require("@iobroker/eslint-config")
+Line 6: _tmp_0.push(...config)
+Line 8: _tmp_0.push({
+        // specify files to exclude from linting here
+        ignores: [
+            '*.test.js',
+            'test/**/*.js',
+            '*.config.mjs',
+            'build/**/*',
+            'node_modules/**/*',
+            'admin/build',
+            'admin/words.js',
+            'admin/admin.d.ts',
+            '**/adapter-config.d.ts',
+
+            // these files need to be adapted in the future
+            'admin/blockly.js',
+        ],
+    })
+Line 11: _tmp_2.push("*.test.js")
+Line 12: _tmp_2.push("test/**/*.js")
+Line 13: _tmp_2.push("*.config.mjs")
+Line 14: _tmp_2.push("build/**/*")
+Line 15: _tmp_2.push("node_modules/**/*")
+Line 16: _tmp_2.push("admin/build")
+Line 17: _tmp_2.push("admin/words.js")
+Line 18: _tmp_2.push("admin/admin.d.ts")
+Line 19: _tmp_2.push("**/adapter-config.d.ts")
+Line 22: _tmp_2.push("admin/blockly.js")
+Line 26: _tmp_0.push({
+        // disable temporary the rule 'jsdoc/require-param' and enable 'jsdoc/require-jsdoc'
+        rules: {
+            'jsdoc/require-jsdoc': 'off',
+            'jsdoc/require-param': 'off',
+
+            '@typescript-eslint/no-require-imports': 'off',
+        },
+    })
+Line 28: _tmp_3.rules = {
+            'jsdoc/require-jsdoc': 'off',
+            'jsdoc/require-param': 'off',
+
+            '@typescript-eslint/no-require-imports': 'off',
+        }
+
+// File: prettier.config.mjs
+// ======================================================================
+Line 2: var prettierConfig = require("@iobroker/eslint-config/prettier.config.mjs")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var PluginBase = require("@iobroker/plugin-base").PluginBase
+Line 2: var DockerManagerOfOwnContainers = require("./lib/DockerManagerOfOwnContainers")
+Line 3: var DockerManager = require("./lib/DockerManager")
+Line 4: var DockerImageTagsResponse = require("./types").DockerImageTagsResponse
+Line 23: var readFileSync = require("node:fs").readFileSync
+Line 24: var JSON5 = require("json5")
+Line 25: var ComposeTop = require("./lib/parseDockerCompose").ComposeTop
+Line 26: var composeToContainerConfigs = require("./lib/compose2config").composeToContainerConfigs
+Line 27: var walkTheConfig = require("./lib/templates").walkTheConfig
+Line 102: parseInt(this.settings.parentNamespace.split('.').pop()!, 10)
+Line 112: _iterator_0.next()
+Line 114: readFileSync(`${this.settings.adapterDir}/${filePath}`, 'utf-8')
+Line 115: filePath.endsWith('.json')
+Line 117: const fileJson = JSON.parse(fileContent)
+Line 122: this.#configurations.push(...config)
+Line 126: filePath.endsWith('.json5')
+Line 133: this.#configurations.push(...config)
+Line 137: filePath.endsWith('.yaml')
+Line 144: this.#configurations.push(...config)
+Line 149: this.log.warn(`Unknown file extension of docker config file ${filePath}`)
+Line 158: this.log.info('No Docker containers to manage')
+Line 184: this.log.warn(`Cannot find docker configuration for ${pluginConfig.iobDockerApi}`)
+Line 186: {
+                    pluginConfig.iobDockerApi = nativeConfig.hosts[pluginConfig.iobDockerApi];
+                }
+Line 187: pluginConfig.iobDockerApi = nativeConfig.hosts[pluginConfig.iobDockerApi]
+Line 190: this.log.warn(
+                    'Cannot find system.docker object, but at least one container requires it. Will use local socket',
+                )
+Line 201: this.#configurations.find(conf => conf.iobWaitForReady)
+Line 207: this.#configurations.find(conf => conf.iobEnabled !== false)
+Line 213: this.log.silly.bind(this.log)
+Line 214: this.log.debug.bind(this.log)
+Line 215: this.log.info.bind(this.log)
+Line 216: this.log.warn.bind(this.log)
+Line 217: this.log.error.bind(this.log)
+
+// File: src/lib/DockerManager.ts
+// ======================================================================
+Line 5: var promisify = require("node:util").promisify
+Line 6: var exec = require("node:child_process").exec
+Line 7: var DockerContainerInspect = require("../types").DockerContainerInspect
+Line 23: var createConnection = require("node:net").createConnection
+Line 24: var PassThrough = require("node:stream").PassThrough
+Line 25: var join = require("node:path").join
+Line 26: var MountPropagation = require("dockerode").MountPropagation
+Line 27: var PackOptions = require("tar-fs").PackOptions
+Line 28: var ConnectConfig = require("ssh2").ConnectConfig
+Line 46: {
+    if (!listing) {
+        return [];
+    }
+
+    // Find all Permission-Marks as "drwxrwxr-x+" or "-rw-r--r--"
+    const permRegex = /[dl-][rwx-]{9}\+?/g;
+    const matches = Array.from(listing.matchAll(permRegex));
+    if (matches.length === 0) {
+        return [];
+    }
+
+    const result: LsEntry[] = [];
+
+    for (let i = 0; i < matches.length; i++) {
+        const start = matches[i].index;
+        const end = i + 1 < matches.length ? matches[i + 1].index : listing.length;
+        const entryText = listing.slice(start, end).trim();
+
+        // Split in Felder, Name kann Leerzeichen enthalten => Rest als Name nehmen
+        const parts = entryText.split(/\s+/);
+        if (parts.length < 9) {
+            continue;
+        }
+
+        const permissions = parts[0];
+        const links = Number.isFinite(Number(parts[1])) ? parseInt(parts[1], 10) : undefined;
+        const owner = parts[2];
+        const group = parts[3];
+        const size = parseInt(parts[4], 10) || 0;
+        cons...
+Line 52: const permRegex = /[dl-][rwx-]{9}\+?/g
+Line 53: Array.from(listing.matchAll(permRegex))
+Line 58: const result: LsEntry[] = []
+Line 60: {
+        const start = matches[i].index;
+        const end = i + 1 < matches.length ? matches[i + 1].index : listing.length;
+        const entryText = listing.slice(start, end).trim();
+
+        // Split in Felder, Name kann Leerzeichen enthalten => Rest als Name nehmen
+        const parts = entryText.split(/\s+/);
+        if (parts.length < 9) {
+            continue;
+        }
+
+        const permissions = parts[0];
+        const links = Number.isFinite(Number(parts[1])) ? parseInt(parts[1], 10) : undefined;
+        const owner = parts[2];
+        const group = parts[3];
+        const size = parseInt(parts[4], 10) || 0;
+        const month = parts[5];
+        const day = parts[6];
+        const timeOrYear = parts[7];
+        const name = parts.slice(8).join(' ');
+
+        result.push({
+            name,
+            permissions,
+            links,
+            owner,
+            group,
+            size,
+            rawDate: `${month} ${day} ${timeOrYear}`,
+            isDir: permissio...
+Line 61: const start = matches[i].index
+Line 62: const end = i + 1 < matches.length ? matches[i + 1].index : listing.length
+Line 63: listing.slice(start, end).trim()
+Line 71: const permissions = parts[0]
+Line 72: const links = Number.isFinite(Number(parts[1])) ? parseInt(parts[1], 10) : undefined
+Line 73: const owner = parts[2]
+Line 74: const group = parts[3]
+Line 75: const size = parseInt(parts[4], 10) || 0
+Line 76: const month = parts[5]
+Line 77: const day = parts[6]
+Line 78: const timeOrYear = parts[7]
+Line 79: parts.slice(8).join(' ')
+Line 81: result.push({
+            name,
+            permissions,
+            links,
+            owner,
+            group,
+            size,
+            rawDate: `${month} ${day} ${timeOrYear}`,
+            isDir: permissions.charAt(0) === 'd',
+            isLink: permissions.charAt(0) === 'l',
+        })
+Line 138: this.init().then(() => resolve())
+Line 169: createConnection({ path: '/var/run/docker.sock' }, () => {
+                socket.end();
+                resolve(true);
+            })
+Line 170: socket.end()
+Line 182: createConnection({ port, host }, () => {
+                socket.write('GET /version HTTP/1.0\r\nHost: localhost\r\n\r\n');
+            })
+Line 183: socket.write('GET /version HTTP/1.0\r\nHost: localhost\r\n\r\n')
+Line 187: chunk.toString()
+Line 190: data.includes('Api-Version')
+Line 214: DockerManager.isDockerApiRunningOnPort(2375)
+Line 217: DockerManager.isDockerApiRunningOnPort(2376)
+Line 244: this.log.warn(
+                    'Docker daemon is running, but docker command not found. May be "iobroker" user has no access to Docker. Run "iob fix" command to fix it.',
+                )
+Line 248: this.log.warn('Docker is not installed. Please install Docker.')
+Line 275: stderr.includes('not-found')
+Line 280: stdout.includes('(running)')
+Line 291: {
+            const { stdout } = await this.#exec(
+                `stats ${containerNameOrId} --no-stream --format "{{.CPUPerc}};{{.MemUsage}};{{.NetIO}};{{.BlockIO}};{{.PIDs}}"`,
+            );
+            // Example: "0.15%;12.34MiB / 512MiB;1.2kB / 2.3kB;0B / 0B;5"
+            const [cpuStr, memStr, netStr, blockIoStr, pid] = stdout.trim().split(';');
+            const [memUsed, memMax] = memStr.split('/').map(it => it.trim());
+            const [netRead, netWrite] = netStr.split('/').map(it => it.trim());
+            const [blockIoRead, blockIoWrite] = blockIoStr.split('/').map(it => it.trim());
+
+            return {
+                ts: Date.now(),
+                cpu: parseFloat(cpuStr.replace('%', '').replace(',', '.')),
+                memUsed: this.#parseSize(memUsed.replace('iB', 'B')),
+                memMax: this.#parseSize(memMax.replace('iB', 'B')),
+                netRead: this.#parseSize(netRead.replace('iB', 'B')),
+                netWrite: this.#parseSize(netWrite....
+Line 296: const [cpuStr, memStr, netStr, blockIoStr, pid] = stdout.trim().split(';')
+Line 297: const [memUsed, memMax] = memStr.split('/').map(it => it.trim())
+Line 298: const [netRead, netWrite] = netStr.split('/').map(it => it.trim())
+Line 299: const [blockIoRead, blockIoWrite] = blockIoStr.split('/').map(it => it.trim())
+Line 308: parseInt(pid, 10)
+Line 325: {
+        const list = await this.imageList();
+        if (!image.includes(':')) {
+            image += ':latest';
+        }
+        const existingImage = list.find(it => `${it.repository}:${it.tag}` === image);
+        if (!existingImage && !ignoreIfNotExist) {
+            throw new Error(`Image ${image} not found`);
+        }
+        // Pull the image
+        const result = await this.imagePull(image);
+        if (result.stderr) {
+            throw new Error(`Cannot pull image ${image}: ${result.stderr}`);
+        }
+        const newList = await this.imageList();
+        const newImage = newList.find(it => `${it.repository}:${it.tag}` === image);
+        if (!newImage) {
+            throw new Error(`Image ${image} not found after pull`);
+        }
+        // If image ID has changed, image was updated
+        return !existingImage || existingImage.id !== newImage.id ? newImage : null;
+    }
+Line 327: image.includes(':')
+Line 330: const existingImage = list.find(it => `${it.repository}:${it.tag}` === image)
+Line 340: const newImage = newList.find(it => `${it.repository}:${it.tag}` === image)
+Line 362: result.stdout.split('\n')[0].trim()
+Line 415: _iterator_0.next()
+Line 431: _iterator_1.next()
+Line 446: _iterator_2.next()
+Line 471: _iterator_3.next()
+Line 472: line.trim()
+Line 477: {
+                    const sizeStr = parts[3];
+                    const reclaimableStr = parts[4].split(' ')[0];
+                    size = this.#parseSize(sizeStr);
+                    reclaimable = this.#parseSize(reclaimableStr);
+                    result.images = {
+                        total: parseInt(parts[1], 10),
+                        active: parseInt(parts[2], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    };
+                }
+Line 478: const sizeStr = parts[3]
+Line 479: const reclaimableStr = parts[4].split(' ')[0]
+Line 482: result.images = {
+                        total: parseInt(parts[1], 10),
+                        active: parseInt(parts[2], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    }
+Line 483: _tmp_62.total = parseInt(parts[1], 10)
+Line 484: _tmp_62.active = parseInt(parts[2], 10)
+Line 488: {
+                    const sizeStr = parts[3];
+                    const reclaimableStr = parts[4].split(' ')[0];
+                    size = this.#parseSize(sizeStr);
+                    reclaimable = this.#parseSize(reclaimableStr);
+                    result.containers = {
+                        total: parseInt(parts[1], 10),
+                        active: parseInt(parts[2], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    };
+                }
+Line 489: const sizeStr = parts[3]
+Line 490: const reclaimableStr = parts[4].split(' ')[0]
+Line 493: result.containers = {
+                        total: parseInt(parts[1], 10),
+                        active: parseInt(parts[2], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    }
+Line 494: _tmp_64.total = parseInt(parts[1], 10)
+Line 495: _tmp_64.active = parseInt(parts[2], 10)
+Line 499: {
+                    const sizeStr = parts[4];
+                    const reclaimableStr = parts[5].split(' ')[0];
+                    size = this.#parseSize(sizeStr);
+                    reclaimable = this.#parseSize(reclaimableStr);
+                    result.volumes = {
+                        total: parseInt(parts[2], 10),
+                        active: parseInt(parts[3], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    };
+                }
+Line 500: const sizeStr = parts[4]
+Line 501: const reclaimableStr = parts[5].split(' ')[0]
+Line 504: result.volumes = {
+                        total: parseInt(parts[2], 10),
+                        active: parseInt(parts[3], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    }
+Line 505: _tmp_66.total = parseInt(parts[2], 10)
+Line 506: _tmp_66.active = parseInt(parts[3], 10)
+Line 510: {
+                    const sizeStr = parts[4];
+                    const reclaimableStr = parts[5].split(' ')[0];
+                    size = this.#parseSize(sizeStr);
+                    reclaimable = this.#parseSize(reclaimableStr);
+                    result.buildCache = {
+                        total: parseInt(parts[2], 10),
+                        active: parseInt(parts[3], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    };
+                }
+Line 511: const sizeStr = parts[4]
+Line 512: const reclaimableStr = parts[5].split(' ')[0]
+Line 515: result.buildCache = {
+                        total: parseInt(parts[2], 10),
+                        active: parseInt(parts[3], 10),
+                        size,
+                        reclaimable: reclaimable,
+                    }
+Line 516: _tmp_68.total = parseInt(parts[2], 10)
+Line 517: _tmp_68.active = parseInt(parts[3], 10)
+Line 531: image.includes(':')
+Line 535: this.#dockerode.pull(image)
+Line 539: {
+                const onFinished = (err: Error | null): void => {
+                    if (err) {
+                        return reject(err);
+                    }
+                    this.imageList()
+                        .then(images => resolve({ stdout: `Image ${image} pulled`, stderr: '', images }))
+                        .catch(reject);
+                };
+                const lastShownProgress: { [id: string]: number } = {};
+                const onProgress = (
+                    event:
+                        | {
+                              status: 'Downloading';
+                              progressDetail: { current: number; total: number };
+                              progress: string;
+                              id: string;
+                          }
+                        | {
+                              status: 'Download complete' | 'Verifying Checksum' | 'Pull complete';
+                              id: string;
+                          }
+               ...
+Line 544: this.imageList()
+                        .then(images => resolve({ stdout: `Image ${image} pulled`, stderr: '', images }))
+Line 548: const lastShownProgress: { [id: string]: number } = {}
+Line 574: {
+                        if (
+                            event.status === 'Download complete' ||
+                            event.status === 'Pull complete' ||
+                            event.status === 'Verifying Checksum'
+                        ) {
+                            this.log.debug(`Image ${image}/${event.id}: ${event.status}`);
+                        } else if (event.status === 'Downloading' || event.status === 'Extracting') {
+                            this.log.debug(
+                                `Pulling image ${image}/${event.id}: ${event.status} ${Math.round((event.progressDetail.current / event.progressDetail.total) * 1000) / 10}% of ${size2string(event.progressDetail.total)}`,
+                            );
+                        } else {
+                            this.log.debug(`Pulling image ${image}/${event.id}: ${JSON.stringify(event)}`);
+                        }
+                        lastShownProgress[event.id] = Date.now();
+                    }
+Line 588: lastShownProgress[event.id] = Date.now()
+Line 597: images.find(it => `${it.repository}:${it.tag}` === image)
+Line 602: e.message.toString()
+Line 622: line.trim()
+Line 623: {
+                    const [name, description, isOfficial, starCount] = line.split(';');
+                    return {
+                        name,
+                        description,
+                        isOfficial: isOfficial === 'true',
+                        starCount: parseInt(starCount, 10) || 0,
+                    };
+                }
+Line 624: const [name, description, isOfficial, starCount] = line.split(';')
+Line 629: parseInt(starCount, 10)
+Line 641: {
+                let volumeOptions:
+                    | {
+                          NoCopy: boolean;
+                          Labels: { [label: string]: string };
+                          DriverConfig: {
+                              Name: string;
+                              Options: { [option: string]: string };
+                          };
+                          Subpath?: string;
+                      }
+                    | undefined;
+                if (mount.volumeOptions) {
+                    if (mount.volumeOptions.nocopy !== undefined) {
+                        volumeOptions ||= {} as {
+                            NoCopy: boolean;
+                            Labels: { [label: string]: string };
+                            DriverConfig: {
+                                Name: string;
+                                Options: { [option: string]: string };
+                            };
+                            Subpath?: string;
+                        };
+         ...
+Line 729: mounts ||= []
+Line 730: mounts.push(m)
+Line 737: {
+            name: config.name,
+            Image: config.image,
+            Cmd: Array.isArray(config.command)
+                ? config.command
+                : typeof config.command === 'string'
+                  ? [config.command]
+                  : undefined,
+            Entrypoint: config.entrypoint,
+            Env: config.environment
+                ? Object.keys(config.environment)
+                      .map(key => (config.environment ? `${key}=${config.environment[key]}` : ''))
+                      .filter(e => e)
+                : undefined,
+            // WorkingDir: config.workingDir,
+            // { '/data': {} }
+            Labels: config.labels,
+            ExposedPorts: config.ports
+                ? config.ports.reduce(
+                      (acc, port) => {
+                          acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = {};
+                          return acc;
+                      },
+                      {} as { [key: string]: object },
+ ...
+Line 740: _tmp_98.Cmd = Array.isArray(config.command) ? config.command : typeof config.command === 'string' ? [config.command] : undefined
+Line 742: typeof config.command === 'string' ? [config.command] : undefined
+Line 743: _tmp_99.push(config.command)
+Line 747: Object.keys(config.environment)
+Line 754: _tmp_98.ExposedPorts = config.ports ? config.ports.reduce(
+                      (acc, port) => {
+                          acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = {};
+                          return acc;
+                      },
+                      {} as { [key: string]: object },
+                  ) : undefined
+Line 755: config.ports.reduce(
+                      (acc, port) => {
+                          acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = {};
+                          return acc;
+                      },
+                      {} as { [key: string]: object },
+                  )
+Line 756: {
+                          acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = {};
+                          return acc;
+                      }
+Line 757: acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = {}
+Line 760: {} as { [key: string]: object }
+Line 763: _tmp_98.HostConfig = {
+                // https://github.com/apocas/dockerode/issues/265#issuecomment-462786936
+                Binds: config.volumes,
+                PortBindings: config.ports
+                    ? config.ports.reduce(
+                          (acc, port) => {
+                              acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = [
+                                  {
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  },
+                              ];
+                              return acc;
+                          },
+                          {} as { [key: string]: Array<{ HostPort?: string; HostIp?: string }> },
+                      )
+                    : undefined,
+                Mounts: mounts,
+                NetworkMode:
+                    config.networkMode === true || config.networkMode === 'true' ?...
+Line 766: _tmp_105.PortBindings = config.ports ? config.ports.reduce(
+                          (acc, port) => {
+                              acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = [
+                                  {
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  },
+                              ];
+                              return acc;
+                          },
+                          {} as { [key: string]: Array<{ HostPort?: string; HostIp?: string }> },
+                      ) : undefined
+Line 767: config.ports.reduce(
+                          (acc, port) => {
+                              acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = [
+                                  {
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  },
+                              ];
+                              return acc;
+                          },
+                          {} as { [key: string]: Array<{ HostPort?: string; HostIp?: string }> },
+                      )
+Line 768: {
+                              acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = [
+                                  {
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  },
+                              ];
+                              return acc;
+                          }
+Line 769: acc[`${port.containerPort}/${port.protocol || 'tcp'}`] = [
+                                  {
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  },
+                              ]
+Line 770: _tmp_107.push({
+                                      HostPort: port.hostPort ? port.hostPort.toString() : undefined,
+                                      HostIp: port.hostIP || undefined,
+                                  })
+Line 771: port.hostPort.toString()
+Line 777: {} as { [key: string]: Array<{ HostPort?: string; HostIp?: string }> }
+Line 795: g.toString()
+Line 816: _tmp_105.SecurityOpt = [
+                    ...(config.security?.seccomp ? [`seccomp=${config.security.seccomp}`] : []),
+                    ...(config.security?.apparmor ? [`apparmor=${config.security.apparmor}`] : []),
+                    ...(config.security?.noNewPrivileges ? ['no-new-privileges:true'] : []),
+                ]
+Line 817: _tmp_114.push(...(config.security?.seccomp ? [`seccomp=${config.security.seccomp}`] : []))
+Line 818: _tmp_114.push(...(config.security?.apparmor ? [`apparmor=${config.security.apparmor}`] : []))
+Line 819: _tmp_114.push(...(config.security?.noNewPrivileges ? ['no-new-privileges:true'] : []))
+Line 835: {
+            if (!config.command) {
+                throw new Error('Command must be specified when starting a container as run');
+            }
+            const outStream = new PassThrough();
+            const errStream = new PassThrough();
+            let stdout = '';
+            let stderr = '';
+            outStream.on('data', chunk => (stdout += chunk.toString()));
+            errStream.on('data', chunk => (stderr += chunk.toString()));
+            const dockerConfig = DockerManager.getDockerodeConfig(config);
+
+            await this.#dockerode.run(
+                config.image,
+                Array.isArray(config.command) ? config.command : [config.command],
+                [outStream, errStream],
+                { ...dockerConfig, Tty: false },
+            );
+            outStream.end();
+            errStream.end();
+            return { stdout, stderr };
+        }
+Line 843: chunk.toString()
+Line 844: chunk.toString()
+Line 847: await this.#dockerode.run(
+                config.image,
+                Array.isArray(config.command) ? config.command : [config.command],
+                [outStream, errStream],
+                { ...dockerConfig, Tty: false },
+            )
+Line 849: Array.isArray(config.command) ? config.command : [config.command]
+Line 850: _tmp_123.push(errStream)
+Line 853: outStream.end()
+Line 854: errStream.end()
+Line 861: e.message.toString()
+Line 876: e.message.toString()
+Line 891: {
+            // Get if the container is running
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === config.name);
+            if (containerInfo) {
+                const container = this.#dockerode.getContainer(containerInfo.id);
+                if (containerInfo.status === 'running' || containerInfo.status === 'restarting') {
+                    await container.stop();
+                    containers = await this.containerList();
+
+                    if (containers.find(it => it.id === containerInfo.id && it.status === 'running')) {
+                        this.log.warn(`Cannot remove container: still running`);
+                        throw new Error(`Container ${containerInfo.id} still running after stop`);
+                    }
+                }
+                // Remove container
+                await container.remove();
+
+                containers = await this.container...
+Line 895: const containerInfo = containers.find(it => it.names === config.name)
+Line 897: this.#dockerode.getContainer(containerInfo.id)
+Line 899: container.stop()
+Line 902: containers.find(it => it.id === containerInfo.id && it.status === 'running')
+Line 903: this.log.warn(`Cannot remove container: still running`)
+Line 911: containers.find(it => it.id === containerInfo.id)
+Line 912: this.log.warn(`Cannot remove container: still existing`)
+Line 919: {
+            // Get if the container is running
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === config.name);
+            if (containerInfo) {
+                if (containerInfo.status === 'running' || containerInfo.status === 'restarting') {
+                    const stopResult = await this.#exec(`stop ${containerInfo.id}`);
+                    containers = await this.containerList();
+
+                    if (containers.find(it => it.id === containerInfo.id && it.status === 'running')) {
+                        this.log.warn(`Cannot remove container: ${stopResult.stderr || stopResult.stdout}`);
+                        throw new Error(`Container ${containerInfo.id} still running after stop`);
+                    }
+                }
+                // Remove container
+                const rmResult = await this.#exec(`rm ${containerInfo.id}`);
+
+                containers ...
+Line 923: const containerInfo = containers.find(it => it.names === config.name)
+Line 929: containers.find(it => it.id === containerInfo.id && it.status === 'running')
+Line 930: this.log.warn(`Cannot remove container: ${stopResult.stderr || stopResult.stdout}`)
+Line 938: containers.find(it => it.id === containerInfo.id)
+Line 939: this.log.warn(`Cannot remove container: ${rmResult.stderr || rmResult.stdout}`)
+Line 945: e.message.toString()
+Line 953: e.message.toString()
+Line 961: {
+                const repoTag = img.RepoTags && img.RepoTags.length ? img.RepoTags[0] : '<none>:<none>';
+                const [repository, tag] = repoTag.split(':');
+                return {
+                    repository,
+                    tag,
+                    id: img.Id.startsWith('sha256:') ? img.Id.substring(7, 19) : img.Id.substring(0, 12),
+                    createdSince: new Date(img.Created * 1000).toISOString(),
+                    size: img.Size,
+                };
+            }
+Line 962: const repoTag = img.RepoTags && img.RepoTags.length ? img.RepoTags[0] : '<none>:<none>'
+Line 963: const [repository, tag] = repoTag.split(':')
+Line 979: line.trim()
+Line 980: {
+                    const [repositoryTag, id, createdSince, size] = line.split(';');
+                    const [repository, tag] = repositoryTag.split(':');
+                    return {
+                        repository,
+                        tag,
+                        id,
+                        createdSince,
+                        size: this.#parseSize(size),
+                    };
+                }
+Line 981: const [repositoryTag, id, createdSince, size] = line.split(';')
+Line 982: const [repository, tag] = repositoryTag.split(':')
+Line 1028: e.message.toString()
+Line 1034: e.message.toString()
+Line 1043: e.message.toString()
+Line 1052: images.find(it => `${it.repository}:${it.tag}` === imageId)
+Line 1057: e.message.toString()
+Line 1062: {
+            Id: data.Id.startsWith('sha256:') ? data.Id.substring(7, 19) : data.Id.substring(0, 12),
+            RepoTags: data.RepoTags,
+            RepoDigests: data.RepoDigests,
+            Parent: data.Parent,
+            Comment: data.Comment,
+            Created: data.Created,
+            DockerVersion: data.DockerVersion,
+            Author: data.Author,
+            Architecture: data.Architecture,
+            Os: data.Os,
+            Size: data.Size,
+            GraphDriver: {
+                Data: data.GraphDriver.Data as any,
+                Name: data.GraphDriver.Name,
+            },
+            RootFS: data.RootFS,
+            Config: {
+                ...data.Config,
+                Entrypoint: Array.isArray(data.Config.Entrypoint)
+                    ? data.Config.Entrypoint
+                    : typeof data.Config.Entrypoint === 'string'
+                      ? [data.Config.Entrypoint]
+                      : [],
+            },
+        }
+Line 1079: _tmp_178.Config = {
+                ...data.Config,
+                Entrypoint: Array.isArray(data.Config.Entrypoint)
+                    ? data.Config.Entrypoint
+                    : typeof data.Config.Entrypoint === 'string'
+                      ? [data.Config.Entrypoint]
+                      : [],
+            }
+Line 1081: _tmp_183.Entrypoint = Array.isArray(data.Config.Entrypoint) ? data.Config.Entrypoint : typeof data.Config.Entrypoint === 'string' ? [data.Config.Entrypoint] : __ecma.Array.factory()
+Line 1083: typeof data.Config.Entrypoint === 'string' ? [data.Config.Entrypoint] : __ecma.Array.factory()
+Line 1084: _tmp_184.push(data.Config.Entrypoint)
+Line 1093: this.#dockerode.getImage(imageId)
+Line 1102: e.message.toString()
+Line 1113: e.message.toString()
+Line 1119: e.message.toString()
+Line 1123: {
+        const units: { [key: string]: number } = {
+            B: 1,
+            KB: 1024,
+            MB: 1024 * 1024,
+            GB: 1024 * 1024 * 1024,
+            TB: 1024 * 1024 * 1024 * 1024,
+        };
+        const match = sizeStr.match(/^([\d.]+)([KMGTP]?B)$/);
+        if (match) {
+            const value = parseFloat(match[1]);
+            const unit = match[2];
+            return value * (units[unit] || 1);
+        }
+        return 0;
+    }
+Line 1131: const match = sizeStr.match(/^([\d.]+)([KMGTP]?B)$/)
+Line 1132: {
+            const value = parseFloat(match[1]);
+            const unit = match[2];
+            return value * (units[unit] || 1);
+        }
+Line 1133: const value = parseFloat(match[1])
+Line 1134: const unit = match[2]
+Line 1148: {
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+            const dockerContainer = this.#dockerode.getContainer(containerInfo.id);
+            await dockerContainer.stop();
+            containers = await this.containerList();
+            if (containers.find(it => it.id === containerInfo.id && it.status === 'running')) {
+                throw new Error(`Container ${container} still running after stop`);
+            }
+            return { stdout: `Contained ${containerInfo.id} stopped`, stderr: '', containers };
+        }
+Line 1151: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1155: this.#dockerode.getContainer(containerInfo.id)
+Line 1156: dockerContainer.stop()
+Line 1158: containers.find(it => it.id === containerInfo.id && it.status === 'running')
+Line 1164: {
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+
+            const result = await this.#exec(`stop ${containerInfo.id}`);
+            containers = await this.containerList();
+            if (containers.find(it => it.id === containerInfo.id && it.status === 'running')) {
+                throw new Error(`Container ${container} still running after stop`);
+            }
+            return { ...result, containers };
+        }
+Line 1167: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1174: containers.find(it => it.id === containerInfo.id && it.status === 'running')
+Line 1179: e.message.toString()
+Line 1191: {
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+            const dockerContainer = this.#dockerode.getContainer(containerInfo.id);
+            await dockerContainer.start();
+            containers = await this.containerList();
+            if (
+                containers.find(
+                    it => it.id === containerInfo.id && it.status !== 'running' && it.status !== 'restarting',
+                )
+            ) {
+                throw new Error(`Container ${container} still running after stop`);
+            }
+            return { stdout: `Container ${containerInfo.id} started`, stderr: '', containers };
+        }
+Line 1194: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1198: this.#dockerode.getContainer(containerInfo.id)
+Line 1202: containers.find(
+                    it => it.id === containerInfo.id && it.status !== 'running' && it.status !== 'restarting',
+                )
+Line 1210: {
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+
+            const result = await this.#exec(`start ${containerInfo.id}`);
+            containers = await this.containerList();
+            if (
+                containers.find(
+                    it => it.id === containerInfo.id && it.status !== 'running' && it.status !== 'restarting',
+                )
+            ) {
+                throw new Error(`Container ${container} still running after stop`);
+            }
+            return { ...result, containers };
+        }
+Line 1213: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1221: containers.find(
+                    it => it.id === containerInfo.id && it.status !== 'running' && it.status !== 'restarting',
+                )
+Line 1229: e.message.toString()
+Line 1247: {
+            const containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+            const dockerContainer = this.#dockerode.getContainer(containerInfo.id);
+            await dockerContainer.restart({ t: timeoutSeconds || 5 });
+            return { stdout: `Container ${containerInfo.id} restarted`, stderr: '' };
+        }
+Line 1250: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1254: this.#dockerode.getContainer(containerInfo.id)
+Line 1258: {
+            const containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+
+            return await this.#exec(`restart -t ${timeoutSeconds || 5} ${containerInfo.id}`);
+        }
+Line 1261: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1268: e.message.toString()
+Line 1275: this.containerInspect(containerName)
+Line 1279: _iterator_5.next()
+Line 1295: {
+            let containers = await this.containerList();
+            // find ID of container
+            const containerInfo = containers.find(it => it.names === container || it.id === container);
+            if (!containerInfo) {
+                throw new Error(`Container ${container} not found`);
+            }
+            // ensure that container is stopped
+            if (containerInfo.status === 'running' || containerInfo.status === 'restarting') {
+                // stop container
+                const result = await this.#exec(`stop ${containerInfo.id}`);
+                if (result.stderr) {
+                    throw new Error(`Cannot stop container ${container}: ${result.stderr}`);
+                }
+            }
+
+            const result = await this.#exec(`rm ${container}`);
+
+            containers = await this.containerList();
+            if (containers.find(it => it.id === containerInfo.id)) {
+                throw new Error(`Container ${container} still found after sto...
+Line 1298: const containerInfo = containers.find(it => it.names === container || it.id === container)
+Line 1314: containers.find(it => it.id === containerInfo.id)
+Line 1319: e.message.toString()
+Line 1344: {
+                    status = statusKey as ContainerInfo['status'];
+                }
+Line 1345: status = statusKey as ContainerInfo['status']
+Line 1351: {
+                    const value = parseInt(uptimeMatch[1], 10);
+                    const unit = uptimeMatch[2];
+                    if (unit.startsWith('hour')) {
+                        minutes = value * 60;
+                    } else if (unit.startsWith('day')) {
+                        minutes = value * 60 * 24;
+                    } else if (unit.startsWith('second')) {
+                        minutes = Math.ceil(value / 60);
+                    }
+                }
+Line 1352: const value = parseInt(uptimeMatch[1], 10)
+Line 1353: const unit = uptimeMatch[2]
+Line 1359: Math.ceil(value / 60)
+Line 1370: minutes.toString()
+Line 1371: cont.Ports.map(
+                        p =>
+                            `${p.IP ? `${p.IP}:` : ''}${p.PublicPort ? `${p.PublicPort}->` : ''}${p.PrivatePort}/${p.Type}`,
+                    ).join(', ')
+Line 1375: cont.Names.map(n => (n.startsWith('/') ? n.substring(1) : n)).join(', ')
+Line 1387: line.trim()
+Line 1388: {
+                    const [names, statusInfo, id, image, command, createdAt, ports, labels] = line.split(';');
+                    const [status, ...uptime] = statusInfo.split(' ');
+                    let statusKey: ContainerInfo['status'] = status.toLowerCase() as ContainerInfo['status'];
+                    if ((statusKey as string) === 'up') {
+                        statusKey = 'running';
+                    }
+                    return {
+                        id,
+                        image,
+                        command,
+                        createdAt,
+                        status: statusKey,
+                        uptime: uptime.join(' '),
+                        ports,
+                        names,
+                        labels:
+                            labels?.split(',').reduce(
+                                (acc, label) => {
+                                    const [key, value] = label.split('=');
+                                    if (key && value)...
+Line 1389: const [names, statusInfo, id, image, command, createdAt, ports, labels] = line.split(';')
+Line 1390: const [status, ...uptime] = statusInfo.split(' ')
+Line 1391: let statusKey: ContainerInfo['status'] = status.toLowerCase() as ContainerInfo['status']
+Line 1395: {
+                        id,
+                        image,
+                        command,
+                        createdAt,
+                        status: statusKey,
+                        uptime: uptime.join(' '),
+                        ports,
+                        names,
+                        labels:
+                            labels?.split(',').reduce(
+                                (acc, label) => {
+                                    const [key, value] = label.split('=');
+                                    if (key && value) {
+                                        acc[key] = value;
+                                    }
+                                    return acc;
+                                },
+                                {} as { [key: string]: string },
+                            ) || {},
+                    }
+Line 1401: uptime.join(' ')
+Line 1404: _tmp_247.labels = labels?.split(',').reduce(
+                                (acc, label) => {
+                                    const [key, value] = label.split('=');
+                                    if (key && value) {
+                                        acc[key] = value;
+                                    }
+                                    return acc;
+                                },
+                                {} as { [key: string]: string },
+                            ) || {}
+Line 1405: labels?.split(',').reduce(
+                                (acc, label) => {
+                                    const [key, value] = label.split('=');
+                                    if (key && value) {
+                                        acc[key] = value;
+                                    }
+                                    return acc;
+                                },
+                                {} as { [key: string]: string },
+                            ) || {}
+Line 1406: {
+                                    const [key, value] = label.split('=');
+                                    if (key && value) {
+                                        acc[key] = value;
+                                    }
+                                    return acc;
+                                }
+Line 1407: const [key, value] = label.split('=')
+Line 1408: {
+                                        acc[key] = value;
+                                    }
+Line 1409: acc[key] = value
+Line 1413: {} as { [key: string]: string }
+Line 1437: this.#dockerode.getContainer(containerNameOrId)
+Line 1438: container.logs({
+                    stdout: true,
+                    stderr: true,
+                    follow: false,
+                    tail: options.tail || undefined,
+                })
+Line 1444: data
+                    .toString()
+Line 1447: line.trim()
+Line 1449: e
+                    .toString()
+Line 1452: line.trim()
+Line 1456: {
+            const args = [];
+            if (options.tail !== undefined) {
+                args.push(`--tail ${options.tail}`);
+            }
+            if (options.follow) {
+                args.push(`--follow`);
+                throw new Error('Follow option is not implemented yet');
+            }
+            const result = await this.#exec(`logs${args.length ? ` ${args.join(' ')}` : ''} ${containerNameOrId}`);
+            return (result.stdout || result.stderr).split('\n').filter(line => line.trim() !== '');
+        }
+Line 1457: const args = []
+Line 1459: args.push(`--tail ${options.tail}`)
+Line 1462: args.push(`--follow`)
+Line 1465: args.join(' ')
+Line 1466: line.trim()
+Line 1468: e
+                .toString()
+Line 1471: line.trim()
+Line 1485: this.#dockerode.getContainer(containerNameOrId)
+Line 1494: e.message.toString()
+Line 1498: {
+            const { stdout } = await this.#exec(`inspect ${containerNameOrId}`);
+            const result = JSON.parse(stdout)[0] as DockerContainerInspect;
+            if (result.State.Running) {
+                result.Stats = (await this.containerGetRamAndCpuUsage(containerNameOrId)) || undefined;
+            }
+            return result;
+        }
+Line 1500: const result = JSON.parse(stdout)[0] as DockerContainerInspect
+Line 1506: e.message.toString()
+Line 1517: e.message.toString()
+Line 1523: e.message.toString()
+Line 1530: {
+        const args: string[] = [];
+
+        // detach / interactive
+        if (config.detach !== false && !create) {
+            // default is true
+            args.push('-d');
+        }
+        if (config.tty) {
+            args.push('-t');
+        }
+        if (config.stdinOpen) {
+            args.push('-i');
+        }
+        if (config.removeOnExit) {
+            args.push('--rm');
+        }
+
+        // name
+        if (config.name) {
+            args.push('--name', config.name);
+        }
+
+        // hostname / domain
+        if (config.hostname) {
+            args.push('--hostname', config.hostname);
+        }
+        if (config.domainname) {
+            args.push('--domainname', config.domainname);
+        }
+
+        // environment
+        if (config.environment) {
+            for (const [key, value] of Object.entries(config.environment)) {
+                if (key && value) {
+                    args.push('-e', `${key}=${value}`);
+                }
+            }
+        }
+...
+Line 1531: const args: string[] = []
+Line 1536: args.push('-d')
+Line 1539: args.push('-t')
+Line 1542: args.push('-i')
+Line 1545: args.push('--rm')
+Line 1550: args.push('--name', config.name)
+Line 1555: args.push('--hostname', config.hostname)
+Line 1558: args.push('--domainname', config.domainname)
+Line 1563: _iterator_6.next()
+Line 1565: args.push('-e', `${key}=${value}`)
+Line 1570: _iterator_7.next()
+Line 1571: args.push('--env-file', file)
+Line 1577: _iterator_8.next()
+Line 1578: args.push('--label', `${key}=${value}`)
+Line 1584: args.push('-P')
+Line 1587: _iterator_9.next()
+Line 1596: args.push('-p', mapping)
+Line 1602: _iterator_10.next()
+Line 1603: args.push('-v', v)
+Line 1607: _iterator_11.next()
+Line 1615: args.push('--mount', mount)
+Line 1625: args.push('--restart', val)
+Line 1630: args.push('--user', String(config.user))
+Line 1633: args.push('--workdir', config.workdir)
+Line 1638: args.push('--log-driver', config.logging.driver)
+Line 1640: _iterator_12.next()
+Line 1641: args.push('--log-opt', `${k}=${v}`)
+Line 1648: args.push('--privileged')
+Line 1651: _iterator_13.next()
+Line 1652: args.push('--cap-add', cap)
+Line 1656: _iterator_14.next()
+Line 1657: args.push('--cap-drop', cap)
+Line 1661: args.push('--security-opt', 'no-new-privileges')
+Line 1664: args.push('--security-opt', `apparmor=${config.security.apparmor}`)
+Line 1669: args.push('--network', config.networkMode)
+Line 1673: {
+            for (const host of config.extraHosts as any[]) {
+                if (typeof host === 'string') {
+                    args.push('--add-host', host);
+                } else {
+                    args.push('--add-host', `${host.host}:${host.ip}`);
+                }
+            }
+        }
+Line 1674: for (const host of config.extraHosts as any[]) {
+                if (typeof host === 'string') {
+                    args.push('--add-host', host);
+                } else {
+                    args.push('--add-host', `${host.host}:${host.ip}`);
+                }
+            }
+Line 1676: args.push('--add-host', host)
+Line 1678: args.push('--add-host', `${host.host}:${host.ip}`)
+Line 1685: _iterator_16.next()
+Line 1686: args.push('--sysctl', `${k}=${v}`)
+Line 1692: args.push('--stop-signal', config.stop.signal)
+Line 1695: args.push('--stop-timeout', String(config.stop.gracePeriodSec))
+Line 1700: args.push('--cpus', String(config.resources.cpus))
+Line 1703: args.push('--memory', String(config.resources.memory))
+Line 1710: args.push(config.image)
+Line 1715: args.push(...config.command)
+Line 1717: args.push(config.command)
+Line 1721: args.join(' ')
+Line 1726: this.#dockerode.listNetworks()
+Line 1739: line.trim()
+Line 1740: {
+                    const [name, id, driver, scope] = line.split(';');
+                    return { name, id, driver: driver as NetworkDriver, scope };
+                }
+Line 1741: const [name, id, driver, scope] = line.split(';')
+Line 1745: e.message.toString()
+Line 1757: networks.find(it => it.name === name)
+Line 1765: networks.find(it => it.name === name)
+Line 1774: networks.find(it => it.id === networkId)
+Line 1806: line.trim()
+Line 1807: {
+                    const [name, driver, volume] = line.split(';');
+                    return { name, driver: driver as VolumeDriver, volume };
+                }
+Line 1808: const [name, driver, volume] = line.split(';')
+Line 1812: e.message.toString()
+Line 1819: {
+            // Check if alpine image is there
+            const images = await this.imageList();
+            if (!images.find(img => img.repository === 'alpine')) {
+                const pullResult = await this.imagePull('alpine');
+                if (pullResult.stderr) {
+                    return { stdout: '', stderr: `Cannot pull alpine image: ${pullResult.stderr}` };
+                }
+            }
+
+            // create a temporary container with volume mounted
+            const container = await this.#dockerode.createContainer({
+                Image: 'alpine',
+                name: tempContainerName,
+
+                Cmd: ['sleep', '30'],
+                HostConfig: {
+                    Binds: [`${volumeName}:/data`],
+                    AutoRemove: true,
+                },
+            });
+            try {
+                await container.start();
+                // Lazy loading tar-fs
+                if (!this.#tarPack) {
+                    await import('tar-fs')
+       ...
+Line 1822: images.find(img => img.repository === 'alpine')
+Line 1830: const container = await this.#dockerode.createContainer({
+                Image: 'alpine',
+                name: tempContainerName,
+
+                Cmd: ['sleep', '30'],
+                HostConfig: {
+                    Binds: [`${volumeName}:/data`],
+                    AutoRemove: true,
+                },
+            })
+Line 1834: _tmp_310.Cmd = ['sleep', '30']
+Line 1835: _tmp_310.HostConfig = {
+                    Binds: [`${volumeName}:/data`],
+                    AutoRemove: true,
+                }
+Line 1836: _tmp_313.push(<operator>.formatString("", volumeName, ":/data"))
+Line 1844: (_tmp_314 = import('tar-fs')
+                        .then(tarFs => (this.#tarPack = tarFs.default.pack)))
+Line 1860: container.stop()
+Line 1863: e.message.includes('already stopped')
+Line 1864: this.log.warn(`Cannot remove temporary container ${tempContainerName}: ${e.message}`)
+Line 1891: {
+            // Execute `docker run --rm -it -v {volumeName}:/data alpine ls -l /data/{path}
+            const result = await this.containerRun({
+                image: 'alpine',
+                name: `iobroker_temp_ls_${Date.now()}`,
+                removeOnExit: true,
+                tty: false,
+                stdinOpen: false,
+                command: ['ls', '-la', path ? join('/data', path || '').replace(/\\/g, '/') : '/data'],
+                mounts: [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }],
+            });
+            if (!result || result.stderr) {
+                this.log.error(`Cannot list files in volume ${volumeName}: ${result?.stderr || 'unknown error'}`);
+                return result?.stderr || 'unknown error';
+            }
+            // parse result.stdout
+            if (!result.stdout) {
+                return [];
+            }
+
+            return parseLsLong(result.stdout);
+        }
+Line 1893: const result = await this.containerRun({
+                image: 'alpine',
+                name: `iobroker_temp_ls_${Date.now()}`,
+                removeOnExit: true,
+                tty: false,
+                stdinOpen: false,
+                command: ['ls', '-la', path ? join('/data', path || '').replace(/\\/g, '/') : '/data'],
+                mounts: [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }],
+            })
+Line 1899: _tmp_327.command = ['ls', '-la', path ? join('/data', path || '').replace(/\\/g, '/') : '/data']
+Line 1900: _tmp_327.mounts = [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }]
+Line 1920: {
+            // Execute `docker run --rm -it -v {volumeName}:/data alpine cat /data/{filePath}
+            const result = await this.containerRun({
+                image: 'alpine',
+                name: `iobroker_temp_cat_${Date.now()}`,
+                removeOnExit: true,
+                tty: false,
+                stdinOpen: false,
+                command: ['cat', join('/data', filePath).replace(/\\/g, '/')],
+                mounts: [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }],
+            });
+            if (!result || result.stderr) {
+                this.log.error(
+                    `Cannot read file ${filePath} in volume ${volumeName}: ${result?.stderr || 'unknown error'}`,
+                );
+                throw new Error(result?.stderr);
+            }
+            return result.stdout || '';
+        }
+Line 1922: const result = await this.containerRun({
+                image: 'alpine',
+                name: `iobroker_temp_cat_${Date.now()}`,
+                removeOnExit: true,
+                tty: false,
+                stdinOpen: false,
+                command: ['cat', join('/data', filePath).replace(/\\/g, '/')],
+                mounts: [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }],
+            })
+Line 1928: _tmp_334.command = ['cat', join('/data', filePath).replace(/\\/g, '/')]
+Line 1929: _tmp_334.mounts = [{ type: 'volume', source: volumeName, target: '/data', readOnly: true }]
+Line 1957: this.#dockerode.createVolume({
+                Name: name,
+                Driver: driver || 'local',
+                DriverOpts: volume ? { device: volume, o: 'bind', type: 'none' } : {},
+            })
+Line 1963: volumes.find(it => it.name === name)
+Line 1982: volumes.find(it => it.name === name)
+Line 1992: volumes.find(it => it.name === volumeName)
+Line 2001: this.#dockerode.pruneVolumes()
+
+// File: src/lib/DockerManagerOfOwnContainers.ts
+// ======================================================================
+Line 5: var join = require("path").join
+Line 6: var DockerContainerInspect = require("../types").DockerContainerInspect
+Line 7: var DockerManager = require("./DockerManager")
+Line 31: object1.toString()
+Line 34: object2.toString()
+Line 53: Object.keys(object1)
+Line 54: _iterator_0.next()
+Line 67: {
+    const diffs: string[] = [];
+
+    const keys: (keyof ContainerConfig)[] = Object.keys(desired) as Array<keyof ContainerConfig>;
+
+    // We only compare keys that are in the desired config
+    for (const key of keys) {
+        // ignore iob* properties as they belong to ioBroker configuration
+        // ignore hostname and dependsOn as it is only for docker-compose
+        if (key.startsWith('iob') || key === 'hostname' || key === 'dependsOn') {
+            continue;
+        }
+        if (typeof desired[key] === 'object' && desired[key] !== null) {
+            if (Array.isArray(desired[key])) {
+                if (!Array.isArray(existing[key]) || desired[key].length !== existing[key].length) {
+                    diffs.push(key);
+                } else {
+                    for (let i = 0; i < desired[key].length; i++) {
+                        if (!deepCompare(desired[key][i], existing[key][i])) {
+                            diffs.push(`${key}[${i}]`);
+                        }...
+Line 68: const diffs: string[] = []
+Line 70: const keys: (keyof ContainerConfig)[] = Object.keys(desired) as Array<keyof ContainerConfig>
+Line 73: _iterator_1.next()
+Line 82: diffs.push(key)
+Line 85: {
+                            diffs.push(`${key}[${i}]`);
+                        }
+Line 86: diffs.push(`${key}[${i}]`)
+Line 90: {
+                Object.keys(desired[key]).forEach((subKey: string) => {
+                    if (!deepCompare((desired as any)[key][subKey], (existing as any)[key][subKey])) {
+                        diffs.push(`${key}.${subKey}`);
+                    }
+                });
+            }
+Line 91: Object.keys(desired[key]).forEach((subKey: string) => {
+                    if (!deepCompare((desired as any)[key][subKey], (existing as any)[key][subKey])) {
+                        diffs.push(`${key}.${subKey}`);
+                    }
+                })
+Line 93: diffs.push(`${key}.${subKey}`)
+Line 98: diffs.push(key)
+Line 117: _tmp_4.push(v && typeof v === 'object' ? removeUndefined(v) : v)
+Line 124: Object.keys(v)
+Line 127: Object.keys(_obj)
+Line 141: Object.keys(obj)
+Line 142: {
+            delete (obj as any)[name];
+        }
+Line 143: delete (obj as any)[name]
+Line 153: {
+                    const parts = m.source.split('/');
+                    m.source = parts[parts.length - 2];
+                }
+Line 155: m.source = parts[parts.length - 2]
+Line 184: parseInt(b.containerPort as string, 10)
+Line 192: {
+            if (!obj.environment) {
+                delete obj.environment;
+                return;
+            }
+            const env = obj.environment as { [key: string]: string };
+            if (Object.keys(env).length) {
+                obj.environment = {};
+                Object.keys(env)
+                    .sort()
+                    .forEach(key => {
+                        if (key && env[key] && obj.environment) {
+                            obj.environment[key] = env[key];
+                        }
+                    });
+            } else {
+                delete obj.environment;
+            }
+            if (!Object.keys(env).length) {
+                delete obj.environment;
+            }
+        }
+Line 197: const env = obj.environment as { [key: string]: string }
+Line 198: Object.keys(env)
+Line 200: Object.keys(env)
+                    .sort()
+Line 203: {
+                            obj.environment[key] = env[key];
+                        }
+Line 204: obj.environment[key] = env[key]
+Line 210: Object.keys(env)
+Line 214: {
+            if (!obj.labels) {
+                delete obj.labels;
+                return;
+            }
+            const labels = obj.labels as { [key: string]: string };
+            if (Object.keys(labels).length) {
+                obj.labels = {};
+                Object.keys(labels)
+                    .sort()
+                    .forEach(key => {
+                        if (key && labels[key] && obj.labels) {
+                            obj.labels[key] = labels[key];
+                        }
+                    });
+            } else {
+                delete obj.labels;
+            }
+            if (!Object.keys(labels).length) {
+                delete obj.labels;
+            }
+        }
+Line 219: const labels = obj.labels as { [key: string]: string }
+Line 220: Object.keys(labels)
+Line 222: Object.keys(labels)
+                    .sort()
+Line 225: {
+                            obj.labels[key] = labels[key];
+                        }
+Line 226: obj.labels[key] = labels[key]
+Line 232: Object.keys(labels)
+Line 241: v.trim()
+Line 242: obj.volumes.sort()
+Line 256: readonly #ownContainers: ContainerConfig[] = [];
+Line 258: #ownContainersStats: { [name: string]: ContainerStatus } = {};
+Line 276: {
+        super(options);
+        this.#adapterDir = options.adapterDir || '';
+        this.#ownContainers = containers || [];
+        this.#waitAllChecked = new Promise<void>(resolve => (this.#waitAllCheckedResolve = resolve));
+    }
+Line 279: this.#ownContainers = containers || []
+Line 288: {
+        const obj: ContainerConfig = {
+            image: inspect.Config.Image,
+            name: inspect.Name.replace(/^\//, ''),
+            command: inspect.Config.Cmd ?? undefined,
+            entrypoint: inspect.Config.Entrypoint ?? undefined,
+            user: inspect.Config.User ?? undefined,
+            workdir: inspect.Config.WorkingDir ?? undefined,
+            hostname: inspect.Config.Hostname ?? undefined,
+            domainname: inspect.Config.Domainname ?? undefined,
+            macAddress: inspect.NetworkSettings.MacAddress ?? undefined,
+            environment: inspect.Config.Env
+                ? Object.fromEntries(
+                      inspect.Config.Env.map(e => {
+                          const [key, ...rest] = e.split('=');
+                          return [key, rest.join('=')];
+                      }),
+                  )
+                : undefined,
+            labels: inspect.Config.Labels ?? undefined,
+            tty: inspect.Config.Tty,
+            std...
+Line 289: const obj: ContainerConfig = {
+            image: inspect.Config.Image,
+            name: inspect.Name.replace(/^\//, ''),
+            command: inspect.Config.Cmd ?? undefined,
+            entrypoint: inspect.Config.Entrypoint ?? undefined,
+            user: inspect.Config.User ?? undefined,
+            workdir: inspect.Config.WorkingDir ?? undefined,
+            hostname: inspect.Config.Hostname ?? undefined,
+            domainname: inspect.Config.Domainname ?? undefined,
+            macAddress: inspect.NetworkSettings.MacAddress ?? undefined,
+            environment: inspect.Config.Env
+                ? Object.fromEntries(
+                      inspect.Config.Env.map(e => {
+                          const [key, ...rest] = e.split('=');
+                          return [key, rest.join('=')];
+                      }),
+                  )
+                : undefined,
+            labels: inspect.Config.Labels ?? undefined,
+            tty: inspect.Config.Tty,
+            stdinOpen: inspect....
+Line 301: {
+                          const [key, ...rest] = e.split('=');
+                          return [key, rest.join('=')];
+                      }
+Line 302: const [key, ...rest] = e.split('=')
+Line 303: _tmp_30.push(rest.join('='))
+Line 317: {
+                          containerPort: containerPort.split('/')[0],
+                          protocol: (containerPort.split('/')[1] as 'tcp' | 'udp') || 'tcp',
+                          hostPort: binding.HostPort,
+                          hostIP: binding.HostIp,
+                      }
+Line 318: _tmp_32.containerPort = containerPort.split('/')[0]
+Line 319: _tmp_32.protocol = (containerPort.split('/')[1] as 'tcp' | 'udp') || 'tcp'
+Line 331: Object.keys(inspect.Config.Volumes)
+Line 368: _tmp_26.security = {
+                privileged: inspect.HostConfig.Privileged,
+                capAdd: inspect.HostConfig.CapAdd ?? undefined,
+                capDrop: inspect.HostConfig.CapDrop ?? undefined,
+                usernsMode: inspect.HostConfig.UsernsMode ?? undefined,
+                ipc: inspect.HostConfig.IpcMode,
+                pid: inspect.HostConfig.PidMode,
+                seccomp:
+                    inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('seccomp='))?.split('=')[1] ?? undefined,
+                apparmor:
+                    inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('apparmor='))?.split('=')[1] ??
+                    undefined,
+                groupAdd: inspect.HostConfig.GroupAdd ?? undefined,
+                noNewPrivileges: undefined, // Nicht direkt verfügbar
+            }
+Line 375: _tmp_40.seccomp = inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('seccomp='))?.split('=')[1] ?? undefined
+Line 376: inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('seccomp='))?.split('=')[1] ?? undefined
+Line 377: _tmp_40.apparmor = inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('apparmor='))?.split('=')[1] ??
+                    undefined
+Line 378: inspect.HostConfig.SecurityOpt?.find(opt => opt.startsWith('apparmor='))?.split('=')[1] ??
+                    undefined
+Line 394: cleanContainerConfig(obj, true)
+Line 398: super.init()
+Line 416: this.containerInspect(container.name)
+Line 417: {
+            const existingConfig = DockerManagerOfOwnContainers.mapInspectToConfig(inspect);
+            console.log('Compare existing config', existingConfig, ' and', container);
+            container = cleanContainerConfig(container);
+            const diffs = compareConfigs(container, existingConfig);
+            if (diffs.length) {
+                this.log.info(
+                    `Configuration of own container ${container.name} has changed: ${diffs.join(
+                        ', ',
+                    )}. Restarting container...`,
+                );
+                const result = await this.containerReCreate(container);
+                if (result.stderr) {
+                    this.log.warn(`Cannot recreate own container ${container.name}: ${result.stderr}`);
+                }
+            } else {
+                this.log.debug(`Configuration of own container ${container.name} is up to date`);
+            }
+
+            // Check if container is running
+            const st...
+Line 420: cleanContainerConfig(container)
+Line 423: this.log.info(
+                    `Configuration of own container ${container.name} has changed: ${diffs.join(
+                        ', ',
+                    )}. Restarting container...`,
+                )
+Line 424: diffs.join(
+                        ', ',
+                    )
+Line 430: this.log.warn(`Cannot recreate own container ${container.name}: ${result.stderr}`)
+Line 438: const containerInfo = status.find(it => it.names === container.name)
+Line 442: this.log.info(`Starting own container ${container.name}`)
+Line 446: this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`)
+Line 449: this.log.warn(`Cannot start own container ${container.name}: ${e.message}`)
+Line 455: this.log.warn(`Own container ${container.name} not found in container list after recreation`)
+Line 480: {
+        if (!this.#ownContainers.length) {
+            this.#waitAllCheckedResolve?.();
+            return;
+        }
+        const status = await this.containerList(true);
+        let images = await this.imageList();
+        let anyStartedOrRunning = false;
+        const networkChecked: string[] = [];
+        const prefix = this.getDefaultContainerName();
+        for (let c = 0; c < this.#ownContainers.length; c++) {
+            const container = this.#ownContainers[c];
+            if (container.iobEnabled !== false) {
+                if (!container.image.includes(':')) {
+                    container.image += ':latest';
+                }
+                if (container.labels?.iobroker !== this.namespace) {
+                    container.labels = { ...container.labels, iobroker: this.namespace };
+                }
+                container.name = this.#modifyContainerName(container.name);
+
+                try {
+                    // create iobroker network if necessary
+           ...
+Line 488: const networkChecked: string[] = []
+Line 490: {
+            const container = this.#ownContainers[c];
+            if (container.iobEnabled !== false) {
+                if (!container.image.includes(':')) {
+                    container.image += ':latest';
+                }
+                if (container.labels?.iobroker !== this.namespace) {
+                    container.labels = { ...container.labels, iobroker: this.namespace };
+                }
+                container.name = this.#modifyContainerName(container.name);
+
+                try {
+                    // create iobroker network if necessary
+                    if (
+                        container.networkMode &&
+                        container.networkMode !== 'container' &&
+                        container.networkMode !== 'host' &&
+                        container.networkMode !== 'bridge' &&
+                        container.networkMode !== 'none'
+                    ) {
+                        if (container.networkMode === true || container.networkMode === 'tr...
+Line 491: const container = this.#ownContainers[c]
+Line 493: container.image.includes(':')
+Line 501: {
+                    // create iobroker network if necessary
+                    if (
+                        container.networkMode &&
+                        container.networkMode !== 'container' &&
+                        container.networkMode !== 'host' &&
+                        container.networkMode !== 'bridge' &&
+                        container.networkMode !== 'none'
+                    ) {
+                        if (container.networkMode === true || container.networkMode === 'true') {
+                            container.networkMode = prefix;
+                        }
+                        if (
+                            container.networkMode !== 'iobroker' &&
+                            container.networkMode !== prefix &&
+                            !container.networkMode.startsWith(`${prefix}_`)
+                        ) {
+                            this.log.debug(`Renaming network ${container.networkMode} to be prefixed with ${prefix}_`);
+                        ...
+Line 522: networkChecked.includes(container.networkMode)
+Line 525: networks.find(it => it.name === container.networkMode)
+Line 526: this.log.info(`Creating docker network ${container.networkMode}`)
+Line 530: networkChecked.push(container.networkMode)
+Line 538: _iterator_2.next()
+Line 539: {
+                                if (mount.source === true || mount.source === 'true') {
+                                    mount.source = prefix;
+                                }
+
+                                if (mount.source !== prefix && !mount.source.startsWith(`${prefix}_`)) {
+                                    this.log.debug(`Renaming volume ${mount.source} to be prefixed with ${prefix}_`);
+                                    mount.source = `${prefix}_${mount.source}`;
+                                }
+                                if (mount.iobBackup) {
+                                    if (!container.labels.iob_backup) {
+                                        container.labels = { ...container.labels, iob_backup: mount.source };
+                                    } else {
+                                        const volumes: string[] = container.labels.iob_backup
+                                            .split(',')
+                                            ...
+Line 554: v.trim()
+Line 556: volumes.includes(mount.source)
+Line 557: volumes.push(mount.source)
+Line 558: volumes.join(',')
+Line 564: mount.iobAutoCopyFrom &&
+                                    (!mount.iobAutoCopyFrom.startsWith('/') ||
+                                        mount.iobAutoCopyFrom.match(/^[a-zA-Z]:/))
+Line 565: !mount.iobAutoCopyFrom.startsWith('/') ||
+                                        mount.iobAutoCopyFrom.match(/^[a-zA-Z]:/)
+Line 566: mount.iobAutoCopyFrom.match(/^[a-zA-Z]:/)
+Line 568: join(this.#adapterDir, mount.iobAutoCopyFrom)
+Line 571: const volume = volumes.find(v => v.name === mount.source)
+Line 573: this.log.info(`Creating docker volume ${mount.source}`)
+Line 574: this.volumeCreate(mount.source)
+Line 576: this.log.warn(`Cannot create volume ${mount.source}: ${result.stderr}`)
+Line 581: this.volumeCopyTo(mount.source, mount.iobAutoCopyFrom)
+Line 585: this.volumeCopyTo(mount.source, mount.iobAutoCopyFrom)
+Line 591: let containerInfo = status.find(it => it.names === container.name)
+Line 592: let image = images.find(it => `${it.repository}:${it.tag}` === container.image)
+Line 597: this.log.info(`Image ${container.image} for own container ${container.name} was updated`)
+Line 606: {
+                        this.log.info(`Pulling image ${container.image} for own container ${container.name}`);
+                        try {
+                            const result = await this.imagePull(container.image);
+                            if (result.stderr) {
+                                this.log.warn(`Cannot pull image ${container.image}: ${result.stderr}`);
+                                continue;
+                            }
+                        } catch (e) {
+                            this.log.warn(`Cannot pull image ${container.image}: ${e.message}`);
+                            continue;
+                        }
+                        // Check that image is available now
+                        images = await this.imageList();
+                        image = images.find(it => `${it.repository}:${it.tag}` === container.image);
+                        if (!image) {
+                            this.log.warn(
+                                `Image ${contai...
+Line 607: this.log.info(`Pulling image ${container.image} for own container ${container.name}`)
+Line 611: this.log.warn(`Cannot pull image ${container.image}: ${result.stderr}`)
+Line 615: this.log.warn(`Cannot pull image ${container.image}: ${e.message}`)
+Line 620: image = images.find(it => `${it.repository}:${it.tag}` === container.image)
+Line 622: this.log.warn(
+                                `Image ${container.image} for own container ${container.name} not found after pull`,
+                            )
+Line 634: this.log.info(`Creating and starting own container ${container.name}`)
+Line 637: this.containerRun(container)
+Line 639: this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`)
+Line 644: this.log.warn(`Cannot start own container ${container.name}: ${e.message}`)
+Line 648: this.log.warn(`Cannot check own container ${container.name}: ${e.message}`)
+Line 653: {
+            this.#monitoringInterval ||= setInterval(() => this.#ownContainersMonitor(), 60000);
+        }
+Line 654: this.#monitoringInterval ||= setInterval(() => this.#ownContainersMonitor(), 60000)
+Line 660: {
+        containerName = this.#modifyContainerName(containerName);
+        const index = this.#ownContainers.findIndex(c => c.name === containerName);
+        if (index === -1) {
+            throw new Error(`Own container with name ${containerName} does not exist`);
+        }
+        const oldContainer = this.#ownContainers[index];
+        // todo may be use here deep merge?
+        const newContainer = { ...oldContainer, ...changes };
+        if (changes.name && changes.name !== oldContainer.name) {
+            newContainer.name = this.#modifyContainerName(changes.name);
+            if (this.#ownContainers.find(c => c.name === newContainer.name && c.name !== oldContainer.name)) {
+                throw new Error(`Own container with name "${newContainer.name}" already exists`);
+            }
+        }
+        this.#ownContainers[index] = cleanContainerConfig(newContainer);
+        // start monitoring if necessary
+        if (newContainer.iobMonitoringEnabled && !this.#monitoringInte...
+Line 666: const oldContainer = this.#ownContainers[index]
+Line 671: this.#ownContainers.find(c => c.name === newContainer.name && c.name !== oldContainer.name)
+Line 675: this.#ownContainers[index] = cleanContainerConfig(newContainer)
+Line 677: {
+            this.#monitoringInterval = setInterval(() => this.#ownContainersMonitor(), 60000);
+        }
+Line 678: this.#monitoringInterval = setInterval(() => this.#ownContainersMonitor(), 60000)
+Line 691: this.#ownContainers.find(c => c.name === container.name)
+Line 694: this.#ownContainers.push(container)
+Line 696: {
+            this.#monitoringInterval = setInterval(() => this.#ownContainersMonitor(), 60000);
+        }
+Line 697: this.#monitoringInterval = setInterval(() => this.#ownContainersMonitor(), 60000)
+Line 704: {
+        containerName = this.#modifyContainerName(containerName);
+        const index = this.#ownContainers.findIndex(c => c.name === containerName);
+        if (index === -1) {
+            throw new Error(`Own container with name ${containerName} does not exist`);
+        }
+        this.#ownContainers.splice(index, 1);
+        delete this.#ownContainersStats[containerName];
+        // if no own containers with monitoring enabled, stop monitoring
+        if (!this.#ownContainers.find(c => c.iobMonitoringEnabled) && this.#monitoringInterval) {
+            clearInterval(this.#monitoringInterval);
+            this.#monitoringInterval = null;
+        }
+        await this.containerRemove(containerName);
+        // Try to remove network and volumes
+        const prefix = this.getDefaultContainerName();
+        try {
+            const networks = await this.networkList();
+            if (networks.find(n => n.name === containerName && n.name.startsWith(`${prefix}_`))) {
+                awa...
+Line 711: delete this.#ownContainersStats[containerName]
+Line 713: this.#ownContainers.find(c => c.iobMonitoringEnabled)
+Line 722: networks.find(n => n.name === containerName && n.name.startsWith(`${prefix}_`))
+Line 730: volumes.find(v => v.name === containerName && v.name.startsWith(`${prefix}_`))
+Line 731: this.volumeRemove(containerName)
+Line 747: {
+            const container = this.#ownContainers[c];
+            if (container.iobEnabled !== false && container.iobMonitoringEnabled && container.name) {
+                // Check if container is running
+                const running = containers.find(it => it.names === container.name);
+                if (!running || (running.status !== 'running' && running.status !== 'restarting')) {
+                    this.log.warn(`Own container ${container.name} is not running. Restarting...`);
+                    try {
+                        const result = await this.containerStart(container.name);
+                        if (result.stderr) {
+                            this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`);
+                            this.#ownContainersStats[container.name] = {
+                                ...this.#ownContainersStats[container.name],
+                                status: running?.status || 'unknown',
+                       ...
+Line 748: const container = this.#ownContainers[c]
+Line 749: {
+                // Check if container is running
+                const running = containers.find(it => it.names === container.name);
+                if (!running || (running.status !== 'running' && running.status !== 'restarting')) {
+                    this.log.warn(`Own container ${container.name} is not running. Restarting...`);
+                    try {
+                        const result = await this.containerStart(container.name);
+                        if (result.stderr) {
+                            this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`);
+                            this.#ownContainersStats[container.name] = {
+                                ...this.#ownContainersStats[container.name],
+                                status: running?.status || 'unknown',
+                                statusTs: Date.now(),
+                            };
+                            continue;
+                        }
+                    } catch (e...
+Line 751: const running = containers.find(it => it.names === container.name)
+Line 753: this.log.warn(`Own container ${container.name} is not running. Restarting...`)
+Line 756: {
+                            this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`);
+                            this.#ownContainersStats[container.name] = {
+                                ...this.#ownContainersStats[container.name],
+                                status: running?.status || 'unknown',
+                                statusTs: Date.now(),
+                            };
+                            continue;
+                        }
+Line 757: this.log.warn(`Cannot start own container ${container.name}: ${result.stderr}`)
+Line 758: this.#ownContainersStats[container.name] = {
+                                ...this.#ownContainersStats[container.name],
+                                status: running?.status || 'unknown',
+                                statusTs: Date.now(),
+                            }
+Line 759: ...this.#ownContainersStats[container.name]
+Line 765: catch (e) {
+                        this.log.warn(`Cannot start own container ${container.name}: ${e.message}`);
+                        this.#ownContainersStats[container.name] = {
+                            ...this.#ownContainersStats[container.name],
+                            status: running?.status || 'unknown',
+                            statusTs: Date.now(),
+                        };
+                        continue;
+                    }
+Line 766: this.log.warn(`Cannot start own container ${container.name}: ${e.message}`)
+Line 767: this.#ownContainersStats[container.name] = {
+                            ...this.#ownContainersStats[container.name],
+                            status: running?.status || 'unknown',
+                            statusTs: Date.now(),
+                        }
+Line 768: ...this.#ownContainersStats[container.name]
+Line 777: this.#ownContainersStats[container.name] = {
+                    ...((await this.containerGetRamAndCpuUsage(container.name)) || ({} as ContainerStats)),
+                    status: running?.status || 'unknown',
+                    statusTs: Date.now(),
+                }
+Line 792: {
+        await super.destroy();
+        if (this.#monitoringInterval) {
+            clearInterval(this.#monitoringInterval);
+            this.#monitoringInterval = null;
+        }
+
+        for (const container of this.#ownContainers) {
+            if (container.iobEnabled !== false && container.iobStopOnUnload && container.name) {
+                this.log.info(`Stopping own container ${container.name} on destroy`);
+                try {
+                    await this.containerStop(container.name);
+                } catch (e) {
+                    this.log.warn(`Cannot stop own container ${container.name} on destroy: ${e.message}`);
+                }
+            }
+        }
+    }
+Line 793: await super.destroy()
+Line 799: _iterator_3.next()
+Line 801: this.log.info(`Stopping own container ${container.name} on destroy`)
+Line 805: this.log.warn(`Cannot stop own container ${container.name} on destroy: ${e.message}`)
+
+// File: src/lib/compose2config.ts
+// ======================================================================
+Line 3: var ComposeService = require("./parseDockerCompose").ComposeService
+Line 4: var NetworkAttachment = require("../types").NetworkAttachment
+Line 28: _iterator_0.next()
+Line 30: {
+                out[item] = '';
+            }
+Line 31: out[item] = ''
+Line 32: {
+                out[item.slice(0, i)] = item.slice(i + 1);
+            }
+Line 33: out[item.slice(0, i)] = item.slice(i + 1)
+Line 39: for (const [k, v] of Object.entries(env)) {
+        out[k] = v as any;
+    }
+Line 40: out[k] = v as any
+Line 46: {
+    if (!ports || ports.length === 0) {
+        return undefined;
+    }
+    const out: PortBinding[] = [];
+    for (const p of ports) {
+        if (typeof p === 'string') {
+            // Parse "<host>[:hostPort]:containerPort[/proto]"  OR "containerPort[/proto]"
+            const [left, proto] = p.split('/');
+            const parts = left.split(':');
+            if (parts.length === 1) {
+                // "80" - only container port
+                const containerPort = Number(parts[0]);
+                if (!isNaN(containerPort)) {
+                    out.push({ containerPort: containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' });
+                }
+            } else if (parts.length === 2) {
+                // "8080:80" - hostPort:containerPort
+                const hostPort = Number(parts[0]);
+                const containerPort = Number(parts[1]);
+                if (!isNaN(hostPort) && !isNaN(containerPort)) {
+                    out.push({ hostPort, containerPort, p...
+Line 50: const out: PortBinding[] = []
+Line 51: _iterator_2.next()
+Line 52: {
+            // Parse "<host>[:hostPort]:containerPort[/proto]"  OR "containerPort[/proto]"
+            const [left, proto] = p.split('/');
+            const parts = left.split(':');
+            if (parts.length === 1) {
+                // "80" - only container port
+                const containerPort = Number(parts[0]);
+                if (!isNaN(containerPort)) {
+                    out.push({ containerPort: containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' });
+                }
+            } else if (parts.length === 2) {
+                // "8080:80" - hostPort:containerPort
+                const hostPort = Number(parts[0]);
+                const containerPort = Number(parts[1]);
+                if (!isNaN(hostPort) && !isNaN(containerPort)) {
+                    out.push({ hostPort, containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' });
+                }
+            } else if (parts.length === 3) {
+                // "192.168.0.1:8080:80" - host:hostPort:contai...
+Line 54: const [left, proto] = p.split('/')
+Line 56: {
+                // "80" - only container port
+                const containerPort = Number(parts[0]);
+                if (!isNaN(containerPort)) {
+                    out.push({ containerPort: containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' });
+                }
+            }
+Line 58: const containerPort = Number(parts[0])
+Line 60: out.push({ containerPort: containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' })
+Line 62: {
+                // "8080:80" - hostPort:containerPort
+                const hostPort = Number(parts[0]);
+                const containerPort = Number(parts[1]);
+                if (!isNaN(hostPort) && !isNaN(containerPort)) {
+                    out.push({ hostPort, containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' });
+                }
+            }
+Line 64: const hostPort = Number(parts[0])
+Line 65: const containerPort = Number(parts[1])
+Line 67: out.push({ hostPort, containerPort, protocol: (proto as 'tcp' | 'udp') ?? 'tcp' })
+Line 69: {
+                // "192.168.0.1:8080:80" - host:hostPort:containerPort
+                const host = parts[0];
+                const hostPort = Number(parts[1]);
+                const containerPort = Number(parts[2]);
+                if (host && !isNaN(hostPort) && !isNaN(containerPort)) {
+                    out.push({
+                        hostPort,
+                        containerPort,
+                        protocol: (proto as 'tcp' | 'udp') ?? 'tcp',
+                        hostIP: host,
+                    });
+                }
+            }
+Line 71: const host = parts[0]
+Line 72: const hostPort = Number(parts[1])
+Line 73: const containerPort = Number(parts[2])
+Line 75: out.push({
+                        hostPort,
+                        containerPort,
+                        protocol: (proto as 'tcp' | 'udp') ?? 'tcp',
+                        hostIP: host,
+                    })
+Line 84: out.push({
+                hostPort: p.published,
+                containerPort: p.target,
+                protocol: p.protocol ?? 'tcp',
+            })
+Line 109: {
+    const res: { mounts?: VolumeMount[]; tmpfs?: ContainerConfig['tmpfs'] } = {};
+    if (!vols?.length) {
+        return res;
+    }
+
+    const mounts: VolumeMount[] = [];
+    const tmpfs: NonNullable<ContainerConfig['tmpfs']> = [];
+
+    for (const v of vols) {
+        if (typeof v === 'string' && globalVolumes?.[v]) {
+            // todo
+        } else if (typeof v === 'string') {
+            // parse "src:dst[:mode]"
+            const segs = v.split(':');
+            if (segs.length >= 2) {
+                const [src, dst, mode] = segs;
+                mounts.push({
+                    type: src.startsWith('/') || src.startsWith('./') || src.startsWith('../') ? 'bind' : 'volume',
+                    source: src,
+                    target: dst,
+                    // can't distinguish bind/volume reliably in short form; omit type
+                    readOnly: mode?.includes('ro') ? true : undefined,
+                });
+            } else if (segs.length === 1) {
+                ...
+Line 110: const res: { mounts?: VolumeMount[]; tmpfs?: ContainerConfig['tmpfs'] } = {}
+Line 115: const mounts: VolumeMount[] = []
+Line 116: const tmpfs: NonNullable<ContainerConfig['tmpfs']> = []
+Line 118: _iterator_3.next()
+Line 124: {
+                const [src, dst, mode] = segs;
+                mounts.push({
+                    type: src.startsWith('/') || src.startsWith('./') || src.startsWith('../') ? 'bind' : 'volume',
+                    source: src,
+                    target: dst,
+                    // can't distinguish bind/volume reliably in short form; omit type
+                    readOnly: mode?.includes('ro') ? true : undefined,
+                });
+            }
+Line 125: const [src, dst, mode] = segs
+Line 126: mounts.push({
+                    type: src.startsWith('/') || src.startsWith('./') || src.startsWith('../') ? 'bind' : 'volume',
+                    source: src,
+                    target: dst,
+                    // can't distinguish bind/volume reliably in short form; omit type
+                    readOnly: mode?.includes('ro') ? true : undefined,
+                })
+Line 145: tmpfs.push({ target: v.target, size: v.tmpfs?.size, mode: v.tmpfs?.mode })
+Line 148: mounts.push(m)
+Line 162: {
+    if (d == null) {
+        return undefined;
+    }
+    if (typeof d === 'number') {
+        return d;
+    }
+    // crude parser: supports 1h, 5m, 30s; if plain number, assume seconds
+    const m = String(d).match(/^(\d+)(ns|us|ms|s|m|h)?$/);
+    if (!m) {
+        return undefined;
+    }
+    const n = Number(m[1]);
+    const u = m[2] || 's';
+    switch (u) {
+        case 'h':
+            return n * 3_600_000;
+        case 'm':
+            return n * 60_000;
+        case 's':
+            return n * 1000;
+        case 'ms':
+            return n;
+        case 'ns':
+            return Math.ceil(n / 1_000_000);
+        default:
+            return undefined; // ignore ns/us
+    }
+}
+Line 174: const n = Number(m[1])
+Line 175: const u = m[2] || 's'
+Line 186: Math.ceil(n / 1_000_000)
+Line 192: {
+    if (!devs || devs.length === 0) {
+        return undefined;
+    }
+    const out: DeviceMapping[] = [];
+    for (const d of devs) {
+        if (typeof d === 'string') {
+            // "/dev/video0:/dev/video0:rwm" or "/dev/video0"
+            const segs = d.split(':');
+            if (segs.length === 1) {
+                out.push({ hostPath: segs[0] });
+            } else if (segs.length === 2) {
+                out.push({ hostPath: segs[0], containerPath: segs[1] });
+            } else {
+                out.push({ hostPath: segs[0], containerPath: segs[1], permissions: segs[2] });
+            }
+        } else {
+            out.push({
+                hostPath: d.source,
+                containerPath: d.target,
+                permissions: d.permissions,
+            });
+        }
+    }
+    return out;
+}
+Line 196: const out: DeviceMapping[] = []
+Line 197: _iterator_4.next()
+Line 201: {
+                out.push({ hostPath: segs[0] });
+            }
+Line 202: out.push({ hostPath: segs[0] })
+Line 203: {
+                out.push({ hostPath: segs[0], containerPath: segs[1] });
+            }
+Line 204: out.push({ hostPath: segs[0], containerPath: segs[1] })
+Line 205: {
+                out.push({ hostPath: segs[0], containerPath: segs[1], permissions: segs[2] });
+            }
+Line 206: out.push({ hostPath: segs[0], containerPath: segs[1], permissions: segs[2] })
+Line 209: out.push({
+                hostPath: d.source,
+                containerPath: d.target,
+                permissions: d.permissions,
+            })
+Line 219: {
+    if (!e) {
+        return undefined;
+    }
+    if (Array.isArray(e)) {
+        return e.slice();
+    }
+    const out: HostMapping[] = [];
+    for (const [host, ip] of Object.entries(e)) {
+        out.push({ host, ip });
+    }
+    return out;
+}
+Line 226: const out: HostMapping[] = []
+Line 227: _iterator_5.next()
+Line 228: out.push({ host, ip })
+Line 247: {
+        test: h.test as string | string[] | ['NONE'],
+        interval: duration2ms(h.interval),
+        timeout: duration2ms(h.timeout),
+        retries: h.retries,
+        startPeriod: duration2ms(h.start_period),
+    } as Healthcheck
+Line 248: _tmp_19.test = h.test as string | string[] | ['NONE']
+Line 270: {
+    if (!d) {
+        return undefined;
+    }
+    // crude parser: supports 1h, 5m, 30s; if plain number, assume seconds
+    const m = String(d).match(/^(\d+)(ns|us|ms|s|m|h)?$/);
+    if (!m) {
+        return undefined;
+    }
+    const n = Number(m[1]);
+    const u = m[2] || 's';
+    switch (u) {
+        case 'h':
+            return n * 3600;
+        case 'm':
+            return n * 60;
+        case 's':
+            return n;
+        case 'ms':
+            return Math.ceil(n / 1000);
+        default:
+            return undefined; // ignore ns/us
+    }
+}
+Line 279: const n = Number(m[1])
+Line 280: const u = m[2] || 's'
+Line 289: Math.ceil(n / 1000)
+Line 301: _iterator_6.next()
+Line 303: {
+                out[l] = '';
+            }
+Line 304: out[l] = ''
+Line 305: {
+                out[l.slice(0, i)] = l.slice(i + 1);
+            }
+Line 306: out[l.slice(0, i)] = l.slice(i + 1)
+Line 312: for (const [k, v] of Object.entries(labels)) {
+        out[k] = String(v);
+    }
+Line 313: out[k] = String(v)
+Line 336: {
+    if (!n) {
+        return undefined;
+    }
+    const out: NetworkAttachment[] = [];
+    if (Array.isArray(n)) {
+        for (const item of n) {
+            if (typeof item === 'string' && globalNetworks?.[item]) {
+                // Just network name, and defined in global networks
+                // todo
+            } else if (typeof item === 'string') {
+                out.push({ name: item });
+            } else {
+                out.push({
+                    name: item.name,
+                    aliases: item.aliases,
+                    ipv4Address: item.ipv4_address,
+                    ipv6Address: item.ipv6_address,
+                });
+            }
+        }
+    } else if (isObject(n)) {
+        // Map string-map form: { netA: {}, netB: { aliases: [...] } }
+        for (const [name, cfg] of Object.entries(n)) {
+            if (cfg == null) {
+                out.push({ name });
+            } else if (isObject(cfg)) {
+                out.push({
+                    name,
+...
+Line 340: const out: NetworkAttachment[] = []
+Line 342: _iterator_8.next()
+Line 347: out.push({ name: item })
+Line 349: out.push({
+                    name: item.name,
+                    aliases: item.aliases,
+                    ipv4Address: item.ipv4_address,
+                    ipv6Address: item.ipv6_address,
+                })
+Line 357: isObject(n)
+Line 359: _iterator_9.next()
+Line 361: out.push({ name })
+Line 362: isObject(cfg)
+Line 363: out.push({
+                    name,
+                    aliases: (cfg as any).aliases,
+                    ipv4Address: (cfg as any).ipv4_address,
+                    ipv6Address: (cfg as any).ipv6_address,
+                })
+Line 370: out.push({ name })
+Line 379: {
+    const svc = compose.services?.[serviceName || ''];
+    if (!svc) {
+        throw new Error(`Service ${serviceName} not found in compose file`);
+    }
+    const env = normalizeEnv(svc.environment);
+    // Replace all true/false and numbers with strings, as docker API expects strings
+    if (env) {
+        for (const k of Object.keys(env)) {
+            if (typeof env[k] === 'boolean') {
+                env[k] = env[k] ? 'true' : 'false';
+            } else if (typeof env[k] === 'number') {
+                env[k] = String(env[k]);
+            }
+        }
+    }
+
+    const ports = mapPorts(svc.ports);
+    const { mounts, tmpfs } = mapVolumes(svc.volumes, compose.volumes);
+    const devices = mapDevices(svc.devices);
+    const extraHosts = mapExtraHosts(svc.extra_hosts);
+    const dns = mapDNS(svc);
+    const healthcheck = mapHealthcheck(svc.healthcheck);
+    const restart = mapRestart(svc.restart);
+    const labels = normalizeLabels(svc.labels);
+    const networks = mapNetworks(sv...
+Line 380: const svc = compose.services?.[serviceName || '']
+Line 384: normalizeEnv(svc.environment)
+Line 387: _iterator_10.next()
+Line 388: {
+                env[k] = env[k] ? 'true' : 'false';
+            }
+Line 389: env[k] = env[k] ? 'true' : 'false'
+Line 390: {
+                env[k] = String(env[k]);
+            }
+Line 391: env[k] = String(env[k])
+Line 396: mapPorts(svc.ports)
+Line 411: isObject(svc.build)
+Line 432: m.trim()
+Line 436: iobBackup.includes(source)
+Line 443: m.includes('(force)')
+Line 447: m.trim()
+Line 448: {
+            source: parts[0].trim(),
+            target: parts[1]?.trim() || parts[0].trim(),
+            force,
+        }
+Line 449: _tmp_36.source = parts[0].trim()
+Line 450: _tmp_36.target = parts[1]?.trim() || parts[0].trim()
+Line 456: {
+            const source = m.source === true ? 'true' : m.source;
+            const copyInstruction = iobCopyVolumes.find(c => c.target === source);
+            if (copyInstruction) {
+                m.iobAutoCopyFrom = copyInstruction.source;
+                if (copyInstruction.force) {
+                    m.iobAutoCopyFromForce = copyInstruction.force;
+                }
+            }
+        }
+Line 458: const copyInstruction = iobCopyVolumes.find(c => c.target === source)
+Line 468: const cfg: ContainerConfig = {
+        // the following attributes could be a string or boolean in labels; convert to boolean or undefined
+        iobEnabled: labels?.iobEnabled as unknown as boolean, // default true
+        iobStopOnUnload: labels?.iobStopOnUnload as unknown as boolean, // default false
+        iobAutoImageUpdate: labels?.iobAutoImageUpdate as unknown as boolean, // default false
+        iobMonitoringEnabled: labels?.iobMonitoringEnabled as unknown as boolean, // default false
+
+        iobWaitForReady:
+            labels?.iobWaitForReady === 'true' ? true : labels?.iobWaitForReady === 'false' ? false : undefined, // default false
+
+        name: svc.container_name || serviceName,
+        image: svc.image || (build ? `${serviceName}:latest` : 'image:latest'),
+
+        // runtime basics
+        command: svc.command,
+        entrypoint: svc.entrypoint,
+        user: svc.user,
+        workdir: svc.working_dir,
+        hostname: svc.hostname,
+        domainname: svc.domainname...
+Line 492: _tmp_39.envFile = svc.env_file ? Array.isArray(svc.env_file) ? svc.env_file : [svc.env_file] : undefined
+Line 569: {
+    const res: ContainerConfig[] = [];
+    if (!compose.services) {
+        return res;
+    }
+
+    for (const name of Object.keys(compose.services)) {
+        res.push(composeServiceToContainerConfig(name, compose));
+    }
+    return res;
+}
+Line 570: const res: ContainerConfig[] = []
+Line 575: Object.keys(compose.services)
+Line 576: res.push(composeServiceToContainerConfig(name, compose))
+
+// File: src/lib/parseDockerCompose.ts
+// ======================================================================
+Line 1: var yaml = require("js-yaml")
+Line 205: _tmp_0.push(x)
+Line 214: _iterator_0.next()
+Line 216: {
+                out[v] = '';
+            }
+Line 217: out[v] = ''
+Line 218: {
+                out[v.slice(0, i)] = v.slice(i + 1);
+            }
+Line 219: out[v.slice(0, i)] = v.slice(i + 1)
+Line 226: for (const [k, v] of Object.entries(input)) {
+        out[k] = String(v);
+    }
+Line 227: out[k] = String(v)
+Line 243: isObject(dep)
+Line 247: _tmp_3.push(String(dep))
+Line 313: isObject(n)
+Line 331: {
+    if (!h) {
+        return undefined;
+    }
+    if (!('test' in h)) {
+        return undefined;
+    }
+    const test = Array.isArray(h.test) || typeof h.test === 'string' ? h.test : ['NONE'];
+    const hc: ComposeHealthcheck = { test };
+    if (h.interval != null) {
+        hc.interval = String(h.interval) as Duration;
+    }
+    if (h.timeout != null) {
+        hc.timeout = String(h.timeout) as Duration;
+    }
+    if (h.retries != null) {
+        hc.retries = Number(h.retries);
+    }
+    if (h.start_period != null) {
+        hc.start_period = String(h.start_period) as Duration;
+    }
+    return hc;
+}
+Line 338: const test = Array.isArray(h.test) || typeof h.test === 'string' ? h.test : ['NONE']
+Line 366: for (const [k, v] of Object.entries(out.args)) {
+            kv[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
+        }
+Line 367: kv[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v)
+Line 385: {
+        const res: any[] = [];
+        for (let i = 0; i < obj.length; i++) {
+            if (obj[i] !== undefined) {
+                if (typeof obj[i] === 'object' && obj[i] !== null) {
+                    const item = cleanUndefined(obj[i]);
+                    if (
+                        item !== undefined &&
+                        (typeof item !== 'object' ||
+                            (Array.isArray(item) ? item.length > 0 : Object.keys(item).length > 0))
+                    ) {
+                        res.push(item);
+                    }
+                } else {
+                    res.push(obj[i]);
+                }
+            }
+        }
+        if (!res.length) {
+            return undefined;
+        }
+        return res.map(cleanUndefined);
+    }
+Line 386: const res: any[] = []
+Line 389: {
+                    const item = cleanUndefined(obj[i]);
+                    if (
+                        item !== undefined &&
+                        (typeof item !== 'object' ||
+                            (Array.isArray(item) ? item.length > 0 : Object.keys(item).length > 0))
+                    ) {
+                        res.push(item);
+                    }
+                }
+Line 390: const item = cleanUndefined(obj[i])
+Line 394: Object.keys(item)
+Line 396: res.push(item)
+Line 398: {
+                    res.push(obj[i]);
+                }
+Line 399: res.push(obj[i])
+Line 409: _iterator_3.next()
+Line 411: {
+            res[k] = item;
+        }
+Line 412: res[k] = item
+Line 415: Object.keys(res)
+Line 427: yaml.load(input)
+Line 441: {
+        if (!isObject(svcRaw)) {
+            throw new Error(`Compose: service ${name} must be an object`);
+        }
+
+        const s: ComposeService = {};
+
+        s.container_name = svcRaw.container_name;
+        s.image = svcRaw.image;
+        s.build = normalizeBuild(svcRaw.build);
+        s.command = svcRaw.command;
+        s.entrypoint = svcRaw.entrypoint;
+
+        s.user = svcRaw.user;
+        s.working_dir = svcRaw.working_dir;
+        s.hostname = svcRaw.hostname;
+        s.domainname = svcRaw.domainname;
+
+        s.environment = normalizeEnvironment(svcRaw.environment);
+        s.env_file = svcRaw.env_file;
+
+        s.labels = normalizeLabels(svcRaw.labels);
+
+        s.ports = normalizePorts(arrify(svcRaw.ports));
+        s.expose = arrify(svcRaw.expose);
+        s.volumes = normalizeVolumes(arrify(svcRaw.volumes));
+        s.devices = arrify(svcRaw.devices);
+
+        if (svcRaw.extra_hosts) {
+            s.extra_hosts = Array.isArray(svcRaw.extra_hosts) ? svcRaw.extra_...
+Line 442: isObject(svcRaw)
+Line 459: normalizeEnvironment(svcRaw.environment)
+Line 466: normalizeVolumes(arrify(svcRaw.volumes))
+Line 479: normalizeHealthcheck(svcRaw.healthcheck)
+Line 499: {
+                l.driver = String(svcRaw.logging.driver) as ComposeLogging['driver'];
+            }
+Line 500: l.driver = String(svcRaw.logging.driver) as ComposeLogging['driver']
+Line 504: for (const [k, v] of Object.entries(svcRaw.logging.options)) {
+                    opt[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
+                }
+Line 505: opt[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v)
+Line 532: _iterator_6.next()
+Line 533: {
+                s.x_extra = s.x_extra || {};
+                s.x_extra[k] = v;
+            }
+Line 535: s.x_extra[k] = v
+Line 539: services[name] = s
+Line 550: _iterator_7.next()
+Line 551: {
+            extra[k] = v;
+        }
+Line 552: extra[k] = v
+
+// File: src/lib/templates.ts
+// ======================================================================
+Line 8: _iterator_0.next()
+Line 9: {
+            current = current[part];
+        }
+Line 10: current = current[part]
+Line 36: {
+            const pattern = match[1]?.replace(/^config[._]/, ''); // remove "config." or "config_"
+            if (!pattern) {
+                continue;
+            }
+            const value = getAttributeFromObject(instanceConfig, pattern);
+            if (value !== undefined) {
+                // If the value is completely the pattern, return the value as is (could be non-string)
+                if (match[0] === field) {
+                    return value;
+                }
+                // Else replace the pattern in the string
+                field = field.replace(match[0], String(value));
+            } else {
+                // If value is not found, replace with empty string
+                field = field.replace(match[0], '');
+            }
+        }
+Line 37: const pattern = match[1]?.replace(/^config[._]/, '')
+Line 42: {
+                // If the value is completely the pattern, return the value as is (could be non-string)
+                if (match[0] === field) {
+                    return value;
+                }
+                // Else replace the pattern in the string
+                field = field.replace(match[0], String(value));
+            }
+Line 48: field = field.replace(match[0], String(value))
+Line 49: {
+                // If value is not found, replace with empty string
+                field = field.replace(match[0], '');
+            }
+Line 51: field = field.replace(match[0], '')
+Line 53: {
+            // Support also {{instance}} pattern
+            const value = additionalConfig[field as keyof AdditionalConfig];
+            if (match[0] === field) {
+                return value;
+            }
+            field = field.replace(match[0], String(value));
+        }
+Line 55: const value = additionalConfig[field as keyof AdditionalConfig]
+Line 59: field = field.replace(match[0], String(value))
+Line 60: {
+            // Unknown pattern, just remove it
+            field = field.replace(match[0], '');
+        }
+Line 62: field = field.replace(match[0], '')
+Line 66: {
+        match = field.match(/\$\{(config(?:[._][.a-zA-Z0-9_]+)+)(:-([^}]*))?}/);
+        if (!match) {
+            break;
+        }
+        let pattern = match[1];
+        const defaultValue = match[3];
+        if (pattern.includes('_') && !pattern.includes('.')) {
+            // Support also config_path_to_value syntax
+            pattern = pattern.replace(/_/g, '.'); // replace "config_" with "config."
+        }
+        const value = getAttributeFromObject(instanceConfig, pattern.substring(7)); // remove "config."
+        if (value !== undefined) {
+            // If the value is completely the pattern, return the value as is (could be non-string)
+            if (match[0] === field) {
+                return value;
+            }
+            // Else replace the pattern in the string
+            field = field.replace(match[0], String(value));
+        } else if (defaultValue !== undefined) {
+            // If defaultValue is provided, use it
+            if (match[0] === field) {
+    ...
+Line 67: match = field.match(/\$\{(config(?:[._][.a-zA-Z0-9_]+)+)(:-([^}]*))?}/)
+Line 71: let pattern = match[1]
+Line 72: const defaultValue = match[3]
+Line 73: pattern.includes('.')
+Line 78: {
+            // If the value is completely the pattern, return the value as is (could be non-string)
+            if (match[0] === field) {
+                return value;
+            }
+            // Else replace the pattern in the string
+            field = field.replace(match[0], String(value));
+        }
+Line 84: field = field.replace(match[0], String(value))
+Line 85: {
+            // If defaultValue is provided, use it
+            if (match[0] === field) {
+                if (defaultValue === 'true') {
+                    return true;
+                }
+                if (defaultValue === 'false') {
+                    return false;
+                }
+                if (!isNaN(Number(defaultValue))) {
+                    return Number(defaultValue);
+                }
+                return defaultValue;
+            }
+            field = field.replace(match[0], defaultValue);
+        }
+Line 99: field = field.replace(match[0], defaultValue)
+Line 100: {
+            // If value is not found, replace with empty string
+            field = field.replace(match[0], '');
+        }
+Line 102: field = field.replace(match[0], '')
+Line 107: {
+        match = field.match(/\$\{(\w+)(:-([^}]*))?}/);
+        if (!match) {
+            break;
+        }
+        const defaultValue = match[3];
+        const value = additionalConfig[match[1] as keyof AdditionalConfig];
+        if (value !== undefined) {
+            // If the value is completely the pattern, return the value as is (could be non-string)
+            if (`$\{${match[0]}}` === field) {
+                return value;
+            }
+            // Else replace the pattern in the string
+            field = field.replace(match[0], String(value));
+        } else if (defaultValue !== undefined) {
+            // If defaultValue is provided, use it
+            if (match[0] === field) {
+                if (defaultValue === 'true') {
+                    return true;
+                }
+                if (defaultValue === 'false') {
+                    return false;
+                }
+                if (!isNaN(Number(defaultValue))) {
+                    return Number(defaultValue...
+Line 108: match = field.match(/\$\{(\w+)(:-([^}]*))?}/)
+Line 112: const defaultValue = match[3]
+Line 113: const value = additionalConfig[match[1] as keyof AdditionalConfig]
+Line 114: {
+            // If the value is completely the pattern, return the value as is (could be non-string)
+            if (`$\{${match[0]}}` === field) {
+                return value;
+            }
+            // Else replace the pattern in the string
+            field = field.replace(match[0], String(value));
+        }
+Line 120: field = field.replace(match[0], String(value))
+Line 121: {
+            // If defaultValue is provided, use it
+            if (match[0] === field) {
+                if (defaultValue === 'true') {
+                    return true;
+                }
+                if (defaultValue === 'false') {
+                    return false;
+                }
+                if (!isNaN(Number(defaultValue))) {
+                    return Number(defaultValue);
+                }
+                return defaultValue;
+            }
+            field = field.replace(match[0], defaultValue);
+        }
+Line 135: field = field.replace(match[0], defaultValue)
+Line 136: {
+            // If value is not found, replace with empty string
+            field = field.replace(match[0], '');
+        }
+Line 138: field = field.replace(match[0], '')
+Line 158: for (const [key, value] of Object.entries(obj)) {
+            result[key] = walkTheConfig(value, instanceConfig, additionalConfig);
+        }
+Line 159: result[key] = walkTheConfig(value, instanceConfig, additionalConfig)
+
+// File: tasks.js
+// ======================================================================
+Line 1: _tmp_0 = require('node:fs')
+Line 2: copyFileSync(`${__dirname}/src/types.d.ts`, `${__dirname}/build/esm/types.d.ts`)
+Line 3: copyFileSync(`${__dirname}/src/types.d.ts`, `${__dirname}/build/cjs/types.d.ts`)
+Line 4: copyFileSync(`${__dirname}/package.json`, `${__dirname}/build/esm/package.json`)
+Line 5: copyFileSync(`${__dirname}/package.json`, `${__dirname}/build/cjs/package.json`)
+Line 6: readFileSync(`${__dirname}/build/cjs/index.js`, 'utf8')

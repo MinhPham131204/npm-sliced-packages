@@ -1,0 +1,2231 @@
+// File: index.js
+// ======================================================================
+Line 1: module.exports = require('./lib/framework')
+
+// File: lib/bot.js
+// ======================================================================
+Line 3: var EventEmitter2 = require('eventemitter2')
+Line 4: var validator = require('../lib/validator')
+Line 5: var sequence = require('when/sequence')
+Line 6: var moment = require('moment')
+Line 7: var _debug = require('debug')('bot')
+Line 8: var util = require('util')
+Line 9: var when = require('when')
+Line 10: var poll = require('when/poll')
+Line 11: let fs = require('fs')
+Line 12: var _ = require('lodash')
+Line 13: var u = require('./utils')
+Line 22: str.split('').reverse().join('').replace(/>(?!.*(@|etouqkcolb|etouqkcolb\/)<)/g, ';tg&').split('').reverse().join('')
+Line 60: {
+    super();
+
+    this.id = u.genUUID64();
+
+    this.framework = framework;
+    this.options = framework.options;
+    this.webex = framework.webex;
+
+    this.debug = function (message) {
+      message = util.format.apply(null, Array.prototype.slice.call(arguments));
+
+      if (typeof framework.debugger === 'function') {
+        framework.debugger(message, this.id);
+      } else {
+        _debug(message);
+      }
+    };
+
+    // Does anything bad happen if we never audit?
+    //randomize distribution of when audit event should take place for this bot instance...
+    //this.auditTrigger = Math.floor((Math.random() * this.framework.auditDelay)) + 1;
+
+    this.batchDelay = this.framework.batchDelay;
+    this.active = false;
+    this.room = {};
+    this.person = this.framework.person;
+    this.membership = {};
+    this.memberships = [];
+    this.email = this.framework.email;
+    this.isLocked = false;
+    this.isModerator = false;
+    this.isGroup = false;
+    this.isDirect = false;
+   ...
+Line 70: Array.prototype.slice.call(arguments)
+Line 73: framework.debugger(message, this.id)
+Line 88: this.memberships = []
+Line 98: this.apiUrl = process.env.API_URL || this.options.apiUrl || 'https://webexapis.com/v1/'
+Line 121: this.emit('stop', this)
+Line 144: this.emit('start', this)
+Line 164: when(false)
+Line 167: this.framework.webex.memberships.remove(this.membership)
+      .then(() => {
+        return when(true);
+      })
+Line 169: when(true)
+Line 172: when(false)
+Line 232: this.framework.webex.memberships.create({
+        roomId: this.room.id,
+        personEmail: e,
+        isModerator: m
+      })
+        .then(membership => {
+          this.framework.debug('Added "%s" to room "%s"',
+            (membership.personDisplayName) ? membership.personDisplayName : membership.personEmail,
+            this.room.title);
+          return when(e);
+        })
+Line 241: when(e)
+Line 245: when(false)
+Line 250: when(false)
+Line 275: sequence(batch).then(batchResult => {
+        batchResult = _.compact(batchResult);
+
+        // if array of resulting emails is not empty...
+        if (batchResult instanceof Array && batchResult.length > 0) {
+          return batchResult;
+        } else {
+          return when.reject('invalid email(s) or email not specified');
+        }
+      })
+Line 289: {
+        email = _.toLower(email[0]);
+      }
+Line 290: email = _.toLower(email[0])
+Line 293: add(email, asModerator).then(result => {
+        // if resulting email is not false
+        if (result) {
+          return when([result]);
+        } else {
+          return when.reject(new Error('invalid email(s) or email not specified'));
+        }
+      })
+Line 296: _tmp_29.push(result)
+Line 332: this.framework.webex.memberships.list({ roomId: this.room.id, personEmail: email })
+      .then((memberships) => {
+        if (!memberships.items.length) {
+          console.error(`bot.remove() ${e} is already not in space: ${this.room.id}`);
+          return when(false);  
+        }
+        let membership = memberships.items[0];
+        return this.framework.webex.memberships.remove(membership);
+      })
+      .then(() => {
+        this.debug('Removed "%s" from room "%s"', e, this.room.title);
+        return when(e);
+      })
+Line 333: {
+        if (!memberships.items.length) {
+          console.error(`bot.remove() ${e} is already not in space: ${this.room.id}`);
+          return when(false);  
+        }
+        let membership = memberships.items[0];
+        return this.framework.webex.memberships.remove(membership);
+      }
+Line 336: when(false)
+Line 338: let membership = memberships.items[0]
+Line 343: when(e)
+Line 347: when(false)
+Line 372: sequence(batch).then(batchResult => {
+        batchResult = _.compact(batchResult);
+
+        // if array of resulting emails is not empty...
+        if (batchResult instanceof Array && batchResult.length > 0) {
+          return batchResult;
+        } else {
+          return when.reject(new Error('invalid email(s) or email not specified'));
+        }
+      })
+Line 386: {
+        email = email[0];
+      }
+Line 387: email = email[0]
+Line 390: remove(email).then(result => {
+        // if resulting email is not false
+        if (result) {
+          return when([result]);
+        } else {
+          return when.reject(new Error('invalid email(s) or email not specified'));
+        }
+      })
+Line 393: _tmp_44.push(result)
+Line 426: this.webex.memberships.list({
+      roomId: this.room.id,
+      personEmail: email
+    }).then((memberships) => {
+      if ((typeof memberships.items === 'object') && (memberships.items.length >= 1)) {
+        return when(memberships.items[0]);
+      } else {
+        return when.reject(new Error('Person not found in room'));
+      }
+    })
+Line 431: when(memberships.items[0])
+Line 455: when(_.filter(this.memberships, membership => {
+    return (membership.isModerator);
+  }))
+Line 485: this.framework.webex.rooms.create(newRoom)
+
+    // create room
+    .then(room => {
+
+      var count = 0;
+
+      // find bot function
+      var bot = () => {
+        // get our new bot object for new room
+        return this.framework.findBotObjectInRoom(room.id);
+      };
+
+      // validate results of find bot function
+      var isReady = (result) => {
+        count++;
+        // cap wait time at 150 * 100 ms
+        if (count > 150) {
+          return true;
+        } else {
+          return (typeof result !== 'undefined');
+        }
+      };
+
+      // New bot for this room isn't spawned until we get the
+      // membership:created event poll find bot every 100ms and 
+      // return fulfilled promise when result function is true
+      return poll(bot, 100, isReady)
+        .then(bot => {
+          if (!bot) {
+            return when.reject(new Error('Framework timed out when creating a new room'));
+          } else {
+            newRoomBot = bot;
+            newRoom = room;
+       ...
+Line 512: poll(bot, 100, isReady)
+        .then(bot => {
+          if (!bot) {
+            return when.reject(new Error('Framework timed out when creating a new room'));
+          } else {
+            newRoomBot = bot;
+            newRoom = room;
+            return when(bot);
+          }
+        })
+Line 519: when(bot)
+Line 527: when(true)
+Line 531: when(true)
+Line 537: when(newRoomBot)
+Line 607: when(this)
+Line 648: this.getModerators()
+      .then(moderators => {
+
+        // create batch
+        var batch = _.map(moderators, m => {
+          return () => this.moderatorClear(m).delay(this.batchDelay);
+        });
+
+        // run batch
+        return sequence(batch);
+
+      })
+
+      // remove bot as moderator
+      .then(() => this.moderatorClear(this.membership))
+      .then(() => when(this))
+Line 657: sequence(batch)
+Line 663: when(this)
+Line 687: this.getMembership(e)
+      .then(membership => {
+        if (!membership.isModerator) {
+          membership.isModerator = true;
+          return this.framework.webex.memberships.update(membership);
+        } else {
+          return when(this);
+        }
+      })
+Line 693: when(this)
+Line 724: sequence(batch).then(() => when(this))
+Line 729: set(email).then(() => when(this))
+Line 758: this.getMembership(e)
+      .then(membership => {
+        if (membership.isModerator) {
+          membership.isModerator = false;
+          return this.framework.webex.memberships.update(membership)
+            .then(() => when(this));
+        } else {
+          return when(this);
+        }
+      })
+Line 762: this.framework.webex.memberships.update(membership)
+            .then(() => when(this))
+Line 763: when(this)
+Line 765: when(this)
+Line 796: sequence(batch).then(() => when(this))
+Line 801: clear(email).then(() => when(this))
+Line 833: this.framework.webex.rooms.remove(this.room)
+    .then(() => when(true))
+Line 834: when(true)
+Line 835: when(false)
+Line 891: {
+  if (!this.active) {
+    let msg = 'bot.say() failed, bot is not in active state';
+    if ((this.framework) && ('membershipRules' in this.framework)) {
+      msg += ' due to membership rules.  Use bot.webex.message.create() to override';
+    }
+    return when.reject(new Error(msg));
+  }
+
+  // set default format type
+  format = this.framework.messageFormat;
+
+  // parse function args and check for wierd behavior of 
+  // arguments object when function is called in a function
+  var args = Array.prototype.slice.call(arguments);
+  if ((args.length > 1) && (args[1] === undefined)) {
+    args.pop();
+  }
+
+  // determine if a format is defined in arguments
+  // first and second arguments should be string type
+  // first argument should be one of the valid formats
+  var formatDefined = (args.length > 1 && typeof args[0] === 'string' && typeof args[1] === 'string' && _.includes(['text', 'markdown', 'html'], _.toLower(args[0])));
+
+  // if format defined in function arguments, overide default...
+Line 905: Array.prototype.slice.call(arguments)
+Line 913: var formatDefined = (args.length > 1 && typeof args[0] === 'string' && typeof args[1] === 'string' && _.includes(['text', 'markdown', 'html'], _.toLower(args[0])))
+Line 921: {
+    let message = args[0];
+    message.roomId = this.room.id;
+    return this.framework.webex.messages.create(message);
+  }
+Line 922: let message = args[0]
+Line 928: {
+    // apply string formatters to remaining arguments
+    message = util.format.apply(null, args);
+
+    // if markdown, apply markdown formatter to contructed message string
+    message = format === 'markdown' ? markdownFormat(message) : message;
+
+    // if html, apply html formatter to contructed message string
+    message = format === 'html' ? htmlFormat(message) : message;
+
+    // construct message object
+    var messageObj = {};
+    messageObj[format] = message;
+
+    // send constructed message object to room
+    messageObj.roomId = this.room.id;
+    return this.framework.webex.messages.create(messageObj);
+  }
+Line 940: messageObj[format] = message
+Line 975: validator.pathIsFile(filename)
+    .then(() => {
+
+      // set default format type
+      let format = this.framework.messageFormat;
+      // construct message object
+      let messageObj = {};
+
+
+      // Check for invalid message param
+      if ((message !== null) && (typeof message !== 'string')) {
+        return when.reject(new Error('bot.sayWithLocalFile(): message param must be string or null'));
+      } else if (typeof message === 'string') {
+        // if markdown or html, apply formatter to contructed message string
+        message = format === 'markdown' ? markdownFormat(message) : message;
+        message = format === 'html' ? htmlFormat(message) : message;
+        messageObj[format] = message;
+      }
+
+      // Check for invalid file param
+      if  (typeof filename !== 'string') {
+        return when.reject(new Error('bot.sayWithLocalFile(): file param must be string'));
+      } else {
+        // Create a stream from the filename
+        let stream = fs.createReadStream(f...
+Line 987: {
+        // if markdown or html, apply formatter to contructed message string
+        message = format === 'markdown' ? markdownFormat(message) : message;
+        message = format === 'html' ? htmlFormat(message) : message;
+        messageObj[format] = message;
+      }
+Line 991: messageObj[format] = message
+Line 997: {
+        // Create a stream from the filename
+        let stream = fs.createReadStream(filename);
+        messageObj.files = [stream];
+      }
+Line 999: let stream = fs.createReadStream(filename)
+Line 1000: messageObj.files = [stream]
+Line 1081: console.warn('bot.reply: ignoring roomId set in new message object.  Using roomId for the bot.')
+Line 1084: console.warn('bot.reply: ignoring parentId set in new message object.  Using id from the passed in message.')
+Line 1101: {
+    messageObj[format] = message;
+    messageObj.roomId = this.room.id;
+  }
+Line 1102: messageObj[format] = message
+Line 1162: when(membershipPromise).then((isAllowed) => {
+    if (isAllowed) {
+      // parse function args and check for wierd behavior of 
+      // arguments object when function is called in a function
+      var args = Array.prototype.slice.call(arguments);
+      if ((args.length > 2) && (args[2] === undefined)) {
+        args.pop();
+      }
+
+      message = args.length > 0 ? args.pop() : false;
+      person = args.length > 0 ? args.shift() : false;
+      format = args.length > 0 && _.includes(['markdown', 'html', 'text'], format) ? args.shift() : this.framework.messageFormat || 'text';
+
+      if ((person) && (typeof message === 'string' || typeof message === 'object')) {
+
+        var toType;
+        if (validator.isEmail(person)) {
+          toType = 'toPersonEmail';
+        } else {
+          toType = 'toPersonId';
+        }
+
+        if (typeof message === 'object') {
+          message[toType] = person;
+          return this.framework.webex.messages.create(message);
+        }
+
+        if (...
+Line 1163: {
+      // parse function args and check for wierd behavior of 
+      // arguments object when function is called in a function
+      var args = Array.prototype.slice.call(arguments);
+      if ((args.length > 2) && (args[2] === undefined)) {
+        args.pop();
+      }
+
+      message = args.length > 0 ? args.pop() : false;
+      person = args.length > 0 ? args.shift() : false;
+      format = args.length > 0 && _.includes(['markdown', 'html', 'text'], format) ? args.shift() : this.framework.messageFormat || 'text';
+
+      if ((person) && (typeof message === 'string' || typeof message === 'object')) {
+
+        var toType;
+        if (validator.isEmail(person)) {
+          toType = 'toPersonEmail';
+        } else {
+          toType = 'toPersonId';
+        }
+
+        if (typeof message === 'object') {
+          message[toType] = person;
+          return this.framework.webex.messages.create(message);
+        }
+
+        if (typeof message === 'string') {
+          var msgObj = {};
+
+      ...
+Line 1166: Array.prototype.slice.call(arguments)
+Line 1173: format = args.length > 0 && _.includes(['markdown', 'html', 'text'], format) ? args.shift() : this.framework.messageFormat || 'text'
+Line 1184: {
+          message[toType] = person;
+          return this.framework.webex.messages.create(message);
+        }
+Line 1185: message[toType] = person
+Line 1189: {
+          var msgObj = {};
+
+          // if markdown, apply markdown formatter to contructed message string
+          message = format === 'markdown' ? markdownFormat(message) : message;
+
+          // if html, apply html formatter to contructed message string
+          message = format === 'html' ? htmlFormat(message) : message;
+
+          msgObj[format] = message;
+          msgObj[toType] = person;
+          return this.framework.webex.messages.create(msgObj);
+        }
+Line 1198: msgObj[format] = message
+Line 1199: msgObj[toType] = person
+Line 1355: this.webex.messages.create({
+    roomId: this.room.id,
+    files: [stream]
+  })
+Line 1357: _tmp_139.files = [stream]
+Line 1369: this.framework.webex.messages.get(messageId)
+    .then(message => {
+
+      // if bot can delete a message...
+      if ((this.isLocked && this.isModerator && !this.framework.isBotAccount) || message.personId === this.person.id) {
+        return this.framework.webex.messages.remove(messageId);
+      }
+      else {
+        return when.reject(new Error('Can not remove this message'));
+      }
+    })
+Line 1407: let room = JSON.parse(JSON.stringify(this.room))
+Line 1411: when(this)
+Line 1456: {
+  if (!fallbackText) {
+    fallbackText = 'A card was sent with no fallback text specified';
+  }
+
+  // construct message object with attachments
+  var messageObj = {};
+  messageObj[fallbackFormat] = fallbackText;
+  messageObj.attachments = [{
+    contentType: 'application/vnd.microsoft.card.adaptive',
+    content: cardJson
+  }];
+
+  return messageObj;
+}
+Line 1463: messageObj[fallbackFormat] = fallbackText
+Line 1464: _tmp_7.push({
+    contentType: 'application/vnd.microsoft.card.adaptive',
+    content: cardJson
+  })
+
+// File: lib/framework.js
+// ======================================================================
+Line 3: var EventEmitter2 = require('eventemitter2')
+Line 4: var validator = require('../lib/validator')
+Line 5: var sequence = require('when/sequence')
+Line 6: var moment = require('moment')
+Line 7: var HttpsProxyAgent = require('https-proxy-agent')
+Line 8: var Webex = require('webex')
+Line 9: var _debug = require('debug')('framework')
+Line 10: var util = require('util')
+Line 11: var when = require('when')
+Line 12: var path = require('path')
+Line 13: var _ = require('lodash')
+Line 15: var MemStore = require('../storage/memory')
+Line 17: var Bot = require('./bot')
+Line 18: var u = require('./utils')
+Line 42: {
+    super();
+    this.id = options.id || u.genUUID64();
+  
+    /**
+     * Options Object
+     *
+     * @memberof Framework
+     * @instance
+     * @namespace options
+     * @property {string} token - Webex Token.
+     * @property {string} [webhookUrl] - URL that is used for Webex API to send callbacks.  If not set events are received via websocket
+     * @property {string} [webhookSecret] - If specified, inbound webhooks are authorized before being processed. Ignored if webhookUrl is not set.
+     * @property {string} [httpsProxy] - If specified the https proxy to route request to webex through.  Ie: "https://proxy.mycompany.com:8090"
+     * @property {number}[maxStartupSpaces] - If specified, the maximum number of spaces with our bot that the framework will discover during startup.  
+          If not specified the framework will attempt to discover all the spaces the framework's identity is in and "spawn" a bot object for all of
+          them before emitting an "initiatialized" ...
+Line 113: _.includes(['text', 'markdown', 'html'], _.toLower(this.options.messageFormat))
+Line 126: this.lexicon = []
+Line 127: this.bots = []
+Line 128: this.inactiveBots = []
+Line 129: this.roomsSpawningNow = []
+Line 182: this.emit('log', message)
+Line 196: Array.prototype.slice.call(arguments)
+Line 199: this.debugger(message, this.id)
+Line 220: this.testWebexToken(token)
+    .then(token => {
+      this.options.token = token;
+      return when(token);
+    })
+Line 223: when(token)
+Line 253: testWebex.people.get('me')
+    .then(() => {
+      testWebex = {};
+      return when(token);
+    })
+Line 256: when(token)
+Line 307: cleanupListeners(this)
+      .then(() => {
+        return when.map(this.bots, bot => {
+          bot.stop();
+          return when(true);
+        });
+      })
+
+      .then(() => {
+        this.bots = [];
+        this.webex = {};
+        this.webhook = {};
+        this.cardsWebhook = {};
+        this.active = false;
+        this.initialized = false;
+        /**
+         * Framework stop event.
+         *
+         * @event stop
+         * @property {string} id - Framework UUID
+         */
+        this.myEmit('stop');
+
+        return when(true);
+      })
+Line 310: bot.stop()
+Line 311: when(true)
+Line 315: {
+        this.bots = [];
+        this.webex = {};
+        this.webhook = {};
+        this.cardsWebhook = {};
+        this.active = false;
+        this.initialized = false;
+        /**
+         * Framework stop event.
+         *
+         * @event stop
+         * @property {string} id - Framework UUID
+         */
+        this.myEmit('stop');
+
+        return when(true);
+      }
+Line 316: this.bots = []
+Line 330: when(true)
+Line 334: when(false)
+Line 358: this.checkMembershipRules()
+Line 388: Webex.init(config)
+Line 391: this.webex.people.get('me')
+      .then(person => {
+        this.person = person;
+        //this.person.email = _.toLower(person.emails[0]);
+        this.email = this.getPersonEmail(person);
+        //this.email = _.toLower(person.emails[0]);
+
+        // check if account is bot or user account
+        if (person.type === 'bot') {
+          this.isBotAccount = true;
+          this.isUserAccount = false;
+        } else {
+          this.isBotAccount = false;
+          this.isUserAccount = true;
+        }
+
+        return when(person);
+      })
+
+      // Configure webhooks or websockets
+      .then(() => {
+        if (this.options.webhookUrl) {
+          // get webhooks
+          this.webex.webhooks.list()
+
+            // process webhooks
+            .then(webhooks => {
+
+              // remove only webhooks this app created
+              if (!this.options.removeWebhooksOnStart) {
+
+                var webhooksToRemove = _.filter(webhooks.items, webhook => {
+                  return (webh...
+Line 407: when(person)
+Line 414: this.webex.webhooks.list()
+
+            // process webhooks
+            .then(webhooks => {
+
+              // remove only webhooks this app created
+              if (!this.options.removeWebhooksOnStart) {
+
+                var webhooksToRemove = _.filter(webhooks.items, webhook => {
+                  return (webhook.name == u.base64encode(this.options.webhookUrl.split('/')[2] + ' ' + this.email));
+                });
+
+                if (webhooksToRemove instanceof Array && webhooksToRemove.length > 0) {
+                  return when.map(webhooksToRemove, webhook => this.webex.webhooks.remove(webhook));
+                } else {
+                  return when(true);
+                }
+              }
+
+              // else, remove all webhooks on start
+              else {
+                return when.map(webhooks.items, webhook => this.webex.webhooks.remove(webhook));
+              }
+            })
+
+            .then(() => {
+              // Create the webex teams "firehose" webhook for...
+Line 423: u.base64encode(this.options.webhookUrl.split('/')[2] + ' ' + this.email)
+Line 429: when(true)
+Line 439: {
+              // Create the webex teams "firehose" webhook for all events
+              let newWebhook = {
+                resource: 'all',
+                event: 'all',
+                targetUrl: this.options.webhookUrl,
+                name: u.base64encode(this.options.webhookUrl.split('/')[2] + ' ' + this.email)
+              };
+              if (this.options.webhookSecret) {
+                newWebhook.secret = this.options.webhookSecret;
+              }
+              this.webex.webhooks.create(newWebhook)
+                .then(webhook => {
+                  // Create a webhook for attachmentActions which happen when a user hits a "Submit"
+                  // button in a card we posted.   This is not included in the "firehose" webhook
+                  this.webhook = webhook;
+                  newWebhook.resource = 'attachmentActions';
+                  newWebhook.event = 'created';
+                  return this.webex.webhooks.create(newWebhook);
+                })
+           ...
+Line 441: let newWebhook = {
+                resource: 'all',
+                event: 'all',
+                targetUrl: this.options.webhookUrl,
+                name: u.base64encode(this.options.webhookUrl.split('/')[2] + ' ' + this.email)
+              }
+Line 445: _tmp_55.name = u.base64encode(this.options.webhookUrl.split('/')[2] + ' ' + this.email)
+Line 450: this.webex.webhooks.create(newWebhook)
+                .then(webhook => {
+                  // Create a webhook for attachmentActions which happen when a user hits a "Submit"
+                  // button in a card we posted.   This is not included in the "firehose" webhook
+                  this.webhook = webhook;
+                  newWebhook.resource = 'attachmentActions';
+                  newWebhook.event = 'created';
+                  return this.webex.webhooks.create(newWebhook);
+                })
+                .then(webhook => {
+                  this.cardsWebhook = webhook;
+                  return when(webhook);
+                })
+Line 461: when(webhook)
+Line 465: when(this.webhook = false)
+Line 470: let Websocket = require('./websocket')
+Line 472: this.websocket.init()
+Line 486: when(true)
+Line 494: when(false)
+Line 517: this.webex.memberships.list({max: batchSize})
+      .then((memberships) => {
+        let self = this;
+        var spawn_promises = [];
+
+        return (async function f(page) {
+          let memberships = page.items;
+          if (('maxStartupSpaces' in self) &&
+            (spawn_promises.length + memberships.length > self.maxStartupSpaces)) {
+            // remove any extras beyond what we need to reach maxStartupSpaces
+            memberships.splice(
+              self.maxStartupSpaces - spawn_promises.length,
+              memberships.length);
+          }
+          // Build a call to spawn a bot for each membership...
+          spawn_promises = spawn_promises.concat(_.map(memberships, m => {
+            return () => self.spawn(m);
+          }));
+
+          if ((page.hasNext()) && (spawn_promises.length < self.maxStartupSpaces)) {
+            // We got a paginated response and need to get another batch...
+            return page.next().then(f);
+          }
+
+          // Process a...
+Line 518: {
+        let self = this;
+        var spawn_promises = [];
+
+        return (async function f(page) {
+          let memberships = page.items;
+          if (('maxStartupSpaces' in self) &&
+            (spawn_promises.length + memberships.length > self.maxStartupSpaces)) {
+            // remove any extras beyond what we need to reach maxStartupSpaces
+            memberships.splice(
+              self.maxStartupSpaces - spawn_promises.length,
+              memberships.length);
+          }
+          // Build a call to spawn a bot for each membership...
+          spawn_promises = spawn_promises.concat(_.map(memberships, m => {
+            return () => self.spawn(m);
+          }));
+
+          if ((page.hasNext()) && (spawn_promises.length < self.maxStartupSpaces)) {
+            // We got a paginated response and need to get another batch...
+            return page.next().then(f);
+          }
+
+          // Process all the spawn requests
+          return sequence(spawn_promises)
+           ...
+Line 520: var spawn_promises = []
+Line 538: page.next().then(f)
+Line 542: sequence(spawn_promises)
+            .then(() => when(true))
+Line 543: when(true)
+Line 546: when(true)
+Line 559: when(true)
+Line 564: when(true)
+Line 579: this.stop()
+    .then(stopped => {
+      if (stopped) {
+        return this.start();
+      } else {
+        return when(false);
+      }
+    })
+Line 584: when(false)
+Line 606: {
+
+    // capture raw message
+    message.raw = message.text;
+
+    // trim leading whitespace
+    message.text = message.text.trim();
+
+    // replace carriage returns / new lines with a space
+    message.text = message.text.replace(/[\n\r]+/g, ' ');
+
+    // remove all consecutive white space characters
+    message.text = message.text.replace(/\s\s+/g, ' ');
+  }
+Line 612: message.text.trim()
+Line 615: message.text = message.text.replace(/[\n\r]+/g, ' ')
+Line 621: when(true)
+    .then(() => {
+      // Get info about the sender of the message that a bot might want
+      return this.webex.people.get(message.personId)
+        .then(person => {
+          message.personUsername = person.username;
+          message.personEmail = person.email;
+          message.personDisplayName = person.displayName;
+          message.personDomain = person.domain;
+          message.personAvatar = person.avatar || false;
+          return when(message);
+        })
+        .catch(() => {
+          message.personDisplayName = message.personEmail;
+          message.personDomain = 'unknown';
+          return when(message);
+        });
+    })
+Line 624: this.webex.people.get(message.personId)
+        .then(person => {
+          message.personUsername = person.username;
+          message.personEmail = person.email;
+          message.personDisplayName = person.displayName;
+          message.personDomain = person.domain;
+          message.personAvatar = person.avatar || false;
+          return when(message);
+        })
+Line 631: when(message)
+Line 636: when(message)
+Line 640: when(message)
+Line 674: {
+    let message = triggerObject;
+    // Message Info
+    trigger.id = message.id;
+    // parse message text
+    if (message.text) {
+      // cleanup the top level trigger.text
+      // trim leading whitespace
+      trigger.text = message.text.trim();
+      // replace carriage returns / new lines with a space
+      trigger.text = trigger.text.replace(/[\n\r]+/g, ' ');
+      // remove all consecutive white space characters
+      trigger.text = trigger.text.replace(/\s\s+/g, ' ');
+    }
+    trigger.args = trigger.text ? trigger.text.split(' ') : [];
+    trigger.message = message;
+  }
+Line 679: {
+      // cleanup the top level trigger.text
+      // trim leading whitespace
+      trigger.text = message.text.trim();
+      // replace carriage returns / new lines with a space
+      trigger.text = trigger.text.replace(/[\n\r]+/g, ' ');
+      // remove all consecutive white space characters
+      trigger.text = trigger.text.replace(/\s\s+/g, ' ');
+    }
+Line 682: message.text.trim()
+Line 684: trigger.text = trigger.text.replace(/[\n\r]+/g, ' ')
+Line 688: trigger.args = trigger.text ? trigger.text.split(' ') : []
+Line 697: this.webex.people.get(triggerObject.personId)
+    .then(person => {
+      trigger.person = person;
+      trigger.personId = person.id;
+      return when(trigger);
+    })
+Line 701: when(trigger)
+Line 715: this.webex.people.list({email: personEmail})
+    .then(people => {
+      let personList = people.items;
+      let numPeople = personList.length;
+      if (numPeople === 1) {
+        return when(personList[0]);
+      } else if (numPeople === 0) {
+        when.reject(new Error(`No user found with email: ${personEmail}`));
+      } else {
+        when.reject(new Error(`Unexpectedly found ${numPeople} with email: ${personEmail}`));
+      }
+    })
+Line 720: when(personList[0])
+Line 798: _.find(this.bots, bot => bot.room.id === roomId)
+Line 815: when(true)
+Line 833: this.webex.memberships.list(
+      {
+        roomId: room.id,
+        personId: this.person.id
+      })
+      .then((memberships) => this.spawn(memberships.items[0]))
+Line 844: when(false)
+Line 868: this.emitBoth('roomLocked', bot, room)
+Line 878: this.emitBoth('roomUnlocked', bot, room)
+Line 892: this.emitBoth('roomRenamed', bot, room)
+Line 895: when(true)
+Line 921: this.webex.memberships.list(
+        {
+          roomId: membership.roomId,
+          personId: this.person.id
+        })
+        .then((memberships) => this.spawn(memberships.items[0]), actorId)
+        .then((isBot) => {
+          if (isBot) {
+            // recursively call this method to process the message
+            return this.onMembershipCreated(membership, actorId);
+          } else {
+            return when(false);
+          }
+        })
+Line 932: when(false)
+Line 938: when(false)
+Line 958: this.emitBoth('memberEnters', bot, membership)
+Line 959: when(true)
+Line 980: this.webex.memberships.list(
+      {
+        roomId: membership.roomId,
+        personId: this.person.id
+      })
+      .then((memberships) => this.spawn(memberships.items[0]))
+      .then((isBot) => {
+        if (isBot) {
+          // recursively call this method to process the message
+          return this.onMembershipUpdated(membership);
+        } else {
+          return when(false);
+        }
+      })
+Line 991: when(false)
+Line 997: when(false)
+Line 1020: this.emitBoth('botAddedAsModerator', bot)
+Line 1029: this.emitBoth('botRemovedAsModerator', bot)
+Line 1050: this.emitBoth('memberAddedAsModerator', bot, membership)
+Line 1060: this.emitBoth('memberRemovedAsModerator', bot, membership)
+Line 1063: when(true)
+Line 1084: this.despawn(bot.room.id, actorId)
+        .then(() => when(true))
+Line 1085: when(true)
+Line 1086: when(false)
+Line 1096: this.emitBoth('memberExits', bot, membership)
+Line 1101: this.membershipRules.isAllowedAfterMemberLeaves(bot, actorId, membership)
+          .then(botIsActive => {
+            if (botIsActive) {
+              bot.lastActivity = moment().utc().format();
+            }
+            return when(true);
+          })
+Line 1106: when(true)
+Line 1109: when(true)
+Line 1118: when(false)
+Line 1121: this.webex.memberships.list(
+        {
+          roomId: membership.roomId,
+          personId: this.person.id
+        })
+        .then((memberships) => this.spawn(memberships.items[0]))
+        .then((isBot) => {
+          if (isBot) {
+            // recursively call this method to process the message
+            return this.onMembershipDeleted(membership, actorId);
+          } else {
+            return when(false);
+          }
+        })
+Line 1132: when(false)
+Line 1138: when(false)
+Line 1164: this.getTrigger('message', message)
+      .then(trigger => {
+
+        let textForCommandAndPrompt = trigger.text;
+        // function to calculate the trigger.[command,prompt]
+        // command is the portion of message that matches the phrase
+        // prompt is the words in the msg that follow the command
+        function calcCommandAndPrompt(t, phrase) {
+          let match = textForCommandAndPrompt.match(phrase);
+          t.command = match[0];
+          t.prompt = textForCommandAndPrompt.slice(match.index+match[0].length);
+        }
+
+        // function to run the action
+        function runActions(matched, bot, trigger, framework) {
+          const id = framework.id;
+          const membershipRules = ('membershipRules' in framework) ? framework.membershipRules : null;
+          // process preference logic
+          if (matched.length > 1) {
+            matched = _.sortBy(matched, match => match.preference);
+            var prefLow = matched[0].preference;
+            var pre...
+Line 1171: {
+          let match = textForCommandAndPrompt.match(phrase);
+          t.command = match[0];
+          t.prompt = textForCommandAndPrompt.slice(match.index+match[0].length);
+        }
+Line 1173: t.command = match[0]
+Line 1174: t.prompt = textForCommandAndPrompt.slice(match.index+match[0].length)
+Line 1182: {
+            matched = _.sortBy(matched, match => match.preference);
+            var prefLow = matched[0].preference;
+            var prefHigh = matched[matched.length - 1].preference;
+
+            if (prefLow !== prefHigh) {
+              matched = _.filter(matched, match => (match.preference === prefLow));
+            }
+          }
+Line 1184: var prefLow = matched[0].preference
+Line 1185: var prefHigh = matched[matched.length - 1].preference
+Line 1199: calcCommandAndPrompt(trigger, lex.phrase)
+Line 1220: calcCommandAndPrompt(trigger, lex.phrase)
+Line 1238: _.includes(trigger.message.mentionedPeople, this.person.id)
+Line 1253: this.emitBoth('mentioned', bot, trigger)
+Line 1267: this.emitBoth('message', bot, trigger)
+Line 1282: this.emitBoth('files', bot, trigger)
+Line 1294: lex.phrase.test(trigger.text)
+Line 1306: {
+              //            var regexPhrase = new RegExp('(^| )' + lex.phrase.replace(/([\.\^\$\*\+\?\(\)\[\{\\\|])/g, '\\$1') + '($| )', 'i');
+              var regexPhrase = new RegExp('(^| )' + lex.phrase.replace(/([.^$*+?()[{\\|])/g, '\\$1') + '($| )', 'i');
+              if (regexPhrase.test(trigger.text)) {
+                this.debug('Found a string match and bot was mentioned!');
+                return true;
+              }
+              return false;
+            }
+Line 1308: var regexPhrase = new RegExp('(^| )' + lex.phrase.replace(/([.^$*+?()[{\\|])/g, '\\$1') + '($| )', 'i')
+Line 1309: regexPhrase.test(trigger.text)
+Line 1324: when(false)
+Line 1331: when(this.authorize(bot, trigger, this.id))
+            .then(authorized => {
+
+              //if authorized
+              if (authorized) {
+                runActions(matched, bot, trigger, this);
+                return when(trigger);
+              } else {
+                this.debug('"%s" was denied running command in room "%s" for account "%s"', trigger.personEmail, trigger.roomTitle, this.email);
+                return when(false);
+              }
+            })
+Line 1337: when(trigger)
+Line 1340: when(false)
+Line 1349: when(trigger)
+Line 1356: when(false)
+Line 1366: this.webex.memberships.list(
+      {
+        roomId: message.roomId,
+        personId: this.person.id
+      })
+      .then((memberships) => this.spawn(memberships.items[0]))
+      .then((isBot) => {
+        if (isBot) {
+          // recursively call this method to process the message
+          return this.onMessageCreated(message);
+        } else {
+          return when(false);
+        }
+      })
+Line 1375: this.onMessageCreated(message)
+Line 1377: when(false)
+Line 1383: when(false)
+Line 1403: this.getTrigger('attachmentAction', attachmentAction)
+      .then((trigger) => {
+        this.myEmit('attachmentAction', bot, trigger);
+      })
+Line 1412: this.webex.memberships.list(
+      {
+        roomId: attachmentAction.roomId,
+        personId: this.person.id
+      })
+      .then((memberships) => this.spawn(memberships.items[0]))
+      .then((isBot) => {
+        if (isBot) {
+          // recursively call this method to process the message
+          return this.onAttachmentActions(attachmentAction);
+        } else {
+          return when(false);
+        }
+      })
+Line 1423: when(false)
+Line 1429: when(false)
+Line 1449: when(false)
+Line 1455: when(false)
+Line 1462: when(false)
+Line 1469: when(false)
+Line 1479: this.roomsSpawningNow.push(roomId)
+Line 1486: this.webex.rooms.get(roomId)
+    .then(room => {
+      if (room.title == '') {
+        room.title = 'Default title';
+      }
+
+      newBot.room = room;
+      newBot.isDirect = (room.type === 'direct');
+      newBot.isGroup = (room.type === 'group');
+      newBot.isLocked = room.isLocked;
+
+      if (newBot.room.teamId && ('string' === typeof newBot.room.teamId))
+      {
+        newBot.isTeam = true;
+      }
+
+      // if direct, set recipient
+      if (newBot.isDirect) {
+        let botId = this.person.id;
+        return this.webex.memberships.list({roomId: roomId})
+          .then((m) => {
+            if (m.length > 1) {
+              // remove bot membership from room memberships
+              let otherMembers = _.reject(m.items, {personId: botId});
+              // remaining membership is the other user in the space
+              newBot.isDirectTo = otherMembers[0].personEmail;
+              return when(newBot);
+            } else {
+              // The other user is no longer acti...
+Line 1505: this.webex.memberships.list({roomId: roomId})
+          .then((m) => {
+            if (m.length > 1) {
+              // remove bot membership from room memberships
+              let otherMembers = _.reject(m.items, {personId: botId});
+              // remaining membership is the other user in the space
+              newBot.isDirectTo = otherMembers[0].personEmail;
+              return when(newBot);
+            } else {
+              // The other user is no longer active we can't leave this space because of 1-1 rules
+              // but we can avoid starting a bot here
+              // Remove this space from "in spawning process" array
+              this.roomsSpawningNow = _.remove(this.roomsSpawningNow, roomId);
+              return when.reject(new Error('Not spawning bot in 1-1 space where bot is the only remaining member.'));
+            }
+          })
+Line 1507: {
+              // remove bot membership from room memberships
+              let otherMembers = _.reject(m.items, {personId: botId});
+              // remaining membership is the other user in the space
+              newBot.isDirectTo = otherMembers[0].personEmail;
+              return when(newBot);
+            }
+Line 1511: newBot.isDirectTo = otherMembers[0].personEmail
+Line 1512: when(newBot)
+Line 1522: when(newBot)
+Line 1534: when(true)
+Line 1545: when(true)
+Line 1552: this.bots.push(newBot)
+Line 1611: when(true)
+Line 1625: when(false)
+Line 1644: this.forgetByRoomId(bot.room.id)
+      .then(() => {
+        /**
+         * Bot Despawned.
+         *
+         * @event despawn
+         * @property {object} bot - Bot Object
+         * @property {string} id - Framework UUID
+         * @property {string} id - ID of user who removed the bot (if available)
+         */
+        if (actorId) {
+          this.myEmitWithActor('despawn', bot, actorId);
+        } else {
+          this.myEmit('despawn', bot);
+        }
+
+        // shutdown bot
+        bot.stop();
+
+        // remove bot from framework
+        this.bots = _.reject(this.bots, {'id': bot.id});
+
+        return when(true);
+      })
+Line 1661: bot.stop()
+Line 1666: when(true)
+Line 1729: {
+  var id = u.genUUID64();
+
+  // parse function args
+  var args = Array.prototype.slice.call(arguments);
+  phrase = args.length > 0 && (typeof args[0] === 'string' || args[0] instanceof RegExp) ? args.shift() : null;
+  action = args.length > 0 && typeof args[0] === 'function' ? args.shift() : null;
+  helpText = args.length > 0 && typeof args[0] === 'string' ? args.shift() : null;
+  preference = args.length > 0 && typeof args[0] === 'number' ? args.shift() : 0;
+
+  if (typeof phrase === 'string' && action) {
+    phrase = _.toLower(phrase);
+    this.lexicon.push({'id': id, 'phrase': phrase, 'action': action, 'helpText': helpText, 'preference': preference});
+    return id;
+  }
+
+  else if (phrase instanceof RegExp && action) {
+    this.lexicon.push({'id': id, 'phrase': phrase, 'action': action, 'helpText': helpText, 'preference': preference});
+    return id;
+  }
+
+  else {
+    throw new Error('Invalid framework.hears() syntax');
+  }
+}
+Line 1733: Array.prototype.slice.call(arguments)
+Line 1734: phrase = args.length > 0 && (typeof args[0] === 'string' || args[0] instanceof RegExp) ? args.shift() : null
+Line 1735: action = args.length > 0 && typeof args[0] === 'function' ? args.shift() : null
+Line 1736: helpText = args.length > 0 && typeof args[0] === 'string' ? args.shift() : null
+Line 1737: preference = args.length > 0 && typeof args[0] === 'number' ? args.shift() : 0
+Line 1741: this.lexicon.push({'id': id, 'phrase': phrase, 'action': action, 'helpText': helpText, 'preference': preference})
+Line 1746: this.lexicon.push({'id': id, 'phrase': phrase, 'action': action, 'helpText': helpText, 'preference': preference})
+Line 1789: footer = footer ? footer : 'Powered by Webex Node Bot Framework - https://github.com/WebexCommunity/webex-node-bot-framework'
+Line 1830: when.lift(fn)
+Line 1879: driver.initStorage.call(driver, id, framework.initBotStorageData)
+Line 1894: driver.store.call(driver, id, key, value)
+Line 1896: when(value)
+Line 1908: driver.recall.call(driver, id, key)
+Line 1910: when({})
+Line 1922: driver.forget.call(driver, id, key)
+Line 1924: when(true)
+Line 1929: driver.forget.call(driver, roomId)
+Line 1932: when(true)
+Line 1942: driver.writeMetric.call(driver, this, appData, actor)
+Line 1953: when(this.storageActive = true)
+Line 2014: {
+        this.restrictedDomains = options.restrictedToEmailDomains.split(/[ ,]+/);
+        if (this.restrictedDomains.length) {
+          for (let i = 0; i < this.restrictedDomains.length; i++) {
+            let domain = this.restrictedDomains[i];
+            if (!domain.match(/^((?!-))(xn--)?[a-z0-9][a-z0-9-_]{0,61}[a-z0-9]{0,1}\.(xn--)?([a-z0-9-]{1,61}|[a-z0-9-]{1,30}\.[a-z]{2,})$/igm)) {
+              throw new Error(`Invalid domain name: ${domain}`);
+            }
+            this.restrictedDomains[i] = _.toLower(domain);
+          }
+        } else {
+          throw new Error('Cannot parse empty list of domains');
+        }
+      }
+Line 2015: this.restrictedDomains = options.restrictedToEmailDomains.split(/[ ,]+/)
+Line 2017: {
+            let domain = this.restrictedDomains[i];
+            if (!domain.match(/^((?!-))(xn--)?[a-z0-9][a-z0-9-_]{0,61}[a-z0-9]{0,1}\.(xn--)?([a-z0-9-]{1,61}|[a-z0-9-]{1,30}\.[a-z]{2,})$/igm)) {
+              throw new Error(`Invalid domain name: ${domain}`);
+            }
+            this.restrictedDomains[i] = _.toLower(domain);
+          }
+Line 2018: let domain = this.restrictedDomains[i]
+Line 2022: this.restrictedDomains[i] = _.toLower(domain)
+Line 2027: {
+        this.guideEmails = options.guideEmails.split(/[ ,]+/);
+        if (this.guideEmails.length) {
+          for (let i = 0; i < this.guideEmails.length; i++) {
+            if (!validator.isEmail(this.guideEmails[i])) {
+              throw new Error(`Invalid email "${this.guideEmails[i]}" in guideEmails parameter`);
+            }
+            this.guideEmails[i] = _.toLower(this.guideEmails[i]);
+          }
+        } else {
+          throw new Error('Cannot parse empty list of emails');
+        }
+      }
+Line 2028: this.guideEmails = options.guideEmails.split(/[ ,]+/)
+Line 2030: {
+            if (!validator.isEmail(this.guideEmails[i])) {
+              throw new Error(`Invalid email "${this.guideEmails[i]}" in guideEmails parameter`);
+            }
+            this.guideEmails[i] = _.toLower(this.guideEmails[i]);
+          }
+Line 2031: {
+              throw new Error(`Invalid email "${this.guideEmails[i]}" in guideEmails parameter`);
+            }
+Line 2032: throw new Error(`Invalid email "${this.guideEmails[i]}" in guideEmails parameter`);
+Line 2034: this.guideEmails[i] = _.toLower(this.guideEmails[i])
+Line 2042: this.membershipRules = require('./membership-rules')(this)
+Line 2111: this.emit(event, ...args, this.id)
+Line 2127: this.emit(event, bot, this.id, actorId)
+Line 2142: this.membershipRules.emitBoth(event, bot, ...args)
+Line 2144: this.emit(event, bot, ...args, this.id)
+Line 2145: bot.emit(event, bot, ...args, bot.id)
+Line 2165: {
+  var bot = _.find(this.bots, bot => bot.room.id === roomId); 
+  if ((!bot) & ('membershipRules' in this)) {
+    bot = _.find(this.inactiveBots, bot => bot.room.id === roomId);
+  }
+  return (bot);
+}
+Line 2166: var bot = _.find(this.bots, bot => bot.room.id === roomId)
+Line 2167: {
+    bot = _.find(this.inactiveBots, bot => bot.room.id === roomId);
+  }
+Line 2168: bot = _.find(this.inactiveBots, bot => bot.room.id === roomId)
+Line 2179: framework.webex.webhooks.list()
+      // get webhooks
+      .then(webhooks => {
+
+        // remove all webhooks on stop
+        if (!framework.options.removeWebhooksOnStart) {
+          var webhooksToRemove = _.filter(webhooks.items, webhook => {
+            return (webhook.name == u.base64encode(framework.options.webhookUrl.split('/')[2] + ' ' + framework.email));
+          });
+
+          if (webhooksToRemove instanceof Array && webhooksToRemove.length > 0) {
+            return when.map(webhooksToRemove, webhook => framework.webex.webhooks.remove(webhook))
+              .then(() => when(true))
+              .catch(() => when(true));
+          } else {
+            return when(true);
+          }
+        }
+
+        // else, only remove webhooks this app created
+        else {
+          return when.map(webhooks.items, webhook => framework.webex.webhooks.remove(webhook))
+            .then(() => when(true))
+            .catch(() => when(true));
+        }
+
+      })
+Line 2186: u.base64encode(framework.options.webhookUrl.split('/')[2] + ' ' + framework.email)
+Line 2190: when.map(webhooksToRemove, webhook => framework.webex.webhooks.remove(webhook))
+              .then(() => when(true))
+Line 2191: when(true)
+Line 2192: when(true)
+Line 2194: when(true)
+Line 2200: when.map(webhooks.items, webhook => framework.webex.webhooks.remove(webhook))
+            .then(() => when(true))
+Line 2201: when(true)
+Line 2202: when(true)
+Line 2207: framework.websocket.cleanup()
+      .then(() => {
+        delete framework.websocket;
+        return when(true);
+      })
+Line 2210: when(true)
+
+// File: lib/logs.js
+// ======================================================================
+Line 1: var util = require('util')
+Line 2: var _ = require('lodash')
+Line 31: {
+    var msg = util.format('(Messsage Received) "%s" "%s" "%s"', bot.room.title, trigger.person.emails[0], trigger.message.text);
+    framework.log(msg);
+  }
+Line 32: var msg = util.format('(Messsage Received) "%s" "%s" "%s"', bot.room.title, trigger.person.emails[0], trigger.message.text)
+Line 37: {
+      var msg = util.format('(File Uploaded) "%s" "%s" "%s"', bot.room.title, trigger.person.emails[0], file.name);
+      framework.log(msg);
+    }
+Line 38: var msg = util.format('(File Uploaded) "%s" "%s" "%s"', bot.room.title, trigger.person.emails[0], file.name)
+
+// File: lib/membership-rules.js
+// ======================================================================
+Line 3: const when = require('when')
+Line 4: const _ = require('lodash')
+Line 5: var validator = require('./validator')
+Line 23: this.framework.emit(event, ...args)
+Line 43: this.framework.emit('membershipRulesAction',
+          'event-swallowed', event, bot, bot.id, actorId)
+Line 49: this.framework.emit(event, bot, this.framework.id, actorId)
+Line 70: this.framework.emit('membershipRulesAction',
+          'event-swallowed', event, bot, bot.id, ...args)
+Line 76: this.framework.emit(event, bot, ...args, this.framework.id)
+Line 77: bot.emit(event, bot, ...args, bot.id)
+Line 96: getMemberships(this.framework, bot, memberships)
+      .then((memberships) => {
+        members = memberships.items;
+        return findInvalidMemberDomains(this.framework, members);
+      }).then((invalidMember) => {
+        if (invalidMember) {
+          let membershipRuleChange = {
+            membershipRule: 'restrictedToEmailDomains',
+            membershipAction: 'created',
+            membership: invalidMember
+          };
+          swallowSpawn(this.framework, bot, actorId, membershipRuleChange);
+          return when(false);
+        } else {
+          if (guideRequirementsAreMet(this.framework, members)) {
+            return when(true);
+          } else {
+            let membershipRuleChange = {
+              membershipRule: 'guideEmails',
+              membershipAction: 'created',
+              membership: members.find(m => m.personId === bot.person.id)
+            };
+            swallowSpawn(this.framework, bot, actorId, membershipRuleChange);
+            return when(fals...
+Line 99: findInvalidMemberDomains(this.framework, members)
+Line 107: swallowSpawn(this.framework, bot, actorId, membershipRuleChange)
+Line 108: when(false)
+Line 111: when(true)
+Line 112: {
+            let membershipRuleChange = {
+              membershipRule: 'guideEmails',
+              membershipAction: 'created',
+              membership: members.find(m => m.personId === bot.person.id)
+            };
+            swallowSpawn(this.framework, bot, actorId, membershipRuleChange);
+            return when(false);
+          }
+Line 113: let membershipRuleChange = {
+              membershipRule: 'guideEmails',
+              membershipAction: 'created',
+              membership: members.find(m => m.personId === bot.person.id)
+            }
+Line 116: _tmp_31.membership = members.find(m => m.personId === bot.person.id)
+Line 118: swallowSpawn(this.framework, bot, actorId, membershipRuleChange)
+Line 119: when(false)
+Line 127: when(true)
+Line 145: getMemberships(this.framework, bot, null /*force memberships lookup*/)
+          .then((memberships) => {
+            return findInvalidMemberDomains(this.framework, memberships.items);
+          }).then((invalidMember) => {
+            if (invalidMember) {  
+              return when(false);
+            }                  
+            // Guide added, reactivate
+            let membershipRuleChange = {
+              membershipRule: 'guideEmails',
+              membershipAction: 'created',
+              membership
+            };
+            generateSpawn(this.framework, bot, actorId, membershipRuleChange);
+            return when(true);
+          })
+Line 147: findInvalidMemberDomains(this.framework, memberships.items)
+Line 150: when(false)
+Line 159: when(true)
+Line 164: when(false)
+Line 197: getPersonEmail(person, this.framework.webex)
+      .then((email) => {
+        let domain = _.split(_.toLower(email), '@', 2)[1];
+        return when(isDomainAllowed(domain, this.framework.restrictedDomains));
+      })
+Line 198: {
+        let domain = _.split(_.toLower(email), '@', 2)[1];
+        return when(isDomainAllowed(domain, this.framework.restrictedDomains));
+      }
+Line 199: let domain = _.split(_.toLower(email), '@', 2)[1]
+Line 200: when(isDomainAllowed(domain, this.framework.restrictedDomains))
+Line 205: when(true)
+Line 224: getMemberships(this.framework, bot, null/*must query for members*/)
+          .then((memberships) => {
+            if (guideRequirementsAreMet(this.framework, memberships.items)) {
+              return when(true);
+            } else {
+              let membershipRuleChange = {
+                membershipRule: 'guideEmails',
+                membershipAction: 'deleted',
+                membership
+              };
+              generateDespawn(this.framework, bot, actorId, membershipRuleChange);
+              return when(false);
+            }
+          })
+Line 227: when(true)
+Line 235: when(false)
+Line 240: when(true)
+Line 243: when(true)
+Line 249: getMemberships(this.framework, bot, null /*must query for members*/)
+        .then((memberships) => {
+          members = memberships.items;
+          return findInvalidMemberDomains(this.framework, members);
+        }).then((invalidMember) => {
+          if (!invalidMember) {
+            if (!guideRequirementsAreMet(this.framework, members)) {
+              return when(false);
+            }
+            try {
+              // No more dissallowed memeber, reactivate
+              let membershipRuleChange = {
+                membershipRule: 'restrictedToEmailDomains',
+                membershipAction: 'deleted',
+                membership
+              };
+              generateSpawn(this.framework, bot, actorId, membershipRuleChange);
+              return when(true);
+            } catch (e) {
+              console.error(`MembershipRules.isAllowedAfterMemberLeaves() error: "${e.message}" ` +
+              'while updating an inactive bot to the active state. This may have been ' +
+     ...
+Line 252: findInvalidMemberDomains(this.framework, members)
+Line 256: when(false)
+Line 266: when(true)
+Line 271: when(true)
+Line 277: console.warn('MebershipRules.isAllowedAfterMemberLeaves: failed lookup of space membership info. ' +
+              'This may occur if the bot is removed immediately after another user. ' +
+              'In this case this method is inconsequential, and this warning can be ignored.')
+Line 285: when(bot.active)
+Line 288: when(false)
+Line 313: this.framework.emit('membershipRulesAction',
+          'hears-swallowed', 'hears', bot, bot.id, trigger)
+Line 334: {
+    if (!restrictedDomainsList) {
+      return true;
+    }
+    let domain = _.split(_.toLower(member.personEmail), '@', 2)[1];
+    if ((domain === 'webex.bot') || (domain === 'sparkbot.io')) {
+      return true; //skip bots
+    }
+    return isDomainAllowed(domain, restrictedDomainsList);
+  }
+Line 338: let domain = _.split(_.toLower(member.personEmail), '@', 2)[1]
+Line 362: framework.inactiveBots.push(bot)
+Line 371: framework.emit('membershipRulesAction',
+    'event-swallowed', 'spawn', bot, bot.id, actorId, membershipRuleChange)
+Line 387: framework.bots.push(bot)
+Line 389: framework.emit('spawn', bot, framework.id, actorId, membershipRuleChange)
+Line 397: framework.emit('membershipRulesAction', 'state-change',
+    'spawn', bot, bot.id, actorId, membershipRuleChange)
+Line 413: framework.inactiveBots.push(bot)
+Line 414: bot.stop()
+Line 415: framework.emit('despawn', bot, framework.id, null, membershipRuleChange)
+Line 424: framework.emit('membershipRulesAction',
+      'state-change', 'despawn', bot, bot.id, membershipRuleChange)
+Line 464: when(memberships)
+Line 467: framework.webex.memberships.list({roomId: bot.room.id})
+      .then((memberships) => {
+        return (async function f(page) {
+          if (!allMemberships) {
+            allMemberships = page;
+          } else {
+            allMemberships.items.push(...page.items);
+          }
+          if (page.hasNext()) {
+            // We got a paginated response and need to get another batch...
+            return page.next().then(f);
+          }
+          return allMemberships;
+        }(memberships));
+      })
+Line 473: allMemberships.items.push(...page.items)
+Line 477: page.next().then(f)
+Line 495: when(person)
+Line 497: webex.people.get(person)
+      .then((p) => p.emails[0])
+Line 514: {
+      const member = members[i];
+      if (!framework.membershipRules.isMemberAllowed(member, framework.restrictedDomains)) {
+        return when(member);
+      }
+    }
+Line 515: const member = members[i]
+Line 517: when(member)
+Line 521: when(null)
+Line 530: {
+  let goodDomain = _.find(restrictedDomainsList, d => (d === domain));
+  if (goodDomain) {
+    return true;
+  } else {
+    return false;
+  }
+}
+Line 531: let goodDomain = _.find(restrictedDomainsList, d => (d === domain))
+
+// File: lib/process-event.js
+// ======================================================================
+Line 3: var when = require('when')
+Line 14: {
+  if (!framework.active) {
+    return when(true);
+  }
+
+  // get event content
+  name = name ? name : body.name;
+  var resource = body.resource;
+  var event = body.event;
+  var data = body.data;
+  var actorId = body.actorId;
+  var roomId = body.filter ? body.filter.split('=')[1] : null;
+
+  // validate event is bound for this instance of framework
+  if (name !== framework.webhook.name || (typeof framework.webhook.roomId !== 'undefined' && framework.webhook.roomId !== roomId)) {
+    return when(true);
+  }
+
+  if (typeof resource !== 'string' || typeof event !== 'string') {
+    framework.debug('Can not determine webhook type');
+    return when(true);
+  }
+
+  // rooms
+  if (resource === 'rooms') {
+    return framework.webex.rooms.get(data.id)
+      .then(room => {
+
+        // set room title for rooms with none set (api bug?)
+        if (room.title == '') {
+          room.title = 'Default title';
+        }
+
+        // room created
+        if (event === 'created') {
+          framework.myE...
+Line 16: when(true)
+Line 25: var roomId = body.filter ? body.filter.split('=')[1] : null
+Line 29: when(true)
+Line 34: when(true)
+Line 39: framework.webex.rooms.get(data.id)
+      .then(room => {
+
+        // set room title for rooms with none set (api bug?)
+        if (room.title == '') {
+          room.title = 'Default title';
+        }
+
+        // room created
+        if (event === 'created') {
+          framework.myEmit('roomCreated', room);
+
+          return framework.onRoomCreated(room)
+            .catch(err => {
+              framework.debug(err.stack);
+              return when(true);
+            });
+        }
+
+        // room updated
+        if (event === 'updated') {
+          framework.myEmit('roomUpdated', room);
+
+          return framework.onRoomUpdated(room)
+            .catch(err => {
+              framework.debug(err.stack);
+              return when(true);
+            });
+        }
+
+      })
+Line 54: when(true)
+Line 65: when(true)
+Line 71: when(true)
+Line 80: framework.webex.memberships.get(data.id)
+        .then(membership => {
+          framework.myEmit('membershipCreated', membership);
+
+          return framework.onMembershipCreated(membership, actorId)
+            .catch(err => {
+              framework.debug(err.stack);
+              return when(true);
+            });
+        })
+Line 87: when(true)
+Line 91: when(true)
+Line 97: framework.webex.memberships.get(data.id)
+        .then(membership => {
+          framework.myEmit('membershipUpdated', membership);
+
+          return framework.onMembershipUpdated(membership)
+            .catch(err => {
+              framework.debug(err.stack);
+              return when(true);
+            });
+        })
+Line 104: when(true)
+Line 108: when(true)
+Line 119: when(true)
+Line 129: framework.webex.messages.get(data.id)
+        .then(message => {
+          framework.myEmit('messageCreated', message);
+          // check if message is from bot...
+          if (message.personId === framework.person.id) {
+            // ignore messages from bot
+            this.debug(`Ignoring message "${message.text}" in room ID: ${message.roomId} from bot.`);
+            return when(true);
+          }
+
+
+          // profile framework/app message processing speed
+          const start = Date.now();
+          return framework.onMessageCreated(message)
+            .then(() => {
+              if (framework.options.profileMsgProcessingTime) {
+                const msgProcessTime = Date.now() - start;
+                console.log(`Framework+App message processing time: ${msgProcessTime} msecs`);
+                framework.numMessages += 1;
+                framework.cumMsgProcessTime += msgProcessTime;
+              }            
+            })
+            .catch(err => {
+              fr...
+Line 136: when(true)
+Line 142: framework.onMessageCreated(message)
+            .then(() => {
+              if (framework.options.profileMsgProcessingTime) {
+                const msgProcessTime = Date.now() - start;
+                console.log(`Framework+App message processing time: ${msgProcessTime} msecs`);
+                framework.numMessages += 1;
+                framework.cumMsgProcessTime += msgProcessTime;
+              }            
+            })
+Line 153: when(true)
+Line 157: when(true)
+Line 164: when(true)
+Line 172: framework.webex.attachmentActions.get(data.id)
+        .then(attachmentAction => {
+          // We'll emit an event later if we detect a related bot
+          return framework.onAttachmentActions(attachmentAction)
+            .catch(err => {
+              framework.debug(err.stack);
+              return when(true);
+            });
+        })
+Line 178: when(true)
+Line 183: when(true)
+
+// File: lib/utils.js
+// ======================================================================
+Line 3: var uuid = require('uuid')
+Line 15: new Buffer.from(string).toString('base64')
+Line 35: Utils.base64encode(Utils.genUUID())
+
+// File: lib/validator.js
+// ======================================================================
+Line 1: const validator = require('validator')
+Line 2: const when = require('when')
+Line 3: const fs = require('fs')
+Line 4: const _ = require('lodash')
+Line 146: fs.stat(filePath, (err, stats) => {
+      if (err) {
+        return reject(err);
+      }
+      if (stats.isFile()) {
+        return resolve(filePath);
+      }
+      return reject(new Error('file not found or is a reference to a directory'));
+    })
+Line 169: fs.stat(dirPath, (err, stats) => {
+      if (err) {
+        return reject(err);
+      }
+      if (stats.isDir()) {
+        return when(dirPath);
+      }
+      return when.reject(new Error('dir not found or is a reference to a file'));
+    })
+Line 174: when(dirPath)
+Line 195: const Webex = require('webex')
+Line 198: webex.personMe()
+    .then((person) => {
+      if (Validator.isPerson(person)) {
+        return when(token);
+      }
+      return when.reject(new Error('invalid token'));
+    })
+Line 200: Validator.isPerson(person)
+Line 201: when(token)
+Line 251: _tmp_13.push("https")
+Line 262: {
+  if (typeof path !== 'string') {
+    return false;
+  }
+  const re = /^(?!(.*:\/))(\/?)[ -~]*/;
+  return re.test(path);
+}
+Line 266: const re = /^(?!(.*:\/))(\/?)[ -~]*/
+Line 267: re.test(path)
+Line 805: _iterator_0.next()
+
+// File: lib/webhook.js
+// ======================================================================
+Line 3: var when = require('when')
+Line 4: var crypto = require('crypto')
+Line 5: var processEvent = require('./process-event')
+Line 18: {
+
+    // emit webhook event (mostly here for debugging...)
+    framework.emit('webhook', req[framework.options.webhookRequestJSONLocation]);
+
+    // if "res" is passed to function...
+    if (typeof res !== 'undefined') {
+      res.status(200);
+      res.send('OK');
+    }
+
+    var body = req[framework.options.webhookRequestJSONLocation] || false;
+    if (!body) {
+      return when(true);
+    }
+
+    if (framework.options.webhookSecret) {
+      // get webhook header to determine if security is enabled
+      var sig = req.headers['x-spark-signature'] || false;
+      if (!sig) {
+        framework.debug('missing expected signature in webhook callback, ignoring...');
+        return when(true);
+      }
+
+      //validate signature
+      if (typeof framework.options.webhookSecret === 'string' && typeof sig === 'string') {
+        var hmac = crypto.createHmac('sha1', framework.options.webhookSecret);
+        var payload = JSON.stringify(body);
+        hmac.update(payload);
+        var digest ...
+Line 21: framework.emit('webhook', req[framework.options.webhookRequestJSONLocation])
+Line 24: {
+      res.status(200);
+      res.send('OK');
+    }
+Line 26: res.send('OK')
+Line 29: var body = req[framework.options.webhookRequestJSONLocation] || false
+Line 31: when(true)
+Line 34: {
+      // get webhook header to determine if security is enabled
+      var sig = req.headers['x-spark-signature'] || false;
+      if (!sig) {
+        framework.debug('missing expected signature in webhook callback, ignoring...');
+        return when(true);
+      }
+
+      //validate signature
+      if (typeof framework.options.webhookSecret === 'string' && typeof sig === 'string') {
+        var hmac = crypto.createHmac('sha1', framework.options.webhookSecret);
+        var payload = JSON.stringify(body);
+        hmac.update(payload);
+        var digest = hmac.digest('hex');
+        if (sig !== digest) {
+          // invalid signature, ignore processing webhook
+          framework.debug('invalid signature in webhook callback, ignoring...');
+          return when(true);
+        }
+      }
+    }
+Line 36: var sig = req.headers['x-spark-signature'] || false
+Line 39: when(true)
+Line 51: when(true)
+Line 62: processEvent(framework, body)
+
+// File: lib/websocket.js
+// ======================================================================
+Line 3: var when = require('when')
+Line 4: var processEvent = require('./process-event')
+Line 43: {
+      // register for message, membership room and attachmentAction events
+      let listenerPromises = [];
+      listenerPromises.push(this.framework.webex.messages.listen());
+      listenerPromises.push(this.framework.webex.memberships.listen());
+      listenerPromises.push(this.framework.webex.rooms.listen());
+      listenerPromises.push(this.framework.webex.attachmentActions.listen());
+
+      return Promise.all(listenerPromises)
+        .then(() => {
+          this.framework.webex.attachmentActions.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.messages.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.messages.on('deleted', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.memberships.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.memberships.on('deleted', (event) => ...
+Line 45: let listenerPromises = []
+Line 46: listenerPromises.push(this.framework.webex.messages.listen())
+Line 47: listenerPromises.push(this.framework.webex.memberships.listen())
+Line 48: listenerPromises.push(this.framework.webex.rooms.listen())
+Line 49: listenerPromises.push(this.framework.webex.attachmentActions.listen())
+Line 51: Promise.all(listenerPromises)
+        .then(() => {
+          this.framework.webex.attachmentActions.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.messages.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.messages.on('deleted', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.memberships.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.memberships.on('deleted', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.memberships.on('updated', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.rooms.on('created', (event) => processEvent(this.framework, event, this.name));
+          this.framework.webex.rooms.on('updated', (event) => processEvent(this.framework, event, this.name));
+          console.log...
+Line 53: processEvent(this.framework, event, this.name)
+Line 54: processEvent(this.framework, event, this.name)
+Line 55: processEvent(this.framework, event, this.name)
+Line 56: processEvent(this.framework, event, this.name)
+Line 57: processEvent(this.framework, event, this.name)
+Line 58: processEvent(this.framework, event, this.name)
+Line 59: processEvent(this.framework, event, this.name)
+Line 60: processEvent(this.framework, event, this.name)
+Line 62: when(true)
+Line 80: this.framework.webex.internal.device.unregister()
+    .then((val) => {
+      this.framework.webex.messages.off('created');
+      this.framework.webex.messages.off('deleted');
+      this.framework.webex.memberships.off('created');
+      this.framework.webex.memberships.off('deleted');
+      this.framework.webex.memberships.off('updated');
+      this.framework.webex.rooms.off('created');
+      this.framework.webex.rooms.off('updated');
+      console.log('Stopped listening for webex teams events...');
+      return when(val);
+    })
+Line 90: when(val)
+Line 97: deleteAllDevices(webex)
+Line 99: when(true)
+Line 104: webex.internal.services.waitForService({name: 'wdm'})
+    .then((wdmUrl) => webex.request({method: 'DELETE', url: `${wdmUrl}/devices`}))
+
+// File: storage/memory.js
+// ======================================================================
+Line 3: const when = require('when')
+Line 4: const _ = require('lodash')
+Line 19: when(true)
+Line 45: {
+          // create id object in memStore
+          memStore[id] = {};
+        }
+Line 47: memStore[id] = {}
+Line 55: for (let key of Object.keys(initBotData)) {
+            memStore[id][key] = initBotData[key];
+          }
+Line 56: memStore[id][key] = initBotData[key]
+Line 62: when(initBotData)
+Line 79: {
+          // create id object in memStore
+          memStore[id] = {};
+        }
+Line 81: memStore[id] = {}
+Line 84: {
+          memStore[id][key] = value;
+          return when(memStore[id][key]);
+        }
+Line 85: memStore[id][key] = value
+Line 86: when(memStore[id][key])
+Line 112: when(memStore[id][key])
+Line 122: when(memStore[id])
+Line 152: {
+            let deletedKey = _.cloneDeep(memStore[id][key]);
+            delete memStore[id][key];
+            return when(deletedKey);
+          }
+Line 153: let deletedKey = _.cloneDeep(memStore[id][key])
+Line 154: delete memStore[id][key]
+Line 155: when(deletedKey)
+Line 164: {
+            let deletedId = _.cloneDeep(memStore[id]);
+            delete memStore[id];
+            return when(deletedId);
+          }
+Line 165: let deletedId = _.cloneDeep(memStore[id])
+Line 166: delete memStore[id]
+Line 167: when(deletedId)
+
+// File: storage/mongo.js
+// ======================================================================
+Line 12: const when = require('when')
+Line 13: var _ = require('lodash')
+Line 14: var debug = require('debug')('mongo')
+Line 16: var mongo_client = require('mongodb').MongoClient
+Line 114: mongo_client.connect(this.connectUrl,
+      {
+        useUnifiedTopology: true,
+        useNewUrlParser: true,
+      })
+      .then((client) => {
+        this.client = client;
+        // Open (or create) the collection specified in the config
+        return this.client.db().collection(this.config.storageCollectionName);
+      })
+      .then((storeCollection) => {
+        this.botStoreCollection = storeCollection;
+        // If specified, open, or create a metrics collection
+        if (this.config.metricsCollectionName) {
+          return this.client.db().collection(this.config.metricsCollectionName);
+        } else {
+          return when('');
+        }
+      })
+      .then((metricsCollection) => {
+        if ((this.config.metricsCollectionName) && (metricsCollection)) {
+          this.metricsStoreCollection = metricsCollection;
+        }
+        this.initialized = true;
+        return when(this.initialized);
+      })
+Line 130: when('')
+Line 138: when(this.initialized)
+Line 168: {
+      if (!this.config.singleInstance) {
+        return when.reject(new Error('MongoStore.spawn() called when store is not initialized!'));
+      }
+      debug(`No DB available. Will use default config for roomId: "${id}".  Settings will not persist across restarts.`);
+      if (typeof initBotStorageData != 'object') {
+        initBotStorageData = {};
+      }
+      this.memStore[id] = initBotStorageData;
+      return when(initBotStorageData);
+    }
+Line 176: this.memStore[id] = initBotStorageData
+Line 177: when(initBotStorageData)
+Line 181: this.botStoreCollection.findOne({ '_id': id })
+      .then((dbStore) => {
+        if (dbStore !== null) {
+          debug(`Found stored config for existing spaceId: "${id}"`);
+          this.memStore[id] = dbStore;
+          return when(this.memStore[id]);
+        } else {
+          debug(`Did not find stored config for existing spaceId: "${id}"`);
+          return when(this.createDefaultConfig(id, initBotStorageData));
+        }
+      })
+Line 183: {
+          debug(`Found stored config for existing spaceId: "${id}"`);
+          this.memStore[id] = dbStore;
+          return when(this.memStore[id]);
+        }
+Line 185: this.memStore[id] = dbStore
+Line 186: when(this.memStore[id])
+Line 189: when(this.createDefaultConfig(id, initBotStorageData))
+Line 194: when(this.createDefaultConfig(id, initBotStorageData))
+Line 198: {
+    debug(`Attempting to store default config for spaceId "${id}"`);
+    let initBotStorageData = JSON.parse(JSON.stringify(initStorage));
+    initBotStorageData._id = id;
+    this.memStore[id] = initBotStorageData;
+    return this.botStoreCollection.insertOne(initBotStorageData, { upsert: true, writeConcern: 1 })
+      .then((mReturn) => {
+        debug(`Mongo response when creating default store config for spaceId: ${id}:`);
+        debug(mReturn);
+        return when(initBotStorageData);
+      })
+      .catch((e) => {
+        console.error(`Failed to store default config for spaceId: "${id}": ${e.message}`);
+        return when(initBotStorageData);
+      });
+  }
+Line 200: let initBotStorageData = JSON.parse(JSON.stringify(initStorage))
+Line 202: this.memStore[id] = initBotStorageData
+Line 203: this.botStoreCollection.insertOne(initBotStorageData, { upsert: true, writeConcern: 1 })
+      .then((mReturn) => {
+        debug(`Mongo response when creating default store config for spaceId: ${id}:`);
+        debug(mReturn);
+        return when(initBotStorageData);
+      })
+Line 207: when(initBotStorageData)
+Line 211: when(initBotStorageData)
+Line 241: {
+      // Paranoia here, should not happen
+      this.memStore[id] = { _id: id };
+    }
+Line 243: this.memStore[id] = { _id: id }
+Line 246: {
+      this.memStore[id][key] = value;
+      if (skipDbWrites) {
+        return when(this.memStore[id][key]);
+      }
+      let update = {};
+      update[key] = value;
+      return this.botStoreCollection.updateOne(
+        { _id: id }, { $set: update }, { upsert: true })
+        .catch((e) => {
+          return when.reject(new Error(`Failed DB storeConfig update spaceId: "${id}": ${e.message}`));
+        });
+    }
+Line 247: this.memStore[id][key] = value
+Line 249: when(this.memStore[id][key])
+Line 252: update[key] = value
+Line 292: when(this.memStore[id][key])
+Line 302: when(this.memStore[id])
+Line 315: this.botStoreCollection.findOne({ _id: id })
+        .then((remoteConfig) => {
+          this.memStore[id] = remoteConfig;
+          if (key) {
+            if (key in this.memStore[id]) {
+              return when(this.memStore[id][key]);
+            } else {
+              return when.reject(new Error(`Failed to find ${key} in recall() for spaceId "${id}"`));
+            }
+          } else {
+            return when(this.memStore[id]);
+          }
+        })
+Line 316: {
+          this.memStore[id] = remoteConfig;
+          if (key) {
+            if (key in this.memStore[id]) {
+              return when(this.memStore[id][key]);
+            } else {
+              return when.reject(new Error(`Failed to find ${key} in recall() for spaceId "${id}"`));
+            }
+          } else {
+            return when(this.memStore[id]);
+          }
+        }
+Line 317: this.memStore[id] = remoteConfig
+Line 320: when(this.memStore[id][key])
+Line 325: when(this.memStore[id])
+Line 360: this.botStoreCollection.findOne({ _id: id })
+        .then((remoteConfig) => {
+          this.memStore[id] = remoteConfig;
+          return this.doForget(id, key, skipDbWrites);
+        })
+Line 361: {
+          this.memStore[id] = remoteConfig;
+          return this.doForget(id, key, skipDbWrites);
+        }
+Line 362: this.memStore[id] = remoteConfig
+Line 363: this.doForget(id, key, skipDbWrites)
+Line 366: this.doForget(id, key, skipDbWrites)
+Line 374: {
+        val = _.cloneDeep(this.memStore[id][key]);
+        delete this.memStore[id][key];
+        if (skipDbWrites) {
+          return when(val);
+        } else {
+          let update = {};
+          update[key] = '';
+          return this.botStoreCollection.updateOne(
+            { _id: id }, { $unset: update }, { upsert: true, writeConcern: 1 })
+            .then((mongoResponse) => {
+              debug('Mongo response from updating store config in bot.forget():');
+              debug(mongoResponse);
+              return when(val);
+            })
+            .catch((e) => {
+              return when(new Error(`Failed DB storeConfig update spaceId: "${id}": ${e.message}`));
+            });
+        }
+      }
+Line 375: val = _.cloneDeep(this.memStore[id][key])
+Line 376: delete this.memStore[id][key]
+Line 378: when(val)
+Line 379: {
+          let update = {};
+          update[key] = '';
+          return this.botStoreCollection.updateOne(
+            { _id: id }, { $unset: update }, { upsert: true, writeConcern: 1 })
+            .then((mongoResponse) => {
+              debug('Mongo response from updating store config in bot.forget():');
+              debug(mongoResponse);
+              return when(val);
+            })
+            .catch((e) => {
+              return when(new Error(`Failed DB storeConfig update spaceId: "${id}": ${e.message}`));
+            });
+        }
+Line 381: update[key] = ''
+Line 382: this.botStoreCollection.updateOne(
+            { _id: id }, { $unset: update }, { upsert: true, writeConcern: 1 })
+            .then((mongoResponse) => {
+              debug('Mongo response from updating store config in bot.forget():');
+              debug(mongoResponse);
+              return when(val);
+            })
+Line 387: when(val)
+Line 390: when(new Error(`Failed DB storeConfig update spaceId: "${id}": ${e.message}`))
+Line 396: {
+      // Delete the entire store if no key is set
+      this.memStore[id] = {};
+      if (!skipDbWrites) {
+        return this.botStoreCollection.deleteOne({ _id: id })
+          .then((mongoResponse) => {
+            debug('Mongo response from deleting store config in bot.forget():');
+            debug(mongoResponse);
+            return when(val);
+          })
+          .catch((e) => {
+            return when(new Error(`Failed DB storeConfig delete for spaceId: "${id}": ${e.message}`));
+          });
+      }
+    }
+Line 398: this.memStore[id] = {}
+Line 400: this.botStoreCollection.deleteOne({ _id: id })
+          .then((mongoResponse) => {
+            debug('Mongo response from deleting store config in bot.forget():');
+            debug(mongoResponse);
+            return when(val);
+          })
+Line 404: when(val)
+Line 407: when(new Error(`Failed DB storeConfig delete for spaceId: "${id}": ${e.message}`))
+Line 450: bot.webex.people.get(actor)
+          .then((actorPerson) => this.writeMetricWithActorData(data, actorPerson))
+Line 451: this.writeMetricWithActorData(data, actorPerson)
+Line 454: this.writeMetricWithActorData(data, null)
+Line 457: this.writeMetricWithActorData(data, actor)
+Line 460: this.writeMetricWithActorData(data, null)
+Line 471: {
+          data.actorEmail = actorPerson.emails[0];
+          data.actorDisplayName = actorPerson.displayName;
+          data.actorDomain = _.split(_.toLower(data.actorEmail), '@', 2)[1];
+        }
+Line 472: data.actorEmail = actorPerson.emails[0]
+Line 474: data.actorDomain = _.split(_.toLower(data.actorEmail), '@', 2)[1]
+Line 483: this.metricsStoreCollection.insertOne(data)
+      .then((mResponse) => {
+        if (mResponse.insertedCount != 1) {
+          debug(`writeMetrics() Got unexpected Mongo.insertedCount: ${mResponse.insertedCount}`);
+        }
+        return when(mResponse.ops[0]);
+      })
+Line 488: when(mResponse.ops[0])
+
+// File: storage/redis.js
+// ======================================================================
+Line 3: const Redis = require('redis')
+Line 4: const when = require('when')
+Line 5: const _ = require('lodash')
+Line 8: const jsonParse = when.lift(JSON.parse)
+Line 9: when.lift(JSON.stringify)
+Line 12: Redis.createClient({ url: connectionUrl })
+Line 28: when(true)
+Line 61: when(initBotData)
+Line 78: jsonStringify(value)
+            .then(stringVal => when.promise((resolve, reject) => redis.hset(id, key, stringVal, (err, result) => {
+              if (err) {
+                reject(err);
+              } else {
+                resolve(result);
+              }
+            })))
+Line 79: redis.hset(id, key, stringVal, (err, result) => {
+              if (err) {
+                reject(err);
+              } else {
+                resolve(result);
+              }
+            })
+Line 87: redis.hset(id, key, '', (err, result) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve(result);
+          }
+        })
+Line 111: when.promise((resolve, reject) => redis.hget(id, key, (err, result) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(result);
+            }
+          })).then((res) => {
+            const parsedRes = jsonParse(res)
+              .catch(() => when(res));
+            return parsedRes;
+          })
+Line 119: when(res)
+Line 123: when.promise((resolve, reject) => redis.hgetall(id, (err, result) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve(result);
+          }
+        })).then((res) => {
+          const resKeys = _.keys(res);
+          return when.map(resKeys, (resKey) => {
+            const parsedRes = jsonParse(res[resKey])
+              .catch(() => when(res[resKey]));
+            return parsedRes;
+          });
+        })
+Line 130: _.keys(res)
+Line 131: {
+            const parsedRes = jsonParse(res[resKey])
+              .catch(() => when(res[resKey]));
+            return parsedRes;
+          }
+Line 132: const parsedRes = jsonParse(res[resKey])
+              .catch(() => when(res[resKey]))
+Line 133: when(res[resKey])
+Line 154: redis.hdel(id, key, (err, result) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(result);
+            }
+          })
+
+// File: storage/template.js
+// ======================================================================
+Line 4: const when = require('when')
+Line 21: when(true)
+
+// File: webhook.js
+// ======================================================================
+Line 1: module.exports = require('./lib/webhook')

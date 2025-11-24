@@ -1,0 +1,1105 @@
+// File: erc20_moc/Bet.noblock.js
+// ======================================================================
+Line 1: const ERC20 = require('./Erc20.noblock')
+Line 2: const NoWeb3Exception = require('./Exception.noblock')
+Line 3: _tmp_0 = require('@wallfair.io/wallfair-commons').utils
+Line 8: _tmp_1 = require('../utils/db_helper')
+Line 23: _tmp_2 = require('../utils/utils')
+Line 37: {
+    this.betId = betId;
+    this.fee = 0.01;
+    this.walletId = WALLET_PREFIX + betId;
+    this.feeWalletId = FEE_WALLET_PREFIX + betId;
+    this.outcomes = outcomes || 2;
+    this.collateralToken = new ERC20(COLLATERAL_TOKEN);
+    this.ONE = this.collateralToken.ONE;
+    this.AMM_INTERACTION_TYPE = DIRECTION;
+  }
+Line 54: outcome.toString()
+Line 61: {
+    const tokens = [];
+    for (let i = 0; i < this.outcomes; i++) {
+      tokens.push(new ERC20(this.getOutcomeKey(i)));
+    }
+    return tokens;
+  }
+Line 62: const tokens = []
+Line 64: tokens.push(new ERC20(this.getOutcomeKey(i)))
+Line 75: getOutcomeToken = (index) => this.getOutcomeTokens()[index];
+Line 148: this.getOutcomeTokens()
+Line 149: for (const token of tokens) {
+      balances[token.symbol] = await token.balanceOf(userId);
+    }
+Line 150: balances[token.symbol] = await token.balanceOf(userId)
+Line 165: this.getOutcomeTokens()
+Line 166: for (const token of tokens) {
+      balances[token.symbol] = await token.balanceOfChain(dbClient, userId);
+    }
+Line 167: balances[token.symbol] = await token.balanceOfChain(dbClient, userId)
+Line 190: _iterator_2.next()
+Line 207: this.getPoolBalancesChain(dbClient)
+Line 226: {
+          const remaining = (amount * hints[o]) / maxHint;
+          if (remaining <= 0n) {
+            throw new Error(`BET-ID: ${this.walletId}: invalid distribution at outcome ${o} amount ${a}`);
+          }
+          sendBacksAmounts[o] = amount - remaining;
+          // console.log(`o: ${o} a: ${hints[o]} r: ${remaining} back: ${sendBacksAmounts[o]}`);
+        }
+Line 227: const remaining = (amount * hints[o]) / maxHint
+Line 231: sendBacksAmounts[o] = amount - remaining
+Line 240: this.getOutcomeTokens()
+Line 241: _iterator_3.next()
+Line 247: _iterator_4.next()
+Line 282: {
+    const outcomeKey = this.getOutcomeKey(outcome);
+
+    if (outcome < 0 || outcome > this.outcomes) {
+      throw new NoWeb3Exception(
+        'The outcome needs to be int the range between 0 and ' +
+        this.outcomes +
+        ', but is "' +
+        outcome +
+        '"'
+      );
+    }
+
+    const investmentAmountMinusFees = investmentAmount - this._getFee(investmentAmount);
+    const buyTokenPoolBalance = poolBalances[outcomeKey];
+    // endingOutcomeBalance below we do a set multiplicalions on this value which are scaled this.ONE^2
+    let endingOutcomeBalance = buyTokenPoolBalance * this.ONE;
+
+    for (let i = 0; i < Object.keys(poolBalances).length; i++) {
+      const poolBalanceKey = Object.keys(poolBalances)[i];
+      if (poolBalanceKey !== outcomeKey) {
+        const poolBalance = poolBalances[poolBalanceKey];
+        endingOutcomeBalance =
+          ceildiv(endingOutcomeBalance * poolBalance, poolBalance + investmentAmountMinusFees);
+      }
+    }
+    const outcomeTok...
+Line 296: const buyTokenPoolBalance = poolBalances[outcomeKey]
+Line 300: {
+      const poolBalanceKey = Object.keys(poolBalances)[i];
+      if (poolBalanceKey !== outcomeKey) {
+        const poolBalance = poolBalances[poolBalanceKey];
+        endingOutcomeBalance =
+          ceildiv(endingOutcomeBalance * poolBalance, poolBalance + investmentAmountMinusFees);
+      }
+    }
+Line 301: const poolBalanceKey = Object.keys(poolBalances)[i]
+Line 302: {
+        const poolBalance = poolBalances[poolBalanceKey];
+        endingOutcomeBalance =
+          ceildiv(endingOutcomeBalance * poolBalance, poolBalance + investmentAmountMinusFees);
+      }
+Line 303: const poolBalance = poolBalances[poolBalanceKey]
+Line 340: this.getPoolBalancesChain(dbClient)
+Line 352: {
+    const outcomeKey = this.getOutcomeKey(outcome);
+
+    if (outcome < 0 || outcome > this.outcomes) {
+      throw new NoWeb3Exception(
+        'The outcome needs to be int the range between 0 and ' +
+        this.outcomes +
+        ', but is "' +
+        outcome +
+        '"'
+      );
+    }
+    const returnAmountPlusFees = returnAmount + this._getFee(returnAmount);
+    const sellTokenPoolBalance = poolBalances[outcomeKey];
+    // endingOutcomeBalance below we do a set multiplicalions on this value which are scaled this.ONE^2
+    let endingOutcomeBalance = sellTokenPoolBalance * this.ONE;
+
+    for (let i = 0; i < Object.keys(poolBalances).length; i++) {
+      const poolBalanceKey = Object.keys(poolBalances)[i];
+      if (poolBalanceKey !== outcomeKey) {
+        const poolBalance = poolBalances[poolBalanceKey];
+        // make sure we can actually compensate with other outcomes
+        if (poolBalance <= returnAmountPlusFees) {
+          throw new NoWeb3Exception(
+            `You ...
+Line 365: const sellTokenPoolBalance = poolBalances[outcomeKey]
+Line 369: {
+      const poolBalanceKey = Object.keys(poolBalances)[i];
+      if (poolBalanceKey !== outcomeKey) {
+        const poolBalance = poolBalances[poolBalanceKey];
+        // make sure we can actually compensate with other outcomes
+        if (poolBalance <= returnAmountPlusFees) {
+          throw new NoWeb3Exception(
+            `You cannot sell ${returnAmountPlusFees} (with fees) which is more than ${poolBalance} in outcome ${poolBalanceKey}`
+          );
+        }
+        endingOutcomeBalance =
+          ceildiv(endingOutcomeBalance * poolBalance, poolBalance - returnAmountPlusFees);
+      }
+    }
+Line 370: const poolBalanceKey = Object.keys(poolBalances)[i]
+Line 371: {
+        const poolBalance = poolBalances[poolBalanceKey];
+        // make sure we can actually compensate with other outcomes
+        if (poolBalance <= returnAmountPlusFees) {
+          throw new NoWeb3Exception(
+            `You cannot sell ${returnAmountPlusFees} (with fees) which is more than ${poolBalance} in outcome ${poolBalanceKey}`
+          );
+        }
+        endingOutcomeBalance =
+          ceildiv(endingOutcomeBalance * poolBalance, poolBalance - returnAmountPlusFees);
+      }
+Line 372: const poolBalance = poolBalances[poolBalanceKey]
+Line 396: this.getPoolBalancesChain(dbClient)
+Line 433: this.getPoolBalancesChain(dbClient)
+Line 445: {
+    const outcomeToken = this.getOutcomeTokens()[outcome];
+
+    const marginalR =
+      this._calcSellOfBalance(poolBalances, this.collateralToken.ONE / 10n, outcome) - 1n;
+
+    let maximumRange = (outcomeToken.ONE * sellAmount) / (marginalR * 10n);
+
+    let minimumRange = 0n;
+    let midRange = 0n;
+    let oldMidRange = 0n;
+
+    while (maximumRange - minimumRange > 1) {
+      midRange = (minimumRange + maximumRange) / 2n;
+
+      const approxSell = this._calcSellOfBalance(poolBalances, midRange, outcome);
+      if (approxSell === sellAmount || (approxSell < sellAmount && sellAmount - approxSell <= 1n)) {
+        break;
+      }
+      if (oldMidRange === midRange) {
+        if (minimumRange === maximumRange) {
+          break;
+        }
+        minimumRange = maximumRange;
+      }
+      if (approxSell < sellAmount) {
+        minimumRange = midRange;
+      } else {
+        maximumRange = midRange;
+      }
+      oldMidRange = midRange;
+    }
+
+    return midRange;
+  }
+Line 446: const outcomeToken = this.getOutcomeTokens()[outcome]
+Line 496: {
+      const outcomeTokensToBuy = await this.calcBuyChain(dbClient, investmentAmount, outcome);
+      const feeAmount = this._getFee(investmentAmount);
+      const tokens = this.getOutcomeTokens();
+      const outcomeToken = tokens[outcome];
+
+      if (outcomeTokensToBuy < minOutcomeTokensToBuy) {
+        throw new NoWeb3Exception('Minimum buy amount not reached');
+      }
+
+      await this.collateralToken.transferChain(dbClient, buyer, this.walletId, investmentAmount);
+      await this.collateralToken.transferChain(
+        dbClient,
+        this.walletId,
+        this.feeWalletId,
+        feeAmount
+      );
+
+      // mint new outcome tokens that correspond to increased collateral value
+      for (const token of tokens) {
+        await token.mintChain(dbClient, this.walletId, investmentAmount - feeAmount);
+      }
+
+      // send out the outcome tokens to the buyer
+      await outcomeToken.transferChain(dbClient, this.walletId, buyer, outcomeTokensToBuy);
+
+      await insertAMMInte...
+Line 497: this.calcBuyChain(dbClient, investmentAmount, outcome)
+Line 499: this.getOutcomeTokens()
+Line 500: const outcomeToken = tokens[outcome]
+Line 515: _iterator_5.next()
+Line 522: insertAMMInteraction(
+        dbClient,
+        buyer,
+        this.betId,
+        outcome,
+        DIRECTION.BUY,
+        investmentAmount,
+        feeAmount,
+        outcomeTokensToBuy,
+        new Date()
+      )
+Line 537: newBalances['isInvested'] = this.isWalletInvestedOfBalance(newBalances)
+Line 538: newBalances['boughtOutcomeTokens'] = outcomeTokensToBuy
+Line 539: newBalances['spendTokens'] = investmentAmount
+Line 563: {
+      const outcomeTokensToSell = await this.calcSellChain(dbClient, returnAmount, outcome);
+      const feeAmount = this._getFee(returnAmount);
+      const tokens = this.getOutcomeTokens();
+      const outcomeToken = tokens[outcome];
+
+      if (outcomeTokensToSell > maxOutcomeTokensToSell) {
+        throw new NoWeb3Exception('Maximum sell amount surpassed');
+      }
+      await outcomeToken.transferChain(dbClient, seller, this.walletId, outcomeTokensToSell);
+
+      await this.collateralToken.transferChain(dbClient, this.walletId, seller, returnAmount);
+      await this.collateralToken.transferChain(
+        dbClient,
+        this.walletId,
+        this.feeWalletId,
+        feeAmount
+      );
+
+      // burn the outcome token corresponding to decreased collateral value
+      for (const token of tokens) {
+        await token.burnChain(dbClient, this.walletId, returnAmount + feeAmount);
+      }
+
+      await insertAMMInteraction(
+        dbClient,
+        seller,
+        this.betId,
+ ...
+Line 566: this.getOutcomeTokens()
+Line 567: const outcomeToken = tokens[outcome]
+Line 583: _iterator_6.next()
+Line 587: insertAMMInteraction(
+        dbClient,
+        seller,
+        this.betId,
+        outcome,
+        DIRECTION.SELL,
+        returnAmount,
+        feeAmount,
+        outcomeTokensToSell,
+        new Date()
+      )
+Line 602: newBalances['isInvested'] = this.isWalletInvestedOfBalance(newBalances)
+Line 603: newBalances['soldOutcomeTokens'] = outcomeTokensToSell
+Line 604: newBalances['earnedTokens'] = returnAmount
+Line 628: {
+      const returnAmount = await this.calcSellFromAmountChain(dbClient, sellAmount, outcome);
+      const feeAmount = this._getFee(returnAmount);
+      const outcomeToken = this.getOutcomeTokens()[outcome];
+
+      if (returnAmount < minReturnAmount) {
+        throw new NoWeb3Exception('Minimum return amount not reached');
+      }
+
+      await outcomeToken.transferChain(dbClient, seller, this.walletId, sellAmount);
+      await this.collateralToken.transferChain(dbClient, this.walletId, seller, returnAmount);
+      await this.collateralToken.transferChain(
+        dbClient,
+        this.walletId,
+        this.feeWalletId,
+        feeAmount
+      );
+
+      await insertAMMInteraction(
+        dbClient,
+        seller,
+        this.betId,
+        outcome,
+        DIRECTION.SELL,
+        returnAmount,
+        feeAmount,
+        sellAmount,
+        new Date()
+      );
+
+      await commitDBTransaction(dbClient);
+
+      const newBalances = await this.getWalletBalances(seller);
+      newBal...
+Line 631: const outcomeToken = this.getOutcomeTokens()[outcome]
+Line 646: insertAMMInteraction(
+        dbClient,
+        seller,
+        this.betId,
+        outcome,
+        DIRECTION.SELL,
+        returnAmount,
+        feeAmount,
+        sellAmount,
+        new Date()
+      )
+Line 661: newBalances['isInvested'] = this.isWalletInvestedOfBalance(newBalances)
+Line 662: newBalances['soldOutcomeTokens'] = sellAmount
+Line 663: newBalances['earnedTokens'] = returnAmount
+Line 705: insertReport(this.betId, reporter, outcome, new Date())
+Line 721: insertAMMInteraction(
+      dbClient,
+      beneficiary,
+      this.betId,
+      parseInt(outcomeToken.symbol.replace(this.betId, '')),
+      DIRECTION.PAYOUT,
+      outcomeBalance,
+      0n,
+      outcomeBalance,
+      new Date()
+    )
+Line 725: parseInt(outcomeToken.symbol.replace(this.betId, ''))
+Line 742: {
+    if (!(await this.isResolved())) {
+      throw new NoWeb3Exception('The Bet is not resolved yet!');
+    }
+
+    const outcome = (await this.getResult())['outcome'];
+
+    if (outcome === OUTCOME_BET_REFUNDED) {
+      throw new NoWeb3Exception('The Bet has been refunded!');
+    }
+
+    const outcomeToken = this.getOutcomeTokens()[outcome];
+    const dbClient = await createDBTransaction();
+
+    try {
+      const outcomeBalance = await this._payoutChain(dbClient, outcomeToken, beneficiary);
+
+      await commitDBTransaction(dbClient);
+      return outcomeBalance;
+    } catch (e) {
+      await rollbackDBTransaction(dbClient);
+      throw e;
+    }
+  }
+Line 747: const outcome = (await this.getResult())['outcome']
+Line 753: const outcomeToken = this.getOutcomeTokens()[outcome]
+Line 774: {
+      await insertReportChain(dbClient, this.betId, 'Refund', OUTCOME_BET_REFUNDED, new Date());
+      const ammInteractions = await getBetInvestorsChain(dbClient, this.betId);
+      const beneficiaries = {};
+      const notEligible = [];
+
+      for (const interaction of ammInteractions) {
+        const buyer = interaction.buyer;
+        if (!notEligible.includes(buyer)) {
+          let result = beneficiaries[buyer] || 0n;
+          if (
+            interaction.direction === DIRECTION.PAYOUT ||
+            interaction.direction === DIRECTION.REFUND
+          ) {
+            notEligible.push(buyer);
+          } else if (interaction.direction === DIRECTION.SELL) {
+            result -= BigInt(interaction.amount);
+          } else if (interaction.direction === DIRECTION.BUY) {
+            result += BigInt(interaction.amount);
+          }
+          beneficiaries[buyer] = result;
+        }
+      }
+
+      for (const beneficiary in beneficiaries) {
+        const refundAmount = beneficiar...
+Line 776: getBetInvestorsChain(dbClient, this.betId)
+Line 778: const notEligible = []
+Line 780: _iterator_7.next()
+Line 782: {
+          let result = beneficiaries[buyer] || 0n;
+          if (
+            interaction.direction === DIRECTION.PAYOUT ||
+            interaction.direction === DIRECTION.REFUND
+          ) {
+            notEligible.push(buyer);
+          } else if (interaction.direction === DIRECTION.SELL) {
+            result -= BigInt(interaction.amount);
+          } else if (interaction.direction === DIRECTION.BUY) {
+            result += BigInt(interaction.amount);
+          }
+          beneficiaries[buyer] = result;
+        }
+Line 783: let result = beneficiaries[buyer] || 0n
+Line 788: notEligible.push(buyer)
+Line 794: beneficiaries[buyer] = result
+Line 798: for (const beneficiary in beneficiaries) {
+        const refundAmount = beneficiaries[beneficiary];
+        if (refundAmount > 0) {
+          await this.collateralToken.mintChain(dbClient, beneficiary, refundAmount);
+
+          await insertAMMInteraction(
+            dbClient,
+            beneficiary,
+            this.betId,
+            OUTCOME_BET_REFUNDED,
+            DIRECTION.REFUND,
+            refundAmount,
+            0n,
+            0n,
+            new Date()
+          );
+        }
+      }
+Line 799: const refundAmount = beneficiaries[beneficiary]
+Line 803: insertAMMInteraction(
+            dbClient,
+            beneficiary,
+            this.betId,
+            OUTCOME_BET_REFUNDED,
+            DIRECTION.REFUND,
+            refundAmount,
+            0n,
+            0n,
+            new Date()
+          )
+Line 830: {
+    if (!(await this.isResolved())) {
+      throw new NoWeb3Exception('The Bet is not resolved yet!');
+    }
+
+    const outcome = (await this.getResult())['outcome'];
+
+    if (outcome === OUTCOME_BET_REFUNDED) {
+      throw new NoWeb3Exception('The Bet has been refunded!');
+    }
+
+    const outcomeToken = this.getOutcomeTokens()[outcome];
+
+    const dbClient = await createDBTransaction();
+
+    try {
+      for (const beneficiary of beneficiaries) {
+        await this._payoutChain(dbClient, outcomeToken, beneficiary);
+      }
+
+      await commitDBTransaction(dbClient);
+    } catch (e) {
+      await rollbackDBTransaction(dbClient);
+      throw e;
+    }
+  }
+Line 835: const outcome = (await this.getResult())['outcome']
+Line 841: const outcomeToken = this.getOutcomeTokens()[outcome]
+Line 846: _iterator_9.next()
+Line 864: {
+    if (outcome < 0 || outcome > this.outcomes) {
+      throw new NoWeb3Exception(
+        'The outcome needs to be int the range between 0 and ' +
+        this.outcomes +
+        ', but is "' +
+        outcome +
+        '"'
+      );
+    }
+
+    if (await this.isResolved()) {
+      throw new NoWeb3Exception('The Bet is already resolved!');
+    }
+
+    const outcomeToken = this.getOutcomeTokens()[outcome];
+    const dbClient = await createDBTransaction();
+
+    await insertReportChain(dbClient, this.betId, reporter, outcome, new Date());
+
+    const results = await getAllBalancesOfToken(dbClient, this.getOutcomeKey(outcome));
+    const beneficiaries = results.map((x) => x.owner);
+
+    try {
+      for (const beneficiary of beneficiaries) {
+        await this._payoutChain(dbClient, outcomeToken, beneficiary);
+      }
+
+      await commitDBTransaction(dbClient);
+
+      return results;
+    } catch (e) {
+      await rollbackDBTransaction(dbClient);
+      throw e;
+    }
+  }
+Line 879: const outcomeToken = this.getOutcomeTokens()[outcome]
+Line 888: _iterator_10.next()
+
+// File: erc20_moc/CasinoTrade.noblock.js
+// ======================================================================
+Line 1: const ERC20 = require('./Erc20.noblock')
+Line 2: const bigDecimal = require('js-big-decimal')
+Line 3: _tmp_0 = require('@wallfair.io/wallfair-commons').utils
+Line 8: _tmp_1 = require('../utils/db_helper')
+Line 119: bigDecimal.multiply(BigInt(stakedAmount), parsedMultiplier)
+Line 160: parseInt(openTrade.stakedamount)
+Line 175: lockOpenCasinoTrades(dbClient, gameId, gameHash, crashFactor, gameLengthMS, currentHashLine)
+Line 249: _iterator_0.next()
+Line 251: bigDecimal.multiply(BigInt(stakedamount), parseFloat(crashFactor))
+Line 288: _iterator_1.next()
+Line 289: bigDecimal.multiply(
+          BigInt(winner.stakedamount),
+          parseFloat(winner.crashfactor)
+        )
+Line 317: getCashedOutBets(gameHash)
+Line 330: getMatchById(matchId)
+Line 333: getMatchesForUpdateMissingValues()
+Line 348: getOpenTrade(userId, gameId)
+Line 364: createMinesMatch(dbClient, userId, stakedAmount, gameId, gameHash, JSON.stringify(gamePayload), fairnessId, fairnessNonce)
+Line 387: createFairRecord(userId, gameId, serverSeed, nextServerSeed, clientSeed, nonce, currentHashLine)
+Line 388: updateFairRecord(userId, gameId, serverSeed, clientSeed, nonce, currentHashLine)
+Line 390: getTradeWithFairness(gameHash, gameId)
+Line 391: getNextTradeWithFairness(gameHash, gameId)
+Line 392: getPrevTradeWithFairness(gameHash, gameId)
+
+// File: erc20_moc/Erc20.noblock.js
+// ======================================================================
+Line 1: _tmp_0 = require('@wallfair.io/wallfair-commons').utils
+Line 6: _tmp_1 = require('../utils/db_helper')
+Line 13: const NoWeb3Exception = require('./Exception.noblock')
+Line 36: {
+      balance = BigInt(balances[0].balance);
+    }
+Line 37: balance = BigInt(balances[0].balance)
+Line 51: getBalanceOfUser(dbClient, user, this.symbol)
+
+// File: erc20_moc/Leaderboard.noblock.js
+// ======================================================================
+Line 1: _tmp_0 = require('../utils/db_helper')
+Line 20: viewLimitBalancesOfToken(this.symbol, limit)
+
+// File: erc20_moc/Wallet.noblock.js
+// ======================================================================
+Line 1: const ERC20 = require('./Erc20.noblock')
+Line 2: _tmp_0 = require('../utils/db_helper')
+Line 39: _iterator_0.next()
+
+// File: index.js
+// ======================================================================
+Line 1: const BetContract = require('./erc20_moc/Bet.noblock')
+Line 2: const CasinoTradeContract = require('./erc20_moc/CasinoTrade.noblock')
+Line 3: const Erc20 = require('./erc20_moc/Erc20.noblock')
+Line 4: const Leaderboard = require('./erc20_moc/Leaderboard.noblock')
+Line 5: const Wallet = require('./erc20_moc/Wallet.noblock')
+Line 6: const NoWeb3Exception = require('./erc20_moc/Exception.noblock')
+Line 7: _tmp_0 = require('./utils/db_helper')
+
+// File: utils/db_helper.js
+// ======================================================================
+Line 1: const client = require('@wallfair.io/wallfair-commons').utils.getPostgresConnection()
+Line 118: const GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE =
+  `SELECT * FROM casino_trades WHERE gameId = $1 AND state = ANY('{${CASINO_TRADE_STATE.WIN},${CASINO_TRADE_STATE.LOSS}}'::smallint[]) ORDER BY created_at DESC LIMIT $2;`
+Line 119: <operator>.formatString("SELECT * FROM casino_trades WHERE gameId = $1 AND state = ANY('{", CASINO_TRADE_STATE.WIN, ",", CASINO_TRADE_STATE.LOSS, "}'::smallint[]) ORDER BY created_at DESC LIMIT $2;")
+Line 120: const GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE_USERID =
+  `SELECT * FROM casino_trades WHERE gameId = $1 AND userId = $2 AND state = ANY('{${CASINO_TRADE_STATE.WIN},${CASINO_TRADE_STATE.LOSS}}'::smallint[]) ORDER BY created_at DESC LIMIT $3;`
+Line 121: <operator>.formatString("SELECT * FROM casino_trades WHERE gameId = $1 AND userId = $2 AND state = ANY('{", CASINO_TRADE_STATE.WIN, ",", CASINO_TRADE_STATE.LOSS, "}'::smallint[]) ORDER BY created_at DESC LIMIT $3;")
+Line 122: const GET_LAST_COMPLETED_CASINO_TRADES_BY_USERID =
+  `SELECT * FROM casino_trades WHERE userId = $1 AND state = ANY('{${CASINO_TRADE_STATE.WIN},${CASINO_TRADE_STATE.LOSS}}'::smallint[]) ORDER BY created_at DESC LIMIT $2;`
+Line 123: <operator>.formatString("SELECT * FROM casino_trades WHERE userId = $1 AND state = ANY('{", CASINO_TRADE_STATE.WIN, ",", CASINO_TRADE_STATE.LOSS, "}'::smallint[]) ORDER BY created_at DESC LIMIT $2;")
+Line 165: const COUNT_CASINO_TRADES_BY_LAST_X_HOURS =
+  `SELECT count(id) as totalTrades, COALESCE(SUM(stakedamount),0) as totalVolume FROM casino_trades WHERE state = ANY('{${CASINO_TRADE_STATE.LOCKED},${CASINO_TRADE_STATE.WIN},${CASINO_TRADE_STATE.LOSS}}'::smallint[]) AND created_at >= CURRENT_TIMESTAMP - $1 * INTERVAL '1 hour';`
+Line 166: <operator>.formatString("SELECT count(id) as totalTrades, COALESCE(SUM(stakedamount),0) as totalVolume FROM casino_trades WHERE state = ANY('{", CASINO_TRADE_STATE.LOCKED, ",", CASINO_TRADE_STATE.WIN, ",", CASINO_TRADE_STATE.LOSS, "}'::smallint[]) AND created_at >= CURRENT_TIMESTAMP - $1 * INTERVAL '1 hour';")
+Line 168: const COUNT_CASINO_TRADES_BY_ALLTIME =
+  `SELECT count(id) as totalTrades, COALESCE(SUM(stakedamount),0) as totalVolume FROM casino_trades WHERE state = ANY('{${CASINO_TRADE_STATE.LOCKED},${CASINO_TRADE_STATE.WIN},${CASINO_TRADE_STATE.LOSS}}'::smallint[]);`
+Line 169: <operator>.formatString("SELECT count(id) as totalTrades, COALESCE(SUM(stakedamount),0) as totalVolume FROM casino_trades WHERE state = ANY('{", CASINO_TRADE_STATE.LOCKED, ",", CASINO_TRADE_STATE.WIN, ",", CASINO_TRADE_STATE.LOSS, "}'::smallint[]);")
+Line 212: {
+  await (await client).query(CREATE_TOKEN_TRANSACTIONS);
+  await (await client).query(CREATE_TOKEN_BALANCES);
+  await (await client).query(CREATE_BET_REPORTS);
+  await (await client).query(CREATE_AMM_INTERACTIONS);
+  await (await client).query(CREATE_CASINO_MATCHES);
+  await (await client).query(CREATE_CASINO_TRADES);
+  await (await client).query(CREATE_CASINO_FAIRNESS);
+}
+Line 213: await (await client).query(CREATE_TOKEN_TRANSACTIONS)
+Line 214: await (await client).query(CREATE_TOKEN_BALANCES)
+Line 215: await (await client).query(CREATE_BET_REPORTS)
+Line 216: await (await client).query(CREATE_AMM_INTERACTIONS)
+Line 217: await (await client).query(CREATE_CASINO_MATCHES)
+Line 218: await (await client).query(CREATE_CASINO_TRADES)
+Line 219: await (await client).query(CREATE_CASINO_FAIRNESS)
+Line 225: {
+  await (await client).query(TEARDOWN_TOKEN_TRANSACTIONS);
+  await (await client).query(TEARDOWN_TOKEN_BALANCES);
+  await (await client).query(TEARDOWN_BET_REPORTS);
+  await (await client).query(TEARDOWN_AMM_INTERACTIONS);
+  await (await client).query(TEARDOWN_CASINO_TRADES);
+  await (await client).query(TEARDOWN_CASINO_MATCHES);
+  await (await client).query(TEARDOWN_CASINO_FAIRNESS);
+}
+Line 226: await (await client).query(TEARDOWN_TOKEN_TRANSACTIONS)
+Line 227: await (await client).query(TEARDOWN_TOKEN_BALANCES)
+Line 228: await (await client).query(TEARDOWN_BET_REPORTS)
+Line 229: await (await client).query(TEARDOWN_AMM_INTERACTIONS)
+Line 230: await (await client).query(TEARDOWN_CASINO_TRADES)
+Line 231: await (await client).query(TEARDOWN_CASINO_MATCHES)
+Line 232: await (await client).query(TEARDOWN_CASINO_FAIRNESS)
+Line 244: {
+  const res = await (await client).query(GET_BALANCE_OF_USER, [symbol, user]);
+  return res.rows;
+}
+Line 245: const res = await (await client).query(GET_BALANCE_OF_USER, [symbol, user])
+Line 258: {
+  const res = await (await client).query(GET_BALANCE_OF_USER_FOR_UPDATE, [symbol, user]);
+  return res.rows;
+}
+Line 259: const res = await (await client).query(GET_BALANCE_OF_USER_FOR_UPDATE, [symbol, user])
+Line 270: {
+  const res = await (await client).query(GET_BALANCE_OF_USER, [symbol, user]);
+  return res.rows;
+}
+Line 271: const res = await (await client).query(GET_BALANCE_OF_USER, [symbol, user])
+Line 281: {
+  const res = await (await client).query(GET_ALL_AMM_INTERACTIONS_OF_USER, [user]);
+  return res.rows;
+}
+Line 282: const res = await (await client).query(GET_ALL_AMM_INTERACTIONS_OF_USER, [user])
+Line 294: {
+  const res = await (await client).query(GET_ALL_BALANCE_OF_USER, [user]);
+  return res.rows;
+}
+Line 295: const res = await (await client).query(GET_ALL_BALANCE_OF_USER, [user])
+Line 305: {
+  const res = await (await client).query(GET_ALL_BALANCE_OF_USER, [user]);
+  return res.rows;
+}
+Line 306: const res = await (await client).query(GET_ALL_BALANCE_OF_USER, [user])
+Line 318: {
+  const res = await (await client).query(GET_ALL_BALANCE_OF_TOKEN, [symbol]);
+  return res.rows;
+}
+Line 319: const res = await (await client).query(GET_ALL_BALANCE_OF_TOKEN, [symbol])
+Line 329: {
+  const res = await (await client).query(GET_ALL_BALANCE_OF_TOKEN, [symbol]);
+  return res.rows;
+}
+Line 330: const res = await (await client).query(GET_ALL_BALANCE_OF_TOKEN, [symbol])
+Line 341: {
+  const res = await (await client).query(GET_LIMIT_BALANCE_OF_TOKEN, [symbol, limit]);
+  return res.rows;
+}
+Line 342: const res = await (await client).query(GET_LIMIT_BALANCE_OF_TOKEN, [symbol, limit])
+Line 357: {
+  const res = await (await client).query(UPDATE_BALANCE_OF_USER, [user, symbol, timestamp, amount]);
+  return res.rows;
+}
+Line 358: const res = await (await client).query(UPDATE_BALANCE_OF_USER, [user, symbol, timestamp, amount])
+Line 374: {
+  await (await client).query(INSERT_TOKEN_TRANSACTION, [sender, receiver, amount, symbol, timestamp]);
+}
+Line 375: await (await client).query(INSERT_TOKEN_TRANSACTION, [sender, receiver, amount, symbol, timestamp])
+Line 388: {
+  await (await client).query(INSERT_CASINO_TRADE, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    CASINO_TRADE_STATE.OPEN,
+    gameId
+  ]);
+}
+Line 389: await (await client).query(INSERT_CASINO_TRADE, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    CASINO_TRADE_STATE.OPEN,
+    gameId
+  ])
+Line 390: _tmp_37.push(userWalletAddr)
+Line 391: _tmp_37.push(crashFactor)
+Line 392: _tmp_37.push(stakedAmount)
+Line 393: _tmp_37.push(CASINO_TRADE_STATE.OPEN)
+Line 394: _tmp_37.push(gameId)
+Line 409: {
+  await (await client).query(INSERT_CASINO_TRADE_HASH, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    CASINO_TRADE_STATE.OPEN,
+    gameId,
+    gameHash
+  ]);
+}
+Line 410: await (await client).query(INSERT_CASINO_TRADE_HASH, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    CASINO_TRADE_STATE.OPEN,
+    gameId,
+    gameHash
+  ])
+Line 411: _tmp_39.push(userWalletAddr)
+Line 412: _tmp_39.push(crashFactor)
+Line 413: _tmp_39.push(stakedAmount)
+Line 414: _tmp_39.push(CASINO_TRADE_STATE.OPEN)
+Line 415: _tmp_39.push(gameId)
+Line 416: _tmp_39.push(gameHash)
+Line 430: {
+  await (await client).query(INSERT_CASINO_SINGLE_GAME_TRADE, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    state,
+    gameId,
+    gameHash,
+    riskFactor,
+    fairnessId,
+    fairnessNonce
+  ]);
+}
+Line 431: await (await client).query(INSERT_CASINO_SINGLE_GAME_TRADE, [
+    userWalletAddr,
+    crashFactor,
+    stakedAmount,
+    state,
+    gameId,
+    gameHash,
+    riskFactor,
+    fairnessId,
+    fairnessNonce
+  ])
+Line 432: _tmp_41.push(userWalletAddr)
+Line 433: _tmp_41.push(crashFactor)
+Line 434: _tmp_41.push(stakedAmount)
+Line 435: _tmp_41.push(state)
+Line 436: _tmp_41.push(gameId)
+Line 437: _tmp_41.push(gameHash)
+Line 438: _tmp_41.push(riskFactor)
+Line 439: _tmp_41.push(fairnessId)
+Line 440: _tmp_41.push(fairnessNonce)
+Line 453: _tmp_43.push(tradeId)
+Line 467: _tmp_45.push(CASINO_TRADE_STATE.WIN)
+Line 468: _tmp_45.push(crashFactor)
+Line 469: _tmp_45.push(gameHash)
+Line 470: _tmp_45.push(CASINO_TRADE_STATE.LOCKED)
+Line 471: _tmp_45.push(userwalletAddr)
+Line 485: _tmp_47.push(CASINO_TRADE_STATE.WIN)
+Line 486: _tmp_47.push(crashFactor)
+Line 487: _tmp_47.push(gameHash)
+Line 488: _tmp_47.push(userwalletAddr)
+Line 502: _tmp_49.push(CASINO_TRADE_STATE.CANCEL)
+Line 503: _tmp_49.push(crashFactor)
+Line 504: _tmp_49.push(gameHash)
+Line 505: _tmp_49.push(userwalletAddr)
+Line 515: {
+  let res = await (await client).query(INSERT_CASINO_MATCH, [gameId, gameHash, crashFactor, gameLengthMS, currentHashLine]);
+  let matchId = res.rows[0].id;
+  await (await client).query(LOCK_OPEN_CASINO_TRADES, [CASINO_TRADE_STATE.LOCKED, gameHash, matchId, gameId]);
+}
+Line 516: let res = await (await client).query(INSERT_CASINO_MATCH, [gameId, gameHash, crashFactor, gameLengthMS, currentHashLine])
+Line 517: let matchId = res.rows[0].id
+Line 518: await (await client).query(LOCK_OPEN_CASINO_TRADES, [CASINO_TRADE_STATE.LOCKED, gameHash, matchId, gameId])
+Line 529: _tmp_55.push(crashFactor)
+Line 539: {
+  const res = await (await client).query(GET_CASINO_TRADES, [gameHash, state]);
+  return res.rows;
+}
+Line 540: const res = await (await client).query(GET_CASINO_TRADES, [gameHash, state])
+Line 550: {
+  const res = await (await client).query(GET_CASINO_TRADES_BY_USER_AND_STATES, [userId, states]);
+  return res.rows;
+}
+Line 551: const res = await (await client).query(GET_CASINO_TRADES_BY_USER_AND_STATES, [userId, states])
+Line 580: {
+  await (await client).query(INSERT_AMM_INTERACTION, [
+    buyer,
+    bet,
+    outcome,
+    direction,
+    investmentAmount,
+    feeAmount,
+    outcomeTokensBought,
+    trx_timestamp,
+  ]);
+}
+Line 581: await (await client).query(INSERT_AMM_INTERACTION, [
+    buyer,
+    bet,
+    outcome,
+    direction,
+    investmentAmount,
+    feeAmount,
+    outcomeTokensBought,
+    trx_timestamp,
+  ])
+Line 582: _tmp_61.push(buyer)
+Line 583: _tmp_61.push(bet)
+Line 584: _tmp_61.push(outcome)
+Line 585: _tmp_61.push(direction)
+Line 586: _tmp_61.push(investmentAmount)
+Line 587: _tmp_61.push(feeAmount)
+Line 588: _tmp_61.push(outcomeTokensBought)
+Line 589: _tmp_61.push(trx_timestamp)
+Line 601: {
+  const res = await (await client).query(GET_TRANSACTIONS_OF_USER, [user]);
+  return res.rows;
+}
+Line 602: const res = await (await client).query(GET_TRANSACTIONS_OF_USER, [user])
+Line 612: {
+  const res = await (await client).query(GET_TRANSACTIONS_OF_USER, [user]);
+  return res.rows;
+}
+Line 613: const res = await (await client).query(GET_TRANSACTIONS_OF_USER, [user])
+Line 626: {
+  const res = await (await client).query(GET_TRANSACTIONS_OF_USER_AND_TOKEN, [symbol, user]);
+  return res.rows;
+}
+Line 627: const res = await (await client).query(GET_TRANSACTIONS_OF_USER_AND_TOKEN, [symbol, user])
+Line 638: {
+  const res = await (await client).query(GET_TRANSACTIONS_OF_USER_AND_TOKEN, [symbol, user]);
+  return res.rows;
+}
+Line 639: const res = await (await client).query(GET_TRANSACTIONS_OF_USER_AND_TOKEN, [symbol, user])
+Line 651: {
+  const res = await (await client).query(GET_USER_INVESTMENT, [user, bet, outcome]);
+  return res.rows;
+}
+Line 652: const res = await (await client).query(GET_USER_INVESTMENT, [user, bet, outcome])
+Line 666: {
+  const values = [bet];
+  let query = GET_BET_INTERACTIONS;
+
+  if (startDate) {
+    query += ' AND trx_timestamp >= $2';
+    values.push(startDate);
+  }
+
+  if (direction) {
+    query += ` AND direction = $${startDate ? 3 : 2}`;
+    values.push(direction);
+  }
+
+  const res = await (await client).query(`${query};`, values);
+  return res.rows;
+}
+Line 667: const values = [bet]
+Line 672: values.push(startDate)
+Line 677: values.push(direction)
+Line 680: const res = await (await client).query(`${query};`, values)
+Line 694: {
+  const res = await (await client).query(GET_BET_INTERACTIONS_SUMMARY, [bet, direction, endDate]);
+  return res.rows;
+}
+Line 695: const res = await (await client).query(GET_BET_INTERACTIONS_SUMMARY, [bet, direction, endDate])
+Line 706: {
+  const res = await (await client).query(GET_BET_INVESTORS, [bet]);
+  return res.rows;
+}
+Line 707: const res = await (await client).query(GET_BET_INVESTORS, [bet])
+Line 719: {
+  const res = await (await client).query(GET_BET_INVESTORS, [bet]);
+  return res.rows;
+}
+Line 720: const res = await (await client).query(GET_BET_INVESTORS, [bet])
+Line 733: {
+  await (await client).query(INSERT_REPORT, [bet_id, reporter, outcome, timestamp]);
+}
+Line 734: await (await client).query(INSERT_REPORT, [bet_id, reporter, outcome, timestamp])
+Line 748: {
+  await (await client).query(INSERT_REPORT, [bet_id, reporter, outcome, timestamp]);
+}
+Line 749: await (await client).query(INSERT_REPORT, [bet_id, reporter, outcome, timestamp])
+Line 758: {
+  const res = await (await client).query(GET_REPORT, [bet_id]);
+  return res.rows;
+}
+Line 759: const res = await (await client).query(GET_REPORT, [bet_id])
+Line 766: _tmp_86.push("4 hours")
+Line 768: _tmp_87.push("8 hours")
+Line 771: _tmp_88.push("30 minutes")
+Line 781: {
+  const params = getTimeParams(timeOption, betId);
+  const query = GET_AMM_PRICE_ACTIONS(params[0], params[1], params[2]);
+  const res = await (await client).query(query, params.slice(3));
+  return res.rows.map((r) => ({
+    outcomeIndex: r.outcomeindex,
+    trxTimestamp: r.trunc,
+    quote: Number(r.quote),
+  }));
+}
+Line 783: const query = GET_AMM_PRICE_ACTIONS(params[0], params[1], params[2])
+Line 784: const res = await (await client).query(query, params.slice(3))
+Line 798: {
+  const res = await (await client).query(GET_LATEST_PRICE_ACTIONS, [betId]);
+  return res.rows;
+}
+Line 799: const res = await (await client).query(GET_LATEST_PRICE_ACTIONS, [betId])
+Line 809: {
+  if(gameId){
+    const res = await (await client).query(GET_OPEN_TRADES_BY_GAME, [gameId])
+    return res.rows
+  }
+  const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.OPEN), [CASINO_TRADE_STATE.OPEN])
+  return res.rows;
+}
+Line 810: {
+    const res = await (await client).query(GET_OPEN_TRADES_BY_GAME, [gameId])
+    return res.rows
+  }
+Line 811: const res = await (await client).query(GET_OPEN_TRADES_BY_GAME, [gameId])
+Line 814: const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.OPEN), [CASINO_TRADE_STATE.OPEN])
+Line 824: {
+  const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.LOCKED, gameHash), [CASINO_TRADE_STATE.LOCKED, gameHash])
+  return res.rows;
+}
+Line 825: const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.LOCKED, gameHash), [CASINO_TRADE_STATE.LOCKED, gameHash])
+Line 835: {
+  const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.WIN, gameHash), [CASINO_TRADE_STATE.WIN, gameHash])
+  return res.rows;
+}
+Line 836: const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.WIN, gameHash), [CASINO_TRADE_STATE.WIN, gameHash])
+Line 846: {
+  const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.LOSS, gameHash), [CASINO_TRADE_STATE.WIN, gameHash])
+  return res.rows;
+}
+Line 847: const res = await (await client).query(GET_CASINO_TRADES_BY_STATE(CASINO_TRADE_STATE.LOSS, gameHash), [CASINO_TRADE_STATE.WIN, gameHash])
+Line 858: {
+  const res = await (await client).query(SET_CASINO_LOST_TRADES_STATE, [gameHash, crashFactor])
+  return res.rows;
+}
+Line 859: const res = await (await client).query(SET_CASINO_LOST_TRADES_STATE, [gameHash, crashFactor])
+Line 870: {
+  const res = await (await client).query(SET_CASINO_LOST_TRADES_NOSTATE, [gameHash, crashFactor])
+  return res.rows;
+}
+Line 871: const res = await (await client).query(SET_CASINO_LOST_TRADES_NOSTATE, [gameHash, crashFactor])
+Line 883: {
+  const useQuery = gameId ? GET_HIGH_CASINO_TRADES_BY_PERIOD : GET_HIGH_CASINO_TRADES_BY_PERIOD_ALL_GAMES;
+  const useParams = gameId ? [interval, limit, gameId] : [interval, limit];
+  const res = await (await client).query(useQuery, useParams)
+  return res.rows;
+}
+Line 885: const useParams = gameId ? [interval, limit, gameId] : [interval, limit]
+Line 886: const res = await (await client).query(useQuery, useParams)
+Line 898: {
+  const useQuery = gameId ? GET_LUCKY_CASINO_TRADES_BY_PERIOD : GET_LUCKY_CASINO_TRADES_BY_PERIOD_ALL_GAMES;
+  const useParams = gameId ? [interval, limit, gameId] : [interval, limit];
+  const res = await (await client).query(useQuery, useParams)
+  return res.rows;
+}
+Line 900: const useParams = gameId ? [interval, limit, gameId] : [interval, limit]
+Line 901: const res = await (await client).query(useQuery, useParams)
+Line 914: {
+  const res = await (await client).query(GET_CASINO_MATCHES, [gameId, perPage, page])
+  return res.rows;
+}
+Line 915: const res = await (await client).query(GET_CASINO_MATCHES, [gameId, perPage, page])
+Line 926: {
+  const res = await (await client).query(GET_CASINO_MATCH_BY_ID, [matchId])
+  return res.rows[0];
+}
+Line 927: const res = await (await client).query(GET_CASINO_MATCH_BY_ID, [matchId])
+Line 939: {
+  const res = await (await client).query(GET_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+  return res.rows;
+}
+Line 940: const res = await (await client).query(GET_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+Line 952: {
+  const res = await (await client).query(GET_NEXT_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+  return res.rows;
+}
+Line 953: const res = await (await client).query(GET_NEXT_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+Line 964: {
+  const res = await (await client).query(GET_PREV_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+  return res.rows;
+}
+Line 965: const res = await (await client).query(GET_PREV_CASINO_MATCH_BY_GAME_HASH, [gameHash, gameId])
+Line 976: {
+  const res = await (await client).query(GET_CASINO_MATCHES_EXISTING_IN_TRADES, [])
+  return res.rows;
+}
+Line 977: const res = await (await client).query(GET_CASINO_MATCHES_EXISTING_IN_TRADES, [])
+Line 988: {
+  const res = await (await client).query(UPDATE_CASINO_MATCHES_MISSING_VALUES, [gameHash])
+  return res.rows;
+}
+Line 989: const res = await (await client).query(UPDATE_CASINO_MATCHES_MISSING_VALUES, [gameHash])
+Line 1001: {
+  const res = await (await client).query(GET_USER_PLAYED_LAST_X_DAYS_IN_ROW, [userId, lastDays]);
+  return res.rows;
+}
+Line 1002: const res = await (await client).query(GET_USER_PLAYED_LAST_X_DAYS_IN_ROW, [userId, lastDays])
+Line 1014: {
+  const res = await (await client).query(GET_ALL_TRADES_BY_GAME_HASH, [gameHash, gameId]);
+  return res.rows;
+}
+Line 1015: const res = await (await client).query(GET_ALL_TRADES_BY_GAME_HASH, [gameHash, gameId])
+Line 1019: {
+  const res = await (await client).query(GET_OPEN_TRADES_BY_USER_AND_GAME, [userId, gameId])
+  if (res.rows.length) return res.rows[0];
+  throw new Error('Trade not found')
+}
+Line 1020: const res = await (await client).query(GET_OPEN_TRADES_BY_USER_AND_GAME, [userId, gameId])
+Line 1032: {
+  const useQuery = lastHours === 0 ? COUNT_CASINO_TRADES_BY_ALLTIME : COUNT_CASINO_TRADES_BY_LAST_X_HOURS;
+  const useParams = lastHours === 0 ? [] : [lastHours];
+
+  const res = await (await client).query(useQuery, useParams);
+  return res.rows;
+}
+Line 1034: const useParams = lastHours === 0 ? [] : [lastHours]
+Line 1036: const res = await (await client).query(useQuery, useParams)
+Line 1051: {
+    res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_USERID, [userId, limit]);
+  }
+Line 1052: res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_USERID, [userId, limit])
+Line 1053: {
+    res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE_USERID, [gameId, userId, limit]);
+  }
+Line 1054: res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE_USERID, [gameId, userId, limit])
+Line 1055: {
+    res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE, [gameId, limit]);
+  }
+Line 1056: res = await (await client).query(GET_LAST_COMPLETED_CASINO_TRADES_BY_GAMETYPE, [gameId, limit])
+Line 1065: {
+  const res = await (await client).query(GET_LAST_CASINO_MATCH_BY_GAME_TYPE, [gameId]);
+  return res.rows;
+}
+Line 1066: const res = await (await client).query(GET_LAST_CASINO_MATCH_BY_GAME_TYPE, [gameId])
+Line 1091: {
+    const match = await (await dbClient).query(CREATE_MINES_MATCH, [gamePayload, gameId, gameHash])
+
+    const trade = await (await dbClient).query(INSERT_MINES_TRADE, [userId, stakedAmount, gameId, match.rows[0].id, gameHash, fairnessId, fairnessNonce])
+
+    return {match, trade}
+  }
+Line 1092: const match = await (await dbClient).query(CREATE_MINES_MATCH, [gamePayload, gameId, gameHash])
+Line 1094: const trade = await (await dbClient).query(INSERT_MINES_TRADE, [userId, stakedAmount, gameId, match.rows[0].id, gameHash, fairnessId, fairnessNonce])
+Line 1111: {
+  const result = await (await client).query(SELECT_MINES_MATCH_BY_USER_ID, [userId])
+
+  if(!result.rows.length) return null
+  return result.rows[0]
+}
+Line 1112: const result = await (await client).query(SELECT_MINES_MATCH_BY_USER_ID, [userId])
+Line 1133: {
+  await (await client).query(UPDATE_MINES_MATCH, [gamePayload, matchId, gamePayload.userId])
+  if(isLost){
+    const res = await (await client).query(SET_MINES_TRADE_LOST, [matchId, gamePayload.userId])
+    return res.rows;
+  }
+}
+Line 1134: await (await client).query(UPDATE_MINES_MATCH, [gamePayload, matchId, gamePayload.userId])
+Line 1135: {
+    const res = await (await client).query(SET_MINES_TRADE_LOST, [matchId, gamePayload.userId])
+    return res.rows;
+  }
+Line 1136: const res = await (await client).query(SET_MINES_TRADE_LOST, [matchId, gamePayload.userId])
+Line 1147: {
+  const res = await (await client).query(GET_CASINO_FAIR_RECORD, [userId, gameId])
+  return res.rows;
+}
+Line 1148: const res = await (await client).query(GET_CASINO_FAIR_RECORD, [userId, gameId])
+Line 1162: {
+  const res = await (await client).query(INSERT_CASINO_FAIR_RECORD, [userId, gameId, serverSeed, nextServerSeed, clientSeed, nonce, currentHashLine])
+  return res.rows;
+}
+Line 1163: const res = await (await client).query(INSERT_CASINO_FAIR_RECORD, [userId, gameId, serverSeed, nextServerSeed, clientSeed, nonce, currentHashLine])
+Line 1176: {
+  const res = await (await client).query(UPDATE_CASINO_FAIR_RECORD, [id, serverSeed, nextServerSeed, clientSeed, nonce, currentHashLine])
+  return res.rows;
+}
+Line 1177: const res = await (await client).query(UPDATE_CASINO_FAIR_RECORD, [id, serverSeed, nextServerSeed, clientSeed, nonce, currentHashLine])
+Line 1187: {
+  const res = await (await client).query(UPDATE_CASINO_FAIR_NONCE, [id])
+  return res.rows;
+}
+Line 1188: const res = await (await client).query(UPDATE_CASINO_FAIR_NONCE, [id])
+Line 1198: {
+  const res = await (await client).query(GET_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])
+  return res.rows;
+}
+Line 1199: const res = await (await client).query(GET_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])
+Line 1210: {
+  const res = await (await client).query(GET_NEXT_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])
+  return res.rows;
+}
+Line 1211: const res = await (await client).query(GET_NEXT_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])
+Line 1222: {
+  const res = await (await client).query(GET_PREV_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])
+  return res.rows;
+}
+Line 1223: const res = await (await client).query(GET_PREV_CASINO_TRADE_WITH_FAIRNESS, [gameHash, gameId])

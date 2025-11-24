@@ -1,0 +1,361 @@
+// File: elliptic.js
+// ======================================================================
+Line 1: module.exports = require('./lib')(require('./lib/elliptic'))
+
+// File: index.js
+// ======================================================================
+Line 1: module.exports = require('./elliptic')
+
+// File: lib/elliptic.js
+// ======================================================================
+Line 1: const EC = require('elliptic').ec
+Line 44: {
+  // length should be validated in interface
+  const first = pubkey[0]
+  switch (first) {
+    case 0x02:
+    case 0x03:
+      if (pubkey.length !== 33) return null
+      return loadCompressedPublicKey(first, pubkey.subarray(1, 33))
+    case 0x04:
+    case 0x06:
+    case 0x07:
+      if (pubkey.length !== 65) return null
+      return loadUncompressedPublicKey(first, pubkey.subarray(1, 33), pubkey.subarray(33, 65))
+    default:
+      return null
+  }
+}
+Line 46: const first = pubkey[0]
+Line 51: pubkey.subarray(1, 33)
+Line 56: pubkey.subarray(33, 65)
+Line 81: ecparams.n.sub(bn).umod(ecparams.n)
+Line 90: bn.iadd(new BN(seckey))
+Line 91: bn.isub(ecparams.n)
+Line 104: bn.imul(new BN(seckey))
+Line 105: bn.umod(ecparams.n)
+Line 149: {
+    const pairs = new Array(pubkeys.length)
+    for (let i = 0; i < pubkeys.length; ++i) {
+      pairs[i] = loadPublicKey(pubkeys[i])
+      if (pairs[i] === null) return 1
+    }
+
+    let point = pairs[0].getPublic()
+    for (let i = 1; i < pairs.length; ++i) point = point.add(pairs[i].pub)
+    if (point.isInfinity()) return 2
+
+    savePublicKey(output, point)
+
+    return 0
+  }
+Line 151: {
+      pairs[i] = loadPublicKey(pubkeys[i])
+      if (pairs[i] === null) return 1
+    }
+Line 152: pairs[i] = loadPublicKey(pubkeys[i])
+Line 156: let point = pairs[0].getPublic()
+Line 194: sig.subarray(0, 32)
+Line 195: sig.subarray(32, 64)
+Line 207: {
+    const sigR = sig.subarray(0, 32)
+    const sigS = sig.subarray(32, 64)
+    if (new BN(sigR).cmp(ecparams.n) >= 0) return 1
+    if (new BN(sigS).cmp(ecparams.n) >= 0) return 1
+
+    const { output } = obj
+
+    // Prepare R
+    let r = output.subarray(4, 4 + 33)
+    r[0] = 0x00
+    r.set(sigR, 1)
+
+    let lenR = 33
+    let posR = 0
+    for (; lenR > 1 && r[posR] === 0x00 && !(r[posR + 1] & 0x80); --lenR, ++posR);
+
+    r = r.subarray(posR)
+    if (r[0] & 0x80) return 1
+    if (lenR > 1 && (r[0] === 0x00) && !(r[1] & 0x80)) return 1
+
+    // Prepare S
+    let s = output.subarray(6 + 33, 6 + 33 + 33)
+    s[0] = 0x00
+    s.set(sigS, 1)
+
+    let lenS = 33
+    let posS = 0
+    for (; lenS > 1 && s[posS] === 0x00 && !(s[posS + 1] & 0x80); --lenS, ++posS);
+
+    s = s.subarray(posS)
+    if (s[0] & 0x80) return 1
+    if (lenS > 1 && (s[0] === 0x00) && !(s[1] & 0x80)) return 1
+
+    // Set output length for return
+    obj.outputlen = 6 + lenR + lenS
+
+    // Output in specified format
+    // 0...
+Line 208: sig.subarray(0, 32)
+Line 209: sig.subarray(32, 64)
+Line 216: output.subarray(4, 4 + 33)
+Line 217: r[0] = 0x00
+Line 224: r.subarray(posR)
+Line 229: output.subarray(6 + 33, 6 + 33 + 33)
+Line 230: s[0] = 0x00
+Line 237: s.subarray(posS)
+Line 246: output[0] = 0x30
+Line 247: output[1] = obj.outputlen - 2
+Line 248: output[2] = 0x02
+Line 249: output[3] = r.length
+Line 251: output[4 + lenR] = 0x02
+Line 252: output[5 + lenR] = s.length
+Line 260: {
+    if (sig.length < 8) return 1
+    if (sig.length > 72) return 1
+    if (sig[0] !== 0x30) return 1
+    if (sig[1] !== sig.length - 2) return 1
+    if (sig[2] !== 0x02) return 1
+
+    const lenR = sig[3]
+    if (lenR === 0) return 1
+    if (5 + lenR >= sig.length) return 1
+    if (sig[4 + lenR] !== 0x02) return 1
+
+    const lenS = sig[5 + lenR]
+    if (lenS === 0) return 1
+    if ((6 + lenR + lenS) !== sig.length) return 1
+
+    if (sig[4] & 0x80) return 1
+    if (lenR > 1 && (sig[4] === 0x00) && !(sig[5] & 0x80)) return 1
+
+    if (sig[lenR + 6] & 0x80) return 1
+    if (lenS > 1 && (sig[lenR + 6] === 0x00) && !(sig[lenR + 7] & 0x80)) return 1
+
+    let sigR = sig.subarray(4, 4 + lenR)
+    if (sigR.length === 33 && sigR[0] === 0x00) sigR = sigR.subarray(1)
+    if (sigR.length > 32) return 1
+
+    let sigS = sig.subarray(6 + lenR)
+    if (sigS.length === 33 && sigS[0] === 0x00) sigS = sigS.slice(1)
+    if (sigS.length > 32) throw new Error('S length is too long')
+
+    let r = new BN(si...
+Line 267: const lenR = sig[3]
+Line 272: const lenS = sig[5 + lenR]
+Line 282: sig.subarray(4, 4 + lenR)
+Line 283: sigR.subarray(1)
+Line 286: sig.subarray(6 + lenR)
+Line 293: sig.subarray(6 + lenR)
+Line 320: ec.sign(message, seckey, { canonical: true, k: noncefn, pers: data })
+Line 333: sig.subarray(32, 64)
+Line 381: ec.hash()
+Line 385: point.getX()
+Line 389: point.getY()
+
+// File: lib/index.js
+// ======================================================================
+Line 25: {
+      const numbers = length.join(', ')
+      const msg = `Expected ${name} to be an Uint8Array with length [${numbers}]`
+      assert(length.includes(value.length), msg)
+    }
+Line 26: length.join(', ')
+Line 27: const msg = `Expected ${name} to be an Uint8Array with length [${numbers}]`
+Line 28: length.includes(value.length)
+Line 37: toTypeString(value)
+Line 42: isUint8Array('output', output, length)
+Line 47: Object.prototype.toString.call(value)
+Line 57: isUint8Array('seed', seed, 32)
+Line 59: secp256k1.contextRandomize(seed)
+Line 66: isUint8Array('private key', seckey, 32)
+Line 68: secp256k1.privateKeyVerify(seckey)
+Line 72: isUint8Array('private key', seckey, 32)
+Line 74: secp256k1.privateKeyNegate(seckey)
+Line 83: isUint8Array('private key', seckey, 32)
+Line 84: isUint8Array('tweak', tweak, 32)
+Line 95: isUint8Array('private key', seckey, 32)
+Line 96: isUint8Array('tweak', tweak, 32)
+Line 106: {
+      isUint8Array('public key', pubkey, [33, 65])
+
+      return secp256k1.publicKeyVerify(pubkey) === 0
+    }
+Line 107: isUint8Array('public key', pubkey, [33, 65])
+Line 113: isUint8Array('private key', seckey, 32)
+Line 114: isCompressed(compressed)
+Line 127: {
+      isUint8Array('public key', pubkey, [33, 65])
+      isCompressed(compressed)
+      output = getAssertedOutput(output, compressed ? 33 : 65)
+
+      switch (secp256k1.publicKeyConvert(output, pubkey)) {
+        case 0:
+          return output
+        case 1:
+          throw new Error(errors.PUBKEY_PARSE)
+        case 2:
+          throw new Error(errors.PUBKEY_SERIALIZE)
+      }
+    }
+Line 128: isUint8Array('public key', pubkey, [33, 65])
+Line 129: isCompressed(compressed)
+Line 132: secp256k1.publicKeyConvert(output, pubkey)
+Line 142: {
+      isUint8Array('public key', pubkey, [33, 65])
+      isCompressed(compressed)
+      output = getAssertedOutput(output, compressed ? 33 : 65)
+
+      switch (secp256k1.publicKeyNegate(output, pubkey)) {
+        case 0:
+          return output
+        case 1:
+          throw new Error(errors.PUBKEY_PARSE)
+        case 2:
+          throw new Error(errors.IMPOSSIBLE_CASE)
+        case 3:
+          throw new Error(errors.PUBKEY_SERIALIZE)
+      }
+    }
+Line 143: isUint8Array('public key', pubkey, [33, 65])
+Line 144: isCompressed(compressed)
+Line 162: for (const pubkey of pubkeys) {
+        isUint8Array('public key', pubkey, [33, 65])
+      }
+Line 163: isUint8Array('public key', pubkey, [33, 65])
+Line 165: isCompressed(compressed)
+Line 168: secp256k1.publicKeyCombine(output, pubkeys)
+Line 180: {
+      isUint8Array('public key', pubkey, [33, 65])
+      isUint8Array('tweak', tweak, 32)
+      isCompressed(compressed)
+      output = getAssertedOutput(output, compressed ? 33 : 65)
+
+      switch (secp256k1.publicKeyTweakAdd(output, pubkey, tweak)) {
+        case 0:
+          return output
+        case 1:
+          throw new Error(errors.PUBKEY_PARSE)
+        case 2:
+          throw new Error(errors.TWEAK_ADD)
+      }
+    }
+Line 181: isUint8Array('public key', pubkey, [33, 65])
+Line 182: isUint8Array('tweak', tweak, 32)
+Line 183: isCompressed(compressed)
+Line 196: {
+      isUint8Array('public key', pubkey, [33, 65])
+      isUint8Array('tweak', tweak, 32)
+      isCompressed(compressed)
+      output = getAssertedOutput(output, compressed ? 33 : 65)
+
+      switch (secp256k1.publicKeyTweakMul(output, pubkey, tweak)) {
+        case 0:
+          return output
+        case 1:
+          throw new Error(errors.PUBKEY_PARSE)
+        case 2:
+          throw new Error(errors.TWEAK_MUL)
+      }
+    }
+Line 197: isUint8Array('public key', pubkey, [33, 65])
+Line 198: isUint8Array('tweak', tweak, 32)
+Line 199: isCompressed(compressed)
+Line 213: isUint8Array('signature', sig, 64)
+Line 224: isUint8Array('signature', sig, 64)
+Line 239: isUint8Array('signature', sig)
+Line 253: isUint8Array('message', msg32, 32)
+Line 254: isUint8Array('private key', seckey, 32)
+Line 255: toTypeString(options)
+Line 256: isUint8Array('options.data', options.data)
+Line 257: toTypeString(options.noncefn)
+Line 271: {
+      isUint8Array('signature', sig, 64)
+      isUint8Array('message', msg32, 32)
+      isUint8Array('public key', pubkey, [33, 65])
+
+      switch (secp256k1.ecdsaVerify(sig, msg32, pubkey)) {
+        case 0:
+          return true
+        case 3:
+          return false
+        case 1:
+          throw new Error(errors.SIG_PARSE)
+        case 2:
+          throw new Error(errors.PUBKEY_PARSE)
+      }
+    }
+Line 272: isUint8Array('signature', sig, 64)
+Line 273: isUint8Array('message', msg32, 32)
+Line 274: isUint8Array('public key', pubkey, [33, 65])
+Line 289: isUint8Array('signature', sig, 64)
+Line 291: toTypeString(recid)
+Line 296: isUint8Array('message', msg32, 32)
+Line 297: isCompressed(compressed)
+Line 300: secp256k1.ecdsaRecover(output, sig, recid, msg32)
+Line 312: {
+      isUint8Array('public key', pubkey, [33, 65])
+      isUint8Array('private key', seckey, 32)
+      assert(toTypeString(options) === 'Object', 'Expected options to be an Object')
+      if (options.data !== undefined) isUint8Array('options.data', options.data)
+      if (options.hashfn !== undefined) {
+        assert(toTypeString(options.hashfn) === 'Function', 'Expected options.hashfn to be a Function')
+        if (options.xbuf !== undefined) isUint8Array('options.xbuf', options.xbuf, 32)
+        if (options.ybuf !== undefined) isUint8Array('options.ybuf', options.ybuf, 32)
+        isUint8Array('output', output)
+      } else {
+        output = getAssertedOutput(output, 32)
+      }
+
+      switch (secp256k1.ecdh(output, pubkey, seckey, options.data, options.hashfn, options.xbuf, options.ybuf)) {
+        case 0:
+          return output
+        case 1:
+          throw new Error(errors.PUBKEY_PARSE)
+        case 2:
+          throw new Error(errors.ECDH)
+      }
+    }
+Line 313: isUint8Array('public key', pubkey, [33, 65])
+Line 314: isUint8Array('private key', seckey, 32)
+Line 315: toTypeString(options)
+Line 316: isUint8Array('options.data', options.data)
+Line 318: toTypeString(options.hashfn)
+Line 319: isUint8Array('options.xbuf', options.xbuf, 32)
+Line 320: isUint8Array('options.ybuf', options.ybuf, 32)
+Line 321: isUint8Array('output', output)
+Line 326: secp256k1.ecdh(output, pubkey, seckey, options.data, options.hashfn, options.xbuf, options.ybuf)
+
+// File: util/package-fix-packagejson.js
+// ======================================================================
+Line 2: const fs = require('fs')
+Line 3: const yargs = require('yargs')
+Line 6: _tmp_6.push("name")
+Line 7: _tmp_6.push("version")
+Line 8: _tmp_6.push("description")
+Line 9: _tmp_6.push("keywords")
+Line 10: _tmp_6.push("bugs")
+Line 11: _tmp_6.push("repository")
+Line 12: _tmp_6.push("license")
+Line 13: _tmp_6.push("author")
+Line 14: _tmp_6.push("contributors")
+Line 15: _tmp_6.push("main")
+Line 16: _tmp_6.push("browser")
+Line 17: _tmp_6.push("scripts")
+Line 18: _tmp_6.push("dependencies")
+Line 19: _tmp_6.push("engines")
+Line 20: _tmp_6.push("gypfile")
+Line 24: yargs
+    .usage('Usage: $0 <command> [options]')
+    .wrap(yargs.terminalWidth())
+    .options({
+      file: {
+        alias: 'f',
+        description: 'Path to package.json',
+        type: 'string'
+      }
+    })
+    .help('help')
+Line 39: const pkg = JSON.parse(fs.readFileSync(args.file, 'utf8'))
+Line 42: _iterator_0.next()
+Line 43: fields.includes(key)

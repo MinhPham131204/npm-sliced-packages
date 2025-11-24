@@ -1,0 +1,2596 @@
+// File: lib/apply-delta.js
+// ======================================================================
+Line 1: var bodec = require('bodec')
+Line 16: {
+    var byte = delta[deltaOffset++];
+    // Copy command.  Tells us offset in base and length to copy.
+    if (byte & 0x80) {
+      var offset = 0;
+      var length = 0;
+      if (byte & 0x01) offset |= delta[deltaOffset++] << 0;
+      if (byte & 0x02) offset |= delta[deltaOffset++] << 8;
+      if (byte & 0x04) offset |= delta[deltaOffset++] << 16;
+      if (byte & 0x08) offset |= delta[deltaOffset++] << 24;
+      if (byte & 0x10) length |= delta[deltaOffset++] << 0;
+      if (byte & 0x20) length |= delta[deltaOffset++] << 8;
+      if (byte & 0x40) length |= delta[deltaOffset++] << 16;
+      if (length === 0) length = 0x10000;
+      // copy the data
+      bodec.copy(bodec.slice(base, offset, offset + length), out, outOffset);
+      outOffset += length;
+    }
+    // Insert command, opcode byte is length itself
+    else if (byte) {
+      bodec.copy(bodec.slice(delta, deltaOffset, deltaOffset + byte), out, outOffset);
+      deltaOffset += byte;
+      outOffset += byte;
+    }
+    else...
+Line 17: var byte = delta[deltaOffset++]
+Line 31: bodec.copy(bodec.slice(base, offset, offset + length), out, outOffset)
+Line 36: bodec.copy(bodec.slice(delta, deltaOffset, deltaOffset + byte), out, outOffset)
+Line 50: {
+    var byte = delta[deltaOffset++];
+    var length = byte & 0x7f;
+    var shift = 7;
+    while (byte & 0x80) {
+      byte = delta[deltaOffset++];
+      length |= (byte & 0x7f) << shift;
+      shift += 7;
+    }
+    return length;
+  }
+Line 51: var byte = delta[deltaOffset++]
+Line 54: {
+      byte = delta[deltaOffset++];
+      length |= (byte & 0x7f) << shift;
+      shift += 7;
+    }
+Line 55: byte = delta[deltaOffset++]
+
+// File: lib/config-codec.js
+// ======================================================================
+Line 10: {
+  var lines = [];
+  Object.keys(config).forEach(function (name) {
+    var obj = config[name];
+    var deep = {};
+    var values = {};
+    var hasValues = false;
+    Object.keys(obj).forEach(function (key) {
+      var value = obj[key];
+      if (typeof value === 'object') {
+        deep[key] = value;
+      }
+      else {
+        hasValues = true;
+        values[key] = value;
+      }
+    });
+    if (hasValues) {
+      encodeBody('[' + name + ']', values);
+    }
+
+    Object.keys(deep).forEach(function (sub) {
+      var child = deep[sub];
+      encodeBody('[' + name + ' "' + sub + '"]', child);
+    });
+  });
+
+  return lines.join("\n") + "\n";
+
+  function encodeBody(header, obj) {
+    lines.push(header);
+    Object.keys(obj).forEach(function (name) {
+      lines.push( "\t" + name + " = " + obj[name]);
+    });
+  }
+
+}
+Line 11: var lines = []
+Line 12: {
+    var obj = config[name];
+    var deep = {};
+    var values = {};
+    var hasValues = false;
+    Object.keys(obj).forEach(function (key) {
+      var value = obj[key];
+      if (typeof value === 'object') {
+        deep[key] = value;
+      }
+      else {
+        hasValues = true;
+        values[key] = value;
+      }
+    });
+    if (hasValues) {
+      encodeBody('[' + name + ']', values);
+    }
+
+    Object.keys(deep).forEach(function (sub) {
+      var child = deep[sub];
+      encodeBody('[' + name + ' "' + sub + '"]', child);
+    });
+  }
+Line 13: var obj = config[name]
+Line 17: {
+      var value = obj[key];
+      if (typeof value === 'object') {
+        deep[key] = value;
+      }
+      else {
+        hasValues = true;
+        values[key] = value;
+      }
+    }
+Line 18: var value = obj[key]
+Line 19: {
+        deep[key] = value;
+      }
+Line 20: deep[key] = value
+Line 22: {
+        hasValues = true;
+        values[key] = value;
+      }
+Line 24: values[key] = value
+Line 27: {
+      encodeBody('[' + name + ']', values);
+    }
+Line 28: encodeBody('[' + name + ']', values)
+Line 31: {
+      var child = deep[sub];
+      encodeBody('[' + name + ' "' + sub + '"]', child);
+    }
+Line 32: var child = deep[sub]
+Line 33: encodeBody('[' + name + ' "' + sub + '"]', child)
+Line 37: lines.join("\n")
+Line 40: lines.push(header)
+Line 41: {
+      lines.push( "\t" + name + " = " + obj[name]);
+    }
+Line 42: lines.push( "\t" + name + " = " + obj[name])
+Line 49: {
+  var config = {};
+  var section;
+  text.split(/[\r\n]+/).forEach(function (line) {
+    var match = line.match(/\[([^ \t"\]]+) *(?:"([^"]+)")?\]/);
+    if (match) {
+      section = config[match[1]] || (config[match[1]] = {});
+      if (match[2]) {
+        section = section[match[2]] = {};
+      }
+      return;
+    }
+    match = line.match(/([^ \t=]+)[ \t]*=[ \t]*(.+)/);
+    if (match) {
+      section[match[1]] = match[2];
+    }
+  });
+  return config;
+}
+Line 52: text.split(/[\r\n]+/).forEach(function (line) {
+    var match = line.match(/\[([^ \t"\]]+) *(?:"([^"]+)")?\]/);
+    if (match) {
+      section = config[match[1]] || (config[match[1]] = {});
+      if (match[2]) {
+        section = section[match[2]] = {};
+      }
+      return;
+    }
+    match = line.match(/([^ \t=]+)[ \t]*=[ \t]*(.+)/);
+    if (match) {
+      section[match[1]] = match[2];
+    }
+  })
+Line 53: var match = line.match(/\[([^ \t"\]]+) *(?:"([^"]+)")?\]/)
+Line 54: {
+      section = config[match[1]] || (config[match[1]] = {});
+      if (match[2]) {
+        section = section[match[2]] = {};
+      }
+      return;
+    }
+Line 55: section = config[match[1]] || (config[match[1]] = {})
+Line 56: {
+        section = section[match[2]] = {};
+      }
+Line 57: section = section[match[2]] = {}
+Line 61: match = line.match(/([^ \t=]+)[ \t]*=[ \t]*(.+)/)
+Line 62: {
+      section[match[1]] = match[2];
+    }
+Line 63: section[match[1]] = match[2]
+
+// File: lib/defer.js
+// ======================================================================
+Line 14: {
+  timeouts = [];
+  messageName = "zero-timeout-message";
+  window.addEventListener("message", handleMessage, true);
+
+  module.exports = function (fn) {
+    timeouts.push(fn);
+    window.postMessage(messageName, "*");
+  };
+}
+Line 15: timeouts = []
+Line 17: window.addEventListener("message", handleMessage, true)
+Line 20: timeouts.push(fn)
+
+// File: lib/deflate.js
+// ======================================================================
+Line 1: var pako = require('pako')
+Line 2: var Binary = require('bodec').Binary
+
+// File: lib/find-common.js
+// ======================================================================
+Line 18: callback(null, ahead, behind)
+Line 23: callback(err)
+Line 25: aStream.read(onA)
+Line 29: callback(err)
+Line 31: bStream.read(onB)
+Line 35: callback(err || new Error("No common commit"))
+Line 41: callback(err || new Error("No common commit"))
+Line 47: callback(null, ahead, behind)
+Line 50: aStream.read(onA)
+Line 53: behind++
+Line 54: bStream.read(onB)
+
+// File: lib/git-fs.js
+// ======================================================================
+Line 3: var modes = require('./modes')
+Line 4: var defer = require('./defer')
+Line 11: {
+  var toWrite = {};
+  var callbacks = [];
+  var writing = false;
+
+  return {
+    readFile: readFile,
+    writeFile: writeFile,
+    readDir: readDir
+  };
+
+  function readFile(path, callback) {
+    if (!callback) return readFile.bind(null, path);
+
+    // If there is a pending write for this path, pull from the cache.
+    if (toWrite[path]) return callback(null, toWrite[path]);
+
+    // Otherwise read from the persistent storage
+    options.getRootTree(onRootTree);
+
+    function onRootTree(err, hash) {
+      if (!hash) return callback(err);
+      repo.pathToEntry(hash, path, onEntry);
+    }
+
+    function onEntry(err, entry) {
+      if (!entry || !modes.isBlob(entry.mode)) return callback(err);
+
+      repo.loadAs("blob", entry.hash, function (err, content) {
+        if (!content) return callback(err);
+        if (entry.mode === modes.sym) {
+          content = options.decrypt(content);
+        }
+        callback(null, content);
+      });
+    }
+  }
+
+  function writeFile(path, binary, ca...
+Line 13: var callbacks = []
+Line 23: readFile.bind(null, path)
+Line 26: callback(null, toWrite[path])
+Line 32: callback(err)
+Line 37: callback(err)
+Line 40: callback(err)
+Line 44: callback(null, content)
+Line 49: {
+    if (!callback) return writeFile.bind(null, path, binary);
+    toWrite[path] = binary;
+    callbacks.push(callback);
+    defer(check);
+  }
+Line 50: writeFile.bind(null, path, binary)
+Line 51: toWrite[path] = binary
+Line 52: callbacks.push(callback)
+Line 57: readDir.bind(null, path)
+Line 62: callback(err)
+Line 67: callback(err)
+Line 72: callback(err)
+Line 73: callback(null, Object.keys(tree))
+Line 103: {
+      var content = toWrite[path];
+      delete toWrite[path];
+      var mode = modes.blob;
+      if (options.shouldEncrypt && options.shouldEncrypt(path)) {
+        mode = modes.sym;
+        content = options.encrypt(content);
+      }
+      return {
+        path: path,
+        mode: mode,
+        content: content
+      };
+    }
+Line 104: var content = toWrite[path]
+Line 105: delete toWrite[path]
+Line 122: callback(err)
+
+// File: lib/inflate-stream.js
+// ======================================================================
+Line 1: var Inflate = require('pako').Inflate
+Line 2: var Binary = require('bodec').Binary
+Line 23: {
+    b[0] = byte;
+    inf.push(b);
+    return !inf.ended;
+  }
+Line 24: b[0] = byte
+Line 25: inf.push(b)
+
+// File: lib/inflate.js
+// ======================================================================
+Line 1: var pako = require('pako')
+Line 2: var Binary = require('bodec').Binary
+
+// File: lib/modes.js
+// ======================================================================
+Line 4: parseInt('100000', 8)
+Line 5: parseInt('140000', 8)
+Line 6: parseInt('160000', 8)
+Line 22: parseInt( '40000', 8)
+Line 23: parseInt('100644', 8)
+Line 24: parseInt('100644', 8)
+Line 25: _tmp_1.exec = parseInt('100755', 8)
+Line 26: parseInt('120000', 8)
+Line 27: parseInt('160000', 8)
+
+// File: lib/object-codec.js
+// ======================================================================
+Line 2: var bodec = require('bodec')
+Line 3: var modes = require('./modes')
+Line 32: bodec.isBinary(body)
+Line 36: {
+  /*jshint validthis:true*/
+  var entry = this[key];
+  return {
+    name: key,
+    mode: entry.mode,
+    hash: entry.hash
+  };
+}
+Line 38: var entry = this[key]
+Line 55: Object.keys(body).map(treeMap, body).sort(treeSort)
+Line 56: {
+    var entry = list[i];
+    tree += entry.mode.toString(8) + " " + bodec.encodeUtf8(entry.name) +
+            "\0" + bodec.decodeHex(entry.hash);
+  }
+Line 57: var entry = list[i]
+Line 58: entry.mode.toString(8)
+Line 68: formatPerson(body.tagger)
+Line 75: {
+    str += "\nparent " + body.parents[i];
+  }
+Line 76: str += "\nparent " + body.parents[i]
+Line 78: formatPerson(body.author)
+Line 79: formatPerson(body.committer)
+Line 86: safe(person.name)
+Line 87: safe(person.email)
+Line 120: bodec.isBinary(body)
+Line 121: bodec.join([
+    bodec.fromRaw(type + " " + body.length + "\0"),
+    body
+  ])
+Line 122: _tmp_6.push(bodec.fromRaw(type + " " + body.length + "\0"))
+Line 123: _tmp_6.push(body)
+Line 139: {
+    start = i;
+    i = indexOf(body, 0x20, start);
+    if (i < 0) throw new SyntaxError("Missing space");
+    mode = parseOct(body, start, i++);
+    start = i;
+    i = indexOf(body, 0x00, start);
+    name = bodec.toUnicode(body, start, i++);
+    hash = bodec.toHex(body, i, i += 20);
+    tree[name] = {
+      mode: mode,
+      hash: hash
+    };
+  }
+Line 143: parseOct(body, start, i++)
+Line 148: tree[name] = {
+      mode: mode,
+      hash: hash
+    }
+Line 156: {
+  var i = 0;
+  var start;
+  var key;
+  var parents = [];
+  var commit = {
+    tree: "",
+    parents: parents,
+    author: "",
+    committer: "",
+    message: ""
+  };
+  while (body[i] !== 0x0a) {
+    start = i;
+    i = indexOf(body, 0x20, start);
+    if (i < 0) throw new SyntaxError("Missing space");
+    key = bodec.toRaw(body, start, i++);
+    start = i;
+    i = indexOf(body, 0x0a, start);
+    if (i < 0) throw new SyntaxError("Missing linefeed");
+    var value = bodec.toUnicode(body, start, i++);
+    if (key === "parent") {
+      parents.push(value);
+    }
+    else {
+      if (key === "author" || key === "committer") {
+        value = decodePerson(value);
+      }
+      commit[key] = value;
+    }
+  }
+  i++;
+  commit.message = bodec.toUnicode(body, i, body.length);
+  return commit;
+}
+Line 160: var parents = []
+Line 178: parents.push(value)
+Line 180: {
+      if (key === "author" || key === "committer") {
+        value = decodePerson(value);
+      }
+      commit[key] = value;
+    }
+Line 182: decodePerson(value)
+Line 184: commit[key] = value
+Line 197: {
+    start = i;
+    i = indexOf(body, 0x20, start);
+    if (i < 0) throw new SyntaxError("Missing space");
+    key = bodec.toRaw(body, start, i++);
+    start = i;
+    i = indexOf(body, 0x0a, start);
+    if (i < 0) throw new SyntaxError("Missing linefeed");
+    var value = bodec.toUnicode(body, start, i++);
+    if (key === "tagger") value = decodePerson(value);
+    tag[key] = value;
+  }
+Line 206: decodePerson(value)
+Line 207: tag[key] = value
+Line 214: {
+  var match = string.match(/^([^<]*) <([^>]*)> ([^ ]*) (.*)$/);
+  if (!match) throw new Error("Improperly formatted person string");
+  return {
+    name: match[1],
+    email: match[2],
+    date: {
+      seconds: parseInt(match[3], 10),
+      offset: parseInt(match[4], 10) / 100 * -60
+    }
+  };
+}
+Line 215: var match = string.match(/^([^<]*) <([^>]*)> ([^ ]*) (.*)$/)
+Line 217: {
+    name: match[1],
+    email: match[2],
+    date: {
+      seconds: parseInt(match[3], 10),
+      offset: parseInt(match[4], 10) / 100 * -60
+    }
+  }
+Line 218: _tmp_17.name = match[1]
+Line 219: _tmp_17.email = match[2]
+Line 220: _tmp_17.date = {
+      seconds: parseInt(match[3], 10),
+      offset: parseInt(match[4], 10) / 100 * -60
+    }
+Line 221: _tmp_18.seconds = parseInt(match[3], 10)
+Line 222: _tmp_18.offset = parseInt(match[4], 10) / 100 * -60
+Line 233: parseDec(buffer, space + 1, nil)
+Line 236: {
+    type: type,
+    body: decode ? decoders[type](body) : body
+  }
+Line 238: _tmp_22.body = decode ? decoders[type](body) : body
+Line 253: {
+    val = (val << 3) + buffer[start++] - 0x30;
+  }
+Line 254: val = (val << 3) + buffer[start++] - 0x30
+Line 261: {
+    val = val * 10 + buffer[start++] - 0x30;
+  }
+Line 262: val = val * 10 + buffer[start++] - 0x30
+
+// File: lib/pack-codec.js
+// ======================================================================
+Line 1: var inflateStream = require('./inflate-stream.js')
+Line 2: var inflate = require('./inflate.js')
+Line 3: var deflate = require('./deflate.js')
+Line 4: var sha1 = require('git-sha1')
+Line 5: var bodec = require('bodec')
+Line 16: for (var type in typeToNum) {
+  var num = typeToNum[type];
+  numToType[num] = type;
+}
+Line 17: var num = typeToNum[type]
+Line 18: numToType[num] = type
+Line 21: {
+  var offset = 0;
+  var byte = chunk[offset++];
+  var type = numToType[(byte >> 4) & 0x7];
+  var size = byte & 0xf;
+  var left = 4;
+  while (byte & 0x80) {
+    byte = chunk[offset++];
+    size |= (byte & 0x7f) << left;
+    left += 7;
+  }
+  size = size >>> 0;
+  var ref;
+  if (type === "ref-delta") {
+    ref = bodec.toHex(bodec.slice(chunk, offset, offset += 20));
+  }
+  else if (type === "ofs-delta") {
+    byte = chunk[offset++];
+    ref = byte & 0x7f;
+    while (byte & 0x80) {
+      byte = chunk[offset++];
+      ref = ((ref + 1) << 7) | (byte & 0x7f);
+    }
+  }
+
+  var body = inflate(bodec.slice(chunk, offset));
+  if (body.length !== size) {
+    throw new Error("Size mismatch");
+  }
+  var result = {
+    type: type,
+    body: body
+  };
+  if (typeof ref !== "undefined") {
+    result.ref = ref;
+  }
+  return result;
+}
+Line 23: var byte = chunk[offset++]
+Line 24: var type = numToType[(byte >> 4) & 0x7]
+Line 27: {
+    byte = chunk[offset++];
+    size |= (byte & 0x7f) << left;
+    left += 7;
+  }
+Line 28: byte = chunk[offset++]
+Line 37: {
+    byte = chunk[offset++];
+    ref = byte & 0x7f;
+    while (byte & 0x80) {
+      byte = chunk[offset++];
+      ref = ((ref + 1) << 7) | (byte & 0x7f);
+    }
+  }
+Line 38: byte = chunk[offset++]
+Line 40: {
+      byte = chunk[offset++];
+      ref = ((ref + 1) << 7) | (byte & 0x7f);
+    }
+Line 41: byte = chunk[offset++]
+Line 62: {
+
+  var state = $pack;
+  var sha1sum = sha1();
+  var inf = inflateStream();
+
+  var offset = 0;
+  var position = 0;
+  var version = 0x4b434150; // PACK reversed
+  var num = 0;
+  var type = 0;
+  var length = 0;
+  var ref = null;
+  var checksum = "";
+  var start = 0;
+  var parts = [];
+
+
+  return function (chunk) {
+    if (chunk === undefined) {
+      if (num || checksum.length < 40) throw new Error("Unexpected end of input stream");
+      return emit();
+    }
+
+    for (var i = 0, l = chunk.length; i < l; i++) {
+      // console.log([state, i, chunk[i].toString(16)]);
+      if (!state) throw new Error("Unexpected extra bytes: " + bodec.slice(chunk, i));
+      state = state(chunk[i], i, chunk);
+      position++;
+    }
+    if (!state) return;
+    if (state !== $checksum) sha1sum.update(chunk);
+    var buff = inf.flush();
+    if (buff.length) {
+      parts.push(buff);
+    }
+  };
+
+  // The first four bytes in a packfile are the bytes 'PACK'
+  function $pack(byte) {
+    if ((version & 0xff)...
+Line 65: var sha1sum = sha1()
+Line 77: var parts = []
+Line 83: emit()
+Line 86: {
+      // console.log([state, i, chunk[i].toString(16)]);
+      if (!state) throw new Error("Unexpected extra bytes: " + bodec.slice(chunk, i));
+      state = state(chunk[i], i, chunk);
+      position++;
+    }
+Line 89: state = state(chunk[i], i, chunk)
+Line 96: parts.push(buff)
+Line 113: ++offset
+Line 124: ++offset
+Line 126: emit({version: version, num: num})
+Line 186: ++offset
+Line 192: num.toString(16)
+Line 196: {
+    var body = bodec.join(parts);
+    if (body.length !== length) {
+      throw new Error("Body length mismatch");
+    }
+    var item = {
+      type: numToType[type],
+      size: length,
+      body: body,
+      offset: start
+    };
+    if (ref) item.ref = ref;
+    parts.length = 0;
+    start = 0;
+    offset = 0;
+    type = 0;
+    length = 0;
+    ref = null;
+    emit(item);
+  }
+Line 197: bodec.join(parts)
+Line 201: var item = {
+      type: numToType[type],
+      size: length,
+      body: body,
+      offset: start
+    }
+Line 202: _tmp_6.type = numToType[type]
+Line 214: emit(item)
+Line 224: parts.push(buf)
+Line 236: ++offset
+Line 245: {
+  var sha1sum = sha1();
+  var left;
+  return function (item) {
+    if (item === undefined) {
+      if (left !== 0) throw new Error("Some items were missing");
+      return emit();
+    }
+    if (typeof item.num === "number") {
+      if (left !== undefined) throw new Error("Header already sent");
+      left = item.num;
+      write(packHeader(item.num));
+    }
+    else if (typeof item.type === "string" && bodec.isBinary(item.body)) {
+      // The header must be sent before items.
+      if (typeof left !== "number") throw new Error("Headers not sent yet");
+
+      // Make sure we haven't sent all the items already
+      if (!left) throw new Error("All items already sent");
+
+      // Send the item in packstream format
+      write(packFrame(item));
+
+      // Send the checksum after the last item
+      if (!--left) {
+        emit(bodec.fromHex(sha1sum.digest()));
+      }
+    }
+    else {
+      throw new Error("Invalid item");
+    }
+  };
+  function write(chunk) {
+    sha1sum.update(chunk);...
+Line 246: var sha1sum = sha1()
+Line 251: emit()
+Line 253: {
+      if (left !== undefined) throw new Error("Header already sent");
+      left = item.num;
+      write(packHeader(item.num));
+    }
+Line 256: write(packHeader(item.num))
+Line 258: {
+      // The header must be sent before items.
+      if (typeof left !== "number") throw new Error("Headers not sent yet");
+
+      // Make sure we haven't sent all the items already
+      if (!left) throw new Error("All items already sent");
+
+      // Send the item in packstream format
+      write(packFrame(item));
+
+      // Send the checksum after the last item
+      if (!--left) {
+        emit(bodec.fromHex(sha1sum.digest()));
+      }
+    }
+Line 266: write(packFrame(item))
+Line 270: emit(bodec.fromHex(sha1sum.digest()))
+Line 279: emit(chunk)
+Line 285: _tmp_16.push(0x43)
+Line 286: _tmp_16.push(0)
+Line 287: _tmp_16.push(length >> 24)
+Line 288: _tmp_16.push((length >> 16) & 0xff)
+Line 289: _tmp_16.push((length >> 8) & 0xff)
+Line 290: _tmp_16.push(length & 0xff)
+Line 294: {
+  var length = item.body.length;
+
+  // write TYPE_AND_BASE128_SIZE
+  var head = [(typeToNum[item.type] << 4) | (length & 0xf)];
+  var i = 0;
+  length >>= 4;
+  while (length) {
+    head[i++] |= 0x80;
+    head[i] = length & 0x7f;
+    length >>= 7;
+  }
+
+  if (typeof item.ref === "number") {
+    // write BIG_ENDIAN_MODIFIED_BASE_128_NUMBER
+    var offset = item.ref;
+    // Calculate how many digits we need in base 128 and move the pointer
+    i += Math.floor(Math.log(offset) / Math.log(0x80)) + 1;
+    // Write the last digit
+    head[i] = offset & 0x7f;
+    // Then write the rest
+    while (offset >>= 7) {
+      head[--i] = 0x80 | (--offset & 0x7f);
+    }
+  }
+
+  var parts = [bodec.fromArray(head)];
+  if (typeof item.ref === "string") {
+    parts.push(bodec.fromHex(item.ref));
+  }
+  parts.push(deflate(item.body));
+  return bodec.join(parts);
+}
+Line 298: _tmp_17.push((typeToNum[item.type] << 4) | (length & 0xf))
+Line 301: {
+    head[i++] |= 0x80;
+    head[i] = length & 0x7f;
+    length >>= 7;
+  }
+Line 302: head[i++] |= 0x80
+Line 303: head[i] = length & 0x7f
+Line 307: {
+    // write BIG_ENDIAN_MODIFIED_BASE_128_NUMBER
+    var offset = item.ref;
+    // Calculate how many digits we need in base 128 and move the pointer
+    i += Math.floor(Math.log(offset) / Math.log(0x80)) + 1;
+    // Write the last digit
+    head[i] = offset & 0x7f;
+    // Then write the rest
+    while (offset >>= 7) {
+      head[--i] = 0x80 | (--offset & 0x7f);
+    }
+  }
+Line 313: head[i] = offset & 0x7f
+Line 315: {
+      head[--i] = 0x80 | (--offset & 0x7f);
+    }
+Line 316: head[--i] = 0x80 | (--offset & 0x7f)
+Line 320: var parts = [bodec.fromArray(head)]
+Line 322: parts.push(bodec.fromHex(item.ref))
+Line 324: parts.push(deflate(item.body))
+Line 325: bodec.join(parts)
+
+// File: lib/pkt-line.js
+// ======================================================================
+Line 3: var bodec = require('bodec')
+Line 21: emit()
+Line 24: emit(item)
+Line 27: {
+      var byte = item[i];
+      if (state === 0) {
+        var val = fromHexChar(byte);
+        if (val === -1) {
+          if (byte === PACK[0]) {
+            offset = 1;
+            state = 2;
+            continue;
+          }
+          state = -1;
+          throw new SyntaxError("Not a hex char: " + String.fromCharCode(byte));
+        }
+        length |= val << ((--offset) * 4);
+        if (offset === 0) {
+          if (length === 4) {
+            offset = 4;
+            more = emit("");
+          }
+          else if (length === 0) {
+            offset = 4;
+            more = emit(null);
+          }
+          else if (length > 4) {
+            length -= 4;
+            data = bodec.create(length);
+            state = 1;
+          }
+          else {
+            state = -1;
+            throw new SyntaxError("Invalid length: " + length);
+          }
+        }
+      }
+      else if (state === 1) {
+        data[offset++] = byte;
+        if (offset === length) {
+          offset = 4;
+...
+Line 28: var byte = item[i]
+Line 38: String.fromCharCode(byte)
+Line 44: emit("")
+Line 48: emit(null)
+Line 61: {
+        data[offset++] = byte;
+        if (offset === length) {
+          offset = 4;
+          state = 0;
+          length = 0;
+          if (data[0] === 1) {
+            more = emit(bodec.slice(data, 1));
+          }
+          else if (data[0] === 2) {
+            more = emit({progress: bodec.toUnicode(data, 1)});
+          }
+          else if (data[0] === 3) {
+            more = emit({error: bodec.toUnicode(data, 1)});
+          }
+          else {
+            more = emit(bodec.toUnicode(data).trim());
+          }
+        }
+      }
+Line 62: data[offset++] = byte
+Line 68: emit(bodec.slice(data, 1))
+Line 71: emit({progress: bodec.toUnicode(data, 1)})
+Line 74: emit({error: bodec.toUnicode(data, 1)})
+Line 77: emit(bodec.toUnicode(data).trim())
+Line 81: {
+        if (offset < 4 && byte === PACK[offset++]) {
+          continue;
+        }
+        state = 3;
+        more = emit(bodec.join([PACK, bodec.subarray(item, i)]));
+        break;
+      }
+Line 82: offset++
+Line 86: more = emit(bodec.join([PACK, bodec.subarray(item, i)]))
+Line 101: emit()
+Line 103: emit(bodec.fromRaw("0000"))
+Line 108: emit(bodec.join([frameHead(item.length + 4), item]))
+Line 112: {
+  var buffer = bodec.create(4);
+  buffer[0] = toHexChar(length >>> 12);
+  buffer[1] = toHexChar((length >>> 8) & 0xf);
+  buffer[2] = toHexChar((length >>> 4) & 0xf);
+  buffer[3] = toHexChar(length & 0xf);
+  return buffer;
+}
+Line 114: buffer[0] = toHexChar(length >>> 12)
+Line 115: buffer[1] = toHexChar((length >>> 8) & 0xf)
+Line 116: buffer[2] = toHexChar((length >>> 4) & 0xf)
+Line 117: buffer[3] = toHexChar(length & 0xf)
+
+// File: mixins/add-cache.js
+// ======================================================================
+Line 17: callback(err)
+Line 20: callback(null, value, hash)
+Line 24: loadAs.call(repo, type, hash, onLoad)
+Line 28: callback(err)
+Line 35: callback(err)
+Line 37: callback(null, value, hash)
+Line 43: saveAs.call(repo, type, value, onSave)
+Line 46: callback(err)
+Line 53: createTree.call(repo, entries, onTree)
+Line 56: callback(err)
+
+// File: mixins/create-tree.js
+// ======================================================================
+Line 3: var modes = require('../lib/modes.js')
+Line 9: createTree.bind(null, entries)
+Line 12: {
+        var entry = entries[path];
+        entry.path = path;
+        return entry;
+      }
+Line 13: var entry = entries[path]
+Line 22: {
+        if (toLoad[path]) return;
+        toLoad[path] = true;
+        trees[path] = {
+          add: [],
+          del: [],
+          tree: {}
+        };
+        if (!path) break;
+        path = path.substring(0, path.lastIndexOf("/"));
+      }
+Line 24: toLoad[path] = true
+Line 25: trees[path] = {
+          add: [],
+          del: [],
+          tree: {}
+        }
+Line 43: {
+      var index = entry.path.lastIndexOf("/");
+      var parentPath = entry.path.substr(0, index);
+      var name = entry.path.substr(index + 1);
+      markTree(parentPath);
+      var tree = trees[parentPath];
+      var adds = tree.add;
+      var dels = tree.del;
+
+      if (!entry.mode) {
+        dels.push(name);
+        return;
+      }
+      var add = {
+        name: name,
+        mode: entry.mode,
+        hash: entry.hash
+      };
+      adds.push(add);
+      if (entry.hash) return;
+      left++;
+      repo.saveAs("blob", entry.content, function (err, hash) {
+        if (err) return callback(err);
+        add.hash = hash;
+        check();
+      });
+    }
+Line 47: markTree(parentPath)
+Line 48: var tree = trees[parentPath]
+Line 53: dels.push(name)
+Line 61: adds.push(add)
+Line 65: callback(err)
+Line 72: loadTree("", entries.base)
+Line 77: {
+      left++;
+      delete toLoad[path];
+      repo.loadAs("tree", hash, function (err, tree) {
+        if (err) return callback(err);
+        trees[path].tree = tree;
+        Object.keys(tree).forEach(function (name) {
+          var childPath = path ? path + "/" + name : name;
+          if (toLoad[childPath]) loadTree(childPath, tree[name].hash);
+        });
+        check();
+      });
+    }
+Line 79: delete toLoad[path]
+Line 80: {
+        if (err) return callback(err);
+        trees[path].tree = tree;
+        Object.keys(tree).forEach(function (name) {
+          var childPath = path ? path + "/" + name : name;
+          if (toLoad[childPath]) loadTree(childPath, tree[name].hash);
+        });
+        check();
+      }
+Line 81: callback(err)
+Line 82: trees[path].tree = tree
+Line 83: Object.keys(tree)
+Line 85: loadTree(childPath, tree[name].hash)
+Line 96: {
+      var entry = trees[path];
+      delete trees[path];
+      var tree = entry.tree;
+      entry.del.forEach(function (name) {
+        delete tree[name];
+      });
+      entry.add.forEach(function (item) {
+        tree[item.name] = {
+          mode: item.mode,
+          hash: item.hash
+        };
+      });
+      left++;
+      repo.saveAs("tree", tree, function (err, hash, tree) {
+        if (err) return callback(err);
+        if (!path) return callback(null, hash, tree);
+        var index = path.lastIndexOf("/");
+        var parentPath = path.substring(0, index);
+        var name = path.substring(index + 1);
+        trees[parentPath].add.push({
+          name: name,
+          mode: modes.tree,
+          hash: hash
+        });
+        if (--left) return;
+        findLeaves().forEach(processLeaf);
+      });
+    }
+Line 97: var entry = trees[path]
+Line 98: delete trees[path]
+Line 100: {
+        delete tree[name];
+      }
+Line 101: delete tree[name]
+Line 103: {
+        tree[item.name] = {
+          mode: item.mode,
+          hash: item.hash
+        };
+      }
+Line 104: tree[item.name] = {
+          mode: item.mode,
+          hash: item.hash
+        }
+Line 110: {
+        if (err) return callback(err);
+        if (!path) return callback(null, hash, tree);
+        var index = path.lastIndexOf("/");
+        var parentPath = path.substring(0, index);
+        var name = path.substring(index + 1);
+        trees[parentPath].add.push({
+          name: name,
+          mode: modes.tree,
+          hash: hash
+        });
+        if (--left) return;
+        findLeaves().forEach(processLeaf);
+      }
+Line 111: callback(err)
+Line 112: callback(null, hash, tree)
+Line 116: trees[parentPath].add.push({
+          name: name,
+          mode: modes.tree,
+          hash: hash
+        })
+Line 127: Object.keys(trees)
+Line 129: {
+        if (!path) return;
+        var parent = path.substring(0, path.lastIndexOf("/"));
+        parents[parent] = true;
+      }
+Line 132: parents[parent] = true
+Line 144: console.warn("Discarding extra callback")
+
+// File: mixins/delay.js
+// ======================================================================
+Line 16: {
+    if (!callback) return saveAsDelayed.bind(repo, type, value);
+    setTimeout(function () {
+      return saveAs.call(repo, type, value, callback);
+    }, ms);
+  }
+Line 17: saveAsDelayed.bind(repo, type, value)
+Line 18: setTimeout(function () {
+      return saveAs.call(repo, type, value, callback);
+    }, ms)
+Line 19: saveAs.call(repo, type, value, callback)
+Line 23: {
+    if (!callback) return loadAsDelayed.bind(repo, type, hash);
+    setTimeout(function () {
+      return loadAs.call(repo, type, hash, callback);
+    }, ms);
+  }
+Line 24: loadAsDelayed.bind(repo, type, hash)
+Line 25: setTimeout(function () {
+      return loadAs.call(repo, type, hash, callback);
+    }, ms)
+Line 26: loadAs.call(repo, type, hash, callback)
+Line 30: {
+    if (!callback) return readRefDelayed.bind(repo, ref);
+    setTimeout(function () {
+      return readRef.call(repo, ref, callback);
+    }, ms);
+  }
+Line 31: readRefDelayed.bind(repo, ref)
+Line 32: setTimeout(function () {
+      return readRef.call(repo, ref, callback);
+    }, ms)
+Line 33: readRef.call(repo, ref, callback)
+Line 37: {
+    if (!callback) return updateRefDelayed.bind(repo, ref, hash);
+    setTimeout(function () {
+      return updateRef.call(repo, ref, hash, callback);
+    }, ms);
+  }
+Line 38: updateRefDelayed.bind(repo, ref, hash)
+Line 39: setTimeout(function () {
+      return updateRef.call(repo, ref, hash, callback);
+    }, ms)
+Line 40: updateRef.call(repo, ref, hash, callback)
+Line 44: {
+    if (!callback) return createTreeDelayed.bind(repo, entries);
+    setTimeout(function () {
+      return createTree.call(repo, entries, callback);
+    }, ms);
+  }
+Line 45: createTreeDelayed.bind(repo, entries)
+Line 46: setTimeout(function () {
+      return createTree.call(repo, entries, callback);
+    }, ms)
+Line 47: createTree.call(repo, entries, callback)
+
+// File: mixins/fall-through.js
+// ======================================================================
+Line 1: var modes = require('../lib/modes')
+Line 7: newLoadAs.bind(local. type, hash)
+Line 8: loadAs.call(local, type, hash, function (err, body) {
+      if (err) return callback(err);
+      if (body === undefined) return remote.loadAs(type, hash, callback);
+      callback(null, body);
+    })
+Line 9: callback(err)
+Line 11: callback(null, body)
+Line 18: newReadRef.bind(local. ref)
+Line 19: readRef.call(local, ref, function (err, body) {
+      if (err) return callback(err);
+      if (body === undefined) return remote.readRef(ref, callback);
+      callback(null, body);
+    })
+Line 20: callback(err)
+Line 22: callback(null, body)
+
+// File: mixins/formats.js
+// ======================================================================
+Line 3: var bodec = require('bodec')
+Line 4: var treeMap = require('../lib/object-codec').treeMap
+Line 13: newLoadAs.bind(repo, type, hash)
+Line 16: loadAs.call(repo, realType, hash, onLoad)
+Line 19: callback(err)
+Line 22: callback(err, body, hash)
+Line 27: newSaveAs.bind(repo, type, body)
+Line 42: normalizeTag(body)
+Line 44: saveAs.call(repo, type, body, callback)
+Line 50: Object.keys(tree)
+Line 61: {
+      entry = body[i];
+      tree[entry.name] = {
+        mode: entry.mode,
+        hash: entry.hash
+      };
+    }
+Line 62: entry = body[i]
+Line 63: tree[entry.name] = {
+        mode: entry.mode,
+        hash: entry.hash
+      }
+Line 70: Object.keys(body)
+Line 71: {
+      var name = names[i];
+      entry = body[name];
+      tree[name] = {
+        mode: entry.mode,
+        hash: entry.hash
+      };
+    }
+Line 72: var name = names[i]
+Line 73: entry = body[name]
+Line 74: tree[name] = {
+        mode: entry.mode,
+        hash: entry.hash
+      }
+Line 83: {
+  if (!body || typeof body !== "object") {
+    throw new TypeError("Commit body must be an object");
+  }
+  if (!(body.tree && body.author && body.message)) {
+    throw new TypeError("Tree, author, and message are required for commits");
+  }
+  var parents = body.parents || (body.parent ? [ body.parent ] : []);
+  if (!Array.isArray(parents)) {
+    throw new TypeError("Parents must be an array");
+  }
+  var author = normalizePerson(body.author);
+  var committer = body.committer ? normalizePerson(body.committer) : author;
+  return {
+    tree: body.tree,
+    parents: parents,
+    author: author,
+    committer: committer,
+    message: body.message
+  };
+}
+Line 90: var parents = body.parents || (body.parent ? [ body.parent ] : [])
+
+// File: mixins/fs-db.js
+// ======================================================================
+Line 2: var bodec = require('bodec')
+Line 3: var inflate = require('../lib/inflate')
+Line 4: var deflate = require('../lib/deflate')
+Line 5: var codec = require('../lib/object-codec')
+Line 6: var parsePackEntry = require('../lib/pack-codec').parseEntry
+Line 7: var applyDelta = require('../lib/apply-delta')
+Line 8: var sha1 = require('git-sha1')
+Line 9: var pathJoin = require('path').join
+Line 37: init.bind(null, ref)
+Line 39: pathJoin(repo.rootPath, "HEAD")
+Line 44: setShallow.bind(null, ref)
+Line 45: pathJoin(repo.rootPath, "shallow")
+Line 50: updateRef.bind(repo, ref, hash)
+Line 51: pathJoin(repo.rootPath, ref)
+Line 54: callback(err)
+Line 60: readRef.bind(repo, ref)
+Line 61: pathJoin(repo.rootPath, ref)
+Line 62: fs.readFile(path, function (err, binary) {
+      if (err) return callback(err);
+      if (binary === undefined) {
+        return readPackedRef(ref, callback);
+      }
+      var hash;
+      try { hash = bodec.toRaw(binary).trim(); }
+      catch (err) { return callback(err); }
+      callback(null, hash);
+    })
+Line 63: callback(err)
+Line 68: bodec.toRaw(binary).trim()
+Line 69: callback(err)
+Line 70: callback(null, hash)
+Line 75: pathJoin(repo.rootPath, "packed-refs")
+Line 76: fs.readFile(path, function (err, binary) {
+      if (binary === undefined) return callback(err);
+      var hash;
+      try {
+        var text = bodec.toRaw(binary);
+        var index = text.indexOf(ref);
+        if (index >= 0) {
+          hash = text.substring(index - 41, index - 1);
+        }
+      }
+      catch (err) {
+        return callback(err);
+      }
+      callback(null, hash);
+    })
+Line 77: callback(err)
+Line 87: callback(err)
+Line 89: callback(null, hash)
+Line 94: saveAs.bind(repo, type, body)
+Line 96: {
+      raw = codec.frame({
+        type: type,
+        body: codec.encoders[type](body)
+      });
+      hash = sha1(raw);
+    }
+Line 97: raw = codec.frame({
+        type: type,
+        body: codec.encoders[type](body)
+      })
+Line 99: _tmp_9.body = codec.encoders[type](body)
+Line 101: hash = sha1(raw)
+Line 103: callback(err)
+Line 105: callback(err)
+Line 106: callback(null, hash)
+Line 111: saveRaw.bind(repo, hash, raw)
+Line 114: sha1(raw)
+Line 120: callback(err)
+Line 122: {
+      // If it already exists, we're done
+      if (data) return callback();
+      // Otherwise write a new file
+      var tmp = path.replace(/[0-9a-f]+$/, 'tmp_obj_' + Math.random().toString(36).substr(2))
+      fs.writeFile(tmp, buffer, function(err) {
+        if(err) return callback(err);
+        fs.rename(tmp, path, callback);
+      });
+    }
+Line 124: callback()
+Line 126: var tmp = path.replace(/[0-9a-f]+$/, 'tmp_obj_' + Math.random().toString(36).substr(2))
+Line 128: callback(err)
+Line 135: loadAs.bind(repo, type, hash)
+Line 137: callback(err)
+Line 139: {
+        raw = codec.deframe(raw);
+        if (raw.type !== type) throw new TypeError("Type mismatch");
+        body = codec.decoders[raw.type](raw.body);
+      }
+Line 142: body = codec.decoders[raw.type](raw.body)
+Line 144: callback(err)
+Line 145: callback(null, body)
+Line 150: hasHash.bind(repo, hash)
+Line 152: callback(err)
+Line 153: callback(null, !!body)
+Line 158: loadRaw.bind(repo, hash)
+Line 160: fs.readFile(path, function (err, buffer) {
+      if (err) return callback(err);
+      if (buffer) {
+        var raw;
+        try { raw = inflate(buffer); }
+        catch (err) { return callback(err); }
+        return callback(null, raw);
+      }
+      return loadRawPacked(hash, callback);
+    })
+Line 161: callback(err)
+Line 165: callback(err)
+Line 166: callback(null, raw)
+Line 172: {
+    var packDir = pathJoin(repo.rootPath, "objects/pack");
+    var packHashes = [];
+    fs.readDir(packDir, function (err, entries) {
+      if (!entries) return callback(err);
+      entries.forEach(function (name) {
+        var match = name.match(/pack-([0-9a-f]{40}).idx/);
+        if (match) packHashes.push(match[1]);
+      });
+      start();
+    });
+
+    function start() {
+      var packHash = packHashes.pop();
+      var offsets;
+      if (!packHash) return callback();
+      if (!cachedIndexes[packHash]) loadIndex(packHash);
+      else onIndex();
+
+      function loadIndex() {
+        var indexFile = pathJoin(packDir, "pack-" + packHash + ".idx" );
+        fs.readFile(indexFile, function (err, buffer) {
+          if (!buffer) return callback(err);
+          try {
+            cachedIndexes[packHash] = parseIndex(buffer);
+          }
+          catch (err) { return callback(err); }
+          onIndex();
+        });
+      }
+
+      function onIndex() {
+        var cached = cachedIndexe...
+Line 173: pathJoin(repo.rootPath, "objects/pack")
+Line 174: var packHashes = []
+Line 176: callback(err)
+Line 177: {
+        var match = name.match(/pack-([0-9a-f]{40}).idx/);
+        if (match) packHashes.push(match[1]);
+      }
+Line 178: var match = name.match(/pack-([0-9a-f]{40}).idx/)
+Line 179: packHashes.push(match[1])
+Line 187: callback()
+Line 192: pathJoin(packDir, "pack-" + packHash + ".idx" )
+Line 193: fs.readFile(indexFile, function (err, buffer) {
+          if (!buffer) return callback(err);
+          try {
+            cachedIndexes[packHash] = parseIndex(buffer);
+          }
+          catch (err) { return callback(err); }
+          onIndex();
+        })
+Line 194: callback(err)
+Line 195: {
+            cachedIndexes[packHash] = parseIndex(buffer);
+          }
+Line 196: cachedIndexes[packHash] = parseIndex(buffer)
+Line 198: callback(err)
+Line 203: {
+        var cached = cachedIndexes[packHash];
+        var packFile = pathJoin(packDir, "pack-" + packHash + ".pack" );
+        var index = cached.byHash[hash];
+        if (!index) return start();
+        offsets = cached.offsets;
+        loadChunk(packFile, index.offset, callback);
+      }
+Line 204: var cached = cachedIndexes[packHash]
+Line 205: pathJoin(packDir, "pack-" + packHash + ".pack" )
+Line 206: var index = cached.byHash[hash]
+Line 212: {
+        var index = offsets.indexOf(start);
+        if (index < 0) {
+          var error = new Error("Can't find chunk starting at " + start);
+          return callback(error);
+        }
+        var end = index + 1 < offsets.length ? offsets[index + 1] : -20;
+        fs.readChunk(packFile, start, end, function (err, chunk) {
+          if (!chunk) return callback(err);
+          var raw;
+          try {
+            var entry = parsePackEntry(chunk);
+            if (entry.type === "ref-delta") {
+              return loadRaw.call(repo, entry.ref, onBase);
+            }
+            else if (entry.type === "ofs-delta") {
+              return loadChunk(packFile, start - entry.ref, onBase);
+            }
+            raw = codec.frame(entry);
+          }
+          catch (err) { return callback(err); }
+          callback(null, raw);
+
+          function onBase(err, base) {
+            if (!base) return callback(err);
+            var object = codec.deframe(base);
+            var buffer;
+    ...
+Line 216: callback(error)
+Line 218: var end = index + 1 < offsets.length ? offsets[index + 1] : -20
+Line 220: callback(err)
+Line 225: loadRaw.call(repo, entry.ref, onBase)
+Line 232: callback(err)
+Line 233: callback(null, raw)
+Line 236: callback(err)
+Line 243: callback(err)
+Line 244: callback(null, buffer)
+Line 253: pathJoin(repo.rootPath, "objects", hash.substring(0, 2), hash.substring(2))
+Line 274: {
+    var start = hashOffset + i * 20;
+    var hash = bodec.toHex(bodec.slice(buffer, start, start + 20));
+    var crc = readUint32(buffer, crcOffset + i * 4);
+    var offset = readUint32(buffer, lengthOffset + i * 4);
+    if (offset & 0x80000000) {
+      offset = largeOffset + (offset &0x7fffffff) * 8;
+      checkOffset = Math.max(checkOffset, offset + 8);
+      offset = readUint64(buffer, offset);
+    }
+    indexes[i] = {
+      hash: hash,
+      offset: offset,
+      crc: crc
+    };
+  }
+Line 284: indexes[i] = {
+      hash: hash,
+      offset: offset,
+      crc: crc
+    }
+Line 292: sha1(bodec.slice(buffer, 0, checkOffset + 20))
+Line 297: indexes.sort(function (a, b) {
+    return a.offset - b.offset;
+  })
+Line 300: {
+    byHash[data.hash] = {
+      offset: data.offset,
+      crc: data.crc,
+    };
+  }
+Line 301: byHash[data.hash] = {
+      offset: data.offset,
+      crc: data.crc,
+    }
+Line 306: indexes.map(function (entry) {
+    return entry.offset;
+  }).sort(function (a, b) {
+    return a - b;
+  })
+Line 320: (buffer[offset] << 24 |
+          buffer[offset + 1] << 16 |
+          buffer[offset + 2] << 8 |
+          buffer[offset + 3] << 0) >>> 0
+Line 321: buffer[offset + 1] << 16
+Line 322: buffer[offset + 2] << 8
+Line 323: buffer[offset + 3] << 0
+Line 329: {
+  var hi = (buffer[offset] << 24 |
+            buffer[offset + 1] << 16 |
+            buffer[offset + 2] << 8 |
+            buffer[offset + 3] << 0) >>> 0;
+  var lo = (buffer[offset + 4] << 24 |
+            buffer[offset + 5] << 16 |
+            buffer[offset + 6] << 8 |
+            buffer[offset + 7] << 0) >>> 0;
+  return hi * 0x100000000 + lo;
+}
+Line 330: var hi = (buffer[offset] << 24 |
+            buffer[offset + 1] << 16 |
+            buffer[offset + 2] << 8 |
+            buffer[offset + 3] << 0) >>> 0
+Line 331: buffer[offset + 1] << 16
+Line 332: buffer[offset + 2] << 8
+Line 333: buffer[offset + 3] << 0
+Line 334: var lo = (buffer[offset + 4] << 24 |
+            buffer[offset + 5] << 16 |
+            buffer[offset + 6] << 8 |
+            buffer[offset + 7] << 0) >>> 0
+Line 335: buffer[offset + 5] << 16
+Line 336: buffer[offset + 6] << 8
+Line 337: buffer[offset + 7] << 0
+
+// File: mixins/indexed-db.js
+// ======================================================================
+Line 4: var codec = require('../lib/object-codec.js')
+Line 5: var sha1 = require('git-sha1')
+Line 6: var modes = require('../lib/modes.js')
+Line 18: indexedDB.open("tedit", 1)
+Line 25: callback(new Error(evt.dataLoss + ": " + evt.dataLossMessage))
+Line 31: db.objectStoreNames.contains("objects")
+Line 34: db.objectStoreNames.contains("refs")
+Line 44: callback()
+Line 64: {
+  if (!callback) return saveAs.bind(this, type, body);
+  var hash;
+  try {
+    var buffer = codec.frame({type:type,body:body});
+    hash = forcedHash || sha1(buffer);
+  }
+  catch (err) { return callback(err); }
+  var trans = db.transaction(["objects"], "readwrite");
+  var store = trans.objectStore("objects");
+  var entry = { hash: hash, type: type, body: body };
+  var request = store.put(entry);
+  request.onsuccess = function() {
+    // console.warn("SAVE", type, hash);
+    callback(null, hash, body);
+  };
+  request.onerror = function(evt) {
+    callback(new Error(evt.value));
+  };
+}
+Line 65: saveAs.bind(this, type, body)
+Line 67: {
+    var buffer = codec.frame({type:type,body:body});
+    hash = forcedHash || sha1(buffer);
+  }
+Line 69: hash = forcedHash || sha1(buffer)
+Line 71: callback(err)
+Line 72: var trans = db.transaction(["objects"], "readwrite")
+Line 78: callback(null, hash, body)
+Line 81: callback(new Error(evt.value))
+Line 86: loadAs.bind(this, type, hash)
+Line 88: callback(err)
+Line 90: callback(new TypeError("Type mismatch"))
+Line 92: callback(null, entry.body, hash)
+Line 96: {
+  var trans = db.transaction(["objects"], "readwrite");
+  var store = trans.objectStore("objects");
+  var request = store.get(hash);
+  request.onsuccess = function(evt) {
+    var entry = evt.target.result;
+    if (!entry) return callback();
+    return callback(null, entry);
+  };
+  request.onerror = function(evt) {
+    callback(new Error(evt.value));
+  };
+}
+Line 97: var trans = db.transaction(["objects"], "readwrite")
+Line 102: callback()
+Line 103: callback(null, entry)
+Line 106: callback(new Error(evt.value))
+Line 111: hasHash.bind(this, hash)
+Line 113: callback(err)
+Line 114: callback(null, !!body)
+Line 118: {
+  if (!callback) return readRef.bind(this, ref);
+  var key = this.refPrefix + "/" + ref;
+  var trans = db.transaction(["refs"], "readwrite");
+  var store = trans.objectStore("refs");
+  var request = store.get(key);
+  request.onsuccess = function(evt) {
+    var entry = evt.target.result;
+    if (!entry) return callback();
+    callback(null, entry.hash);
+  };
+  request.onerror = function(evt) {
+    callback(new Error(evt.value));
+  };
+}
+Line 119: readRef.bind(this, ref)
+Line 121: var trans = db.transaction(["refs"], "readwrite")
+Line 126: callback()
+Line 127: callback(null, entry.hash)
+Line 130: callback(new Error(evt.value))
+Line 134: {
+  if (!callback) return updateRef.bind(this, ref, hash);
+  var key = this.refPrefix + "/" + ref;
+  var trans = db.transaction(["refs"], "readwrite");
+  var store = trans.objectStore("refs");
+  var entry = { path: key, hash: hash };
+  var request = store.put(entry);
+  request.onsuccess = function() {
+    callback();
+  };
+  request.onerror = function(evt) {
+    callback(new Error(evt.value));
+  };
+}
+Line 135: updateRef.bind(this, ref, hash)
+Line 137: var trans = db.transaction(["refs"], "readwrite")
+Line 142: callback()
+Line 145: callback(new Error(evt.value))
+
+// File: mixins/mem-cache.js
+// ======================================================================
+Line 3: var encoders = require('../lib/object-codec').encoders
+Line 4: var decoders = require('../lib/object-codec').decoders
+Line 5: var Binary = require('bodec').Binary
+Line 14: loadAsCached.bind(this, type, hash)
+Line 15: callback(null, dupe(type, cache[hash]), hash)
+Line 16: loadAs.call(repo, type, hash, function (err, value) {
+      if (value === undefined) return callback(err);
+      if (type !== "blob" || value.length < 100) {
+        cache[hash] = dupe(type, value);
+      }
+      return callback.apply(this, arguments);
+    })
+Line 17: callback(err)
+Line 18: {
+        cache[hash] = dupe(type, value);
+      }
+Line 19: cache[hash] = dupe(type, value)
+Line 28: saveAsCached.bind(this, type, value)
+Line 29: dupe(type, value)
+Line 30: saveAs.call(repo, type, value, function (err, hash) {
+      if (err) return callback(err);
+      if (type !== "blob" || value.length < 100) {
+        cache[hash] = value;
+      }
+      return callback(null, hash, value);
+    })
+Line 31: callback(err)
+Line 32: {
+        cache[hash] = value;
+      }
+Line 33: cache[hash] = value
+Line 35: callback(null, hash, value)
+Line 44: decoders[type](encoders[type](value))
+Line 49: {
+    var value = obj[key];
+    if (typeof value === "object") deepFreeze(value);
+  }
+Line 50: var value = obj[key]
+
+// File: mixins/mem-db.js
+// ======================================================================
+Line 3: var defer = require('../lib/defer.js')
+Line 4: var codec = require('../lib/object-codec.js')
+Line 5: var sha1 = require('git-sha1')
+Line 30: {
+      var regex = prefix && new RegExp("^" + prefix + "[/$]");
+      var out = {};
+      Object.keys(refs).forEach(function (name) {
+        if (regex && !regex.test(name)) return;
+        out[name] = refs[name];
+      });
+      return out;
+    }
+Line 31: var regex = prefix && new RegExp("^" + prefix + "[/$]")
+Line 33: {
+        if (regex && !regex.test(name)) return;
+        out[name] = refs[name];
+      }
+Line 34: regex.test(name)
+Line 35: out[name] = refs[name]
+Line 49: isHash.test(hash)
+Line 55: {
+      var buffer = codec.frame({type:type,body:body});
+      var hash = sha1(buffer);
+      objects[hash] = buffer;
+      return hash;
+    }
+Line 57: var hash = sha1(buffer)
+Line 58: objects[hash] = buffer
+Line 64: {
+      objects[hash] = buffer;
+    }
+Line 65: objects[hash] = buffer
+Line 70: {
+      if (!isHash.test(hash)) hash = refs[hash];
+      var buffer = objects[hash];
+      if (!buffer) return [];
+      var obj = codec.deframe(buffer, true);
+      if (obj.type !== type) throw new TypeError("Type mismatch");
+      return obj.body;
+    }
+Line 71: isHash.test(hash)
+Line 72: var buffer = objects[hash]
+Line 88: makeAsync.bind(null, fn)
+Line 92: callback(err)
+Line 93: callback(null, out)
+
+// File: mixins/pack-ops.js
+// ======================================================================
+Line 3: var sha1 = require('git-sha1')
+Line 4: var applyDelta = require('../lib/apply-delta.js')
+Line 5: var codec = require('../lib/object-codec.js')
+Line 6: var decodePack = require('../lib/pack-codec.js').decodePack
+Line 7: var encodePack = require('../lib/pack-codec.js').encodePack
+Line 8: var makeChannel = require('culvert')
+Line 23: unpack.bind(this, packChannel, opts)
+Line 39: packChannel.take(onStats)
+Line 44: callback(err)
+Line 45: callback(null, values(hashes))
+Line 52: packChannel.take(onRead)
+Line 74: {
+      numDeltas++;
+      item.ref = hashes[item.offset - item.ref];
+      return resolveDelta(item);
+    }
+Line 76: item.ref = hashes[item.offset - item.ref]
+Line 77: resolveDelta(item)
+Line 98: {
+    var hasTarget = has[item.ref];
+    if (hasTarget === true) return resolveDelta(item);
+    if (hasTarget === false) return enqueueDelta(item);
+    return repo.hasHash(item.ref, function (err, value) {
+      if (err) return onDone(err);
+      has[item.ref] = value;
+      if (value) return resolveDelta(item);
+      return enqueueDelta(item);
+    });
+  }
+Line 99: var hasTarget = has[item.ref]
+Line 100: resolveDelta(item)
+Line 101: enqueueDelta(item)
+Line 102: {
+      if (err) return onDone(err);
+      has[item.ref] = value;
+      if (value) return resolveDelta(item);
+      return enqueueDelta(item);
+    }
+Line 104: has[item.ref] = value
+Line 105: resolveDelta(item)
+Line 106: enqueueDelta(item)
+Line 110: {
+    var buffer = codec.frame(item);
+    var hash = sha1(buffer);
+    hashes[item.offset] = hash;
+    has[hash] = true;
+    if (hash in pending) {
+      // I have yet to come across a pack stream that actually needs this.
+      // So I will only implement it when I have concrete data to test against.
+      console.error({
+        list: pending[hash],
+        item: item
+      });
+      throw "TODO: pending value was found, resolve it";
+    }
+    return repo.saveRaw(hash, buffer, onSave);
+  }
+Line 112: var hash = sha1(buffer)
+Line 113: hashes[item.offset] = hash
+Line 114: has[hash] = true
+Line 115: {
+      // I have yet to come across a pack stream that actually needs this.
+      // So I will only implement it when I have concrete data to test against.
+      console.error({
+        list: pending[hash],
+        item: item
+      });
+      throw "TODO: pending value was found, resolve it";
+    }
+Line 118: console.error({
+        list: pending[hash],
+        item: item
+      })
+Line 119: _tmp_2.list = pending[hash]
+Line 128: callback(err)
+Line 129: packChannel.take(onRead)
+Line 132: {
+    var list = pending[item.ref];
+    if (!list) pending[item.ref] = [item];
+    else list.push(item);
+    packChannel.take(onRead);
+  }
+Line 133: var list = pending[item.ref]
+Line 134: _tmp_3.push(item)
+Line 135: list.push(item)
+Line 136: packChannel.take(onRead)
+Line 144: pack.bind(this, hashes, opts)
+Line 147: callback(null, applyParser({ take: take }, encodePack))
+Line 149: {
+    if (done) return callback();
+    if (first) return readFirst(callback);
+    var hash = hashes[i++];
+    if (hash === undefined) {
+      return callback();
+    }
+    repo.loadRaw(hash, function (err, buffer) {
+      if (err) return callback(err);
+      if (!buffer) return callback(new Error("Missing hash: " + hash));
+      // Reframe with pack format header
+      callback(null, codec.deframe(buffer));
+    });
+  }
+Line 150: callback()
+Line 152: var hash = hashes[i++]
+Line 154: callback()
+Line 157: callback(err)
+Line 158: callback(new Error("Missing hash: " + hash))
+Line 160: callback(null, codec.deframe(buffer))
+Line 166: callback(null, {num: hashes.length})
+Line 171: Object.keys(object)
+Line 174: {
+    out[i] = object[keys[i]];
+  }
+Line 175: out[i] = object[keys[i]]
+Line 184: stream.take(onData)
+Line 191: stream.take(onData)
+Line 197: stream.take(onData)
+
+// File: mixins/path-to-entry.js
+// ======================================================================
+Line 1: var cache = require('./mem-cache').cache
+Line 2: var modes = require('../lib/modes')
+Line 9: pathToEntry.bind(this, rootTree, path)
+Line 16: loop()
+Line 19: {
+        cached = cache[hash];
+        if (!cached) return repo.loadAs("tree", hash, onLoad);
+        var entry = cached[parts[index]];
+        if (!entry) return callback();
+        mode = entry.mode;
+        hash = entry.hash;
+        index++;
+        continue;
+      }
+Line 20: cached = cache[hash]
+Line 22: var entry = cached[parts[index]]
+Line 23: callback()
+Line 29: callback()
+Line 30: callback(null, {
+        last: {
+          mode: mode,
+          hash: hash,
+          path: parts.slice(0, index).join("/"),
+          rest: parts.slice(index).join("/"),
+        }
+      })
+Line 34: parts.slice(0, index).join("/")
+Line 35: parts.slice(index).join("/")
+Line 39: callback(null, {
+      mode: mode,
+      hash: hash
+    })
+Line 45: {
+    if (!value) return callback(err || new Error("Missing object: " + hash));
+    cache[hash] = value;
+    loop();
+  }
+Line 46: callback(err || new Error("Missing object: " + hash))
+Line 47: cache[hash] = value
+Line 48: loop()
+
+// File: mixins/read-combiner.js
+// ======================================================================
+Line 11: {
+    if (!callback) return newLoadAs.bind(null, type, hash);
+    var list = pendingReqs[hash];
+    if (list) {
+      if (list.type !== type) callback(new Error("Type mismatch"));
+      else list.push(callback);
+      return;
+    }
+    list = pendingReqs[hash] = [callback];
+    list.type = type;
+    loadAs.call(repo, type, hash, function () {
+      delete pendingReqs[hash];
+      for (var i = 0, l = list.length; i < l; i++) {
+        list[i].apply(this, arguments);
+      }
+    });
+  }
+Line 12: newLoadAs.bind(null, type, hash)
+Line 13: var list = pendingReqs[hash]
+Line 15: callback(new Error("Type mismatch"))
+Line 16: list.push(callback)
+Line 19: list = pendingReqs[hash] = [callback]
+Line 21: loadAs.call(repo, type, hash, function () {
+      delete pendingReqs[hash];
+      for (var i = 0, l = list.length; i < l; i++) {
+        list[i].apply(this, arguments);
+      }
+    })
+Line 22: delete pendingReqs[hash]
+Line 23: {
+        list[i].apply(this, arguments);
+      }
+Line 24: list[i].apply(this, arguments)
+
+// File: mixins/sync.js
+// ======================================================================
+Line 3: var modes = require('../lib/modes')
+Line 6: local.fetch = fetch
+Line 8: remote.readRef.bind(remote)
+Line 9: remote.updateRef.bind(remote)
+Line 11: function fetch = function fetch(ref, depth, callback) {
+    if (!callback) return fetch.bind(local, ref, depth);
+    sync(local, remote, ref, depth, callback);
+  }
+Line 12: fetch.bind(local, ref, depth)
+Line 13: sync(local, remote, ref, depth, callback)
+Line 17: send.bind(local, ref)
+Line 18: sync(remote, local, ref, Infinity, callback)
+Line 32: callback(err)
+Line 33: importCommit(hash, depth, function (err) {
+      if (err) return callback(err);
+      callback(null, hash);
+    })
+Line 34: callback(err)
+Line 35: callback(null, hash)
+Line 43: callback(null, true)
+Line 44: {
+      if (err) return callback(err);
+      hasCache[hash] = has;
+      callback(null, has);
+    }
+Line 45: callback(err)
+Line 46: hasCache[hash] = has
+Line 47: callback(null, has)
+Line 51: function importCommit = function importCommit(hash, depth, callback) {
+    check("commit", hash, onCheck);
+
+    function onCheck(err, has) {
+      if (err || has) return callback(err);
+      remote.loadAs("commit", hash, onLoad);
+    }
+
+    function onLoad(err, commit) {
+      if (!commit) return callback(err || new Error("Missing commit " + hash));
+      var i = 0;
+      importTree(commit.tree, onImport);
+
+      function onImport(err) {
+        if (err) return callback(err);
+        if (i >= commit.parents.length || depth <= 1) {
+          return local.saveAs("commit", commit, onSave);
+        }
+        importCommit(commit.parents[i++], depth - 1, onImport);
+      }
+    }
+
+    function onSave(err, newHash) {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callback(new Error("Commit hash mismatch " + hash + " != " + newHash));
+      }
+      hasCache[hash] = true;
+      callback();
+    }
+  }
+Line 55: callback(err)
+Line 60: callback(err || new Error("Missing commit " + hash))
+Line 64: {
+        if (err) return callback(err);
+        if (i >= commit.parents.length || depth <= 1) {
+          return local.saveAs("commit", commit, onSave);
+        }
+        importCommit(commit.parents[i++], depth - 1, onImport);
+      }
+Line 65: callback(err)
+Line 69: importCommit(commit.parents[i++], depth - 1, onImport)
+Line 73: {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callback(new Error("Commit hash mismatch " + hash + " != " + newHash));
+      }
+      hasCache[hash] = true;
+      callback();
+    }
+Line 74: callback(err)
+Line 76: callback(new Error("Commit hash mismatch " + hash + " != " + newHash))
+Line 78: hasCache[hash] = true
+Line 79: callback()
+Line 83: function importTree = function importTree(hash, callback) {
+    check("tree", hash, onCheck);
+
+    function onCheck(err, has) {
+      if (err || has) return callback(err);
+      remote.loadAs("tree", hash, onLoad);
+    }
+
+    function onLoad(err, tree) {
+      if (!tree) return callback(err || new Error("Missing tree " + hash));
+      var i = 0;
+      var names = Object.keys(tree);
+      onImport();
+
+      function onImport(err) {
+        if (err) return callback(err);
+        if (i >= names.length) {
+          return local.saveAs("tree", tree, onSave);
+        }
+        var name = names[i++];
+        var entry = tree[name];
+        if (modes.isBlob(entry.mode)) {
+          return importBlob(entry.hash, onImport);
+        }
+        if (entry.mode === modes.tree) {
+          return importTree(entry.hash, onImport);
+        }
+        // Skip others.
+        onImport();
+      }
+    }
+
+    function onSave(err, newHash) {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callba...
+Line 87: callback(err)
+Line 92: callback(err || new Error("Missing tree " + hash))
+Line 94: Object.keys(tree)
+Line 95: onImport()
+Line 97: {
+        if (err) return callback(err);
+        if (i >= names.length) {
+          return local.saveAs("tree", tree, onSave);
+        }
+        var name = names[i++];
+        var entry = tree[name];
+        if (modes.isBlob(entry.mode)) {
+          return importBlob(entry.hash, onImport);
+        }
+        if (entry.mode === modes.tree) {
+          return importTree(entry.hash, onImport);
+        }
+        // Skip others.
+        onImport();
+      }
+Line 98: callback(err)
+Line 102: var name = names[i++]
+Line 103: var entry = tree[name]
+Line 111: onImport()
+Line 115: {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callback(new Error("Tree hash mismatch " + hash + " != " + newHash));
+      }
+      hasCache[hash] = true;
+      callback();
+    }
+Line 116: callback(err)
+Line 118: callback(new Error("Tree hash mismatch " + hash + " != " + newHash))
+Line 120: hasCache[hash] = true
+Line 121: callback()
+Line 125: function importBlob = function importBlob(hash, callback) {
+    check("blob", hash, onCheck);
+
+    function onCheck(err, has) {
+      if (err || has) return callback(err);
+      remote.loadAs("blob", hash, onLoad);
+    }
+
+    function onLoad(err, blob) {
+      if (!blob) return callback(err || new Error("Missing blob " + hash));
+      local.saveAs("blob", blob, onSave);
+    }
+
+    function onSave(err, newHash) {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callback(new Error("Blob hash mismatch " + hash + " != " + newHash));
+      }
+      hasCache[hash] = true;
+      callback();
+    }
+  }
+Line 129: callback(err)
+Line 134: callback(err || new Error("Missing blob " + hash))
+Line 138: {
+      if (err) return callback(err);
+      if (newHash !== hash) {
+        return callback(new Error("Blob hash mismatch " + hash + " != " + newHash));
+      }
+      hasCache[hash] = true;
+      callback();
+    }
+Line 139: callback(err)
+Line 141: callback(new Error("Blob hash mismatch " + hash + " != " + newHash))
+Line 143: hasCache[hash] = true
+Line 144: callback()
+
+// File: mixins/walkers.js
+// ======================================================================
+Line 1: var modes = require('../lib/modes.js')
+Line 10: logWalk.bind(this, ref)
+Line 22: callback(err)
+Line 23: {
+      if (commit === undefined) return callback(err);
+      commit.hash = hash;
+      seen[hash] = true;
+      return callback(null, walk(commit, scan, loadKey, compare));
+    }
+Line 24: callback(err)
+Line 26: seen[hash] = true
+Line 27: callback(null, walk(commit, scan, loadKey, compare))
+Line 40: callback(err || new Error("Missing commit " + hash))
+Line 43: callback(null, commit)
+Line 54: treeWalk.bind(this, hash)
+Line 59: callback(err || new Error("Missing tree " + hash))
+Line 66: callback(null, walk(tree, treeScan, treeLoadKey, treeCompare))
+Line 70: callback(null, entry)
+Line 73: callback(err)
+Line 75: callback(null, entry)
+Line 84: {
+    var entry = tree[name];
+    var path = object.path + name;
+    if (entry.mode === modes.tree) path += "/";
+    return {
+      mode: entry.mode,
+      hash: entry.hash,
+      path: path
+    };
+  }
+Line 85: var entry = tree[name]
+Line 101: /^[0-9a-f]{40}$/.test(hashish)
+Line 102: callback(null, hashish)
+Line 105: callback(err || new Error("Bad ref " + hashish))
+Line 106: callback(null, hash)
+Line 110: {
+  var queue = [seed];
+  var working = 0, error, cb;
+  return {read: read, abort: abort};
+
+  function read(callback) {
+    if (!callback) return read;
+    if (cb) return callback(new Error("Only one read at a time"));
+    if (working) { cb = callback; return; }
+    var item = queue.shift();
+    if (!item) return callback();
+    try { scan(item).forEach(onKey); }
+    catch (err) { return callback(err); }
+    return callback(null, item);
+  }
+
+  function abort(callback) { return callback(); }
+
+  function onError(err) {
+    if (cb) {
+      var callback = cb; cb = null;
+      return callback(err);
+    }
+    error = err;
+  }
+
+  function onKey(key) {
+    working++;
+    loadKey(key, onItem);
+  }
+
+  function onItem(err, item) {
+    working--;
+    if (err) return onError(err);
+    var index = queue.length;
+    while (index && compare(item, queue[index - 1])) index--;
+    queue.splice(index, 0, item);
+    if (!working && cb) {
+      var callback = cb; cb = null;
+      return read(callback);
+ ...
+Line 111: var queue = [seed]
+Line 117: callback(new Error("Only one read at a time"))
+Line 120: callback()
+Line 121: scan(item)
+Line 122: callback(err)
+Line 123: callback(null, item)
+Line 126: callback()
+Line 131: callback(err)
+Line 149: read(callback)
+
+// File: mixins/websql-db.js
+// ======================================================================
+Line 3: var codec = require('../lib/object-codec.js')
+Line 4: var bodec = require('bodec')
+Line 5: var inflate = require('../lib/inflate')
+Line 6: var deflate = require('../lib/deflate')
+Line 8: var sha1 = require('git-sha1')
+Line 9: var modes = require('../lib/modes.js')
+Line 34: openDatabase('tedit', '1.0', 'tedit local data', 10 * 1024 * 1024)
+Line 36: tx.executeSql
+Line 39: tx.executeSql
+Line 44: callback(new Error("Problem initializing database"))
+Line 46: callback()
+Line 52: saveAs.bind(this, type, body)
+Line 54: {
+    buffer = codec.frame({type:type,body:body});
+    hash = sha1(buffer);
+  }
+Line 56: hash = sha1(buffer)
+Line 58: callback(err)
+Line 64: saveRaw.bind(this, hash, buffer)
+Line 69: bodec.toBase64(deflate(buffer))
+Line 72: callback(err)
+Line 74: _tmp_3.push(hash)
+Line 75: callback(null, hash)
+Line 82: loadAs.bind(this, type, hash)
+Line 84: callback(err)
+Line 86: {
+      parts = codec.deframe(buffer);
+      if (parts.type !== type) throw new Error("Type mismatch");
+      body = codec.decoders[type](parts.body);
+    }
+Line 89: body = codec.decoders[type](parts.body)
+Line 92: callback(err)
+Line 94: callback(null, body)
+Line 100: loadRaw.bind(this, hash)
+Line 103: _tmp_6.push(hash)
+Line 104: callback()
+Line 105: result.rows.item(0)
+Line 111: callback(err)
+Line 113: callback(null, buffer)
+Line 115: callback(new Error(error.message))
+Line 123: callback(err)
+Line 124: callback(null, false)
+Line 125: callback(null, true)
+Line 126: Object.keys(value)
+Line 127: next()
+Line 128: {
+      if (!names.length) return callback(null, true);
+      var name = names.pop();
+      var entry = value[name];
+      hasHash(modes.toType(entry.mode), entry.hash, function (err, has) {
+        if (err) return callback(err);
+        if (has) return next();
+        callback(null, false);
+      });
+    }
+Line 129: callback(null, true)
+Line 131: var entry = value[name]
+Line 133: callback(err)
+Line 134: next()
+Line 135: callback(null, false)
+Line 146: _tmp_9.push(key)
+Line 147: callback()
+Line 148: result.rows.item(0)
+Line 149: callback(null, item.value)
+Line 151: callback(new Error(error.message))
+Line 161: _tmp_12.push(hash)
+Line 162: callback()
+Line 164: callback(new Error(error.message))
+
+// File: net/git-fetch-pack.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var wrapHandler = require('../lib/wrap-handler')
+Line 5: var bodec = require('bodec')
+Line 7: module.exports = fetchPack
+Line 9: function fetchPack = function fetchPack(transport, onError) {
+
+  if (!onError) onError = throwIt;
+
+  // Wrap our handler functions to route errors properly.
+  onRef = wrapHandler(onRef, onError);
+  onWant = wrapHandler(onWant, onError);
+  onNak = wrapHandler(onNak, onError);
+  onMore = wrapHandler(onMore, onError);
+  onReady = wrapHandler(onReady, onError);
+
+  var caps = null;
+  var capsSent = false;
+  var refs = {};
+  var haves = {};
+  var havesCount = 0;
+
+  // Create a duplex channel for talking with the agent.
+  var libraryChannel = makeChannel();
+  var agentChannel = makeChannel();
+  var api = {
+    put: libraryChannel.put,
+    drain: libraryChannel.drain,
+    take: agentChannel.take
+  };
+
+  // Start the connection and listen for the response.
+  var socket = transport("git-upload-pack", onError);
+  socket.take(onRef);
+
+  // Return the other half of the duplex API channel.
+  return {
+    put: agentChannel.put,
+    drain: agentChannel.drain,
+    take: libraryChannel.take
+  };
+
+  function onRef(line) {...
+Line 37: socket.take(onRef)
+Line 46: {
+    if (line === undefined) {
+      throw new Error("Socket disconnected");
+    }
+    if (line === null) {
+      api.put(refs);
+      api.take(onWant);
+      return;
+    }
+    else if (!caps) {
+      caps = {};
+      Object.defineProperty(refs, "caps", {value: caps});
+      Object.defineProperty(refs, "shallows", {value:[]});
+      var index = line.indexOf("\0");
+      if (index >= 0) {
+        line.substring(index + 1).split(" ").forEach(function (cap) {
+          var i = cap.indexOf("=");
+          if (i >= 0) {
+            caps[cap.substring(0, i)] = cap.substring(i + 1);
+          }
+          else {
+            caps[cap] = true;
+          }
+        });
+        line = line.substring(0, index);
+      }
+    }
+    var match = line.match(/(^[0-9a-f]{40}) (.*)$/);
+    if (!match) {
+      if (typeof line === "string" && /^ERR/i.test(line)) {
+        throw new Error(line);
+      }
+      throw new Error("Invalid line: " + JSON.stringify(line));
+    }
+    refs[match[2]] = match[1];
+    ...
+Line 52: api.take(onWant)
+Line 55: {
+      caps = {};
+      Object.defineProperty(refs, "caps", {value: caps});
+      Object.defineProperty(refs, "shallows", {value:[]});
+      var index = line.indexOf("\0");
+      if (index >= 0) {
+        line.substring(index + 1).split(" ").forEach(function (cap) {
+          var i = cap.indexOf("=");
+          if (i >= 0) {
+            caps[cap.substring(0, i)] = cap.substring(i + 1);
+          }
+          else {
+            caps[cap] = true;
+          }
+        });
+        line = line.substring(0, index);
+      }
+    }
+Line 58: Object.defineProperty(refs, "shallows", {value:[]})
+Line 63: {
+            caps[cap.substring(0, i)] = cap.substring(i + 1);
+          }
+Line 64: caps[cap.substring(0, i)] = cap.substring(i + 1)
+Line 66: {
+            caps[cap] = true;
+          }
+Line 67: caps[cap] = true
+Line 73: var match = line.match(/(^[0-9a-f]{40}) (.*)$/)
+Line 75: /^ERR/i.test(line)
+Line 80: refs[match[2]] = match[1]
+Line 81: socket.take(onRef)
+Line 92: api.take(onWant)
+Line 96: api.take(onWant)
+Line 98: {
+      haves[line.have] = true;
+      havesCount++;
+      socket.put("have " + line.have + "\n");
+      return api.take(onWant);
+    }
+Line 99: haves[line.have] = true
+Line 100: havesCount++
+Line 102: api.take(onWant)
+Line 119: api.take(onWant)
+Line 123: socket.take(onNak)
+Line 128: {
+    if (line === undefined) return api.put();
+    if (line === null) return socket.take(onNak);
+    if (bodec.isBinary(line) || line.progress || line.error) {
+      packChannel = makeChannel();
+      progressChannel = makeChannel();
+      errorChannel = makeChannel();
+      api.put({
+        pack: { take: packChannel.take },
+        progress: { take: progressChannel.take },
+        error: { take: errorChannel.take },
+      });
+      return onMore(null, line);
+    }
+    var match = line.match(/^shallow ([0-9a-f]{40})$/);
+    if (match) {
+      refs.shallows.push(match[1]);
+      return socket.take(onNak);
+    }
+    match = line.match(/^ACK ([0-9a-f]{40})$/);
+    if (match) {
+      return socket.take(onNak);
+    }
+    if (line === "NAK") {
+      return socket.take(onNak);
+    }
+    throw new Error("Expected NAK, but got " + JSON.stringify(line));
+  }
+Line 130: socket.take(onNak)
+Line 131: bodec.isBinary(line)
+Line 142: var match = line.match(/^shallow ([0-9a-f]{40})$/)
+Line 143: {
+      refs.shallows.push(match[1]);
+      return socket.take(onNak);
+    }
+Line 144: refs.shallows.push(match[1])
+Line 145: socket.take(onNak)
+Line 147: match = line.match(/^ACK ([0-9a-f]{40})$/)
+Line 149: socket.take(onNak)
+Line 152: socket.take(onNak)
+Line 181: socket.take(onMore)
+Line 185: socket.take(onMore)
+Line 190: var defer = require('js-git/lib/defer')
+
+// File: net/request-xhr.js
+// ======================================================================
+Line 5: {
+  if (typeof body === "function") {
+    callback = body;
+    body = undefined;
+  }
+  if (!callback) {
+    return request.bind(null, method, url, headers, body);
+  }
+  var xhr = new XMLHttpRequest();
+  xhr.open(method, url, true);
+  xhr.responseType = "arraybuffer";
+
+  Object.keys(headers).forEach(function (name) {
+    xhr.setRequestHeader(name, headers[name]);
+  });
+
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    var resHeaders = {};
+    xhr.getAllResponseHeaders().trim().split("\r\n").forEach(function (line) {
+      var index = line.indexOf(":");
+      resHeaders[line.substring(0, index).toLowerCase()] = line.substring(index + 1).trim();
+    });
+
+    callback(null, {
+      statusCode: xhr.status,
+      headers: resHeaders,
+      body: xhr.response && new Uint8Array(xhr.response)
+    });
+  };
+  xhr.send(body);
+}
+Line 11: request.bind(null, method, url, headers, body)
+Line 14: xhr.open(method, url, true)
+Line 17: {
+    xhr.setRequestHeader(name, headers[name]);
+  }
+Line 18: xhr.setRequestHeader(name, headers[name])
+Line 24: {
+      var index = line.indexOf(":");
+      resHeaders[line.substring(0, index).toLowerCase()] = line.substring(index + 1).trim();
+    }
+Line 26: resHeaders[line.substring(0, index).toLowerCase()] = line.substring(index + 1).trim()
+Line 29: callback(null, {
+      statusCode: xhr.status,
+      headers: resHeaders,
+      body: xhr.response && new Uint8Array(xhr.response)
+    })
+Line 35: xhr.send(body)
+
+// File: net/tcp-chrome-sockets.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var wrapHandler = require('../lib/wrap-handler')
+Line 15: wrap(onCreate, onError)
+Line 16: wrap(onConnect, onError)
+Line 17: wrap(onInfo, onError)
+Line 18: wrap(onReceive, onError)
+Line 19: wrap(onReceiveError, onError)
+Line 21: wrap(onWrite, onError)
+Line 60: socket.take(onData)
+Line 86: {
+    tcp.send(socketId, data.buffer, onWrite);
+  }
+Line 87: tcp.send(socketId, data.buffer, onWrite)
+Line 94: socket.take(onData)
+
+// File: net/tcp-node.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var wrapHandler = require('../lib/wrap-handler')
+Line 5: var net = require('net')
+Line 15: wrap(onConnect, onError)
+Line 16: wrap(pump, onError)
+Line 17: wrap(onEnd, onError)
+Line 18: wrap(onDrain, onError)
+Line 31: var client = net.connect({ host: host, port: port }, onConnect)
+Line 41: socket.take(onTake)
+Line 51: client.read()
+Line 62: {
+      client.end();
+    }
+Line 63: client.end()
+Line 66: socket.take(onTake)
+Line 71: socket.take(onTake)
+
+// File: net/tcp-ws-proxy.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var wrapHandler = require('../lib/wrap-handler')
+Line 28: wrap(onOpen, onError)
+Line 29: wrap(onClose, onError)
+Line 30: wrap(onMessage, onError)
+Line 31: wrap(onWsError, onError)
+Line 39: {
+      ws.send("connect");
+    }
+Line 40: ws.send("connect")
+Line 50: socket.take(onData)
+Line 62: {
+      ws.send(chunk.buffer);
+      socket.take(onData);
+    }
+Line 63: ws.send(chunk.buffer)
+Line 64: socket.take(onData)
+
+// File: net/transport-http.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var bodec = require('bodec')
+Line 5: var pktLine = require('../lib/pkt-line')
+Line 6: var wrapHandler = require('../lib/wrap-handler')
+Line 14: btoa(username + ":" + (password || ""))
+Line 17: {
+
+      // Wrap our handler functions to route errors properly.
+      onResponse = wrapHandler(onResponse, onError);
+      onWrite = wrapHandler(onWrite, onError);
+      onResult = wrapHandler(onResult, onError);
+
+      // Create a duplex channel with transform for internal use.
+      var serverChannel = makeChannel();//0, "server");
+      var clientChannel = makeChannel();//0, "client");
+      var socket = {
+        put: serverChannel.put,
+        drain: serverChannel.drain,
+        take: clientChannel.take
+      };
+
+      // Send the initial request to start the connection.
+      var headers = {};
+      if (auth) headers.Authorization = auth;
+      request("GET", gitUrl + "/info/refs?service=" + serviceName, headers, onResponse);
+
+      // Prep for later requests
+      var bodyParts = [];
+      var bodyWrite = pktLine.framer(function (chunk) {
+        bodyParts.push(chunk);
+      });
+      headers["Content-Type"] = "application/x-" + serviceName + "-request";
+      socket.take(on...
+Line 39: var bodyParts = []
+Line 41: bodyParts.push(chunk)
+Line 43: headers["Content-Type"] = "application/x-" + serviceName + "-request"
+Line 44: socket.take(onWrite)
+Line 47: pktLine.deframer(function (line) {
+        if (verified === 2) {
+          socket.put(line);
+        }
+        else if (verified === 0) {
+          if (line !== "# service=" + serviceName) {
+            throw new Error("Illegal service response");
+          }
+          verified = 1;
+        }
+        else if (verified === 1) {
+          if (line !== null) {
+            throw new Error("Expected null after service name");
+          }
+          verified = 2;
+        }
+      })
+Line 85: socket.take(onWrite)
+Line 87: bodec.join(bodyParts)
+
+// File: net/transport-tcp.js
+// ======================================================================
+Line 3: var makeChannel = require('culvert')
+Line 4: var bodec = require('bodec')
+Line 5: var pktLine = require('../lib/pkt-line')
+Line 6: var wrapHandler = require('../lib/wrap-handler')
+Line 21: pktLine.deframer(inter.put)
+Line 28: socket.take(onData)
+Line 31: socket.take(onData)
+Line 38: socket.take(onData)

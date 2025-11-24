@@ -1,0 +1,143 @@
+// File: index.js
+// ======================================================================
+Line 2: const del = require('del')
+Line 3: const globby = require('globby')
+Line 4: const minimist = require('minimist')
+Line 5: const path = require('path')
+Line 6: const args = minimist(process.argv.slice(2), {
+  string: ['exclude', 'out', 'dir'],
+  boolean: [
+    'help',
+    'built',
+    'old',
+    'dry',
+    'all',
+    'allow-dts',
+    'files',
+    'quite',
+    'dot',
+  ],
+})
+Line 7: _tmp_1.string = ['exclude', 'out', 'dir']
+Line 9: _tmp_3.push("help")
+Line 10: _tmp_3.push("built")
+Line 11: _tmp_3.push("old")
+Line 12: _tmp_3.push("dry")
+Line 13: _tmp_3.push("all")
+Line 14: _tmp_3.push("allow-dts")
+Line 15: _tmp_3.push("files")
+Line 16: _tmp_3.push("quite")
+Line 17: _tmp_3.push("dot")
+Line 33: (_tmp_4 = [
+    'Usage example:',
+    'ts-clean-built --old --dry --out out',
+    'Flags:',
+    '--built - for all found `.ts` files removes corresponding `.js, .d.ts, .js.map',
+    '--old - will search `.d.ts` files and remove corresponding `.js, .js.map` if no `.ts/tsx` version exists',
+    '--allow-dts - used with `--old`, will not remove `.d.ts` if no corresponding `.ts` or `.js` exists, allowing to have leave `.d.ts` files',
+    '--all - will remove all found `.js, .d.ts, .js.map` files, **potentially dangerous** option',
+    '--dot - dot-folders excluded, to include use  flag',
+    '--exclude - list of patterns to exclude from search, i.e. `--exclude **/my-folder/**` will exclude all files in all directories named `my-folder` in the tree',
+    '--dry - will not remove files, just show the list to going to delete',
+    '--files - outputs list of files removed',
+    '--quite - will not output log messages.',
+    '--out - root, where to search output files, equals to `dir` by default',
+   ...).join
+Line 34: _tmp_5.push("Usage example:")
+Line 35: _tmp_5.push("ts-clean-built --old --dry --out out")
+Line 36: _tmp_5.push("Flags:")
+Line 37: _tmp_5.push("--built - for all found `.ts` files removes corresponding `.js, .d.ts, .js.map")
+Line 38: _tmp_5.push("--old - will search `.d.ts` files and remove corresponding `.js, .js.map` if no `.ts/tsx` version exists")
+Line 39: _tmp_5.push("--allow-dts - used with `--old`, will not remove `.d.ts` if no corresponding `.ts` or `.js` exists, allowing to have leave `.d.ts` files")
+Line 40: _tmp_5.push("--all - will remove all found `.js, .d.ts, .js.map` files, **potentially dangerous** option")
+Line 41: _tmp_5.push("--dot - dot-folders excluded, to include use  flag")
+Line 42: _tmp_5.push("--exclude - list of patterns to exclude from search, i.e. `--exclude **/my-folder/**` will exclude all files in all directories named `my-folder` in the tree")
+Line 43: _tmp_5.push("--dry - will not remove files, just show the list to going to delete")
+Line 44: _tmp_5.push("--files - outputs list of files removed")
+Line 45: _tmp_5.push("--quite - will not output log messages.")
+Line 46: _tmp_5.push("--out - root, where to search output files, equals to `dir` by default")
+Line 47: _tmp_5.push("--dir - root, where to search source (*.ts) files, is `.` (cwd) by default")
+Line 48: _tmp_5.push("[dir] - last argument, the same as `--dir`")
+Line 52: process.exit()
+Line 55: _tmp_6.push("bower_components")
+Line 56: const excludePatterns = excludeFolders
+  .map((folder) => '!**/' + folder + '/**')
+  .concat(args.exclude || [])
+Line 58: args.exclude || []
+Line 61: _tmp_8.push("[ts-clean-built] ")
+Line 67: _tmp_11.push("!**/*.d.ts")
+Line 68: _tmp_13.push("**/*.d.ts")
+Line 69: _tmp_15.push("**/*.js")
+Line 72: {
+    const patterns = ['**/*.js', '**/*.js.map', '**/*.d.ts'].concat(
+      excludePatterns
+    )
+    log('Removing ALL', '.js, .d.ts, .js.map')
+    return remove(patterns, { dot })
+  }
+Line 73: const patterns = ['**/*.js', '**/*.js.map', '**/*.d.ts'].concat(
+      excludePatterns
+    )
+Line 78: {
+    const makeDtsMap = (files, extRegEx) => {
+      return files.reduce(
+        (map, tsFile) => ({
+          ...map,
+          [tsFile.replace(extRegEx, '.d.ts')]: true,
+        }),
+        {}
+      )
+    }
+
+    const tsFiles = await globby(tsPattern, { dot, cwd: dir })
+    const actualDtsFilesMap = makeDtsMap(tsFiles, /\.tsx?$/)
+
+    const jsFiles = allowDtd ? await globby(jsPattern, { dot, cwd: out }) : []
+    const notOrphanDtsFilesMap = makeDtsMap(jsFiles, /\.js?$/)
+
+    const dTsFiles = await globby(dtsPattern, { dot, cwd: out })
+
+    const notActualDts = dTsFiles.filter(
+      (dtsFile) => !actualDtsFilesMap[dtsFile]
+    )
+
+    const toRemove = notActualDts
+      .map((tsFile) => tsFile.replace(/\.d\.ts$/, '{.js,.js.map}'))
+      .concat(
+        notActualDts.filter((file) =>
+          allowDtd ? notOrphanDtsFilesMap[file] : true
+        )
+      )
+    log('Removing old', '.js, .d.ts, .js.map')
+    return remove(toRemove)
+  }
+Line 92: const jsFiles = allowDtd ? await globby(jsPattern, { dot, cwd: out }) : []
+Line 120: [
+        'Warning: you should provide flag which files to clean.',
+        'This is to prevent unintentional deletion of files.',
+        'Use --help flag to read docs about options.',
+        'Use --dry flag to check desired behaviour.',
+      ].join('\n')
+Line 121: _tmp_28.push("Warning: you should provide flag which files to clean.")
+Line 122: _tmp_28.push("This is to prevent unintentional deletion of files.")
+Line 123: _tmp_28.push("Use --help flag to read docs about options.")
+Line 124: _tmp_28.push("Use --dry flag to check desired behaviour.")
+Line 130: run()
+  .then((removed) => {
+    if (!removed) return
+    if (dry || filesList) {
+      const list = removed.map((file) =>
+        path.relative(dir || '.', file).replace(/\\/g, '/')
+      )
+      if (dry) {
+        log('Dry mode, files to remove:')
+        log(list)
+      } else if (list.length) {
+        log('List of files removed:')
+        log(list)
+      }
+    } else {
+      log('Removed', removed.length, 'files')
+    }
+  })
+Line 135: path.relative(dir || '.', file)

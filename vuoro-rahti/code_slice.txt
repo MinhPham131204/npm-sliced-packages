@@ -1,0 +1,1254 @@
+// File: TestWorker.js
+// ======================================================================
+Line 1: var WorkerLogger = require("./WorkerLogger.js").WorkerLogger
+Line 5: WorkerLogger()
+
+// File: WorkerLogger.js
+// ======================================================================
+Line 1: var Component = require("./rahti/component.js").Component
+
+// File: rahti/component.js
+// ======================================================================
+Line 1: var requestIdleCallback = require("./idle.js").requestIdleCallback
+Line 10: findInstance(code, parent, key)
+Line 53: _tmp_3.push(topLevel)
+Line 57: {
+  let instance;
+
+  if (instancePool.length) {
+    instance = instancePool.pop();
+  } else {
+    instance = new Instance();
+  }
+
+  // Get or create parent's children
+  parent.children = parent.children || [];
+
+  // Get parent's current index and save as a child using it
+  const index = parent.currentIndex;
+  parent.children.splice(index, 0, instance);
+
+  // Save the parent, the key, and the Component
+  instance.parent = parent;
+  instance.key = key;
+  instance.code = code;
+
+  // Mark as needing an update
+  instance.needsUpdate = true;
+
+  // console.log("created at", parent.currentIndex);
+
+  if (import.meta.hot) {
+    // Add this instance into the HMR instance registry,
+    // so it can be found when HMR gets new versions of its Component
+    globalThis._rahtiHmrInstances?.get(code)?.add(instance);
+  }
+
+  return instance;
+}
+Line 67: parent.children = parent.children || []
+Line 94: {
+    // Find the current child
+    const currentIndex = parent.currentIndex;
+    const currentChild = parent.children[currentIndex];
+
+    if (currentChild && currentChild.code === code && currentChild.key === key) {
+      // The child looks like what we're looking for
+      // console.log("found here");
+      return currentChild;
+    }
+
+    // Try to find the a matching child further on
+    for (let index = currentIndex + 1; index < parent.children.length; index++) {
+      const child = parent.children[index];
+      if (child.code === code && child.key === key) {
+        // This one looks correct, so move it into its new place
+        parent.children.splice(index, 1);
+        parent.children.splice(currentIndex, 0, child);
+        // console.log("found later");
+        return child;
+      }
+    }
+
+    // console.log("did not find matching children");
+  }
+Line 97: const currentChild = parent.children[currentIndex]
+Line 106: {
+      const child = parent.children[index];
+      if (child.code === code && child.key === key) {
+        // This one looks correct, so move it into its new place
+        parent.children.splice(index, 1);
+        parent.children.splice(currentIndex, 0, child);
+        // console.log("found later");
+        return child;
+      }
+    }
+Line 107: const child = parent.children[index]
+Line 133: {
+        const previousArgument = instance.lastArguments[index];
+        const newArgument = newArguments[index];
+
+        if (!Object.is(newArgument, previousArgument)) {
+          // console.log("argument has changed", previousArgument, newArgument);
+          needsUpdate = true;
+          break;
+        }
+      }
+Line 134: const previousArgument = instance.lastArguments[index]
+Line 135: const newArgument = newArguments[index]
+Line 157: stack.push(instance)
+Line 189: {
+            destroy(instance.children[index]);
+          }
+Line 190: destroy(instance.children[index])
+Line 228: for (const child of instance.children) {
+      destroy(child);
+    }
+Line 229: destroy(child)
+Line 253: instancePool.push(instance)
+Line 282: _iterator_1.next()
+Line 295: {
+  if (instance.code === null) {
+    // console.log("=== cancelling update because instance is gone");
+    return;
+  }
+
+  instance.needsUpdate = true;
+  const lastValue = instance.lastValue;
+  const newValue = run(instance, instance.lastArguments);
+
+  if (newValue !== lastValue) {
+    // console.log("escalating update to parent from", instance.code);
+    updateParent(instance);
+  }
+}
+Line 303: const newValue = run(instance, instance.lastArguments)
+Line 307: updateParent(instance)
+
+// File: rahti/dom.js
+// ======================================================================
+Line 1: var Component = require("./component.js").Component
+Line 37: isSvg ? document.createElementNS("http://www.w3.org/2000/svg", tagName) : document.createElement(tagName)
+Line 38: document.createElementNS("http://www.w3.org/2000/svg", tagName)
+Line 40: save(element)
+Line 48: {
+    const child = children[index];
+
+    if (child instanceof Node) {
+      // it's already an element of some kind, so let's just mount it
+      Slot(child, element, currentSlotIndex);
+      currentSlotIndex++;
+    } else if (child instanceof EventOfferer) {
+      const { type, listener, options } = child;
+      EventListener(element, type, listener, options);
+    } else if (Array.isArray(child)) {
+      // treat as a list of grandchildren
+      currentSlotIndex = processChildren(child, element, currentSlotIndex);
+    } else if (typeof child === "object") {
+      // treat as attributes
+      Attributes(element, child);
+    } else {
+      const type = typeof child;
+
+      if (type === "string" || type === "number") {
+        // treat as Text
+        const textNode = TextNode();
+        textNode.nodeValue = child;
+        Slot(textNode, element, currentSlotIndex);
+        currentSlotIndex++;
+      }
+    }
+  }
+Line 49: const child = children[index]
+Line 53: Slot(child, element, currentSlotIndex)
+Line 69: TextNode()
+Line 71: Slot(textNode, element, currentSlotIndex)
+Line 82: save(node)
+Line 96: load()
+Line 98: for (const key in attributes) {
+    const value = attributes[key];
+    newAttributes.set(key, value);
+    if (previousAttributes) previousAttributes.delete(key);
+
+    if (key === "style") {
+      // inline style
+      element.style.cssText = value;
+    } else {
+      // attribute
+      if (typeof value === "boolean") {
+        if (value) {
+          element.setAttribute(key, key);
+        } else {
+          element.removeAttribute(key);
+        }
+      } else {
+        element.setAttribute(key, value);
+      }
+    }
+  }
+Line 99: const value = attributes[key]
+Line 110: element.setAttribute(key, key)
+Line 115: element.setAttribute(key, value)
+Line 122: _iterator_1.next()
+Line 130: save(newAttributes)
+Line 148: _iterator_2.next()
+Line 154: {
+      parent.appendChild(child);
+    }
+Line 155: parent.appendChild(child)
+Line 157: parent.childNodes.item(index)
+Line 158: parent.insertBefore(child, childInTheWay)
+Line 168: {
+  target.addEventListener(type, listener, options);
+  save([target, type, listener, options]);
+  cleanup(cleanEventListener);
+}
+Line 169: target.addEventListener(type, listener, options)
+Line 170: save([target, type, listener, options])
+
+// File: rahti/globalState.js
+// ======================================================================
+Line 1: var updateParent = require("./component.js").updateParent
+Line 6: _tmp_2.push(initialValue)
+Line 7: {
+      state[0] = newValue;
+      for (const instance of instances) {
+        updateParent(instance, immediately);
+      }
+    }
+Line 8: state[0] = newValue
+Line 9: _iterator_0.next()
+Line 10: updateParent(instance, immediately)
+Line 13: _tmp_2.push(<lambda>2)
+Line 26: _tmp_4.push(state[2])
+
+// File: rahti/idle.js
+// ======================================================================
+Line 15: {
+    fallbackSchedule.add(callback);
+    fallbackStep = fallbackStep || setTimeout(runFallbackSchedule);
+    return fallbackStep;
+  }
+Line 17: fallbackStep = fallbackStep || setTimeout(runFallbackSchedule)
+Line 21: clearTimeout(id)
+Line 23: {
+    startedAt = performance.now();
+
+    for (const item of fallbackSchedule) {
+      fallbackSchedule.delete(item);
+      item(fallbackDeadline);
+      if (timeRemaining() <= 0) break;
+    }
+
+    fallbackStep = fallbackSchedule.size > 0 ? setTimeout(runFallbackSchedule) : null;
+  }
+Line 26: _iterator_0.next()
+Line 28: item(fallbackDeadline)
+Line 32: fallbackStep = fallbackSchedule.size > 0 ? setTimeout(runFallbackSchedule) : null
+
+// File: rahti/state.js
+// ======================================================================
+Line 1: var updateParent = require("./component.js").updateParent
+Line 4: load()
+Line 10: _tmp_1.push(initialValue)
+Line 11: {
+      newState[0] = newValue;
+      updateParent(instance, immediately);
+    }
+Line 12: newState[0] = newValue
+Line 13: updateParent(instance, immediately)
+Line 15: _tmp_1.push(<lambda>2)
+Line 18: save(newState)
+
+// File: testApp.js
+// ======================================================================
+Line 1: var Component = require("./rahti/component.js").Component
+Line 2: var EventListener = require("./rahti/dom.js").EventListener
+Line 3: var GlobalState = require("./rahti/globalState.js").GlobalState
+Line 4: var State = require("./rahti/state.js").State
+Line 5: var TestGraphics = require("./testGraphics.js").TestGraphics
+Line 6: var Webgl2App = require("./testWebgl2.js").Webgl2App
+Line 10: {
+  GlobalTest();
+
+  const [counter, setState] = State(0);
+  const timer = setTimeout(setState, 1000, counter + 1);
+  const interval = setInterval(() => setGlobalTest(getGlobalTest() + 1), 5000);
+  cleanup(() => {
+    // console.log("cleaning additional timer", timer);
+    clearTimeout(timer);
+    clearInterval(interval);
+  });
+
+  const testComponents = [];
+  const max = 20;
+
+  for (let index = 0; index < (0.5 + Math.random() * 0.5) * max; index++) {
+    try {
+      if (Math.random() > 0.1) testComponents.push(TestItem(counter, testComponents.length));
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  return [
+    html.p(
+      { style: "color: red" },
+      `Something is wrong if: a) there's ever`,
+      html.em(" consistently "),
+      `over ${max} items here, b)`,
+      html.em(" every "),
+      "element is flashing red on updates.",
+    ),
+    html.style(`
+      * {
+        animation: enter 1000ms ease-out;
+        outline: 2px solid transparent;
+      }
+
+      @keyfr...
+Line 13: const [counter, setState] = State(0)
+Line 14: const timer = setTimeout(setState, 1000, counter + 1)
+Line 15: const interval = setInterval(() => setGlobalTest(getGlobalTest() + 1), 5000)
+Line 18: clearTimeout(timer)
+Line 22: const testComponents = []
+Line 27: testComponents.push(TestItem(counter, testComponents.length))
+Line 34: _tmp_3.push(html.p(
+      { style: "color: red" },
+      `Something is wrong if: a) there's ever`,
+      html.em(" consistently "),
+      `over ${max} items here, b)`,
+      html.em(" every "),
+      "element is flashing red on updates.",
+    ))
+Line 42: _tmp_3.push(html.style(`
+      * {
+        animation: enter 1000ms ease-out;
+        outline: 2px solid transparent;
+      }
+
+      @keyframes enter {
+        0% { outline-color: rgba(255,0,0, 0.618) }
+        100% { outline-color: transparent; }
+      }
+    `))
+Line 53: _tmp_3.push(html.ol(
+      { class: "lol" },
+      EventHandler({ type: "click", listener: console.log }),
+      testComponents,
+    ))
+Line 55: EventHandler({ type: "click", listener: console.log })
+Line 62: {
+    const [local, setLocal] = State(0);
+    const [global] = GlobalTest();
+
+    const timer = setTimeout(setLocal, 1000 + Math.random() * 1000, Math.random());
+    cleanup(() => clearTimeout(timer));
+    if (Math.random() < 0.01) throw new Error("intentional test error");
+
+    return html.li(
+      `(${index + 1})`,
+      html.input({ type: "checkbox", checked: local > 0.5 }),
+      ` Parent: ${counter} / Global: ${global} / Local: ${local}`,
+      EventHandler({ type: "click", listener: (...args) => console.log(...args), passive: true }),
+    );
+  }
+Line 63: const [local, setLocal] = State(0)
+Line 64: const [global] = GlobalTest()
+Line 66: const timer = setTimeout(setLocal, 1000 + Math.random() * 1000, Math.random())
+Line 67: clearTimeout(timer)
+Line 74: EventHandler({ type: "click", listener: (...args) => console.log(...args), passive: true })
+Line 84: TestGraphics(canvas)
+Line 91: svg.rect({ fill: "cyan", stroke: "turquoise", width: "300", height: "150" })
+Line 92: svg.text({ x: 100, y: 100 }, "SVG")
+
+// File: testGraphics.js
+// ======================================================================
+Line 1: var Component = require("./rahti/component.js").Component
+Line 2: var UniformBlock = require("./webgl2/webgl2.js").UniformBlock
+Line 13: {
+  const context = Context({ canvas, debug: true });
+
+  const shape = Attribute({
+    context,
+    data: [
+      Float32Array.of(0, 0),
+      Float32Array.of(1, 0),
+      Float32Array.of(1, 1),
+      Float32Array.of(0, 1),
+    ],
+  });
+  const shared = UniformBlock({ context, uniforms: { time: 0, lightColor: [0, 0, 0] } });
+  const smallTexture = Texture({
+    context,
+    pixels: new Uint8Array(64 * 64 * 4).fill(128),
+    anisotropicFiltering: 16,
+  });
+  const [cameraController, camera] = Camera({ context, fov: 90 });
+  cameraController.target[0] = 0.1;
+  cameraController.target[1] = 0.1;
+
+  const triangleElements = Elements({ context, data: Int16Array.of(0, 1, 2) });
+  const quadElements = Elements({ context, data: Int16Array.of(0, 1, 2, 2, 3, 0) });
+
+  const QuadInstance = Instances({
+    context: context,
+    attributes: {
+      color: [1, 1, 1],
+      offset: [0, 0],
+    },
+  });
+
+  const drawTriangle = Command({
+    context: context,
+    attributes: { shape },
+    textures: ...
+Line 19: _tmp_3.push(Float32Array.of(0, 0))
+Line 20: _tmp_3.push(Float32Array.of(1, 0))
+Line 21: _tmp_3.push(Float32Array.of(1, 1))
+Line 22: _tmp_3.push(Float32Array.of(0, 1))
+Line 25: const shared = UniformBlock({ context, uniforms: { time: 0, lightColor: [0, 0, 0] } })
+Line 28: new Uint8Array(64 * 64 * 4).fill(128)
+Line 31: const [cameraController, camera] = Camera({ context, fov: 90 })
+Line 32: cameraController.target[0] = 0.1
+Line 33: cameraController.target[1] = 0.1
+Line 35: Elements({ context, data: Int16Array.of(0, 1, 2) })
+Line 36: Elements({ context, data: Int16Array.of(0, 1, 2, 2, 3, 0) })
+Line 38: const QuadInstance = Instances({
+    context: context,
+    attributes: {
+      color: [1, 1, 1],
+      offset: [0, 0],
+    },
+  })
+Line 40: _tmp_14.attributes = {
+      color: [1, 1, 1],
+      offset: [0, 0],
+    }
+Line 41: _tmp_15.color = [1, 1, 1]
+Line 42: _tmp_15.offset = [0, 0]
+
+// File: testWebgl2.js
+// ======================================================================
+Line 1: var Component = require("./rahti/component").Component
+Line 2: var EventListener = require("./rahti/dom").EventListener
+Line 3: var State = require("./rahti/state").State
+Line 4: var AnimationFrame = require("./webgl2/animationFrame").AnimationFrame
+Line 15: {
+    cameraController.target[0] = -x * 0.001;
+    cameraController.target[1] = y * 0.001;
+  }
+Line 16: cameraController.target[0] = -x * 0.001
+Line 17: cameraController.target[1] = y * 0.001
+Line 25: drawTriangle()
+Line 41: {
+  const [max, setMax] = State(100);
+  save(setTimeout(setMax, Math.random() * 2000, 100 * (0.5 + Math.random() * 0.5)));
+  cleanup(cleanTimer);
+
+  // const max = 100 * (0.5 + Math.random() * 0.5);
+  // AnimationFrame();
+
+  for (let index = 0; index < max; index++) {
+    if (Math.random() < 0.01) continue;
+    Quad(index, QuadInstance);
+  }
+}
+Line 42: const [max, setMax] = State(100)
+Line 43: save(setTimeout(setMax, Math.random() * 2000, 100 * (0.5 + Math.random() * 0.5)))
+Line 51: Quad(index, QuadInstance)
+Line 55: clearTimeout(timer)
+Line 58: {
+    const instance = QuadInstance();
+    instance.offset[0] = -index * 0.02;
+    instance.offset[1] = -index * 0.02;
+    instance.color[0] = Math.random();
+    instance.color[1] = Math.random();
+    instance.color[2] = Math.random();
+
+    QuadUpdater(instance);
+  }
+Line 59: QuadInstance()
+Line 60: instance.offset[0] = -index * 0.02
+Line 61: instance.offset[1] = -index * 0.02
+Line 62: instance.color[0] = Math.random()
+Line 63: instance.color[1] = Math.random()
+Line 64: instance.color[2] = Math.random()
+Line 71: {
+  AnimationFrame();
+  instance.offset[0] += (Math.random() * 2 - 1) * 0.003;
+  instance.offset[1] += (Math.random() * 2 - 1) * 0.003;
+}
+Line 73: instance.offset[0] += (Math.random() * 2 - 1) * 0.003
+Line 74: instance.offset[1] += (Math.random() * 2 - 1) * 0.003
+
+// File: vite-plugin-rahti/vite-plugin-rahti.js
+// ======================================================================
+Line 10: {
+      const path = id.split("?")[0];
+
+      if (
+        config.command === "build" ||
+        config.isProduction ||
+        id.includes("node_modules") ||
+        !(
+          path.endsWith(".js") ||
+          path.endsWith(".jsx") ||
+          path.endsWith(".tx") ||
+          path.endsWith(".tsx")
+        ) ||
+        !src.includes("Component") ||
+        !src.includes("new Proxy(")
+      ) {
+        return;
+      }
+
+      const code = src + getHmrCode(id);
+      return { code };
+    }
+Line 11: const path = id.split("?")[0]
+Line 16: id.includes("node_modules")
+Line 18: path.endsWith(".js")
+Line 19: path.endsWith(".jsx")
+Line 20: path.endsWith(".tx")
+Line 21: path.endsWith(".tsx")
+Line 23: src.includes("Component")
+Line 24: src.includes("new Proxy(")
+Line 36: hmrCode.toString()
+Line 37: hmrInjection.slice(1, hmrInjection.length - 1).join("\n")
+Line 62: for (const name in thisModule) {
+      const code = thisModule[name]?._rahtiCode;
+      if (code) {
+        // console.log("Starting registries for", name);
+        globalThis._rahtiHmrInstances.set(code, new Set());
+        globalThis._rahtiHmrComponentVersions.set(code, new Set([code]));
+      }
+    }
+Line 63: const code = thisModule[name]?._rahtiCode
+Line 64: {
+        // console.log("Starting registries for", name);
+        globalThis._rahtiHmrInstances.set(code, new Set());
+        globalThis._rahtiHmrComponentVersions.set(code, new Set([code]));
+      }
+Line 67: globalThis._rahtiHmrComponentVersions.set(code, new Set([code]))
+Line 72: (_tmp_15 = import.meta.hot)
+Line 74: (_tmp_16 = import.meta.hot)
+Line 81: {
+      featuresChecked++;
+
+      const originalCode = originalModule[name]?._rahtiCode;
+      const previousCode = globalThis._rahtiHmrComponentReplacements.get(originalCode);
+      const newCode = newModule[name]?._rahtiCode;
+
+      if (!newCode || !originalCode) {
+        // FIXME: I would import.meta.hot.invalidate here,
+        // but the self-import seems to throw it into an infinite loop.
+        return console.warn(
+          `[vite-plugin-rahti] \`${name}\` does not seem to be a Component. HMR only works reliably if the module exports nothing but Components.`,
+        );
+      }
+
+      // console.log("HMR is updating", name, globalThis._rahtiHmrInstances.get(originalCode));
+
+      // Mark this as the replacement for the original version
+      globalThis._rahtiHmrComponentReplacements.set(originalCode, newCode);
+      // … and same for the previous version, if there is one
+      if (previousCode) {
+        globalThis._rahtiHmrComponentReplacements.set(previousCode, newCode);...
+Line 84: const originalCode = originalModule[name]?._rahtiCode
+Line 86: const newCode = newModule[name]?._rahtiCode
+Line 91: console.warn(
+          `[vite-plugin-rahti] \`${name}\` does not seem to be a Component. HMR only works reliably if the module exports nothing but Components.`,
+        )
+Line 92: <operator>.formatString("[vite-plugin-rahti] \`", name, "\` does not seem to be a Component. HMR only works reliably if the module exports nothing but Components.")
+Line 110: _iterator_2.next()
+Line 112: _iterator_3.next()
+Line 120: console.log(`[vite-plugin-rahti] hot updated: ${instancesUpdated} instances of ${name}`)
+Line 123: (_tmp_24 = import.meta.hot)
+
+// File: vite.config.js
+// ======================================================================
+Line 1: var rahtiPlugin = require("./vite-plugin-rahti/vite-plugin-rahti.js").rahtiPlugin
+Line 3: export default {
+  plugins: [rahtiPlugin()],
+};
+Line 4: _tmp_0.plugins = [rahtiPlugin()]
+
+// File: webgl2/animationFrame.js
+// ======================================================================
+Line 1: var updateParent = require("../rahti/component.js").updateParent
+Line 35: _iterator_0.next()
+Line 36: updateParent(instance, true)
+Line 71: cancelAnimationFrame(frame)
+Line 90: _iterator_1.next()
+Line 91: callback(timestamp, sinceLastFrame, frameNumber)
+Line 94: _iterator_2.next()
+Line 99: _iterator_3.next()
+Line 104: _iterator_4.next()
+
+// File: webgl2/buffer.js
+// ======================================================================
+Line 1: var Component = require("../rahti/component.js").Component
+Line 2: var requestPreRenderJob = require("./animationFrame.js").requestPreRenderJob
+Line 10: {
+  const { gl, setBuffer, requestRendering } = context;
+  const BINDING = gl[binding];
+
+  const [bufferType, shaderType] = types;
+  const Constructor = bufferTypeToConstructor(bufferType);
+
+  const buffer = gl.createBuffer();
+  setBuffer(buffer, BINDING);
+
+  const dimensions = data[0].length || 1;
+  let allData = new Constructor(data.length * dimensions);
+
+  for (let index = 0; index < data.length; index++) {
+    const datum = data[index];
+
+    if (dimensions > 1) {
+      allData.set(datum, index * dimensions);
+    } else {
+      allData[index] = datum;
+    }
+  }
+
+  const { BYTES_PER_ELEMENT } = allData;
+  const count = data.length;
+  const USAGE = gl[usage];
+
+  const countSubscribers = new Set();
+
+  const bufferObject = {
+    allData,
+    buffer,
+    bufferType,
+    shaderType,
+    Constructor,
+    count,
+    dimensions,
+    countSubscribers,
+  };
+
+  let firstDirty = Number.Infinity;
+  let lastDirty = 0;
+  let shouldSet = true;
+
+  const set = (data = allData) => {
+    if (dead) re...
+Line 12: const BINDING = gl[binding]
+Line 14: const [bufferType, shaderType] = types
+Line 17: gl.createBuffer()
+Line 20: const dimensions = data[0].length || 1
+Line 23: {
+    const datum = data[index];
+
+    if (dimensions > 1) {
+      allData.set(datum, index * dimensions);
+    } else {
+      allData[index] = datum;
+    }
+  }
+Line 24: const datum = data[index]
+Line 28: {
+      allData[index] = datum;
+    }
+Line 29: allData[index] = datum
+Line 35: const USAGE = gl[usage]
+Line 61: _iterator_0.next()
+Line 78: {
+      allData[offset] = data;
+    }
+Line 79: allData[offset] = data
+Line 115: requestRendering()
+Line 126: gl.deleteBuffer(buffer)
+Line 134: _tmp_7.push("FLOAT")
+Line 138: _tmp_8.push("BYTE")
+Line 142: _tmp_9.push(data.length > 4 ? <operator>.formatString("mat", Math.sqrt(data.length), "") : <operator>.formatString("vec", data.length, ""))
+Line 147: _tmp_10.push(data.length > 4 ? <operator>.formatString("mat", Math.sqrt(data.length), "") : <operator>.formatString("vec", data.length, ""))
+Line 149: _tmp_11.push(<operator>.formatString("ivec", data.length, ""))
+Line 152: _tmp_12.push(<operator>.formatString("uvec", data.length, ""))
+Line 154: _tmp_13.push(<operator>.formatString("ivec", data.length, ""))
+Line 156: _tmp_14.push(<operator>.formatString("uvec", data.length, ""))
+
+// File: webgl2/camera.js
+// ======================================================================
+Line 1: var perspective = require("gl-mat4-esm").perspective
+Line 2: var Component = require("../rahti/component.js").Component
+Line 3: var requestPreRenderJob = require("./animationFrame.js").requestPreRenderJob
+Line 4: var UniformBlock = require("./uniformBlock.js").UniformBlock
+Line 9: _tmp_1.push("projectionView")
+Line 10: _tmp_1.push("inverseProjectionView")
+Line 11: _tmp_1.push("cameraPosition")
+Line 12: _tmp_1.push("cameraTarget")
+Line 13: _tmp_1.push("cameraDirection")
+Line 14: _tmp_1.push("cameraDistanceToTarget")
+Line 34: {
+  const subscribers = new Set();
+  const subscribe = (callback) => subscribers.add(callback);
+  const unsubscribe = (callback) => subscribers.delete(callback);
+
+  let width = context?.gl?.drawingBufferWidth || 1;
+  let height = context?.gl?.drawingBufferHeight || 1;
+  let aspectRatio = width / height;
+  let pixelRatio = globalThis.devicePixelRatio || 1;
+  let projectionNeedsUpdate = true;
+
+  const projection = create();
+  const view = create();
+  const projectionView = create();
+  const inverseProjectionView = create();
+
+  const position = Float32Array.from(inputPosition);
+  const target = Float32Array.from(inputTarget);
+  const up = Float32Array.from(inputUp);
+
+  const direction = Float32Array.from([0, 0, -1]);
+  let distance = 1;
+
+  const calculateDirectionAndDistance = () => {
+    direction[0] = target[0] - position[0];
+    direction[1] = target[1] - position[1];
+    direction[2] = target[2] - position[2];
+
+    const sum =
+      direction[0] * direction[0] + direction[1] * dire...
+Line 50: Float32Array.from(inputPosition)
+Line 51: Float32Array.from(inputTarget)
+Line 52: Float32Array.from(inputUp)
+Line 54: const direction = Float32Array.from([0, 0, -1])
+Line 57: {
+    direction[0] = target[0] - position[0];
+    direction[1] = target[1] - position[1];
+    direction[2] = target[2] - position[2];
+
+    const sum =
+      direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2];
+    distance = Math.sqrt(sum);
+
+    direction[0] /= distance;
+    direction[1] /= distance;
+    direction[2] /= distance;
+  }
+Line 58: direction[0] = target[0] - position[0]
+Line 59: direction[1] = target[1] - position[1]
+Line 60: direction[2] = target[2] - position[2]
+Line 62: const sum =
+      direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]
+Line 63: direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]
+Line 64: Math.sqrt(sum)
+Line 66: direction[0] /= distance
+Line 67: direction[1] /= distance
+Line 68: direction[2] /= distance
+Line 88: UniformBlock({ context, uniforms })
+Line 135: multiply(projectionView, projection, view)
+Line 143: updateProjection()
+Line 147: _iterator_0.next()
+Line 175: {
+      target[prop] = newValue;
+
+      if (prop == "0" || prop == "1" || prop == "2") {
+        requestPreRenderJob(updateCamera);
+      }
+
+      return true;
+    }
+Line 176: target[prop] = newValue
+Line 261: _tmp_12.push(camera)
+
+// File: webgl2/command.js
+// ======================================================================
+Line 1: var Component = require("../rahti/component.js").Component
+Line 37: {
+  const { gl, setBuffer, setProgram, setVao, setDepth, setCull, setBlend, debug } = context;
+  if (!vertex || !fragment) throw new Error("missing vertex or fragment shader");
+  if (attributes === blank) throw new Error("missing at least one attribute");
+
+  const isInstanced = !!instances;
+  const instanceAttributes = instances?._attributes;
+  const instanceList = instances?._instancesToSlots;
+  const usesElements = !!elements;
+  const UNSIGNED_SHORT = gl.UNSIGNED_SHORT;
+
+  // Shaders
+  let attributeLines = "";
+  let textureLines = "";
+  let uniformBlockLines = "";
+
+  for (const key in attributes) {
+    const { shaderType } = attributes[key];
+    attributeLines += `in ${shaderType} ${key};\n`;
+  }
+
+  if (isInstanced) {
+    for (const [key, { shaderType }] of instanceAttributes) {
+      attributeLines += `in ${shaderType} ${key};\n`;
+    }
+  }
+
+  for (const key in textures) {
+    const { shaderType } = textures[key];
+    textureLines += `uniform ${shaderType} ${key};\n`;
+  }
+
+  for ...
+Line 53: for (const key in attributes) {
+    const { shaderType } = attributes[key];
+    attributeLines += `in ${shaderType} ${key};\n`;
+  }
+Line 54: const { shaderType } = attributes[key]
+Line 59: _iterator_1.next()
+Line 64: for (const key in textures) {
+    const { shaderType } = textures[key];
+    textureLines += `uniform ${shaderType} ${key};\n`;
+  }
+Line 65: const { shaderType } = textures[key]
+Line 69: for (const key in uniformBlocks) {
+    const { uniforms } = uniformBlocks[key];
+    uniformBlockLines += `layout(std140) uniform ${key} {\n`;
+    for (const key in uniforms) {
+      const { shaderType } = uniforms[key];
+      uniformBlockLines += `  highp ${shaderType} ${key};\n`;
+    }
+    uniformBlockLines += "};\n";
+  }
+Line 70: const { uniforms } = uniformBlocks[key]
+Line 72: for (const key in uniforms) {
+      const { shaderType } = uniforms[key];
+      uniformBlockLines += `  highp ${shaderType} ${key};\n`;
+    }
+Line 73: const { shaderType } = uniforms[key]
+Line 92: gl.createShader(gl.VERTEX_SHADER)
+Line 93: gl.createShader(gl.FRAGMENT_SHADER)
+Line 94: gl.shaderSource(vertexShader, finalVertex)
+Line 95: gl.shaderSource(fragmentShader, finalFragment)
+Line 102: gl.attachShader(program, vertexShader)
+Line 103: gl.attachShader(program, fragmentShader)
+Line 108: gl.getShaderInfoLog(vertexShader)
+Line 109: gl.getShaderInfoLog(fragmentShader)
+Line 110: logError(vertexLog, finalVertex)
+Line 111: logError(fragmentLog, finalFragment)
+Line 129: for (const key in attributes) {
+      const attribute = attributes[key];
+      count = Math.min(count, attribute.count);
+    }
+Line 130: const attribute = attributes[key]
+Line 134: for (const key in attributes) {
+    const attribute = attributes[key];
+    attribute.countSubscribers.add(measureCount);
+  }
+Line 135: const attribute = attributes[key]
+Line 138: measureCount()
+Line 146: gl.deleteShader(vertexShader)
+Line 147: gl.deleteShader(fragmentShader)
+Line 151: for (const key in attributes) {
+      const { countSubscribers } = attributes[key];
+      countSubscribers.delete(measureCount);
+    }
+Line 152: const { countSubscribers } = attributes[key]
+Line 158: {
+    const { name } = gl.getActiveAttrib(program, i);
+    const location = gl.getAttribLocation(program, name);
+
+    const instancedAttribute = instanceAttributes?.get(name);
+    const attribute = attributes[name] || instancedAttribute;
+    const isInstanced = !!instancedAttribute;
+
+    if (location === -1 || !attribute) {
+      console.warn(`Failed linking attribute ${name}`);
+      continue;
+    }
+
+    if (isInstanced) {
+      gl.vertexAttribDivisor(location, 1);
+    }
+
+    gl.enableVertexAttribArray(location);
+    setBuffer(attribute.buffer);
+    gl.vertexAttribPointer(location, attribute.dimensions, gl[attribute.bufferType], false, 0, 0);
+  }
+Line 163: const attribute = attributes[name] || instancedAttribute
+Line 167: console.warn(`Failed linking attribute ${name}`)
+Line 177: gl.vertexAttribPointer(location, attribute.dimensions, gl[attribute.bufferType], false, 0, 0)
+Line 184: {
+    const name = gl.getActiveUniformBlockName(program, i);
+    const index = gl.getUniformBlockIndex(program, name);
+
+    const uniformBlock = uniformBlocks[name];
+
+    if (index === -1 || uniformBlock.bindIndex === undefined) {
+      console.warn(`Failed linking uniform block ${name}`);
+      continue;
+    }
+
+    gl.uniformBlockBinding(program, index, uniformBlock.bindIndex);
+  }
+Line 186: gl.getUniformBlockIndex(program, name)
+Line 188: const uniformBlock = uniformBlocks[name]
+Line 191: console.warn(`Failed linking uniform block ${name}`)
+Line 200: const indexes = [...Array(totalUniforms).keys()]
+Line 202: const indexesOfNonBlockUniforms = indexes.filter((index) => blockIndexes[index] === -1)
+Line 204: for (const i of indexesOfNonBlockUniforms) {
+    const { name } = gl.getActiveUniform(program, i);
+    const location = gl.getUniformLocation(program, name);
+
+    const texture = textures[name];
+
+    if (location === -1 || texture.index === undefined) {
+      console.warn(`Failed linking texture ${name}`);
+      continue;
+    }
+
+    gl.uniform1i(location, texture.index);
+  }
+Line 205: gl.getActiveUniform(program, i)
+Line 208: const texture = textures[name]
+Line 211: console.warn(`Failed linking texture ${name}`)
+Line 231: gl.drawElements(mode, count, UNSIGNED_SHORT, 0)
+Line 244: {
+    if (dead) return;
+    if (isInstanced && !overrideInstanceCount) return;
+
+    setProgram(program);
+    setVao(vao);
+    setDepth(overrideDepth);
+    setCull(overrideCull);
+    if (overrideBlend) setBlend(...overrideBlend);
+    executeRender(gl[overrideMode], overrideCount, overrideInstanceCount);
+    setVao();
+  }
+Line 250: setDepth(overrideDepth)
+Line 252: setBlend(...overrideBlend)
+Line 253: executeRender(gl[overrideMode], overrideCount, overrideInstanceCount)
+Line 260: {
+  console.error(log);
+
+  const position = log.match(/(\d+:\d+)/g)[0];
+  if (position) {
+    const [, lineNumber] = position.split(":");
+    let lineIndex = 1;
+    for (const line of shader.split("\n")) {
+      if (Math.abs(lineIndex - lineNumber) < 5) {
+        console[lineIndex === +lineNumber ? "warn" : "log"](`${lineIndex} ${line}`);
+      }
+      lineIndex++;
+    }
+  }
+}
+Line 263: const position = log.match(/(\d+:\d+)/g)[0]
+Line 264: {
+    const [, lineNumber] = position.split(":");
+    let lineIndex = 1;
+    for (const line of shader.split("\n")) {
+      if (Math.abs(lineIndex - lineNumber) < 5) {
+        console[lineIndex === +lineNumber ? "warn" : "log"](`${lineIndex} ${line}`);
+      }
+      lineIndex++;
+    }
+  }
+Line 265: const [, lineNumber] = position.split(":")
+Line 267: _iterator_9.next()
+Line 268: {
+        console[lineIndex === +lineNumber ? "warn" : "log"](`${lineIndex} ${line}`);
+      }
+Line 269: console[lineIndex === +lineNumber ? "warn" : "log"](`${lineIndex} ${line}`)
+
+// File: webgl2/context.js
+// ======================================================================
+Line 1: var getInstance = require("../rahti/component.js").getInstance
+Line 2: var EventListener = require("../rahti/dom.js").EventListener
+Line 3: var cancelJobsAndStopFrame = require("./animationFrame.js").cancelJobsAndStopFrame
+Line 36: for (const target in hints) {
+    const mode = hints[target];
+    gl.hint(gl[target], gl[mode]);
+  }
+Line 37: const mode = hints[target]
+Line 38: gl.hint(gl[target], gl[mode])
+Line 71: {
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl[depth]);
+      }
+Line 73: gl.depthFunc(gl[depth])
+Line 82: {
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl[cull]);
+      }
+Line 84: gl.cullFace(gl[cull])
+Line 94: {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl[sourceFactor], gl[destinationFactor]);
+      }
+Line 96: gl.blendFunc(gl[sourceFactor], gl[destinationFactor])
+Line 108: {
+      if (!textureIndexes.has(texture)) {
+        textureIndexes.set(texture, textureIndexes.size);
+      }
+
+      const index = textureIndexes.get(texture);
+      gl.activeTexture(gl[`TEXTURE${index}`]);
+      gl.bindTexture(TARGET, texture);
+    }
+Line 114: gl.activeTexture(gl[`TEXTURE${index}`])
+Line 131: {
+      clearColor[index] = value;
+    }
+Line 132: clearColor[index] = value
+Line 140: setClear()
+Line 164: gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+Line 166: _iterator_1.next()
+Line 170: requestRendering()
+Line 173: {
+    const entry = entries[0];
+
+    if (entry.devicePixelContentBoxSize) {
+      width = entry.devicePixelContentBoxSize[0].inlineSize;
+      height = entry.devicePixelContentBoxSize[0].blockSize;
+    } else if (entry.contentBoxSize) {
+      // Annoying fallback. Assumes window.devicePixelRatio includes browser zoom.
+      // Currently that's how it works in Chrome, but not in Safari.
+      // As a result current Safari will end up with the wrong size if browser zoom is in use.
+      width = Math.round(entry.contentBoxSize[0].inlineSize * window.devicePixelRatio);
+      height = Math.round(entry.contentBoxSize[0].blockSize * window.devicePixelRatio);
+    }
+
+    resize();
+  }
+Line 174: const entry = entries[0]
+Line 176: {
+      width = entry.devicePixelContentBoxSize[0].inlineSize;
+      height = entry.devicePixelContentBoxSize[0].blockSize;
+    }
+Line 177: width = entry.devicePixelContentBoxSize[0].inlineSize
+Line 178: height = entry.devicePixelContentBoxSize[0].blockSize
+Line 179: {
+      // Annoying fallback. Assumes window.devicePixelRatio includes browser zoom.
+      // Currently that's how it works in Chrome, but not in Safari.
+      // As a result current Safari will end up with the wrong size if browser zoom is in use.
+      width = Math.round(entry.contentBoxSize[0].inlineSize * window.devicePixelRatio);
+      height = Math.round(entry.contentBoxSize[0].blockSize * window.devicePixelRatio);
+    }
+Line 183: width = Math.round(entry.contentBoxSize[0].inlineSize * window.devicePixelRatio)
+Line 184: height = Math.round(entry.contentBoxSize[0].blockSize * window.devicePixelRatio)
+Line 228: requestRendering()
+Line 241: requestRenderJob(executeRender)
+
+// File: webgl2/elements.js
+// ======================================================================
+Line 1: var Component = require("../rahti/component.js").Component
+Line 2: var Buffer = require("./buffer.js").Buffer
+Line 5: Buffer({
+    context,
+    data,
+    binding: "ELEMENT_ARRAY_BUFFER",
+    types: ["UNSIGNED_SHORT", "int"],
+  })
+Line 9: _tmp_1.types = ["UNSIGNED_SHORT", "int"]
+
+// File: webgl2/instances.js
+// ======================================================================
+Line 1: var getInstance = require("../rahti/component.js").getInstance
+Line 2: var requestPreRenderJob = require("./animationFrame.js").requestPreRenderJob
+Line 3: var Buffer = require("./buffer.js").Buffer
+Line 5: {
+  const attributes = new Map();
+  const defaultValues = new Map();
+  const attributeViews = new Map();
+
+  for (const key in attributeMap) {
+    const value = attributeMap[key];
+
+    const data = [value];
+    const bufferObject = Buffer({ context, data, usage: "DYNAMIC_DRAW" });
+    const { Constructor } = bufferObject;
+
+    attributes.set(key, bufferObject);
+    defaultValues.set(key, value.length ? new Constructor(value) : new Constructor(data));
+    attributeViews.set(key, new Map());
+  }
+
+  const additions = new Set();
+  const deletions = new Set();
+
+  const instancesToSlots = new Map();
+  const slotsToInstances = new Map();
+
+  const freeSlots = [];
+  const changes = new Map();
+  const orphans = new Map();
+
+  const buildInstances = () => {
+    if (dead) return;
+
+    const oldSize = instancesToSlots.size;
+    const newSize = oldSize + additions.size - deletions.size;
+
+    // Mark deletions as free slots
+    for (const instance of deletions) {
+      const slot = instancesToSlots....
+Line 10: for (const key in attributeMap) {
+    const value = attributeMap[key];
+
+    const data = [value];
+    const bufferObject = Buffer({ context, data, usage: "DYNAMIC_DRAW" });
+    const { Constructor } = bufferObject;
+
+    attributes.set(key, bufferObject);
+    defaultValues.set(key, value.length ? new Constructor(value) : new Constructor(data));
+    attributeViews.set(key, new Map());
+  }
+Line 11: const value = attributeMap[key]
+Line 13: const data = [value]
+Line 28: const freeSlots = []
+Line 39: _iterator_2.next()
+Line 44: _iterator_3.next()
+Line 49: freeSlots.push(slot)
+Line 57: _iterator_4.next()
+Line 69: _iterator_5.next()
+Line 77: _iterator_6.next()
+Line 85: _iterator_7.next()
+Line 92: allData.subarray(0, newSize * dimensions)
+Line 101: _iterator_8.next()
+Line 106: {
+            newData[slot] = allData[oldSlot];
+          }
+Line 107: newData[slot] = allData[oldSlot]
+Line 110: allData.subarray(oldSlot * dimensions, oldSlot * dimensions + dimensions)
+Line 174: allData.subarray(index, index + dimensions)
+Line 192: _iterator_0.next()
+
+// File: webgl2/texture.js
+// ======================================================================
+Line 1: var Component = require("../rahti/component.js").Component
+Line 2: var requestPreRenderJob = require("./animationFrame.js").requestPreRenderJob
+Line 34: {
+  const { gl, setTexture, requestRendering, textureIndexes } = context;
+
+  const TARGET = gl[target];
+  const FORMAT = gl[format];
+  const INTERNAL_FORMAT = gl[internalFormat];
+  const TYPE = gl[type];
+
+  const texture = gl.createTexture();
+  setTexture(texture, TARGET);
+
+  if (parameters) {
+    for (const key in parameters) {
+      gl.texParameteri(gl.TEXTURE_2D, gl[key], gl[parameters[key]]);
+    }
+  }
+
+  if (anisotropicFiltering) {
+    const anisotropicExtension = gl.getExtension("EXT_texture_filter_anisotropic");
+
+    if (anisotropicExtension) {
+      const anisotropy = Math.min(
+        anisotropicFiltering,
+        gl.getParameter(anisotropicExtension.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
+      );
+
+      gl.texParameterf(gl.TEXTURE_2D, anisotropicExtension.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+    }
+  }
+
+  if (flipY) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipY);
+  if (premultiplyAlpha) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiplyAlpha);
+  if (unpackAlignment ...
+Line 37: const TARGET = gl[target]
+Line 38: const FORMAT = gl[format]
+Line 39: const INTERNAL_FORMAT = gl[internalFormat]
+Line 40: const TYPE = gl[type]
+Line 46: for (const key in parameters) {
+      gl.texParameteri(gl.TEXTURE_2D, gl[key], gl[parameters[key]]);
+    }
+Line 47: gl.texParameteri(gl.TEXTURE_2D, gl[key], gl[parameters[key]])
+Line 52: gl.getExtension("EXT_texture_filter_anisotropic")
+Line 57: gl.getParameter(anisotropicExtension.MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+Line 69: gl.hint(gl.GENERATE_MIPMAP_HINT, gl[mipmaps])
+Line 77: {
+    if (dead) return;
+    setTexture(texture, TARGET);
+    gl[updater](TARGET, level, x, y, width, height, FORMAT, TYPE, data);
+    if (hasMipmaps) requestPreRenderJob(generateMipmaps);
+    requestRendering();
+  }
+Line 80: gl[updater](TARGET, level, x, y, width, height, FORMAT, TYPE, data)
+Line 82: requestRendering()
+Line 92: gl[storer](TARGET, levels, INTERNAL_FORMAT, width, height)
+
+// File: webgl2/uniformBlock.js
+// ======================================================================
+Line 1: var Component = require("../rahti/component.js").Component
+Line 2: var requestPreRenderJob = require("./animationFrame.js").requestPreRenderJob
+Line 3: var dataToTypes = require("./buffer.js").dataToTypes
+Line 11: gl.createBuffer()
+Line 20: for (const key in uniformMap) {
+    const value = uniformMap[key];
+
+    const [, shaderType] = dataToTypes(value);
+    const elementCount = value.length || 1;
+
+    // std140 alignment rules
+    const [alignment, size] =
+      elementCount === 1 ? [1, 1] : elementCount === 2 ? [2, 2] : [4, elementCount];
+
+    // std140 alignment padding
+    // | a |...|...|...|b.x|b.y|b.z|b.w| c | d |...|...|
+    const padding = (alignment - (elementCounter % alignment)) % alignment;
+    elementCounter += padding;
+    byteCounter += padding * 4;
+
+    let data;
+    if (Array.isArray(value) || ArrayBuffer.isView(value)) {
+      data = value;
+    } else {
+      data = [value];
+    }
+
+    const uniform = {
+      shaderType,
+      padding,
+      size,
+      byteOffset: byteCounter,
+      elementOffset: elementCounter,
+      data,
+    };
+
+    uniforms[key] = uniform;
+    offsets.set(key, uniform.elementOffset);
+
+    elementCounter += size;
+    byteCounter += size * 4;
+  }
+Line 21: const value = uniformMap[key]
+Line 23: const [, shaderType] = dataToTypes(value)
+Line 27: const [alignment, size] =
+      elementCount === 1 ? [1, 1] : elementCount === 2 ? [2, 2] : [4, elementCount]
+Line 28: elementCount === 1 ? [1, 1] : elementCount === 2 ? [2, 2] : [4, elementCount]
+Line 39: {
+      data = [value];
+    }
+Line 40: _tmp_9.push(value)
+Line 52: uniforms[key] = uniform
+Line 65: for (const key in uniforms) {
+    const { data, elementOffset } = uniforms[key];
+    allData.set(data, elementOffset);
+  }
+Line 66: const { data, elementOffset } = uniforms[key]
+Line 86: {
+      allData[offset] = data;
+    }
+Line 87: allData[offset] = data
+Line 110: requestRendering()
+Line 118: gl.deleteBuffer(buffer)
+
+// File: webgl2/webgl2.js
+// ======================================================================
+Line 1: var _context.js = require("./context.js")
+Line 2: var _animationFrame.js = require("./animationFrame.js")
+Line 3: var _command.js = require("./command.js")
+Line 4: var _buffer.js = require("./buffer.js")
+Line 5: var _instances.js = require("./instances.js")
+Line 6: var _elements.js = require("./elements.js")
+Line 7: var _uniformBlock.js = require("./uniformBlock.js")
+Line 8: var _texture.js = require("./texture.js")
+Line 9: var _camera.js = require("./camera.js")

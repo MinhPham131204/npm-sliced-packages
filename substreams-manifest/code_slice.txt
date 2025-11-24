@@ -1,0 +1,538 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var _read-package.js = require("./reader/read-package.js")
+Line 2: var _read-package-from-file.js = require("./reader/read-package-from-file.js")
+Line 3: var _read-package-from-manifest.js = require("./reader/read-package-from-manifest.js")
+Line 5: var _read-system-protos.js = require("./protobuf/read-system-protos.js")
+Line 6: var _read-local-protos.js = require("./protobuf/read-local-protos.js")
+Line 8: var _convert-manifest-to-package.js = require("./manifest/convert-manifest-to-package.js")
+Line 9: var _create-package-from-manifest.js = require("./manifest/create-package-from-manifest.js")
+Line 10: var _create-module-from-manifest.js = require("./manifest/create-module-from-manifest.js")
+Line 11: var _manifest-schema.js = require("./manifest/manifest-schema.js")
+
+// File: src/manifest/convert-manifest-to-package.ts
+// ======================================================================
+Line 1: var path = require("node:path")
+Line 2: var FileDescriptorProto = require("@bufbuild/protobuf").FileDescriptorProto
+Line 3: var createModuleGraph = require("@substreams/core").createModuleGraph
+Line 4: var Package = require("@substreams/core/proto").Package
+Line 5: var readLocalProtos = require("../protobuf/read-local-protos.js").readLocalProtos
+Line 6: var readSystemProtos = require("../protobuf/read-system-protos.js").readSystemProtos
+Line 7: var readPackage = require("../reader/read-package.js").readPackage
+Line 8: var isReadableLocalFile = require("../utils/path-utils.js").isReadableLocalFile
+Line 9: var createPackageFromManifest = require("./create-package-from-manifest.js").createPackageFromManifest
+Line 10: var Manifest = require("./manifest-schema.js").Manifest
+Line 12: {
+  const pkg = createPackageFromManifest(manifest, cwd);
+  pkg.protoFiles.push(...(await readImportedProtos(manifest, cwd)));
+
+  // TODO: Should we prevent recursive dependencies? What about duplicates? Should we merge & deduplicate those?
+  for (const [key, value] of Object.entries(manifest.imports ?? {})) {
+    const imported = await readImportedPackage(key, resolveImportedPackagePath(value, cwd));
+    imported.modules = imported.modules ?? new Modules();
+    pkg.modules = pkg.modules ?? new Modules();
+
+    for (const meta of imported.moduleMeta) {
+      meta.packageIndex += BigInt(pkg.packageMeta.length);
+    }
+
+    for (const mod of imported.modules?.modules ?? []) {
+      mod.binaryIndex += pkg.modules.binaries.length;
+    }
+
+    pkg.modules.modules.push(...imported.modules.modules);
+    pkg.modules.binaries.push(...imported.modules.binaries);
+    pkg.moduleMeta.push(...imported.moduleMeta);
+    pkg.packageMeta.push(...imported.packageMeta);
+
+    // Deduplicate proto files. Fi...
+Line 14: pkg.protoFiles.push(...(await readImportedProtos(manifest, cwd)))
+Line 17: for (const [key, value] of Object.entries(manifest.imports ?? {})) {
+    const imported = await readImportedPackage(key, resolveImportedPackagePath(value, cwd));
+    imported.modules = imported.modules ?? new Modules();
+    pkg.modules = pkg.modules ?? new Modules();
+
+    for (const meta of imported.moduleMeta) {
+      meta.packageIndex += BigInt(pkg.packageMeta.length);
+    }
+
+    for (const mod of imported.modules?.modules ?? []) {
+      mod.binaryIndex += pkg.modules.binaries.length;
+    }
+
+    pkg.modules.modules.push(...imported.modules.modules);
+    pkg.modules.binaries.push(...imported.modules.binaries);
+    pkg.moduleMeta.push(...imported.moduleMeta);
+    pkg.packageMeta.push(...imported.packageMeta);
+
+    // Deduplicate proto files. First wins.
+    for (const file of imported.protoFiles) {
+      // TODO: Verify that this is the same approach used by the go package.
+      if (file.name !== undefined && pkg.protoFiles.findIndex((inner) => inner.name === file.name) !== -1) {
+ ...
+Line 19: imported.modules = imported.modules ?? new Modules()
+Line 22: _iterator_7 = <operator>.iterator(imported.moduleMeta)
+Line 26: for (const mod of imported.modules?.modules ?? []) {
+      mod.binaryIndex += pkg.modules.binaries.length;
+    }
+Line 30: pkg.modules.modules.push(...imported.modules.modules)
+Line 31: pkg.modules.binaries.push(...imported.modules.binaries)
+Line 32: pkg.moduleMeta.push(...imported.moduleMeta)
+Line 33: pkg.packageMeta.push(...imported.packageMeta)
+Line 36: _iterator_9 = <operator>.iterator(imported.protoFiles)
+Line 42: pkg.protoFiles.push(file)
+Line 46: const modules = pkg.modules?.modules ?? []
+Line 48: _iterator_10.next()
+Line 56: isRemotePath(path)
+Line 60: resolveLocalFile(path, context)
+Line 73: _iterator_0.next()
+Line 79: _iterator_1.next()
+Line 106: {
+  const output: FileDescriptorProto[] = [];
+
+  const system = readSystemProtos();
+  for (const file of system.file) {
+    // Ensure that the manifest doesn't include system protobufs.
+    if ((manifest.protobuf?.files ?? []).find((inner) => inner === file.name)) {
+      throw new Error(`Proto file ${file} already exists in system protobufs, do not include it in your manifest`);
+    }
+
+    output.push(file);
+  }
+
+  const paths = new Set<string>();
+  for (const imp of manifest.protobuf?.importPaths ?? []) {
+    paths.add(path.resolve(cwd, imp));
+  }
+
+  // The manifest's root directory is always added to the list of import paths so that
+  // files specified relative to the manifest's directory work properly. It is added last
+  // so that if the user-specified import paths contain the file, it's picked from their
+  // import paths instead of the implicitly added folder.
+  paths.add(cwd);
+
+  for (const file of manifest.protobuf?.files ?? []) {
+    // Find the first readable file in the...
+Line 107: const output: FileDescriptorProto[] = []
+Line 109: readSystemProtos()
+Line 110: _iterator_2.next()
+Line 112: (manifest.protobuf?.files ?? []).find((inner) => inner === file.name)
+Line 116: output.push(file)
+Line 120: for (const imp of manifest.protobuf?.importPaths ?? []) {
+    paths.add(path.resolve(cwd, imp));
+  }
+Line 130: for (const file of manifest.protobuf?.files ?? []) {
+    // Find the first readable file in the import paths.
+    let context: string | undefined = undefined;
+    for (const candidate of paths) {
+      const resolved = path.resolve(candidate, file);
+      if (isReadableLocalFile(resolved)) {
+        context = candidate;
+        break;
+      }
+    }
+
+    if (context === undefined) {
+      throw new Error(`Proto file ${file} does not exist or is not readable`);
+    }
+
+    const descriptor = await readLocalProtos(context, file);
+    output.push(...descriptor.file);
+  }
+Line 133: _iterator_5.next()
+Line 146: output.push(...descriptor.file)
+
+// File: src/manifest/create-module-from-manifest.ts
+// ======================================================================
+Line 1: var Module_KindStore_UpdatePolicy = require("@substreams/core/proto").Module_KindStore_UpdatePolicy
+Line 13: var BlockFilterSchema = require("./manifest-schema.js").BlockFilter
+Line 130: _iterator_0.next()
+Line 132: out.inputs.push(
+        new Module_Input({
+          input: {
+            case: "source",
+            value: {
+              type: input.source,
+            },
+          },
+        }),
+      )
+Line 147: out.inputs.push(
+        new Module_Input({
+          input: {
+            case: "map",
+            value: {
+              moduleName: input.map,
+            },
+          },
+        }),
+      )
+Line 180: out.inputs.push(
+        new Module_Input({
+          input: {
+            case: "store",
+            value: {
+              moduleName: input.store,
+              mode: mode,
+            },
+          },
+        }),
+      )
+Line 200: out.inputs.push(
+        new Module_Input({
+          input: {
+            case: "params",
+            value: {
+              value: "",
+            },
+          },
+        }),
+      )
+
+// File: src/manifest/create-package-from-manifest.ts
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var path = require("node:path")
+Line 3: var PackageMetadata = require("@substreams/core/proto").PackageMetadata
+Line 4: var createModuleFromManifest = require("./create-module-from-manifest.js").createModuleFromManifest
+Line 5: var Manifest = require("./manifest-schema.js").Manifest
+Line 23: new Package({
+    version: BigInt(1),
+    packageMeta: [meta],
+    modules: new Modules(),
+    ...(manifest.network !== undefined ? { network: manifest.network } : undefined),
+  })
+Line 25: _tmp_7.packageMeta = [meta]
+Line 34: {
+    pkg.moduleMeta.push(
+      new ModuleMetadata({
+        packageIndex: BigInt(0), // Re-indexing happens later.
+        ...(module.doc !== undefined ? { doc: module.doc } : undefined),
+      }),
+    );
+
+    const binaryDefinition = manifest.binaries?.[module.binary || "default"];
+    if (!binaryDefinition) {
+      const binary = module.binary ? `(implicit) binary "${module.binary}"` : "default binary";
+      throw new Error(
+        `Module "${module.name}" refers to the ${binary}, which is not defined in the "binaries" section of the manifest`,
+      );
+    }
+
+    let index = code.get(binaryDefinition.file);
+    if (index === undefined) {
+      index = modules.binaries.length;
+
+      if (skipSourceCodeImportValidation) {
+        modules.binaries.push(new Binary({ type: binaryDefinition.type }));
+      } else {
+        const data = fs.readFileSync(path.join(cwd, binaryDefinition.file));
+        modules.binaries.push(
+          new Binary({
+            type: binaryDefinition.typ...
+Line 35: pkg.moduleMeta.push(
+      new ModuleMetadata({
+        packageIndex: BigInt(0), // Re-indexing happens later.
+        ...(module.doc !== undefined ? { doc: module.doc } : undefined),
+      }),
+    )
+Line 42: const binaryDefinition = manifest.binaries?.[module.binary || "default"]
+Line 55: modules.binaries.push(new Binary({ type: binaryDefinition.type }))
+Line 57: const data = fs.readFileSync(path.join(cwd, binaryDefinition.file))
+Line 58: modules.binaries.push(
+          new Binary({
+            type: binaryDefinition.type,
+            content: new Uint8Array(data),
+          }),
+        )
+Line 69: modules.modules.push(createModuleFromManifest(module, index))
+Line 73: for (const [moduleName, paramValue] of Object.entries(manifest.params)) {
+      const matchingModule = modules.modules.find((mod) => mod.name === moduleName);
+      if (matchingModule === undefined) {
+        throw new Error(`Params value defined for module ${moduleName}, but such module is not defined`);
+      }
+
+      const [firstInput] = matchingModule.inputs;
+      if (firstInput === undefined) {
+        throw new Error(
+          `Params value defined for module ${moduleName} but module has no inputs defined, add 'params: string' to 'inputs' for module`,
+        );
+      }
+
+      if (firstInput.input.case !== "params") {
+        throw new Error(
+          `Params value defined for module ${moduleName} but module does not have 'params' as its first input type`,
+        );
+      }
+
+      firstInput.input.value.value = paramValue;
+    }
+Line 74: const matchingModule = modules.modules.find((mod) => mod.name === moduleName)
+Line 79: const [firstInput] = matchingModule.inputs
+
+// File: src/manifest/manifest-schema.ts
+// ======================================================================
+Line 1: var Schema = require("@effect/schema/Schema")
+Line 2: var semverRegExp = require("@substreams/core").semverRegExp
+Line 10: const ProtobufSchema = Schema.Struct({
+  files: Schema.optional(Schema.Array(Schema.String.pipe(Schema.pattern(/\.proto$/)))),
+  importPaths: Schema.optional(Schema.Array(Schema.String)),
+})
+Line 11: Schema.optional(Schema.Array(Schema.String.pipe(Schema.pattern(/\.proto$/))))
+Line 12: Schema.optional(Schema.Array(Schema.String))
+Line 17: Schema.String.pipe(Schema.pattern(nameRegExp))
+Line 18: Schema.String.pipe(Schema.pattern(semverRegExp))
+Line 19: Schema.optional(Schema.String)
+Line 20: Schema.optional(Schema.String)
+Line 36: Schema.optionalWith(Schema.Literal("get", "deltas"), {
+      default: () => "get" as const,
+    })
+Line 53: Schema.optionalWith(Schema.Literal("get", "deltas"), {
+      default: () => "get" as const,
+    })
+Line 67: Schema.Struct({
+  kind: Schema.Literal("store"),
+  doc: Schema.optional(Schema.String),
+  binary: Schema.optional(Schema.String),
+  initialBlock: Schema.optional(Schema.suspend(() => InitialBlockSchema)),
+  blockFilter: Schema.optional(Schema.suspend(() => BlockFilterSchema)),
+  inputs: Schema.Array(Schema.suspend(() => InputSchema)),
+  name: Schema.String.pipe(Schema.pattern(nameRegExp)),
+  valueType: Schema.Union(
+    Schema.Literal("bytes", "string", "int64", "float64", "bigint", "bigfloat", "bigdecimal"),
+    Schema.TemplateLiteral(Schema.Literal("proto:"), Schema.String),
+  ),
+  updatePolicy: Schema.Literal("set", "set_if_not_exists", "append", "add", "min", "max"),
+}).pipe(
+  Schema.filter((value) => {
+    const combinations: string[] = [
+      "max:bigint",
+      "max:int64",
+      "max:bigdecimal",
+      "max:bigfloat",
+      "max:float64",
+      "min:bigint",
+      "min:int64",
+      "min:bigdecimal",
+      "min:bigfloat",
+      "min:float64",
+      "add:bigint",
+      "add...
+Line 69: Schema.optional(Schema.String)
+Line 70: Schema.optional(Schema.String)
+Line 71: Schema.optional(Schema.suspend(() => InitialBlockSchema))
+Line 72: Schema.optional(Schema.suspend(() => BlockFilterSchema))
+Line 74: Schema.String.pipe(Schema.pattern(nameRegExp))
+Line 83: _tmp_17.push("max:bigint")
+Line 84: _tmp_17.push("max:int64")
+Line 85: _tmp_17.push("max:bigdecimal")
+Line 86: _tmp_17.push("max:bigfloat")
+Line 87: _tmp_17.push("max:float64")
+Line 88: _tmp_17.push("min:bigint")
+Line 89: _tmp_17.push("min:int64")
+Line 90: _tmp_17.push("min:bigdecimal")
+Line 91: _tmp_17.push("min:bigfloat")
+Line 92: _tmp_17.push("min:float64")
+Line 93: _tmp_17.push("add:bigint")
+Line 94: _tmp_17.push("add:int64")
+Line 95: _tmp_17.push("add:bigdecimal")
+Line 96: _tmp_17.push("add:bigfloat")
+Line 97: _tmp_17.push("add:float64")
+Line 98: _tmp_17.push("set:bytes")
+Line 99: _tmp_17.push("set:string")
+Line 100: _tmp_17.push("set:proto")
+Line 101: _tmp_17.push("set:bigdecimal")
+Line 102: _tmp_17.push("set:bigfloat")
+Line 103: _tmp_17.push("set:bigint")
+Line 104: _tmp_17.push("set:int64")
+Line 105: _tmp_17.push("set:float64")
+Line 106: _tmp_17.push("set_if_not_exists:bytes")
+Line 107: _tmp_17.push("set_if_not_exists:string")
+Line 108: _tmp_17.push("set_if_not_exists:proto")
+Line 109: _tmp_17.push("set_if_not_exists:bigdecimal")
+Line 110: _tmp_17.push("set_if_not_exists:bigfloat")
+Line 111: _tmp_17.push("set_if_not_exists:bigint")
+Line 112: _tmp_17.push("set_if_not_exists:int64")
+Line 113: _tmp_17.push("set_if_not_exists:float64")
+Line 114: _tmp_17.push("append:bytes")
+Line 115: _tmp_17.push("append:string")
+Line 120: combinations.includes(combination)
+Line 127: Schema.optional(Schema.String)
+Line 128: Schema.optional(Schema.String)
+Line 129: Schema.optional(Schema.suspend(() => InitialBlockSchema))
+Line 130: Schema.optional(Schema.suspend(() => BlockFilterSchema))
+Line 131: Schema.Array(Schema.suspend(() => InputSchema)).pipe(Schema.minItems(1))
+Line 132: Schema.String.pipe(Schema.pattern(nameRegExp))
+Line 148: Schema.optional(Schema.String)
+Line 149: Schema.optional(Schema.Boolean)
+Line 155: Schema.optional(Schema.String)
+Line 156: Schema.optional(Schema.String)
+Line 157: Schema.optional(Schema.suspend(() => InitialBlockSchema))
+Line 158: Schema.Array(Schema.suspend(() => BlockIndexInputSchema)).pipe(Schema.minItems(1))
+Line 159: Schema.String.pipe(Schema.pattern(nameRegExp))
+Line 172: Schema.optional(Schema.String)
+Line 173: Schema.optional(Schema.instanceOf(Uint8Array))
+Line 174: Schema.optional(Schema.String)
+Line 175: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.String }))
+Line 186: export const ManifestSchema = Schema.Struct({
+  network: Schema.optional(Schema.String),
+  specVersion: Schema.suspend(() => ManifestSpecVersionSchema),
+  binaries: Schema.optional(
+    Schema.Record({
+      key: Schema.String,
+      value: Schema.suspend(() => BinarySchema),
+    }),
+  ),
+  imports: Schema.optional(
+    Schema.Record({
+      key: Schema.String.pipe(Schema.pattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)),
+      value: Schema.String,
+    }),
+  ),
+  modules: Schema.Array(Schema.suspend(() => ModuleSchema)).pipe(Schema.minItems(1)),
+  package: Schema.suspend(() => PackageSchema),
+  protobuf: Schema.optional(Schema.suspend(() => ProtobufSchema)),
+  params: Schema.optional(
+    Schema.Record({
+      key: Schema.String,
+      value: Schema.String,
+    }),
+  ),
+  sink: Schema.optional(Schema.suspend(() => SinkSchema)),
+});
+Line 187: Schema.optional(Schema.String)
+Line 189: Schema.optional(
+    Schema.Record({
+      key: Schema.String,
+      value: Schema.suspend(() => BinarySchema),
+    }),
+  )
+Line 195: _tmp_32.imports = Schema.optional(
+    Schema.Record({
+      key: Schema.String.pipe(Schema.pattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)),
+      value: Schema.String,
+    }),
+  )
+Line 196: Schema.Record({
+      key: Schema.String.pipe(Schema.pattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)),
+      value: Schema.String,
+    })
+Line 197: _tmp_34.key = Schema.String.pipe(Schema.pattern(/^[A-Za-z_][A-Za-z0-9_-]*$/))
+Line 201: Schema.Array(Schema.suspend(() => ModuleSchema)).pipe(Schema.minItems(1))
+Line 203: Schema.optional(Schema.suspend(() => ProtobufSchema))
+Line 204: Schema.optional(
+    Schema.Record({
+      key: Schema.String,
+      value: Schema.String,
+    }),
+  )
+Line 210: Schema.optional(Schema.suspend(() => SinkSchema))
+
+// File: src/protobuf/locate-buf-binary.ts
+// ======================================================================
+Line 1: var execSync = require("node:child_process").execSync
+Line 2: var readFileSync = require("node:fs").readFileSync
+Line 3: var createRequire = require("node:module").createRequire
+Line 4: var pathResolve = require("node:path").resolve
+Line 6: const nodeRequire = createRequire(import.meta.url)
+Line 11: const locateBufBinary = memoize(async function locateBufBinary() {
+  try {
+    // Check if buf is installed as a dependency.
+    const buf = await resolve("@bufbuild/buf/package.json");
+    const json = JSON.parse(readFileSync(buf, "utf-8"));
+    return pathResolve(pathDirname(buf), json.bin.buf);
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: <explanation>
+  } catch {}
+
+  try {
+    // Check if buf is available on the path.
+    execSync("buf --version");
+    return "buf";
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: <explanation>
+  } catch {}
+
+  return undefined;
+})
+Line 15: const json = JSON.parse(readFileSync(buf, "utf-8"))
+Line 20: {
+    // Check if buf is available on the path.
+    execSync("buf --version");
+    return "buf";
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: <explanation>
+  }
+Line 22: execSync("buf --version")
+
+// File: src/protobuf/read-local-protos.ts
+// ======================================================================
+Line 1: var spawn = require("node:child_process").spawn
+Line 2: var FileDescriptorSet = require("@bufbuild/protobuf").FileDescriptorSet
+Line 3: var locateBufBinary = require("./locate-buf-binary.js").locateBufBinary
+Line 11: {
+    const chunks: Buffer[] = [];
+    const spawned = spawn(buf, ["build", "--as-file-descriptor-set", "--path", file, "--output", "/dev/stdout"], {
+      cwd: context,
+    });
+
+    spawned.stdout.on("data", (data) => {
+      chunks.push(data);
+    });
+
+    spawned.on("close", (code) => {
+      if (code !== 0) {
+        return reject(new Error(`Failed to read protobuf file ${file} in ${context}`));
+      }
+
+      resolve(Buffer.concat(chunks));
+    });
+  }
+Line 12: const chunks: Buffer[] = []
+Line 13: const spawned = spawn(buf, ["build", "--as-file-descriptor-set", "--path", file, "--output", "/dev/stdout"], {
+      cwd: context,
+    })
+Line 18: chunks.push(data)
+
+// File: src/protobuf/read-system-protos.ts
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var url = require("node:url")
+Line 3: var FileDescriptorSet = require("@bufbuild/protobuf").FileDescriptorSet
+Line 6: const path = url.fileURLToPath(new URL("../../system.pb", import.meta.url))
+Line 7: fs.readFileSync(path)
+
+// File: src/reader/read-package-from-file.ts
+// ======================================================================
+Line 1: var fs = require("node:fs/promises")
+Line 2: var createSubstream = require("@substreams/core").createSubstream
+Line 3: var Package = require("@substreams/core/proto").Package
+Line 6: const fileContents = await fs.readFile(file)
+
+// File: src/reader/read-package-from-manifest.ts
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var path = require("node:path")
+Line 3: var Package = require("@substreams/core/proto").Package
+Line 4: var parseYaml = require("yaml").parse
+Line 5: var convertManifestToPackage = require("../manifest/convert-manifest-to-package.js").convertManifestToPackage
+Line 6: var parseManifestJson = require("../manifest/manifest-schema.js").parseManifestJson
+Line 9: const json = parseYaml(fs.readFileSync(file, "utf-8"))
+Line 15: convertManifestToPackage(manifest, path.dirname(file))
+
+// File: src/reader/read-package.ts
+// ======================================================================
+Line 1: var fetchSubstream = require("@substreams/core").fetchSubstream
+Line 2: var Package = require("@substreams/core/proto").Package
+Line 3: var isReadableLocalFile = require("../utils/path-utils.js").isReadableLocalFile
+Line 4: var readPackageFromFile = require("./read-package-from-file.js").readPackageFromFile
+Line 5: var readPackageFromManifest = require("./read-package-from-manifest.js").readPackageFromManifest
+Line 8: isRemotePath(file)
+
+// File: src/utils/path-utils.ts
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var path = require("node:path")
+Line 5: isRemotePath(file)
+Line 9: file.endsWith(".yaml")
+Line 13: path.endsWith(".spkg")
+Line 17: path.startsWith("http://") || path.startsWith("https://")
+Line 21: isRemotePath(filePath)
+Line 37: isRemotePath(file)

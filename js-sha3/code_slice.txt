@@ -1,0 +1,668 @@
+// File: src/sha3.js
+// ======================================================================
+Line 10: {
+  'use strict';
+
+  var INPUT_ERROR = 'input is invalid type';
+  var FINALIZE_ERROR = 'finalize already called';
+  var WINDOW = typeof window === 'object';
+  var root = WINDOW ? window : {};
+  if (root.JS_SHA3_NO_WINDOW) {
+    WINDOW = false;
+  }
+  var WEB_WORKER = !WINDOW && typeof self === 'object';
+  var NODE_JS = !root.JS_SHA3_NO_NODE_JS && typeof process === 'object' && process.versions && process.versions.node;
+  if (NODE_JS) {
+    root = global;
+  } else if (WEB_WORKER) {
+    root = self;
+  }
+  var COMMON_JS = !root.JS_SHA3_NO_COMMON_JS && typeof module === 'object' && module.exports;
+  var AMD = typeof define === 'function' && define.amd;
+  var ARRAY_BUFFER = !root.JS_SHA3_NO_ARRAY_BUFFER && typeof ArrayBuffer !== 'undefined';
+  var HEX_CHARS = '0123456789abcdef'.split('');
+  var SHAKE_PADDING = [31, 7936, 2031616, 520093696];
+  var CSHAKE_PADDING = [4, 1024, 262144, 67108864];
+  var KECCAK_PADDING = [1, 256, 65536, 16777216];
+  var PADDING = [6, 1536, 393216, 100663296];
+ ...
+Line 31: var SHAKE_PADDING = [31, 7936, 2031616, 520093696]
+Line 32: var CSHAKE_PADDING = [4, 1024, 262144, 67108864]
+Line 33: var KECCAK_PADDING = [1, 256, 65536, 16777216]
+Line 34: var PADDING = [6, 1536, 393216, 100663296]
+Line 35: var SHIFT = [0, 8, 16, 24]
+Line 36: _tmp_7.push(2147483648)
+Line 37: _tmp_7.push(2147516545)
+Line 38: _tmp_7.push(2147516555)
+Line 39: _tmp_7.push(2147483648)
+Line 40: _tmp_7.push(2147516545)
+Line 41: var BITS = [224, 256, 384, 512]
+Line 42: var SHAKE_BITS = [128, 256]
+Line 43: var OUTPUT_TYPES = ['hex', 'buffer', 'arrayBuffer', 'array', 'digest']
+Line 52: Object.prototype.toString.call(obj)
+Line 66: _tmp_13.push(message)
+Line 72: _tmp_15.push(new Uint8Array(message))
+Line 77: _tmp_18.push(message)
+Line 84: {
+    var newArray = [];
+    for (var i = 0; i < array.length; ++i) {
+      newArray[i] = array[i];
+    }
+    return newArray;
+  }
+Line 85: var newArray = []
+Line 86: {
+      newArray[i] = array[i];
+    }
+Line 87: newArray[i] = array[i]
+Line 117: {
+      var type = OUTPUT_TYPES[i];
+      method[type] = createMethod(bits, padding, type);
+    }
+Line 118: var type = OUTPUT_TYPES[i]
+Line 119: method[type] = createMethod(bits, padding, type)
+Line 146: {
+    var w = CSHAKE_BYTEPAD[bits];
+    var method = createCshakeOutputMethod(bits, padding, 'hex');
+    method.create = function (outputBits, n, s) {
+      if (empty(n) && empty(s)) {
+        return methods['shake' + bits].create(outputBits);
+      } else {
+        return new Keccak(bits, padding, outputBits).bytepad([n, s], w);
+      }
+    };
+    method.update = function (message, outputBits, n, s) {
+      return method.create(outputBits, n, s).update(message);
+    };
+    return createOutputMethods(method, createCshakeOutputMethod, bits, padding);
+  }
+Line 147: var w = CSHAKE_BYTEPAD[bits]
+Line 148: createCshakeOutputMethod(bits, padding, 'hex')
+Line 153: _tmp_36.push(s)
+Line 162: {
+    var w = CSHAKE_BYTEPAD[bits];
+    var method = createKmacOutputMethod(bits, padding, 'hex');
+    method.create = function (key, outputBits, s) {
+      return new Kmac(bits, padding, outputBits).bytepad(['KMAC', s], w).bytepad([key], w);
+    };
+    method.update = function (key, message, outputBits, s) {
+      return method.create(key, outputBits, s).update(message);
+    };
+    return createOutputMethods(method, createKmacOutputMethod, bits, padding);
+  }
+Line 163: var w = CSHAKE_BYTEPAD[bits]
+Line 166: _tmp_41.push("KMAC")
+Line 175: _tmp_44.push({ name: 'keccak', padding: KECCAK_PADDING, bits: BITS, createMethod: createMethod })
+Line 176: _tmp_44.push({ name: 'sha3', padding: PADDING, bits: BITS, createMethod: createMethod })
+Line 177: _tmp_44.push({ name: 'shake', padding: SHAKE_PADDING, bits: SHAKE_BITS, createMethod: createShakeMethod })
+Line 178: _tmp_44.push({ name: 'cshake', padding: CSHAKE_PADDING, bits: SHAKE_BITS, createMethod: createCshakeMethod })
+Line 179: _tmp_44.push({ name: 'kmac', padding: CSHAKE_PADDING, bits: SHAKE_BITS, createMethod: createKmacMethod })
+Line 182: var methods = {}, methodNames = [];
+Line 184: {
+    var algorithm = algorithms[i];
+    var bits = algorithm.bits;
+    for (var j = 0; j < bits.length; ++j) {
+      var methodName = algorithm.name + '_' + bits[j];
+      methodNames.push(methodName);
+      methods[methodName] = algorithm.createMethod(bits[j], algorithm.padding);
+      if (algorithm.name !== 'sha3') {
+        var newMethodName = algorithm.name + bits[j];
+        methodNames.push(newMethodName);
+        methods[newMethodName] = methods[methodName];
+      }
+    }
+  }
+Line 185: var algorithm = algorithms[i]
+Line 187: {
+      var methodName = algorithm.name + '_' + bits[j];
+      methodNames.push(methodName);
+      methods[methodName] = algorithm.createMethod(bits[j], algorithm.padding);
+      if (algorithm.name !== 'sha3') {
+        var newMethodName = algorithm.name + bits[j];
+        methodNames.push(newMethodName);
+        methods[newMethodName] = methods[methodName];
+      }
+    }
+Line 188: var methodName = algorithm.name + '_' + bits[j]
+Line 189: methodNames.push(methodName)
+Line 190: methods[methodName] = algorithm.createMethod(bits[j], algorithm.padding)
+Line 191: {
+        var newMethodName = algorithm.name + bits[j];
+        methodNames.push(newMethodName);
+        methods[newMethodName] = methods[methodName];
+      }
+Line 192: var newMethodName = algorithm.name + bits[j]
+Line 193: methodNames.push(newMethodName)
+Line 194: methods[newMethodName] = methods[methodName]
+Line 199: {
+    this.blocks = [];
+    this.s = [];
+    this.padding = padding;
+    this.outputBits = outputBits;
+    this.reset = true;
+    this.finalized = false;
+    this.block = 0;
+    this.start = 0;
+    this.blockCount = (1600 - (bits << 1)) >> 5;
+    this.byteCount = this.blockCount << 2;
+    this.outputBlocks = outputBits >> 5;
+    this.extraBytes = (outputBits & 31) >> 3;
+
+    for (var i = 0; i < 50; ++i) {
+      this.s[i] = 0;
+    }
+  }
+Line 200: this.blocks = []
+Line 201: this.s = []
+Line 213: {
+      this.s[i] = 0;
+    }
+Line 214: this.s[i] = 0
+Line 218: {
+    if (this.finalized) {
+      throw new Error(FINALIZE_ERROR);
+    }
+    var result = formatMessage(message);
+    message = result[0];
+    var isString = result[1];
+    var blocks = this.blocks, byteCount = this.byteCount, length = message.length,
+      blockCount = this.blockCount, index = 0, s = this.s, i, code;
+
+    while (index < length) {
+      if (this.reset) {
+        this.reset = false;
+        blocks[0] = this.block;
+        for (i = 1; i < blockCount + 1; ++i) {
+          blocks[i] = 0;
+        }
+      }
+      if (isString) {
+        for (i = this.start; index < length && i < byteCount; ++index) {
+          code = message.charCodeAt(index);
+          if (code < 0x80) {
+            blocks[i >> 2] |= code << SHIFT[i++ & 3];
+          } else if (code < 0x800) {
+            blocks[i >> 2] |= (0xc0 | (code >> 6)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+          } else if (code < 0xd800 || code >= 0xe000) {
+            bloc...
+Line 223: message = result[0]
+Line 224: var isString = result[1]
+Line 229: {
+        this.reset = false;
+        blocks[0] = this.block;
+        for (i = 1; i < blockCount + 1; ++i) {
+          blocks[i] = 0;
+        }
+      }
+Line 231: blocks[0] = this.block
+Line 232: {
+          blocks[i] = 0;
+        }
+Line 233: blocks[i] = 0
+Line 239: {
+            blocks[i >> 2] |= code << SHIFT[i++ & 3];
+          }
+Line 240: blocks[i >> 2] |= code << SHIFT[i++ & 3]
+Line 241: {
+            blocks[i >> 2] |= (0xc0 | (code >> 6)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+          }
+Line 242: blocks[i >> 2] |= (0xc0 | (code >> 6)) << SHIFT[i++ & 3]
+Line 243: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 244: {
+            blocks[i >> 2] |= (0xe0 | (code >> 12)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+          }
+Line 245: blocks[i >> 2] |= (0xe0 | (code >> 12)) << SHIFT[i++ & 3]
+Line 246: blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3]
+Line 247: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 248: {
+            code = 0x10000 + (((code & 0x3ff) << 10) | (message.charCodeAt(++index) & 0x3ff));
+            blocks[i >> 2] |= (0xf0 | (code >> 18)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | ((code >> 12) & 0x3f)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3];
+            blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3];
+          }
+Line 250: blocks[i >> 2] |= (0xf0 | (code >> 18)) << SHIFT[i++ & 3]
+Line 251: blocks[i >> 2] |= (0x80 | ((code >> 12) & 0x3f)) << SHIFT[i++ & 3]
+Line 252: blocks[i >> 2] |= (0x80 | ((code >> 6) & 0x3f)) << SHIFT[i++ & 3]
+Line 253: blocks[i >> 2] |= (0x80 | (code & 0x3f)) << SHIFT[i++ & 3]
+Line 257: {
+          blocks[i >> 2] |= message[index] << SHIFT[i++ & 3];
+        }
+Line 258: blocks[i >> 2] |= message[index] << SHIFT[i++ & 3]
+Line 262: {
+        this.start = i - byteCount;
+        this.block = blocks[blockCount];
+        for (i = 0; i < blockCount; ++i) {
+          s[i] ^= blocks[i];
+        }
+        f(s);
+        this.reset = true;
+      }
+Line 264: this.block = blocks[blockCount]
+Line 265: {
+          s[i] ^= blocks[i];
+        }
+Line 266: s[i] ^= blocks[i]
+Line 277: {
+    var o = x & 255, n = 1;
+    var bytes = [o];
+    x = x >> 8;
+    o = x & 255;
+    while (o > 0) {
+      bytes.unshift(o);
+      x = x >> 8;
+      o = x & 255;
+      ++n;
+    }
+    if (right) {
+      bytes.push(n);
+    } else {
+      bytes.unshift(n);
+    }
+    this.update(bytes);
+    return bytes.length;
+  }
+Line 279: var bytes = [o]
+Line 289: bytes.push(n)
+Line 297: {
+    var result = formatMessage(str);
+    str = result[0];
+    var isString = result[1];
+    var bytes = 0, length = str.length;
+    if (isString) {
+      for (var i = 0; i < str.length; ++i) {
+        var code = str.charCodeAt(i);
+        if (code < 0x80) {
+          bytes += 1;
+        } else if (code < 0x800) {
+          bytes += 2;
+        } else if (code < 0xd800 || code >= 0xe000) {
+          bytes += 3;
+        } else {
+          code = 0x10000 + (((code & 0x3ff) << 10) | (str.charCodeAt(++i) & 0x3ff));
+          bytes += 4;
+        }
+      }
+    } else {
+      bytes = length;
+    }
+    bytes += this.encode(bytes * 8);
+    this.update(str);
+    return bytes;
+  }
+Line 299: str = result[0]
+Line 300: var isString = result[1]
+Line 324: {
+    var bytes = this.encode(w);
+    for (var i = 0; i < strs.length; ++i) {
+      bytes += this.encodeString(strs[i]);
+    }
+    var paddingBytes = (w - bytes % w) % w;
+    var zeros = [];
+    zeros.length = paddingBytes;
+    this.update(zeros);
+    return this;
+  }
+Line 326: {
+      bytes += this.encodeString(strs[i]);
+    }
+Line 327: bytes += this.encodeString(strs[i])
+Line 330: var zeros = []
+Line 336: {
+    if (this.finalized) {
+      return;
+    }
+    this.finalized = true;
+    var blocks = this.blocks, i = this.lastByteIndex, blockCount = this.blockCount, s = this.s;
+    blocks[i >> 2] |= this.padding[i & 3];
+    if (this.lastByteIndex === this.byteCount) {
+      blocks[0] = blocks[blockCount];
+      for (i = 1; i < blockCount + 1; ++i) {
+        blocks[i] = 0;
+      }
+    }
+    blocks[blockCount - 1] |= 0x80000000;
+    for (i = 0; i < blockCount; ++i) {
+      s[i] ^= blocks[i];
+    }
+    f(s);
+  }
+Line 342: blocks[i >> 2] |= this.padding[i & 3]
+Line 343: {
+      blocks[0] = blocks[blockCount];
+      for (i = 1; i < blockCount + 1; ++i) {
+        blocks[i] = 0;
+      }
+    }
+Line 344: blocks[0] = blocks[blockCount]
+Line 345: {
+        blocks[i] = 0;
+      }
+Line 346: blocks[i] = 0
+Line 349: blocks[blockCount - 1] |= 0x80000000
+Line 350: {
+      s[i] ^= blocks[i];
+    }
+Line 351: s[i] ^= blocks[i]
+Line 357: this.finalize()
+Line 363: {
+        block = s[i];
+        hex += HEX_CHARS[(block >> 4) & 0x0F] + HEX_CHARS[block & 0x0F] +
+          HEX_CHARS[(block >> 12) & 0x0F] + HEX_CHARS[(block >> 8) & 0x0F] +
+          HEX_CHARS[(block >> 20) & 0x0F] + HEX_CHARS[(block >> 16) & 0x0F] +
+          HEX_CHARS[(block >> 28) & 0x0F] + HEX_CHARS[(block >> 24) & 0x0F];
+      }
+Line 364: block = s[i]
+Line 365: hex += HEX_CHARS[(block >> 4) & 0x0F] + HEX_CHARS[block & 0x0F] +
+          HEX_CHARS[(block >> 12) & 0x0F] + HEX_CHARS[(block >> 8) & 0x0F] +
+          HEX_CHARS[(block >> 20) & 0x0F] + HEX_CHARS[(block >> 16) & 0x0F] +
+          HEX_CHARS[(block >> 28) & 0x0F] + HEX_CHARS[(block >> 24) & 0x0F]
+Line 366: HEX_CHARS[(block >> 12) & 0x0F]
+Line 367: HEX_CHARS[(block >> 16) & 0x0F]
+Line 368: HEX_CHARS[(block >> 24) & 0x0F]
+Line 376: {
+      block = s[i];
+      hex += HEX_CHARS[(block >> 4) & 0x0F] + HEX_CHARS[block & 0x0F];
+      if (extraBytes > 1) {
+        hex += HEX_CHARS[(block >> 12) & 0x0F] + HEX_CHARS[(block >> 8) & 0x0F];
+      }
+      if (extraBytes > 2) {
+        hex += HEX_CHARS[(block >> 20) & 0x0F] + HEX_CHARS[(block >> 16) & 0x0F];
+      }
+    }
+Line 377: block = s[i]
+Line 378: hex += HEX_CHARS[(block >> 4) & 0x0F] + HEX_CHARS[block & 0x0F]
+Line 379: {
+        hex += HEX_CHARS[(block >> 12) & 0x0F] + HEX_CHARS[(block >> 8) & 0x0F];
+      }
+Line 380: hex += HEX_CHARS[(block >> 12) & 0x0F] + HEX_CHARS[(block >> 8) & 0x0F]
+Line 382: {
+        hex += HEX_CHARS[(block >> 20) & 0x0F] + HEX_CHARS[(block >> 16) & 0x0F];
+      }
+Line 383: hex += HEX_CHARS[(block >> 20) & 0x0F] + HEX_CHARS[(block >> 16) & 0x0F]
+Line 390: this.finalize()
+Line 403: {
+        array[j] = s[i];
+      }
+Line 404: array[j] = s[i]
+Line 411: {
+      array[j] = s[i];
+      buffer = buffer.slice(0, bytes);
+    }
+Line 412: array[j] = s[i]
+Line 420: {
+    this.finalize();
+
+    var blockCount = this.blockCount, s = this.s, outputBlocks = this.outputBlocks,
+      extraBytes = this.extraBytes, i = 0, j = 0;
+    var array = [], offset, block;
+    while (j < outputBlocks) {
+      for (i = 0; i < blockCount && j < outputBlocks; ++i, ++j) {
+        offset = j << 2;
+        block = s[i];
+        array[offset] = block & 0xFF;
+        array[offset + 1] = (block >> 8) & 0xFF;
+        array[offset + 2] = (block >> 16) & 0xFF;
+        array[offset + 3] = (block >> 24) & 0xFF;
+      }
+      if (j % blockCount === 0) {
+        s = cloneArray(s);
+        f(s);
+      }
+    }
+    if (extraBytes) {
+      offset = j << 2;
+      block = s[i];
+      array[offset] = block & 0xFF;
+      if (extraBytes > 1) {
+        array[offset + 1] = (block >> 8) & 0xFF;
+      }
+      if (extraBytes > 2) {
+        array[offset + 2] = (block >> 16) & 0xFF;
+      }
+    }
+    return array;
+  }
+Line 421: this.finalize()
+Line 425: var array = [], offset, block;
+Line 427: {
+        offset = j << 2;
+        block = s[i];
+        array[offset] = block & 0xFF;
+        array[offset + 1] = (block >> 8) & 0xFF;
+        array[offset + 2] = (block >> 16) & 0xFF;
+        array[offset + 3] = (block >> 24) & 0xFF;
+      }
+Line 429: block = s[i]
+Line 430: array[offset] = block & 0xFF
+Line 431: array[offset + 1] = (block >> 8) & 0xFF
+Line 432: array[offset + 2] = (block >> 16) & 0xFF
+Line 433: array[offset + 3] = (block >> 24) & 0xFF
+Line 440: {
+      offset = j << 2;
+      block = s[i];
+      array[offset] = block & 0xFF;
+      if (extraBytes > 1) {
+        array[offset + 1] = (block >> 8) & 0xFF;
+      }
+      if (extraBytes > 2) {
+        array[offset + 2] = (block >> 16) & 0xFF;
+      }
+    }
+Line 442: block = s[i]
+Line 443: array[offset] = block & 0xFF
+Line 444: {
+        array[offset + 1] = (block >> 8) & 0xFF;
+      }
+Line 445: array[offset + 1] = (block >> 8) & 0xFF
+Line 447: {
+        array[offset + 2] = (block >> 16) & 0xFF;
+      }
+Line 448: array[offset + 2] = (block >> 16) & 0xFF
+Line 455: Keccak.call(this, bits, padding, outputBits)
+Line 462: Keccak.prototype.finalize.call(this)
+Line 470: {
+      c0 = s[0] ^ s[10] ^ s[20] ^ s[30] ^ s[40];
+      c1 = s[1] ^ s[11] ^ s[21] ^ s[31] ^ s[41];
+      c2 = s[2] ^ s[12] ^ s[22] ^ s[32] ^ s[42];
+      c3 = s[3] ^ s[13] ^ s[23] ^ s[33] ^ s[43];
+      c4 = s[4] ^ s[14] ^ s[24] ^ s[34] ^ s[44];
+      c5 = s[5] ^ s[15] ^ s[25] ^ s[35] ^ s[45];
+      c6 = s[6] ^ s[16] ^ s[26] ^ s[36] ^ s[46];
+      c7 = s[7] ^ s[17] ^ s[27] ^ s[37] ^ s[47];
+      c8 = s[8] ^ s[18] ^ s[28] ^ s[38] ^ s[48];
+      c9 = s[9] ^ s[19] ^ s[29] ^ s[39] ^ s[49];
+
+      h = c8 ^ ((c2 << 1) | (c3 >>> 31));
+      l = c9 ^ ((c3 << 1) | (c2 >>> 31));
+      s[0] ^= h;
+      s[1] ^= l;
+      s[10] ^= h;
+      s[11] ^= l;
+      s[20] ^= h;
+      s[21] ^= l;
+      s[30] ^= h;
+      s[31] ^= l;
+      s[40] ^= h;
+      s[41] ^= l;
+      h = c0 ^ ((c4 << 1) | (c5 >>> 31));
+      l = c1 ^ ((c5 << 1) | (c4 >>> 31));
+      s[2] ^= h;
+      s[3] ^= l;
+      s[12] ^= h;
+      s[13] ^= l;
+      s[22] ^= h;
+      s[23] ^= l;
+      s[32] ^= h;
+      s[33] ^= l;
+      s[42] ^= h...
+Line 471: c0 = s[0] ^ s[10] ^ s[20] ^ s[30] ^ s[40]
+Line 472: c1 = s[1] ^ s[11] ^ s[21] ^ s[31] ^ s[41]
+Line 473: c2 = s[2] ^ s[12] ^ s[22] ^ s[32] ^ s[42]
+Line 474: c3 = s[3] ^ s[13] ^ s[23] ^ s[33] ^ s[43]
+Line 475: c4 = s[4] ^ s[14] ^ s[24] ^ s[34] ^ s[44]
+Line 476: c5 = s[5] ^ s[15] ^ s[25] ^ s[35] ^ s[45]
+Line 477: c6 = s[6] ^ s[16] ^ s[26] ^ s[36] ^ s[46]
+Line 478: c7 = s[7] ^ s[17] ^ s[27] ^ s[37] ^ s[47]
+Line 479: c8 = s[8] ^ s[18] ^ s[28] ^ s[38] ^ s[48]
+Line 480: c9 = s[9] ^ s[19] ^ s[29] ^ s[39] ^ s[49]
+Line 484: s[0] ^= h
+Line 485: s[1] ^= l
+Line 486: s[10] ^= h
+Line 487: s[11] ^= l
+Line 488: s[20] ^= h
+Line 489: s[21] ^= l
+Line 490: s[30] ^= h
+Line 491: s[31] ^= l
+Line 492: s[40] ^= h
+Line 493: s[41] ^= l
+Line 496: s[2] ^= h
+Line 497: s[3] ^= l
+Line 498: s[12] ^= h
+Line 499: s[13] ^= l
+Line 500: s[22] ^= h
+Line 501: s[23] ^= l
+Line 502: s[32] ^= h
+Line 503: s[33] ^= l
+Line 504: s[42] ^= h
+Line 505: s[43] ^= l
+Line 508: s[4] ^= h
+Line 509: s[5] ^= l
+Line 510: s[14] ^= h
+Line 511: s[15] ^= l
+Line 512: s[24] ^= h
+Line 513: s[25] ^= l
+Line 514: s[34] ^= h
+Line 515: s[35] ^= l
+Line 516: s[44] ^= h
+Line 517: s[45] ^= l
+Line 520: s[6] ^= h
+Line 521: s[7] ^= l
+Line 522: s[16] ^= h
+Line 523: s[17] ^= l
+Line 524: s[26] ^= h
+Line 525: s[27] ^= l
+Line 526: s[36] ^= h
+Line 527: s[37] ^= l
+Line 528: s[46] ^= h
+Line 529: s[47] ^= l
+Line 532: s[8] ^= h
+Line 533: s[9] ^= l
+Line 534: s[18] ^= h
+Line 535: s[19] ^= l
+Line 536: s[28] ^= h
+Line 537: s[29] ^= l
+Line 538: s[38] ^= h
+Line 539: s[39] ^= l
+Line 540: s[48] ^= h
+Line 541: s[49] ^= l
+Line 543: b0 = s[0]
+Line 544: b1 = s[1]
+Line 545: b32 = (s[11] << 4) | (s[10] >>> 28)
+Line 546: b33 = (s[10] << 4) | (s[11] >>> 28)
+Line 547: b14 = (s[20] << 3) | (s[21] >>> 29)
+Line 548: b15 = (s[21] << 3) | (s[20] >>> 29)
+Line 549: b46 = (s[31] << 9) | (s[30] >>> 23)
+Line 550: b47 = (s[30] << 9) | (s[31] >>> 23)
+Line 551: b28 = (s[40] << 18) | (s[41] >>> 14)
+Line 552: b29 = (s[41] << 18) | (s[40] >>> 14)
+Line 553: b20 = (s[2] << 1) | (s[3] >>> 31)
+Line 554: b21 = (s[3] << 1) | (s[2] >>> 31)
+Line 555: b2 = (s[13] << 12) | (s[12] >>> 20)
+Line 556: b3 = (s[12] << 12) | (s[13] >>> 20)
+Line 557: b34 = (s[22] << 10) | (s[23] >>> 22)
+Line 558: b35 = (s[23] << 10) | (s[22] >>> 22)
+Line 559: b16 = (s[33] << 13) | (s[32] >>> 19)
+Line 560: b17 = (s[32] << 13) | (s[33] >>> 19)
+Line 561: b48 = (s[42] << 2) | (s[43] >>> 30)
+Line 562: b49 = (s[43] << 2) | (s[42] >>> 30)
+Line 563: b40 = (s[5] << 30) | (s[4] >>> 2)
+Line 564: b41 = (s[4] << 30) | (s[5] >>> 2)
+Line 565: b22 = (s[14] << 6) | (s[15] >>> 26)
+Line 566: b23 = (s[15] << 6) | (s[14] >>> 26)
+Line 567: b4 = (s[25] << 11) | (s[24] >>> 21)
+Line 568: b5 = (s[24] << 11) | (s[25] >>> 21)
+Line 569: b36 = (s[34] << 15) | (s[35] >>> 17)
+Line 570: b37 = (s[35] << 15) | (s[34] >>> 17)
+Line 571: b18 = (s[45] << 29) | (s[44] >>> 3)
+Line 572: b19 = (s[44] << 29) | (s[45] >>> 3)
+Line 573: b10 = (s[6] << 28) | (s[7] >>> 4)
+Line 574: b11 = (s[7] << 28) | (s[6] >>> 4)
+Line 575: b42 = (s[17] << 23) | (s[16] >>> 9)
+Line 576: b43 = (s[16] << 23) | (s[17] >>> 9)
+Line 577: b24 = (s[26] << 25) | (s[27] >>> 7)
+Line 578: b25 = (s[27] << 25) | (s[26] >>> 7)
+Line 579: b6 = (s[36] << 21) | (s[37] >>> 11)
+Line 580: b7 = (s[37] << 21) | (s[36] >>> 11)
+Line 581: b38 = (s[47] << 24) | (s[46] >>> 8)
+Line 582: b39 = (s[46] << 24) | (s[47] >>> 8)
+Line 583: b30 = (s[8] << 27) | (s[9] >>> 5)
+Line 584: b31 = (s[9] << 27) | (s[8] >>> 5)
+Line 585: b12 = (s[18] << 20) | (s[19] >>> 12)
+Line 586: b13 = (s[19] << 20) | (s[18] >>> 12)
+Line 587: b44 = (s[29] << 7) | (s[28] >>> 25)
+Line 588: b45 = (s[28] << 7) | (s[29] >>> 25)
+Line 589: b26 = (s[38] << 8) | (s[39] >>> 24)
+Line 590: b27 = (s[39] << 8) | (s[38] >>> 24)
+Line 591: b8 = (s[48] << 14) | (s[49] >>> 18)
+Line 592: b9 = (s[49] << 14) | (s[48] >>> 18)
+Line 594: s[0] = b0 ^ (~b2 & b4)
+Line 595: s[1] = b1 ^ (~b3 & b5)
+Line 596: s[10] = b10 ^ (~b12 & b14)
+Line 597: s[11] = b11 ^ (~b13 & b15)
+Line 598: s[20] = b20 ^ (~b22 & b24)
+Line 599: s[21] = b21 ^ (~b23 & b25)
+Line 600: s[30] = b30 ^ (~b32 & b34)
+Line 601: s[31] = b31 ^ (~b33 & b35)
+Line 602: s[40] = b40 ^ (~b42 & b44)
+Line 603: s[41] = b41 ^ (~b43 & b45)
+Line 604: s[2] = b2 ^ (~b4 & b6)
+Line 605: s[3] = b3 ^ (~b5 & b7)
+Line 606: s[12] = b12 ^ (~b14 & b16)
+Line 607: s[13] = b13 ^ (~b15 & b17)
+Line 608: s[22] = b22 ^ (~b24 & b26)
+Line 609: s[23] = b23 ^ (~b25 & b27)
+Line 610: s[32] = b32 ^ (~b34 & b36)
+Line 611: s[33] = b33 ^ (~b35 & b37)
+Line 612: s[42] = b42 ^ (~b44 & b46)
+Line 613: s[43] = b43 ^ (~b45 & b47)
+Line 614: s[4] = b4 ^ (~b6 & b8)
+Line 615: s[5] = b5 ^ (~b7 & b9)
+Line 616: s[14] = b14 ^ (~b16 & b18)
+Line 617: s[15] = b15 ^ (~b17 & b19)
+Line 618: s[24] = b24 ^ (~b26 & b28)
+Line 619: s[25] = b25 ^ (~b27 & b29)
+Line 620: s[34] = b34 ^ (~b36 & b38)
+Line 621: s[35] = b35 ^ (~b37 & b39)
+Line 622: s[44] = b44 ^ (~b46 & b48)
+Line 623: s[45] = b45 ^ (~b47 & b49)
+Line 624: s[6] = b6 ^ (~b8 & b0)
+Line 625: s[7] = b7 ^ (~b9 & b1)
+Line 626: s[16] = b16 ^ (~b18 & b10)
+Line 627: s[17] = b17 ^ (~b19 & b11)
+Line 628: s[26] = b26 ^ (~b28 & b20)
+Line 629: s[27] = b27 ^ (~b29 & b21)
+Line 630: s[36] = b36 ^ (~b38 & b30)
+Line 631: s[37] = b37 ^ (~b39 & b31)
+Line 632: s[46] = b46 ^ (~b48 & b40)
+Line 633: s[47] = b47 ^ (~b49 & b41)
+Line 634: s[8] = b8 ^ (~b0 & b2)
+Line 635: s[9] = b9 ^ (~b1 & b3)
+Line 636: s[18] = b18 ^ (~b10 & b12)
+Line 637: s[19] = b19 ^ (~b11 & b13)
+Line 638: s[28] = b28 ^ (~b20 & b22)
+Line 639: s[29] = b29 ^ (~b21 & b23)
+Line 640: s[38] = b38 ^ (~b30 & b32)
+Line 641: s[39] = b39 ^ (~b31 & b33)
+Line 642: s[48] = b48 ^ (~b40 & b42)
+Line 643: s[49] = b49 ^ (~b41 & b43)
+Line 645: s[0] ^= RC[n]
+Line 646: s[1] ^= RC[n + 1]
+Line 653: {
+      root[methodNames[i]] = methods[methodNames[i]];
+    }
+Line 654: root[methodNames[i]] = methods[methodNames[i]]

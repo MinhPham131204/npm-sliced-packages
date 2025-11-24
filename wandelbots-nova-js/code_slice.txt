@@ -1,0 +1,3481 @@
+// File: src/LoginWithAuth0.ts
+// ======================================================================
+Line 11: _tmp_1.domain = <operator>.formatString("https://auth.portal.dev.", DOMAIN_SUFFIX, "")
+Line 15: _tmp_2.domain = <operator>.formatString("https://auth.portal.stg.", DOMAIN_SUFFIX, "")
+Line 19: _tmp_3.domain = <operator>.formatString("https://auth.portal.", DOMAIN_SUFFIX, "")
+Line 26: instanceUrl.endsWith(`dev.${DOMAIN_SUFFIX}`)
+Line 27: instanceUrl.endsWith(`stg.${DOMAIN_SUFFIX}`)
+Line 28: instanceUrl.endsWith(DOMAIN_SUFFIX)
+Line 63: _tmp_9 = await import("@auth0/auth0-spa-js")
+Line 77: window.location.search.includes("code=")
+Line 78: window.location.search.includes("state=")
+Line 82: window.history.replaceState(
+      {},
+      document.title,
+      appState?.returnTo || window.location.pathname,
+    )
+Line 93: auth0Client.getTokenSilently()
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _AutoReconnectingWebsocket = require("./lib/AutoReconnectingWebsocket")
+Line 2: var _availableStorage = require("./lib/availableStorage")
+Line 3: var _converters = require("./lib/converters")
+Line 4: var _errorHandling = require("./lib/errorHandling")
+Line 5: var _LoginWithAuth0 = require("./LoginWithAuth0")
+Line 6: var _wandelscriptUtils = require("./lib/v1/wandelscriptUtils")
+Line 7: var _NovaClient = require("./lib/v1/NovaClient")
+
+// File: src/lib/AutoReconnectingWebsocket.ts
+// ======================================================================
+Line 1: var ErrorEvent = require("reconnecting-websocket").ErrorEvent
+Line 2: var v1 = require("./v1/mock/MockNovaInstance")
+Line 3: var v2 = require("./v2/mock/MockNovaInstance")
+Line 5: AutoReconnectingWebsocket = src/lib/AutoReconnectingWebsocket.ts::program:AutoReconnectingWebsocket:<init>
+Line 32: this.addEventListener("open", () => {
+      console.log(`Websocket to ${this.url} opened`)
+    })
+Line 36: this.addEventListener("message", (ev) => {
+      if (!this.receivedFirstMessage) {
+        this.receivedFirstMessage = ev
+      }
+    })
+Line 42: this.addEventListener("close", () => {
+      console.log(`Websocket to ${this.url} closed`)
+    })
+Line 67: {
+      this.send(JSON.stringify(data))
+    }
+Line 68: this.send(JSON.stringify(data))
+Line 92: this.addEventListener("open", () => resolve())
+Line 93: this.addEventListener("error", reject)
+Line 106: this.addEventListener("close", () => resolve())
+Line 107: this.addEventListener("error", reject)
+Line 136: this.addEventListener("message", onMessage)
+Line 137: this.addEventListener("error", onError)
+Line 159: this.addEventListener("message", onMessage)
+Line 160: this.addEventListener("error", onError)
+
+// File: src/lib/converters.ts
+// ======================================================================
+Line 26: const str = new URLSearchParams(obj).toString()
+
+// File: src/lib/errorHandling.ts
+// ======================================================================
+Line 1: var AxiosError = require("axios").AxiosError
+Line 2: var tryStringifyJson = require("./converters").tryStringifyJson
+Line 12: makeErrorMessage(err)
+Line 39: tryStringifyJson(err)
+
+// File: src/lib/v1/ConnectedMotionGroup.ts
+// ======================================================================
+Line 1: var RobotControllerStateOperationModeEnum = require("@wandelbots/nova-api/v1").RobotControllerStateOperationModeEnum
+Line 13: var makeAutoObservable = require("mobx").makeAutoObservable
+Line 14: var THREE = require("three")
+Line 15: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 16: var tryParseJson = require("../converters").tryParseJson
+Line 17: var jointValuesEqual = require("./motionStateUpdate").jointValuesEqual
+Line 18: var NovaClient = require("./NovaClient").NovaClient
+Line 34: {
+    const [_motionGroupIndex, controllerId] = motionGroupId.split("@") as [
+      string,
+      string,
+    ]
+    const controller = controllers.find((c) => c.controller === controllerId)
+    const motionGroup = controller?.physical_motion_groups.find(
+      (mg) => mg.motion_group === motionGroupId,
+    )
+    if (!controller || !motionGroup) {
+      throw new Error(
+        `Controller ${controllerId} or motion group ${motionGroupId} not found`,
+      )
+    }
+
+    const motionStateSocket = nova.openReconnectingWebsocket(
+      `/motion-groups/${motionGroupId}/state-stream`,
+    )
+
+    // Wait for the first message to get the initial state
+    const firstMessage = await motionStateSocket.firstMessage()
+    const initialMotionState = tryParseJson(firstMessage.data)
+      ?.result as MotionGroupStateResponse
+
+    if (!initialMotionState) {
+      throw new Error(
+        `Unable to parse initial motion state message ${firstMessage.data}`,
+      )
+    }
+
+    console.log(
+      `Connec...
+Line 35: const [_motionGroupIndex, controllerId] = motionGroupId.split("@") as [
+      string,
+      string,
+    ]
+Line 39: const controller = controllers.find((c) => c.controller === controllerId)
+Line 54: motionStateSocket.firstMessage()
+Line 55: tryParseJson(firstMessage.data)
+Line 77: const mounting = await (async () => {
+      try {
+        const mounting = await nova.api.motionGroupInfos.getMounting(
+          motionGroup.motion_group,
+        )
+        return mounting
+      } catch (err) {
+        console.error(
+          `Error fetching mounting for ${motionGroup.motion_group}`,
+          err,
+        )
+        return null
+      }
+    })()
+Line 98: controllerStateSocket.firstMessage()
+Line 99: tryParseJson(firstControllerMessage.data)
+Line 114: nova.api.motionGroupInfos.listTcps(motionGroupId)
+Line 178: controllerStateSocket.addEventListener("message", (event) => {
+      const data = tryParseJson(event.data)?.result
+
+      if (!data) {
+        return
+      }
+
+      runInAction(() => {
+        this.controllerState = data
+      })
+    })
+Line 179: tryParseJson(event.data)
+Line 190: motionStateSocket.addEventListener("message", (event) => {
+      const motionStateResponse = tryParseJson(event.data)?.result as
+        | MotionGroupStateResponse
+        | undefined
+
+      if (!motionStateResponse) {
+        throw new Error(
+          `Failed to get motion state for ${this.motionGroupId}: ${event.data}`,
+        )
+      }
+
+      // handle motionState message
+      if (
+        !jointValuesEqual(
+          this.rapidlyChangingMotionState.state.joint_position.joints,
+          motionStateResponse.state.joint_position.joints,
+          MOTION_DELTA_THRESHOLD,
+        )
+      ) {
+        runInAction(() => {
+          this.rapidlyChangingMotionState.state = motionStateResponse.state
+        })
+      }
+
+      // handle tcpPose message
+      if (
+        !tcpPoseEqual(
+          this.rapidlyChangingMotionState.tcp_pose,
+          motionStateResponse.tcp_pose,
+          MOTION_DELTA_THRESHOLD,
+        )
+      ) {
+        runInAction(() => {
+          this.rapidlyChangingM...
+Line 191: tryParseJson(event.data)
+Line 203: jointValuesEqual(
+          this.rapidlyChangingMotionState.state.joint_position.joints,
+          motionStateResponse.state.joint_position.joints,
+          MOTION_DELTA_THRESHOLD,
+        )
+Line 216: tcpPoseEqual(
+          this.rapidlyChangingMotionState.tcp_pose,
+          motionStateResponse.tcp_pose,
+          MOTION_DELTA_THRESHOLD,
+        )
+Line 243: {
+    const num = this.motionGroupId.split("@")[0]
+    return `${this.controllerId.replaceAll("-", "_")}_${num}`
+  }
+Line 244: const num = this.motionGroupId.split("@")[0]
+Line 272: _tmp_16.push(0)
+Line 276: _tmp_17.push(this.mounting.pose.position.x / 1000)
+Line 277: _tmp_17.push(this.mounting.pose.position.y / 1000)
+Line 278: _tmp_17.push(this.mounting.pose.position.z / 1000)
+Line 293: new THREE.Quaternion().setFromAxisAngle(axis, magnitude)
+Line 302: _tmp_21.push("SAFETY_STATE_ROBOT_EMERGENCY_STOP")
+Line 303: _tmp_21.push("SAFETY_STATE_DEVICE_EMERGENCY_STOP")
+Line 306: estopStates.includes(this.controllerState.safety_state)
+Line 315: _tmp_22.push("SAFETY_STATE_NORMAL")
+Line 316: _tmp_22.push("SAFETY_STATE_REDUCED")
+Line 319: goodSafetyStates.includes(this.controllerState.safety_state)
+Line 327: _tmp_23.push("OPERATION_MODE_AUTO")
+Line 328: _tmp_23.push("OPERATION_MODE_MANUAL")
+Line 329: _tmp_23.push("OPERATION_MODE_MANUAL_T1")
+Line 330: _tmp_23.push("OPERATION_MODE_MANUAL_T2")
+Line 333: goodOperationModes.includes(this.controllerState.operation_mode)
+Line 404: this.activate()
+
+// File: src/lib/v1/JoggerConnection.ts
+// ======================================================================
+Line 1: var TcpPose = require("@wandelbots/nova-api/v1").TcpPose
+Line 2: var Vector3 = require("three/src/math/Vector3.js").Vector3
+Line 3: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 4: var isSameCoordinateSystem = require("../converters").isSameCoordinateSystem
+Line 5: var MotionStreamConnection = require("./MotionStreamConnection").MotionStreamConnection
+Line 6: var NovaClient = require("./NovaClient").NovaClient
+Line 70: this.cartesianWebsocket.sendJson({
+        motion_group: this.motionGroupId,
+        position_direction: { x: 0, y: 0, z: 0 },
+        rotation_direction: { x: 0, y: 0, z: 0 },
+        position_velocity: 0,
+        rotation_velocity: 0,
+        tcp: this.cartesianJoggingOpts.tcpId,
+        coordinate_system: this.cartesianJoggingOpts.coordSystemId,
+      })
+Line 82: this.jointWebsocket.sendJson({
+        motion_group: this.motionGroupId,
+        joint_velocities: new Array(this.numJoints).fill(0),
+      })
+Line 84: new Array(this.numJoints).fill(0)
+Line 137: this.cartesianWebsocket.addEventListener(
+        "message",
+        (ev: MessageEvent) => {
+          const data = tryParseJson(ev.data)
+          if (data && "error" in data) {
+            if (this.opts.onError) {
+              this.opts.onError(ev.data)
+            } else {
+              throw new Error(ev.data)
+            }
+          }
+        },
+      )
+Line 140: tryParseJson(ev.data)
+Line 157: this.jointWebsocket.addEventListener("message", (ev: MessageEvent) => {
+        const data = tryParseJson(ev.data)
+        if (data && "error" in data) {
+          if (this.opts.onError) {
+            this.opts.onError(ev.data)
+          } else {
+            throw new Error(ev.data)
+          }
+        }
+      })
+Line 158: tryParseJson(ev.data)
+Line 184: {
+    if (!this.jointWebsocket) {
+      throw new Error(
+        "Joint jogging websocket not connected; call setJoggingMode first",
+      )
+    }
+
+    const jointVelocities = new Array(this.numJoints).fill(0)
+
+    jointVelocities[joint] =
+      direction === "-" ? -velocityRadsPerSec : velocityRadsPerSec
+
+    this.jointWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      joint_velocities: jointVelocities,
+    })
+  }
+Line 191: new Array(this.numJoints).fill(0)
+Line 193: jointVelocities[joint] =
+      direction === "-" ? -velocityRadsPerSec : velocityRadsPerSec
+Line 196: this.jointWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      joint_velocities: jointVelocities,
+    })
+Line 213: {
+    if (!this.cartesianWebsocket) {
+      throw new Error(
+        "Cartesian jogging websocket not connected; call setJoggingMode first",
+      )
+    }
+
+    const zeroVector = { x: 0, y: 0, z: 0 }
+    const joggingVector = Object.assign({}, zeroVector)
+    joggingVector[axis] = direction === "-" ? -1 : 1
+
+    this.cartesianWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      position_direction: joggingVector,
+      rotation_direction: zeroVector,
+      position_velocity: velocityMmPerSec,
+      rotation_velocity: 0,
+      tcp: this.cartesianJoggingOpts.tcpId,
+      coordinate_system: this.cartesianJoggingOpts.coordSystemId,
+    })
+  }
+Line 222: joggingVector[axis] = direction === "-" ? -1 : 1
+Line 224: this.cartesianWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      position_direction: joggingVector,
+      rotation_direction: zeroVector,
+      position_velocity: velocityMmPerSec,
+      rotation_velocity: 0,
+      tcp: this.cartesianJoggingOpts.tcpId,
+      coordinate_system: this.cartesianJoggingOpts.coordSystemId,
+    })
+Line 246: {
+    if (!this.cartesianWebsocket) {
+      throw new Error(
+        "Cartesian jogging websocket not connected; call setJoggingMode first",
+      )
+    }
+
+    const zeroVector = { x: 0, y: 0, z: 0 }
+    const joggingVector = Object.assign({}, zeroVector)
+    joggingVector[axis] = direction === "-" ? -1 : 1
+
+    this.cartesianWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      position_direction: zeroVector,
+      rotation_direction: joggingVector,
+      position_velocity: 0,
+      rotation_velocity: velocityRadsPerSec,
+      tcp: this.cartesianJoggingOpts.tcpId,
+      coordinate_system: this.cartesianJoggingOpts.coordSystemId,
+    })
+  }
+Line 255: joggingVector[axis] = direction === "-" ? -1 : 1
+Line 257: this.cartesianWebsocket.sendJson({
+      motion_group: this.motionGroupId,
+      position_direction: zeroVector,
+      rotation_direction: joggingVector,
+      position_velocity: 0,
+      rotation_velocity: velocityRadsPerSec,
+      tcp: this.cartesianJoggingOpts.tcpId,
+      coordinate_system: this.cartesianJoggingOpts.coordSystemId,
+    })
+Line 297: {
+    const commands: Command[] = []
+
+    if (
+      !isSameCoordinateSystem(currentTcpPose.coordinate_system, coordSystemId)
+    ) {
+      throw new Error(
+        `Current TCP pose coordinate system ${currentTcpPose.coordinate_system} does not match target coordinate system ${coordSystemId}`,
+      )
+    }
+
+    if (motion.type === "translate") {
+      const targetTcpPosition = Object.assign({}, currentTcpPose.position)
+      targetTcpPosition[axis] +=
+        motion.distanceMm * (direction === "-" ? -1 : 1)
+
+      commands.push({
+        settings: {
+          limits_override: {
+            tcp_velocity_limit: velocityInRelevantUnits,
+          },
+        },
+        line: {
+          position: targetTcpPosition,
+          orientation: currentTcpPose.orientation,
+          coordinate_system: coordSystemId,
+        },
+      })
+    } else if (motion.type === "rotate") {
+      // Concatenate rotations expressed by rotation vectors
+      // Equations taken from https://physics.stackexch...
+Line 298: const commands: Command[] = []
+Line 308: {
+      const targetTcpPosition = Object.assign({}, currentTcpPose.position)
+      targetTcpPosition[axis] +=
+        motion.distanceMm * (direction === "-" ? -1 : 1)
+
+      commands.push({
+        settings: {
+          limits_override: {
+            tcp_velocity_limit: velocityInRelevantUnits,
+          },
+        },
+        line: {
+          position: targetTcpPosition,
+          orientation: currentTcpPose.orientation,
+          coordinate_system: coordSystemId,
+        },
+      })
+    }
+Line 310: targetTcpPosition[axis] +=
+        motion.distanceMm * (direction === "-" ? -1 : 1)
+Line 313: commands.push({
+        settings: {
+          limits_override: {
+            tcp_velocity_limit: velocityInRelevantUnits,
+          },
+        },
+        line: {
+          position: targetTcpPosition,
+          orientation: currentTcpPose.orientation,
+          coordinate_system: coordSystemId,
+        },
+      })
+Line 325: {
+      // Concatenate rotations expressed by rotation vectors
+      // Equations taken from https://physics.stackexchange.com/a/287819
+
+      // Compute axis and angle of current rotation vector
+      const currentRotationVector = new Vector3(
+        currentTcpPose.orientation.x,
+        currentTcpPose.orientation.y,
+        currentTcpPose.orientation.z,
+      )
+
+      const currentRotationRad = currentRotationVector.length()
+      const currentRotationDirection = currentRotationVector.clone().normalize()
+
+      // Compute axis and angle of difference rotation vector
+      const differenceRotationRad =
+        motion.distanceRads * (direction === "-" ? -1 : 1)
+
+      const differenceRotationDirection = new Vector3(0.0, 0.0, 0.0)
+      differenceRotationDirection[axis] = 1.0
+
+      // Some abbreviations to make the following equations more readable
+      const f1 =
+        Math.cos(0.5 * differenceRotationRad) *
+        Math.cos(0.5 * currentRotationRad)
+      const f2 =
+        Ma...
+Line 344: differenceRotationDirection[axis] = 1.0
+Line 369: Math.acos(f1 - f2 * dotProduct)
+Line 380: commands.push({
+        settings: {
+          limits_override: {
+            tcp_orientation_velocity_limit: velocityInRelevantUnits,
+          },
+        },
+        line: {
+          position: currentTcpPose.position,
+          orientation: targetTcpOrientation,
+          coordinate_system: coordSystemId,
+        },
+      })
+Line 437: {
+    const targetJoints = [...currentJoints.joints]
+    // biome-ignore lint/style/noNonNullAssertion: legacy code
+    targetJoints[joint]! += distanceRads * (direction === "-" ? -1 : 1)
+
+    const jointVelocityLimits: number[] = new Array(
+      currentJoints.joints.length,
+    ).fill(velocityRadsPerSec)
+
+    const motionPlanRes = await this.nova.api.motion.planMotion({
+      motion_group: this.motionGroupId,
+      start_joint_position: currentJoints,
+      commands: [
+        {
+          settings: {
+            limits_override: {
+              joint_velocity_limits: {
+                joints: jointVelocityLimits,
+              },
+            },
+          },
+          joint_ptp: {
+            joints: targetJoints,
+          },
+        },
+      ],
+    })
+
+    const plannedMotion = motionPlanRes.plan_successful_response?.motion
+    if (!plannedMotion) {
+      console.error("Failed to plan jogging increment motion", motionPlanRes)
+      return
+    }
+
+    await this.nova.api.motion.str...
+Line 438: const targetJoints = [...currentJoints.joints]
+Line 440: targetJoints[joint]! += distanceRads * (direction === "-" ? -1 : 1)
+Line 442: new Array(
+      currentJoints.joints.length,
+    ).fill(velocityRadsPerSec)
+Line 450: _tmp_68.push({
+          settings: {
+            limits_override: {
+              joint_velocity_limits: {
+                joints: jointVelocityLimits,
+              },
+            },
+          },
+          joint_ptp: {
+            joints: targetJoints,
+          },
+        })
+
+// File: src/lib/v1/MotionStreamConnection.ts
+// ======================================================================
+Line 2: var MotionGroupStateResponse = require("@wandelbots/nova-api/v1").MotionGroupStateResponse
+Line 8: var makeAutoObservable = require("mobx").makeAutoObservable
+Line 9: var Vector3 = require("three").Vector3
+Line 10: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 11: var tryParseJson = require("../converters").tryParseJson
+Line 12: var jointValuesEqual = require("./motionStateUpdate").jointValuesEqual
+Line 13: var NovaClient = require("./NovaClient").NovaClient
+Line 60: {
+    const { instances: controllers } =
+      await nova.api.controller.listControllers()
+
+    const [_motionGroupIndex, controllerId] = motionGroupId.split("@") as [
+      string,
+      string,
+    ]
+    const controller = controllers.find((c) => c.controller === controllerId)
+    const motionGroup = controller?.physical_motion_groups.find(
+      (mg) => mg.motion_group === motionGroupId,
+    )
+    if (!controller || !motionGroup) {
+      throw new Error(
+        `Controller ${controllerId} or motion group ${motionGroupId} not found`,
+      )
+    }
+
+    const motionStateSocket = nova.openReconnectingWebsocket(
+      `/motion-groups/${motionGroupId}/state-stream`,
+    )
+
+    // Wait for the first message to get the initial state
+    const firstMessage = await motionStateSocket.firstMessage()
+    const initialMotionState = tryParseJson(firstMessage.data)
+      ?.result as MotionGroupStateResponse
+
+    if (!initialMotionState) {
+      throw new Error(
+        `Unable to parse initial...
+Line 64: const [_motionGroupIndex, controllerId] = motionGroupId.split("@") as [
+      string,
+      string,
+    ]
+Line 68: const controller = controllers.find((c) => c.controller === controllerId)
+Line 83: motionStateSocket.firstMessage()
+Line 84: tryParseJson(firstMessage.data)
+Line 120: motionStateSocket.addEventListener("message", (event) => {
+      const motionStateResponse = tryParseJson(event.data)?.result as
+        | MotionGroupStateResponse
+        | undefined
+
+      if (!motionStateResponse) {
+        throw new Error(
+          `Failed to get motion state for ${this.motionGroupId}: ${event.data}`,
+        )
+      }
+
+      // handle motionState message
+      if (
+        !jointValuesEqual(
+          this.rapidlyChangingMotionState.state.joint_position.joints,
+          motionStateResponse.state.joint_position.joints,
+          MOTION_DELTA_THRESHOLD,
+        )
+      ) {
+        runInAction(() => {
+          this.rapidlyChangingMotionState.state = motionStateResponse.state
+        })
+      }
+
+      // handle tcpPose message
+      if (
+        !tcpPoseEqual(
+          this.rapidlyChangingMotionState.tcp_pose,
+          motionStateResponse.tcp_pose,
+          MOTION_DELTA_THRESHOLD,
+        )
+      ) {
+        runInAction(() => {
+          if (this.rapidlyChang...
+Line 121: tryParseJson(event.data)
+Line 133: jointValuesEqual(
+          this.rapidlyChangingMotionState.state.joint_position.joints,
+          motionStateResponse.state.joint_position.joints,
+          MOTION_DELTA_THRESHOLD,
+        )
+Line 146: tcpPoseEqual(
+          this.rapidlyChangingMotionState.tcp_pose,
+          motionStateResponse.tcp_pose,
+          MOTION_DELTA_THRESHOLD,
+        )
+Line 159: unwrapRotationVector(
+                motionStateResponse.tcp_pose!.orientation,
+                this.rapidlyChangingMotionState.tcp_pose!.orientation,
+              )
+Line 186: {
+    const num = this.motionGroupId.split("@")[0]
+    return `${this.controllerId.replaceAll("-", "_")}_${num}`
+  }
+Line 187: const num = this.motionGroupId.split("@")[0]
+
+// File: src/lib/v1/NovaCellAPIClient.ts
+// ======================================================================
+Line 3: var BaseConfiguration = require("@wandelbots/nova-api/v1").Configuration
+Line 7: var StoreCollisionComponentsApi = require("@wandelbots/nova-api/v1").StoreCollisionComponentsApi
+Line 34: var AxiosInstance = require("axios").AxiosInstance
+Line 35: var axios = require("axios")
+Line 93: _iterator_0.next()
+Line 94: {
+        const originalFunction = apiClient[key]
+        apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+        }
+      }
+Line 95: const originalFunction = apiClient[key]
+Line 96: apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+        }
+Line 97: originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+Line 98: _tmp_3.push(this.cellId)
+Line 130: _iterator_1.next()
+Line 131: {
+        const originalFunction = apiClient[key]
+        apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+        }
+      }
+Line 132: const originalFunction = apiClient[key]
+Line 133: apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+        }
+Line 134: originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+
+// File: src/lib/v1/NovaClient.ts
+// ======================================================================
+Line 6: var BaseConfiguration = require("@wandelbots/nova-api/v1").Configuration
+Line 7: var AxiosRequestConfig = require("axios").AxiosRequestConfig
+Line 8: var isAxiosError = require("axios").isAxiosError
+Line 9: var urlJoin = require("url-join")
+Line 10: var loginWithAuth0 = require("../../LoginWithAuth0.js").loginWithAuth0
+Line 11: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket.js").AutoReconnectingWebsocket
+Line 12: var availableStorage = require("../availableStorage.js").availableStorage
+Line 13: var ConnectedMotionGroup = require("./ConnectedMotionGroup.js").ConnectedMotionGroup
+Line 14: var JoggerConnection = require("./JoggerConnection.js").JoggerConnection
+Line 15: var MotionStreamConnection = require("./MotionStreamConnection.js").MotionStreamConnection
+Line 16: var NovaCellAPIClient = require("./NovaCellAPIClient.js").NovaCellAPIClient
+Line 17: var MockNovaInstance = require("./mock/MockNovaInstance.js").MockNovaInstance
+Line 54: <operator>.formatString("http://", url, "")
+Line 57: new URL(url).toString()
+Line 64: NovaClient = src/lib/v1/NovaClient.ts::program:NovaClient:<init>
+Line 82: this.config.instanceUrl === "https://mock.example.com"
+Line 96: window.location.origin.includes("localhost")
+Line 109: btoa(`${config.username}:${config.password}`)
+Line 119: isAxiosError(error)
+Line 139: const res = await fetch(window.location.href)
+Line 163: this.mock!.handleAPIRequest(config)
+Line 214: url.toString()
+Line 223: this.makeWebsocketURL(path)
+Line 232: MotionStreamConnection.open(this, motionGroupId)
+Line 239: JoggerConnection.open(this, motionGroupId)
+Line 256: {
+    const motionGroups = await this.connectMotionGroups([motionGroupId])
+    // biome-ignore lint/style/noNonNullAssertion: legacy code
+    return motionGroups[0]!
+  }
+Line 257: const motionGroups = await this.connectMotionGroups([motionGroupId])
+
+// File: src/lib/v1/ProgramStateConnection.ts
+// ======================================================================
+Line 2: var CollectionValue = require("@wandelbots/nova-api/v1").CollectionValue
+Line 3: var AxiosError = require("axios").AxiosError
+Line 4: var makeAutoObservable = require("mobx").makeAutoObservable
+Line 5: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 6: var tryParseJson = require("../converters").tryParseJson
+Line 7: var MotionStreamConnection = require("./MotionStreamConnection").MotionStreamConnection
+Line 8: var NovaClient = require("./NovaClient").NovaClient
+Line 46: logs: ProgramRunnerLogEntry[] = []
+Line 53: {
+    makeAutoObservable(this, {}, { autoBind: true })
+
+    this.programStateSocket = nova.openReconnectingWebsocket(`/programs/state`)
+
+    this.programStateSocket.addEventListener("message", (ev) => {
+      const msg = tryParseJson(ev.data)
+
+      if (!msg) {
+        console.error("Failed to parse program state message", ev.data)
+        return
+      }
+      if (msg.type === "update") {
+        this.handleProgramStateMessage(msg)
+      }
+    })
+  }
+Line 58: this.programStateSocket.addEventListener("message", (ev) => {
+      const msg = tryParseJson(ev.data)
+
+      if (!msg) {
+        console.error("Failed to parse program state message", ev.data)
+        return
+      }
+      if (msg.type === "update") {
+        this.handleProgramStateMessage(msg)
+      }
+    })
+Line 59: tryParseJson(ev.data)
+Line 81: this.nova.api.program.getProgramRunner(
+          runner.id,
+        )
+Line 91: this.logError(
+          `Program runner ${runner.id} failed with error: ${runnerState.error}\n${runnerState.traceback}`,
+        )
+Line 95: this.logError(
+          `Failed to retrieve results for program ${runner.id}: ${err}`,
+        )
+Line 105: this.nova.api.program.getProgramRunner(
+          runner.id,
+        )
+Line 117: this.logError(
+          `Failed to retrieve results for program ${runner.id}: ${err}`,
+        )
+Line 125: this.nova.api.program.getProgramRunner(
+          runner.id,
+        )
+Line 134: <operator>.formatString("Program runner ", runner.id, " finished successfully in ", runner.execution_time?.toFixed(2), " seconds")
+Line 139: this.logError(
+          `Failed to retrieve results for program ${runner.id}: ${err}`,
+        )
+Line 150: this.logError(
+        `Program runner ${runner.id} entered unexpected state: ${runner.state}`,
+      )
+Line 161: this.executionState = "idle"
+Line 179: this.executionState = "starting"
+Line 214: this.executionState = "executing"
+Line 219: this.logError(
+          `${error.response.status} ${error.response.statusText} from ${error.response.config.url} ${JSON.stringify(error.response.data)}`,
+        )
+Line 223: this.logError(JSON.stringify(error))
+Line 226: this.executionState = "idle"
+Line 234: this.executionState = "stopping"
+Line 244: this.executionState = "executing"
+Line 256: this.logs.push({
+      timestamp: Date.now(),
+      message,
+    })
+Line 264: this.logs.push({
+      timestamp: Date.now(),
+      message,
+      level: "error",
+    })
+
+// File: src/lib/v1/getLatestTrajectories.ts
+// ======================================================================
+Line 1: var GetTrajectoryResponse = require("@wandelbots/nova-api/v1").GetTrajectoryResponse
+Line 2: var NovaCellAPIClient = require("./NovaCellAPIClient").NovaCellAPIClient
+Line 10: {
+  const newTrajectories: GetTrajectoryResponse[] = []
+
+  try {
+    const motions = await apiClient.motion.listMotions()
+    const currentMotionIds = new Set(motions.motions)
+
+    const newMotionIds = Array.from(currentMotionIds).filter(
+      (id) => !lastMotionIds.has(id),
+    )
+
+    for (const motionId of newMotionIds) {
+      const trajectory = await apiClient.motion.getMotionTrajectory(
+        motionId,
+        sampleTime,
+        responsesCoordinateSystem,
+      )
+      newTrajectories.push(trajectory)
+    }
+
+    lastMotionIds = currentMotionIds
+  } catch (error) {
+    console.error("Failed to get latest trajectories:", error)
+  }
+
+  return newTrajectories
+}
+Line 11: const newTrajectories: GetTrajectoryResponse[] = []
+Line 17: Array.from(currentMotionIds)
+Line 21: _iterator_0.next()
+Line 27: newTrajectories.push(trajectory)
+
+// File: src/lib/v1/index.ts
+// ======================================================================
+Line 6: var _v1 = require("@wandelbots/nova-api/v1")
+Line 7: var _ConnectedMotionGroup = require("./ConnectedMotionGroup")
+Line 8: var _getLatestTrajectories = require("./getLatestTrajectories")
+Line 9: var _JoggerConnection = require("./JoggerConnection")
+Line 10: var _MotionStreamConnection = require("./MotionStreamConnection")
+Line 11: var _NovaCellAPIClient = require("./NovaCellAPIClient")
+Line 12: var _NovaClient = require("./NovaClient")
+Line 13: var _ProgramStateConnection = require("./ProgramStateConnection")
+Line 14: var _wandelscriptUtils = require("./wandelscriptUtils")
+
+// File: src/lib/v1/mock/MockNovaInstance.ts
+// ======================================================================
+Line 1: var MotionGroupStateResponse = require("@wandelbots/nova-api/v1").MotionGroupStateResponse
+Line 8: var InternalAxiosRequestConfig = require("axios").InternalAxiosRequestConfig
+Line 9: var AxiosError = require("axios").AxiosError
+Line 10: var pathToRegexp = require("path-to-regexp")
+Line 11: var AutoReconnectingWebsocket = require("../../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 21: {
+    const apiHandlers = [
+      {
+        method: "GET",
+        path: "/cells/:cellId/controllers",
+        handle() {
+          return {
+            instances: [
+              {
+                controller: "mock-ur5e",
+                model_name: "UniversalRobots::Controller",
+                host: "mock-ur5e",
+                allow_software_install_on_controller: true,
+                physical_motion_groups: [
+                  {
+                    motion_group: "0@mock-ur5e",
+                    name_from_controller: "UR5e",
+                    active: false,
+                    model_from_controller: "UniversalRobots_UR5e",
+                  },
+                ],
+                has_error: false,
+                error_details: "",
+              },
+            ],
+          } satisfies ControllerInstanceList
+        },
+      },
+      {
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId",
+        handle() {
+          return {
+            configuratio...
+Line 23: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers",
+        handle() {
+          return {
+            instances: [
+              {
+                controller: "mock-ur5e",
+                model_name: "UniversalRobots::Controller",
+                host: "mock-ur5e",
+                allow_software_install_on_controller: true,
+                physical_motion_groups: [
+                  {
+                    motion_group: "0@mock-ur5e",
+                    name_from_controller: "UR5e",
+                    active: false,
+                    model_from_controller: "UniversalRobots_UR5e",
+                  },
+                ],
+                has_error: false,
+                error_details: "",
+              },
+            ],
+          } satisfies ControllerInstanceList
+        },
+      })
+Line 29: _tmp_3.push({
+                controller: "mock-ur5e",
+                model_name: "UniversalRobots::Controller",
+                host: "mock-ur5e",
+                allow_software_install_on_controller: true,
+                physical_motion_groups: [
+                  {
+                    motion_group: "0@mock-ur5e",
+                    name_from_controller: "UR5e",
+                    active: false,
+                    model_from_controller: "UniversalRobots_UR5e",
+                  },
+                ],
+                has_error: false,
+                error_details: "",
+              })
+Line 35: _tmp_5.push({
+                    motion_group: "0@mock-ur5e",
+                    name_from_controller: "UR5e",
+                    active: false,
+                    model_from_controller: "UniversalRobots_UR5e",
+                  })
+Line 49: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId",
+        handle() {
+          return {
+            configuration: {
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              type: "universalrobots-ur5e",
+            },
+            name: "mock-ur5",
+          } satisfies RobotController
+        },
+      })
+Line 53: {
+            configuration: {
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              type: "universalrobots-ur5e",
+            },
+            name: "mock-ur5",
+          }
+Line 54: _tmp_8.configuration = {
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              type: "universalrobots-ur5e",
+            }
+Line 57: _tmp_9.position = "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]"
+Line 64: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/motion-groups/:motionGroupId/specification",
+        handle() {
+          return {
+            dh_parameters: [
+              {
+                alpha: 1.5707963267948966,
+                theta: 0,
+                a: 0,
+                d: 162.25,
+                reverse_rotation_direction: false,
+              },
+              {
+                alpha: 0,
+                theta: 0,
+                a: -425,
+                d: 0,
+                reverse_rotation_direction: false,
+              },
+              {
+                alpha: 0,
+                theta: 0,
+                a: -392.2,
+                d: 0,
+                reverse_rotation_direction: false,
+              },
+              {
+                alpha: 1.5707963267948966,
+                theta: 0,
+                a: 0,
+                d: 133.3,
+                reverse_rotation_direction: false,
+              },
+              {
+                alpha: -1.5707963267948966,...)
+Line 70: _tmp_12.push({
+                alpha: 1.5707963267948966,
+                theta: 0,
+                a: 0,
+                d: 162.25,
+                reverse_rotation_direction: false,
+              })
+Line 77: _tmp_12.push({
+                alpha: 0,
+                theta: 0,
+                a: -425,
+                d: 0,
+                reverse_rotation_direction: false,
+              })
+Line 84: _tmp_12.push({
+                alpha: 0,
+                theta: 0,
+                a: -392.2,
+                d: 0,
+                reverse_rotation_direction: false,
+              })
+Line 91: _tmp_12.push({
+                alpha: 1.5707963267948966,
+                theta: 0,
+                a: 0,
+                d: 133.3,
+                reverse_rotation_direction: false,
+              })
+Line 98: _tmp_12.push({
+                alpha: -1.5707963267948966,
+                theta: 0,
+                a: 0,
+                d: 99.7,
+                reverse_rotation_direction: false,
+              })
+Line 105: _tmp_12.push({
+                alpha: 0,
+                theta: 0,
+                a: 0,
+                d: 99.6,
+                reverse_rotation_direction: false,
+              })
+Line 114: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_1",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 120: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_2",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 126: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_3",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 132: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_4",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 138: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_5",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 144: _tmp_19.push({
+                joint: "JOINTNAME_AXIS_6",
+                lower_limit: -6.335545063018799,
+                upper_limit: 6.335545063018799,
+                unlimited: false,
+              })
+Line 154: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/motion-groups/:motionGroupId/safety-setup",
+        handle() {
+          return {
+            safety_settings: [
+              {
+                safety_state: "SAFETY_NORMAL",
+                settings: {
+                  joint_position_limits: [
+                    {
+                      joint: "JOINTNAME_AXIS_1",
+                      lower_limit: -2.96705961227417,
+                      upper_limit: 2.96705961227417,
+                      unlimited: false,
+                    },
+                    {
+                      joint: "JOINTNAME_AXIS_2",
+                      lower_limit: -1.7453292608261108,
+                      upper_limit: 2.7925267219543457,
+                      unlimited: false,
+                    },
+                    {
+                      joint: "JOINTNAME_AXIS_3",
+                      lower_limit: -3.3161256313323975,
+                      upper_limit: 0.40142571926116943,
+                      unli...)
+Line 160: _tmp_28.push({
+                safety_state: "SAFETY_NORMAL",
+                settings: {
+                  joint_position_limits: [
+                    {
+                      joint: "JOINTNAME_AXIS_1",
+                      lower_limit: -2.96705961227417,
+                      upper_limit: 2.96705961227417,
+                      unlimited: false,
+                    },
+                    {
+                      joint: "JOINTNAME_AXIS_2",
+                      lower_limit: -1.7453292608261108,
+                      upper_limit: 2.7925267219543457,
+                      unlimited: false,
+                    },
+                    {
+                      joint: "JOINTNAME_AXIS_3",
+                      lower_limit: -3.3161256313323975,
+                      upper_limit: 0.40142571926116943,
+                      unlimited: false,
+                    },
+                    {
+                      joint: "JOINTNAME_AXIS_4",
+                      lower_limit: -3.4906585216522217,
+                  ...)
+Line 164: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_1",
+                      lower_limit: -2.96705961227417,
+                      upper_limit: 2.96705961227417,
+                      unlimited: false,
+                    })
+Line 170: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_2",
+                      lower_limit: -1.7453292608261108,
+                      upper_limit: 2.7925267219543457,
+                      unlimited: false,
+                    })
+Line 176: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_3",
+                      lower_limit: -3.3161256313323975,
+                      upper_limit: 0.40142571926116943,
+                      unlimited: false,
+                    })
+Line 182: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_4",
+                      lower_limit: -3.4906585216522217,
+                      upper_limit: 3.4906585216522217,
+                      unlimited: false,
+                    })
+Line 188: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_5",
+                      lower_limit: -2.4434609413146973,
+                      upper_limit: 2.4434609413146973,
+                      unlimited: false,
+                    })
+Line 194: _tmp_31.push({
+                      joint: "JOINTNAME_AXIS_6",
+                      lower_limit: -4.71238899230957,
+                      upper_limit: 4.71238899230957,
+                      unlimited: false,
+                    })
+Line 202: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_1",
+                      limit: 3.1415927410125732,
+                    })
+Line 206: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_2",
+                      limit: 3.1415927410125732,
+                    })
+Line 210: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_3",
+                      limit: 3.4906585216522217,
+                    })
+Line 214: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_4",
+                      limit: 6.108652591705322,
+                    })
+Line 218: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_5",
+                      limit: 6.108652591705322,
+                    })
+Line 222: _tmp_38.push({
+                      joint: "JOINTNAME_AXIS_6",
+                      limit: 6.981317043304443,
+                    })
+Line 234: _tmp_45.push({
+                id: 1,
+                priority: 0,
+                geometry: {
+                  compound: {
+                    child_geometries: [
+                      {
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            },
+                          ...)
+Line 240: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+ ...)
+Line 243: _tmp_52.push({
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 248: _tmp_52.push({
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 253: _tmp_52.push({
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 258: _tmp_52.push({
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 280: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+ ...)
+Line 283: _tmp_62.push({
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 288: _tmp_62.push({
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 293: _tmp_62.push({
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 298: _tmp_62.push({
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 320: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+   ...)
+Line 323: _tmp_72.push({
+                              x: -800,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 328: _tmp_72.push({
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 333: _tmp_72.push({
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 338: _tmp_72.push({
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 360: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+     ...)
+Line 363: _tmp_82.push({
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 368: _tmp_82.push({
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 373: _tmp_82.push({
+                              x: -800,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 378: _tmp_82.push({
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 400: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+     ...)
+Line 403: _tmp_92.push({
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 408: _tmp_92.push({
+                              x: -800,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 413: _tmp_92.push({
+                              x: -800,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 418: _tmp_92.push({
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 440: _tmp_49.push({
+                        convex_hull: {
+                          vertices: [
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            },
+                            {
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            },
+                            {
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            },
+                          ],
+                        },
+                        init_pose: {
+                          position: {
+                            x: 0,
+                            y: 0,
+   ...)
+Line 443: _tmp_102.push({
+                              x: 1650,
+                              y: 1330,
+                              z: 1500,
+                            })
+Line 448: _tmp_102.push({
+                              x: 1650,
+                              y: -1330,
+                              z: 1500,
+                            })
+Line 453: _tmp_102.push({
+                              x: 1650,
+                              y: -1330,
+                              z: -1820,
+                            })
+Line 458: _tmp_102.push({
+                              x: 1650,
+                              y: 1330,
+                              z: -1820,
+                            })
+Line 499: _tmp_45.push({
+                id: 2,
+                priority: 0,
+                geometry: {
+                  convex_hull: {
+                    vertices: [
+                      {
+                        x: 1650,
+                        y: 1330,
+                        z: -1850,
+                      },
+                      {
+                        x: 865,
+                        y: 1330,
+                        z: -1850,
+                      },
+                      {
+                        x: 865,
+                        y: -720,
+                        z: -1850,
+                      },
+                      {
+                        x: 1650,
+                        y: -720,
+                        z: -1850,
+                      },
+                      {
+                        x: 1650,
+                        y: 1330,
+                        z: -920,
+                      },
+                      {
+                        x: 865,
+                        y: 1330,
+                   ...)
+Line 505: _tmp_116.push({
+                        x: 1650,
+                        y: 1330,
+                        z: -1850,
+                      })
+Line 510: _tmp_116.push({
+                        x: 865,
+                        y: 1330,
+                        z: -1850,
+                      })
+Line 515: _tmp_116.push({
+                        x: 865,
+                        y: -720,
+                        z: -1850,
+                      })
+Line 520: _tmp_116.push({
+                        x: 1650,
+                        y: -720,
+                        z: -1850,
+                      })
+Line 525: _tmp_116.push({
+                        x: 1650,
+                        y: 1330,
+                        z: -920,
+                      })
+Line 530: _tmp_116.push({
+                        x: 865,
+                        y: 1330,
+                        z: -920,
+                      })
+Line 535: _tmp_116.push({
+                        x: 865,
+                        y: -720,
+                        z: -920,
+                      })
+Line 540: _tmp_116.push({
+                        x: 1650,
+                        y: -720,
+                        z: -920,
+                      })
+Line 564: _tmp_45.push({
+                id: 3,
+                priority: 0,
+                geometry: {
+                  convex_hull: {
+                    vertices: [
+                      {
+                        x: 1650,
+                        y: 1330,
+                        z: -600,
+                      },
+                      {
+                        x: 865,
+                        y: 1330,
+                        z: -600,
+                      },
+                      {
+                        x: 865,
+                        y: 430,
+                        z: -600,
+                      },
+                      {
+                        x: 1650,
+                        y: 430,
+                        z: -600,
+                      },
+                      {
+                        x: 1650,
+                        y: 1330,
+                        z: -1250,
+                      },
+                      {
+                        x: 865,
+                        y: 1330,
+                        ...)
+Line 570: _tmp_131.push({
+                        x: 1650,
+                        y: 1330,
+                        z: -600,
+                      })
+Line 575: _tmp_131.push({
+                        x: 865,
+                        y: 1330,
+                        z: -600,
+                      })
+Line 580: _tmp_131.push({
+                        x: 865,
+                        y: 430,
+                        z: -600,
+                      })
+Line 585: _tmp_131.push({
+                        x: 1650,
+                        y: 430,
+                        z: -600,
+                      })
+Line 590: _tmp_131.push({
+                        x: 1650,
+                        y: 1330,
+                        z: -1250,
+                      })
+Line 595: _tmp_131.push({
+                        x: 865,
+                        y: 1330,
+                        z: -1250,
+                      })
+Line 600: _tmp_131.push({
+                        x: 865,
+                        y: 430,
+                        z: -1250,
+                      })
+Line 605: _tmp_131.push({
+                        x: 1650,
+                        y: 430,
+                        z: -1250,
+                      })
+Line 629: _tmp_45.push({
+                id: 4,
+                priority: 0,
+                geometry: {
+                  convex_hull: {
+                    vertices: [
+                      {
+                        x: 1650,
+                        y: -760,
+                        z: -440,
+                      },
+                      {
+                        x: 900,
+                        y: -760,
+                        z: -440,
+                      },
+                      {
+                        x: 900,
+                        y: -1330,
+                        z: -440,
+                      },
+                      {
+                        x: 1650,
+                        y: -1330,
+                        z: -440,
+                      },
+                      {
+                        x: 1650,
+                        y: -760,
+                        z: -1800,
+                      },
+                      {
+                        x: 900,
+                        y: -760,
+                    ...)
+Line 635: _tmp_146.push({
+                        x: 1650,
+                        y: -760,
+                        z: -440,
+                      })
+Line 640: _tmp_146.push({
+                        x: 900,
+                        y: -760,
+                        z: -440,
+                      })
+Line 645: _tmp_146.push({
+                        x: 900,
+                        y: -1330,
+                        z: -440,
+                      })
+Line 650: _tmp_146.push({
+                        x: 1650,
+                        y: -1330,
+                        z: -440,
+                      })
+Line 655: _tmp_146.push({
+                        x: 1650,
+                        y: -760,
+                        z: -1800,
+                      })
+Line 660: _tmp_146.push({
+                        x: 900,
+                        y: -760,
+                        z: -1800,
+                      })
+Line 665: _tmp_146.push({
+                        x: 900,
+                        y: -1330,
+                        z: -1800,
+                      })
+Line 670: _tmp_146.push({
+                        x: 1650,
+                        y: -1330,
+                        z: -1800,
+                      })
+Line 694: _tmp_45.push({
+                id: 6,
+                priority: 0,
+                geometry: {
+                  convex_hull: {
+                    vertices: [
+                      {
+                        x: -200,
+                        y: -200,
+                        z: -1900,
+                      },
+                      {
+                        x: 200,
+                        y: -200,
+                        z: -1900,
+                      },
+                      {
+                        x: 200,
+                        y: 200,
+                        z: -1900,
+                      },
+                      {
+                        x: -200,
+                        y: 200,
+                        z: -1900,
+                      },
+                      {
+                        x: -200,
+                        y: -200,
+                        z: -350,
+                      },
+                      {
+                        x: 200,
+                        y: -200,
+                     ...)
+Line 700: _tmp_161.push({
+                        x: -200,
+                        y: -200,
+                        z: -1900,
+                      })
+Line 705: _tmp_161.push({
+                        x: 200,
+                        y: -200,
+                        z: -1900,
+                      })
+Line 710: _tmp_161.push({
+                        x: 200,
+                        y: 200,
+                        z: -1900,
+                      })
+Line 715: _tmp_161.push({
+                        x: -200,
+                        y: 200,
+                        z: -1900,
+                      })
+Line 720: _tmp_161.push({
+                        x: -200,
+                        y: -200,
+                        z: -350,
+                      })
+Line 725: _tmp_161.push({
+                        x: 200,
+                        y: -200,
+                        z: -350,
+                      })
+Line 730: _tmp_161.push({
+                        x: 200,
+                        y: 200,
+                        z: -350,
+                      })
+Line 735: _tmp_161.push({
+                        x: -200,
+                        y: 200,
+                        z: -350,
+                      })
+Line 761: _tmp_173.push({
+                link_index: 1,
+                geometry: {
+                  sphere: {
+                    radius: 270,
+                  },
+                  init_pose: {
+                    position: {
+                      x: -70,
+                      y: -70,
+                      z: -50,
+                    },
+                    orientation: {
+                      x: 0,
+                      y: 0,
+                      z: 0,
+                      w: 1,
+                    },
+                  },
+                  id: "link1_sphere",
+                },
+              })
+Line 783: _tmp_173.push({
+                link_index: 2,
+                geometry: {
+                  capsule: {
+                    radius: 160,
+                    cylinder_height: 800,
+                  },
+                  init_pose: {
+                    position: {
+                      x: -450,
+                      y: 40,
+                      z: 170,
+                    },
+                    orientation: {
+                      x: 0,
+                      y: -Math.SQRT1_2,
+                      z: 0,
+                      w: Math.SQRT1_2,
+                    },
+                  },
+                  id: "link2_capsule",
+                },
+              })
+Line 806: _tmp_173.push({
+                link_index: 3,
+                geometry: {
+                  sphere: {
+                    radius: 270,
+                  },
+                  init_pose: {
+                    position: {
+                      x: -110,
+                      y: 10,
+                      z: -100,
+                    },
+                    orientation: {
+                      x: 0,
+                      y: 0,
+                      z: 0,
+                      w: 1,
+                    },
+                  },
+                  id: "link3_sphere",
+                },
+              })
+Line 828: _tmp_173.push({
+                link_index: 4,
+                geometry: {
+                  capsule: {
+                    radius: 110,
+                    cylinder_height: 600,
+                  },
+                  init_pose: {
+                    position: {
+                      x: 0,
+                      y: 300,
+                      z: 40,
+                    },
+                    orientation: {
+                      x: -Math.SQRT1_2,
+                      y: 0,
+                      z: 0,
+                      w: Math.SQRT1_2,
+                    },
+                  },
+                  id: "link4_capsule",
+                },
+              })
+Line 851: _tmp_173.push({
+                link_index: 5,
+                geometry: {
+                  sphere: {
+                    radius: 75,
+                  },
+                  init_pose: {
+                    position: {
+                      x: 0,
+                      y: 0,
+                      z: -50,
+                    },
+                    orientation: {
+                      x: 0,
+                      y: 0,
+                      z: 0,
+                      w: 1,
+                    },
+                  },
+                  id: "link5_sphere",
+                },
+              })
+Line 878: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/coordinate-systems",
+        handle() {
+          return {
+            coordinatesystems: [
+              {
+                coordinate_system: "",
+                name: "world",
+                reference_uid: "",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+            ],
+          } //satisfies CoordinateSystems
+        },
+      })
+Line 882: {
+            coordinatesystems: [
+              {
+                coordinate_system: "",
+                name: "world",
+                reference_uid: "",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+            ],
+          }
+Line 883: _tmp_205.coordinatesystems = [
+              {
+                coordinate_system: "",
+                name: "world",
+                reference_uid: "",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+            ]
+Line 884: _tmp_206.push({
+                coordinate_system: "",
+                name: "world",
+                reference_uid: "",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              })
+Line 893: _tmp_207.rotation = {
+                  angles: [0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                }
+Line 894: _tmp_209.angles = [0, 0, 0]
+Line 902: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/motion-groups/:motionGroupId/tcps",
+        handle() {
+          return {
+            tcps: [
+              {
+                id: "Flange",
+                readable_name: "Default-Flange",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+              {
+                id: "complex-tcp-position",
+                readable_name: "Complex TCP Position",
+                position: {
+                  x: -200,
+                  y: 300,
+                  z: 150,
+                },
+                rotation: {
+                  angles: [
+                    -0.12139440409113832, -0.06356210998212003,
+                    -0.2023240068185639, 0,
+                  ],
+                  type: "ROTATION_VECTOR",
+                },...)
+Line 906: {
+            tcps: [
+              {
+                id: "Flange",
+                readable_name: "Default-Flange",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+              {
+                id: "complex-tcp-position",
+                readable_name: "Complex TCP Position",
+                position: {
+                  x: -200,
+                  y: 300,
+                  z: 150,
+                },
+                rotation: {
+                  angles: [
+                    -0.12139440409113832, -0.06356210998212003,
+                    -0.2023240068185639, 0,
+                  ],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+            ],
+          }
+Line 907: _tmp_212.tcps = [
+              {
+                id: "Flange",
+                readable_name: "Default-Flange",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+              {
+                id: "complex-tcp-position",
+                readable_name: "Complex TCP Position",
+                position: {
+                  x: -200,
+                  y: 300,
+                  z: 150,
+                },
+                rotation: {
+                  angles: [
+                    -0.12139440409113832, -0.06356210998212003,
+                    -0.2023240068185639, 0,
+                  ],
+                  type: "ROTATION_VECTOR",
+                },
+              },
+            ]
+Line 908: _tmp_213.push({
+                id: "Flange",
+                readable_name: "Default-Flange",
+                position: {
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                },
+                rotation: {
+                  angles: [0, 0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                },
+              })
+Line 916: _tmp_214.rotation = {
+                  angles: [0, 0, 0, 0],
+                  type: "ROTATION_VECTOR",
+                }
+Line 917: _tmp_216.angles = [0, 0, 0, 0]
+Line 921: _tmp_213.push({
+                id: "complex-tcp-position",
+                readable_name: "Complex TCP Position",
+                position: {
+                  x: -200,
+                  y: 300,
+                  z: 150,
+                },
+                rotation: {
+                  angles: [
+                    -0.12139440409113832, -0.06356210998212003,
+                    -0.2023240068185639, 0,
+                  ],
+                  type: "ROTATION_VECTOR",
+                },
+              })
+Line 931: _tmp_221.push(-0.06356210998212003)
+Line 932: _tmp_221.push(-0.2023240068185639)
+Line 944: const path = `/cells${config.url?.split("/cells")[1]?.split("?")[0]}`
+Line 946: _iterator_0.next()
+Line 981: {
+    this.connections.push(socket)
+
+    setTimeout(() => {
+      socket.dispatchEvent(new Event("open"))
+
+      console.log("Websocket connection opened from", socket.url)
+
+      if (socket.url.includes("/state-stream")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify(defaultMotionState),
+          }),
+        )
+      }
+
+      if (socket.url.includes("/move-joint")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({
+              result: {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:48:26.096266444Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      ...
+Line 982: this.connections.push(socket)
+Line 984: setTimeout(() => {
+      socket.dispatchEvent(new Event("open"))
+
+      console.log("Websocket connection opened from", socket.url)
+
+      if (socket.url.includes("/state-stream")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify(defaultMotionState),
+          }),
+        )
+      }
+
+      if (socket.url.includes("/move-joint")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({
+              result: {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:48:26.096266444Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      j...
+Line 989: socket.url.includes("/state-stream")
+Line 997: socket.url.includes("/move-joint")
+Line 1000: {
+              result: {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:48:26.096266444Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3492152690887451, -1.5659207105636597,
+                          1.6653711795806885, -1.0991662740707397,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {...
+Line 1001: _tmp_234.result = {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:48:26.096266444Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3492152690887451, -1.5659207105636597,
+                          1.6653711795806885, -1.0991662740707397,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                       ...
+Line 1003: _tmp_235.state = {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:48:26.096266444Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3492152690887451, -1.5659207105636597,
+                          1.6653711795806885, -1.0991662740707397,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: 6.437331889439328,
+                          y: -628.4123...
+Line 1009: _tmp_236.motion_groups = [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3492152690887451, -1.5659207105636597,
+                          1.6653711795806885, -1.0991662740707397,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: 6.437331889439328,
+                          y: -628.4123774830913,
+                          z: 577.0569957147832,
+                        },
+                        orientation: {
+                          x: -1.683333649797158,
+                          y: -1.9783363827298732,
+                          z: -0.4928031860165713,
+              ...
+Line 1010: _tmp_237.push({
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3492152690887451, -1.5659207105636597,
+                          1.6653711795806885, -1.0991662740707397,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: 6.437331889439328,
+                          y: -628.4123774830913,
+                          z: 577.0569957147832,
+                        },
+                        orientation: {
+                          x: -1.683333649797158,
+                          y: -1.9783363827298732,
+                          z: -0.4928031860165713,
+                        },
+         ...)
+Line 1015: _tmp_240.push(-1.5659207105636597)
+Line 1016: _tmp_240.push(-1.0991662740707397)
+Line 1017: _tmp_240.push(-1.829018235206604)
+Line 1020: _tmp_238.joint_velocity = {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      }
+Line 1021: _tmp_241.joints = [0, 0, 0, 0, 0, 0]
+Line 1078: _tmp_256.push(false)
+Line 1079: _tmp_256.push(false)
+Line 1080: _tmp_256.push(false)
+Line 1081: _tmp_256.push(false)
+Line 1082: _tmp_256.push(false)
+Line 1083: _tmp_256.push(false)
+Line 1086: _tmp_238.joint_current = {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      }
+Line 1087: _tmp_257.joints = [0, 0, 0, 0, 0, 0]
+Line 1101: socket.url.includes("/move-tcp")
+Line 1104: {
+              result: {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:43:12.188335774Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3352527618408203, -1.5659207105636597,
+                          1.6653711795806885, -1.110615611076355,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+...
+Line 1105: _tmp_262.result = {
+                motion_group: "0@ur",
+                state: {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:43:12.188335774Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3352527618408203, -1.5659207105636597,
+                          1.6653711795806885, -1.110615611076355,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                        ...
+Line 1107: _tmp_263.state = {
+                  controller: "ur",
+                  operation_mode: "OPERATION_MODE_AUTO",
+                  safety_state: "SAFETY_STATE_NORMAL",
+                  timestamp: "2024-09-18T12:43:12.188335774Z",
+                  velocity_override: 100,
+                  motion_groups: [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3352527618408203, -1.5659207105636597,
+                          1.6653711795806885, -1.110615611076355,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: -2.763015284002938,
+                          y: -630.2151...
+Line 1113: _tmp_264.motion_groups = [
+                    {
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3352527618408203, -1.5659207105636597,
+                          1.6653711795806885, -1.110615611076355,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: -2.763015284002938,
+                          y: -630.2151479701106,
+                          z: 577.524509114342,
+                        },
+                        orientation: {
+                          x: -1.704794877102097,
+                          y: -1.9722372952861567,
+                          z: -0.4852079204210754,
+               ...
+Line 1114: _tmp_265.push({
+                      motion_group: "0@ur",
+                      controller: "ur",
+                      joint_position: {
+                        joints: [
+                          1.3352527618408203, -1.5659207105636597,
+                          1.6653711795806885, -1.110615611076355,
+                          -1.829018235206604, 1.264623761177063,
+                        ],
+                      },
+                      joint_velocity: {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      },
+                      flange_pose: {
+                        position: {
+                          x: -2.763015284002938,
+                          y: -630.2151479701106,
+                          z: 577.524509114342,
+                        },
+                        orientation: {
+                          x: -1.704794877102097,
+                          y: -1.9722372952861567,
+                          z: -0.4852079204210754,
+                        },
+          ...)
+Line 1119: _tmp_268.push(-1.5659207105636597)
+Line 1120: _tmp_268.push(-1.110615611076355)
+Line 1121: _tmp_268.push(-1.829018235206604)
+Line 1124: _tmp_266.joint_velocity = {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      }
+Line 1125: _tmp_269.joints = [0, 0, 0, 0, 0, 0]
+Line 1182: _tmp_284.push(false)
+Line 1183: _tmp_284.push(false)
+Line 1184: _tmp_284.push(false)
+Line 1185: _tmp_284.push(false)
+Line 1186: _tmp_284.push(false)
+Line 1187: _tmp_284.push(false)
+Line 1190: _tmp_266.joint_current = {
+                        joints: [0, 0, 0, 0, 0, 0],
+                      }
+Line 1191: _tmp_285.joints = [0, 0, 0, 0, 0, 0]
+Line 1212: const defaultMotionState = {
+  result: {
+    state: {
+      motion_group: "0@universalrobots-ur5e",
+      controller: "universalrobots-ur5e",
+      joint_position: {
+        joints: [
+          1.1699999570846558, -1.5700000524520874, 1.3600000143051147,
+          1.0299999713897705, 1.2899999618530273, 1.2799999713897705,
+        ],
+      },
+      joint_velocity: {
+        joints: [0, 0, 0, 0, 0, 0],
+      },
+      flange_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614671,
+        },
+        coordinate_system: "",
+      },
+      tcp_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614...
+Line 1213: _tmp_287.result = {
+    state: {
+      motion_group: "0@universalrobots-ur5e",
+      controller: "universalrobots-ur5e",
+      joint_position: {
+        joints: [
+          1.1699999570846558, -1.5700000524520874, 1.3600000143051147,
+          1.0299999713897705, 1.2899999618530273, 1.2799999713897705,
+        ],
+      },
+      joint_velocity: {
+        joints: [0, 0, 0, 0, 0, 0],
+      },
+      flange_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614671,
+        },
+        coordinate_system: "",
+      },
+      tcp_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614671,
+        },
+        coordinat...
+Line 1214: _tmp_288.state = {
+      motion_group: "0@universalrobots-ur5e",
+      controller: "universalrobots-ur5e",
+      joint_position: {
+        joints: [
+          1.1699999570846558, -1.5700000524520874, 1.3600000143051147,
+          1.0299999713897705, 1.2899999618530273, 1.2799999713897705,
+        ],
+      },
+      joint_velocity: {
+        joints: [0, 0, 0, 0, 0, 0],
+      },
+      flange_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614671,
+        },
+        coordinate_system: "",
+      },
+      tcp_pose: {
+        position: {
+          x: 1.3300010259703043,
+          y: -409.2680714682808,
+          z: 531.0203477065281,
+        },
+        orientation: {
+          x: 1.7564919306270736,
+          y: -1.7542521568325058,
+          z: 0.7326972590614671,
+        },
+        coordinate_system: "",...
+Line 1219: _tmp_291.push(-1.5700000524520874)
+Line 1220: _tmp_291.push(1.2799999713897705)
+Line 1223: _tmp_289.joint_velocity = {
+        joints: [0, 0, 0, 0, 0, 0],
+      }
+Line 1224: _tmp_292.joints = [0, 0, 0, 0, 0, 0]
+Line 1279: _tmp_289.joint_limit_reached = {
+        limit_reached: [false, false, false, false, false, false],
+      }
+Line 1280: _tmp_306.limit_reached = [false, false, false, false, false, false]
+Line 1282: _tmp_289.joint_current = {
+        joints: [0, 0, 0, 0, 0, 0],
+      }
+Line 1283: _tmp_308.joints = [0, 0, 0, 0, 0, 0]
+
+// File: src/lib/v1/motionStateUpdate.ts
+// ======================================================================
+Line 1: var TcpPose = require("@wandelbots/nova-api/v1").TcpPose
+Line 12: jointIndex++
+
+// File: src/lib/v1/wandelscriptUtils.ts
+// ======================================================================
+Line 1: var Pose = require("@wandelbots/nova-api/v1").Pose
+Line 9: {
+  const position = [pose.position.x, pose.position.y, pose.position.z]
+  const orientation = [
+    pose.orientation?.x ?? 0,
+    pose.orientation?.y ?? 0,
+    pose.orientation?.z ?? 0,
+  ]
+
+  const positionValues = position.map((v) => v.toFixed(1))
+  // Rotation needs more precision since it's in radians
+  const rotationValues = orientation.map((v) => v.toFixed(4))
+
+  return `(${positionValues.concat(rotationValues).join(", ")})`
+}
+Line 10: const position = [pose.position.x, pose.position.y, pose.position.z]
+Line 12: _tmp_1.push(pose.orientation?.x ?? 0)
+Line 13: _tmp_1.push(pose.orientation?.y ?? 0)
+Line 14: _tmp_1.push(pose.orientation?.z ?? 0)
+Line 21: positionValues.concat(rotationValues).join(", ")
+
+// File: src/lib/v2/NovaCellAPIClient.ts
+// ======================================================================
+Line 3: var BaseConfiguration = require("@wandelbots/nova-api/v2").Configuration
+Line 7: var VirtualControllerInputsOutputsApi = require("@wandelbots/nova-api/v2").VirtualControllerInputsOutputsApi
+Line 28: var AxiosInstance = require("axios").AxiosInstance
+Line 29: var axios = require("axios")
+Line 87: _iterator_0.next()
+Line 88: {
+        const originalFunction = apiClient[key]
+        apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+        }
+      }
+Line 89: const originalFunction = apiClient[key]
+Line 90: apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+        }
+Line 91: originalFunction
+            .apply(apiClient, [this.cellId, ...args])
+            .then((res: any) => res.data)
+Line 92: _tmp_3.push(this.cellId)
+Line 124: _iterator_1.next()
+Line 125: {
+        const originalFunction = apiClient[key]
+        apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+        }
+      }
+Line 126: const originalFunction = apiClient[key]
+Line 127: apiClient[key] = (...args: any[]) => {
+          return originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+        }
+Line 128: originalFunction
+            .apply(apiClient, args)
+            .then((res: any) => res.data)
+
+// File: src/lib/v2/NovaClient.ts
+// ======================================================================
+Line 2: var BaseConfiguration = require("@wandelbots/nova-api/v2").Configuration
+Line 3: var AxiosRequestConfig = require("axios").AxiosRequestConfig
+Line 4: var isAxiosError = require("axios").isAxiosError
+Line 5: var urlJoin = require("url-join")
+Line 6: var loginWithAuth0 = require("../../LoginWithAuth0").loginWithAuth0
+Line 7: var AutoReconnectingWebsocket = require("../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 8: var availableStorage = require("../availableStorage").availableStorage
+Line 9: var MockNovaInstance = require("./mock/MockNovaInstance").MockNovaInstance
+Line 10: var NovaCellAPIClient = require("./NovaCellAPIClient").NovaCellAPIClient
+Line 47: <operator>.formatString("http://", url, "")
+Line 50: new URL(url).toString()
+Line 57: NovaClient = src/lib/v2/NovaClient.ts::program:NovaClient:<init>
+Line 75: this.config.instanceUrl === "https://mock.example.com"
+Line 89: window.location.origin.includes("localhost")
+Line 102: btoa(`${config.username}:${config.password}`)
+Line 112: isAxiosError(error)
+Line 132: const res = await fetch(window.location.href)
+Line 155: this.mock!.handleAPIRequest(config)
+Line 206: url.toString()
+Line 215: this.makeWebsocketURL(path)
+
+// File: src/lib/v2/index.ts
+// ======================================================================
+Line 1: var _v2 = require("@wandelbots/nova-api/v2")
+Line 2: var _NovaCellAPIClient = require("./NovaCellAPIClient")
+Line 3: var _NovaClient = require("./NovaClient")
+Line 4: var _wandelscriptUtils = require("./wandelscriptUtils")
+
+// File: src/lib/v2/mock/MockNovaInstance.ts
+// ======================================================================
+Line 2: var MotionGroupState = require("@wandelbots/nova-api/v2").MotionGroupState
+Line 3: var InternalAxiosRequestConfig = require("axios").InternalAxiosRequestConfig
+Line 4: var AxiosError = require("axios").AxiosError
+Line 5: var pathToRegexp = require("path-to-regexp")
+Line 6: var AutoReconnectingWebsocket = require("../../AutoReconnectingWebsocket").AutoReconnectingWebsocket
+Line 16: {
+    const apiHandlers = [
+      {
+        method: "GET",
+        path: "/cells/:cellId/controllers",
+        handle() {
+          return ["mock-ur5e"]
+        },
+      },
+      {
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId",
+        handle() {
+          return {
+            configuration: {
+              initial_joint_position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              type: "universalrobots-ur5e",
+            },
+            name: "mock-ur5",
+          } satisfies RobotController
+        },
+      },
+      {
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId/state",
+        handle() {
+          return {
+            mode: "MODE_CONTROL",
+            last_error: [],
+            timestamp: "2025-10-16T09:19:26.634534092Z",
+            sequence_number: 1054764,
+            controller: "mock-ur5e",
+            operation_mod...
+Line 18: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers",
+        handle() {
+          return ["mock-ur5e"]
+        },
+      })
+Line 22: _tmp_2.push("mock-ur5e")
+Line 25: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId",
+        handle() {
+          return {
+            configuration: {
+              initial_joint_position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              type: "universalrobots-ur5e",
+            },
+            name: "mock-ur5",
+          } satisfies RobotController
+        },
+      })
+Line 29: {
+            configuration: {
+              initial_joint_position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              type: "universalrobots-ur5e",
+            },
+            name: "mock-ur5",
+          }
+Line 30: _tmp_4.configuration = {
+              initial_joint_position: "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]",
+              kind: "VirtualController",
+              manufacturer: "universalrobots",
+              type: "universalrobots-ur5e",
+            }
+Line 31: _tmp_5.initial_joint_position = "[0,-1.571,-1.571,-1.571,1.571,-1.571,0]"
+Line 40: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId/state",
+        handle() {
+          return {
+            mode: "MODE_CONTROL",
+            last_error: [],
+            timestamp: "2025-10-16T09:19:26.634534092Z",
+            sequence_number: 1054764,
+            controller: "mock-ur5e",
+            operation_mode: "OPERATION_MODE_AUTO",
+            safety_state: "SAFETY_STATE_NORMAL",
+            velocity_override: 100,
+            motion_groups: [
+              {
+                timestamp: "2025-10-16T09:19:26.634534092Z",
+                sequence_number: 1054764,
+                motion_group: "0@mock-ur5e",
+                controller: "mock-ur5e",
+                joint_position: [
+                  1.487959623336792, -1.8501918315887451, 1.8003005981445312,
+                  6.034560203552246, 1.4921919107437134, 1.593459963798523,
+                ],
+                joint_limit_reached: {
+                  limit_reached: [false, false, false, false...)
+Line 44: {
+            mode: "MODE_CONTROL",
+            last_error: [],
+            timestamp: "2025-10-16T09:19:26.634534092Z",
+            sequence_number: 1054764,
+            controller: "mock-ur5e",
+            operation_mode: "OPERATION_MODE_AUTO",
+            safety_state: "SAFETY_STATE_NORMAL",
+            velocity_override: 100,
+            motion_groups: [
+              {
+                timestamp: "2025-10-16T09:19:26.634534092Z",
+                sequence_number: 1054764,
+                motion_group: "0@mock-ur5e",
+                controller: "mock-ur5e",
+                joint_position: [
+                  1.487959623336792, -1.8501918315887451, 1.8003005981445312,
+                  6.034560203552246, 1.4921919107437134, 1.593459963798523,
+                ],
+                joint_limit_reached: {
+                  limit_reached: [false, false, false, false, false, false],
+                },
+                joint_torque: [],
+                joint_current: [0, 0, 0, 0, 0, 0],
+    ...
+Line 53: _tmp_7.motion_groups = [
+              {
+                timestamp: "2025-10-16T09:19:26.634534092Z",
+                sequence_number: 1054764,
+                motion_group: "0@mock-ur5e",
+                controller: "mock-ur5e",
+                joint_position: [
+                  1.487959623336792, -1.8501918315887451, 1.8003005981445312,
+                  6.034560203552246, 1.4921919107437134, 1.593459963798523,
+                ],
+                joint_limit_reached: {
+                  limit_reached: [false, false, false, false, false, false],
+                },
+                joint_torque: [],
+                joint_current: [0, 0, 0, 0, 0, 0],
+                flange_pose: {
+                  position: [
+                    107.6452433732927, -409.0402987746852, 524.2402132330305,
+                  ],
+                  orientation: [
+                    0.9874434028353319, -0.986571714997442, 1.3336589451098142,
+                  ],
+                },
+                tcp: "Flange",
+                tcp...
+Line 54: _tmp_8.push({
+                timestamp: "2025-10-16T09:19:26.634534092Z",
+                sequence_number: 1054764,
+                motion_group: "0@mock-ur5e",
+                controller: "mock-ur5e",
+                joint_position: [
+                  1.487959623336792, -1.8501918315887451, 1.8003005981445312,
+                  6.034560203552246, 1.4921919107437134, 1.593459963798523,
+                ],
+                joint_limit_reached: {
+                  limit_reached: [false, false, false, false, false, false],
+                },
+                joint_torque: [],
+                joint_current: [0, 0, 0, 0, 0, 0],
+                flange_pose: {
+                  position: [
+                    107.6452433732927, -409.0402987746852, 524.2402132330305,
+                  ],
+                  orientation: [
+                    0.9874434028353319, -0.986571714997442, 1.3336589451098142,
+                  ],
+                },
+                tcp: "Flange",
+                tcp_pose: {
+       ...)
+Line 60: _tmp_10.push(-1.8501918315887451)
+Line 61: _tmp_10.push(1.4921919107437134)
+Line 63: _tmp_9.joint_limit_reached = {
+                  limit_reached: [false, false, false, false, false, false],
+                }
+Line 64: _tmp_11.limit_reached = [false, false, false, false, false, false]
+Line 67: _tmp_9.joint_current = [0, 0, 0, 0, 0, 0]
+Line 70: _tmp_15.push(-409.0402987746852)
+Line 73: _tmp_16.push(-0.986571714997442)
+Line 79: _tmp_18.push(-409.0402987746852)
+Line 82: _tmp_19.push(0.9874434028353319)
+Line 93: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId/motion-groups/:motionGroupId/description",
+        handle() {
+          return {
+            motion_group_model: "UniversalRobots_UR5e",
+            mounting: {
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+            },
+            tcps: {
+              Flange: {
+                name: "Default-Flange",
+                pose: {
+                  position: [0, 0, 0],
+                  orientation: [0, 0, 0],
+                },
+              },
+            },
+            payloads: {
+              "FPay-0": {
+                name: "FPay-0",
+                payload: 0,
+                center_of_mass: [0, 0, 0],
+                moment_of_inertia: [0, 0, 0],
+              },
+            },
+            cycle_time: 8,
+            dh_parameters: [
+              {
+                alpha: 1.5707963267948966,
+                d: 162.25,
+              },
+              {
+                a: -4...)
+Line 97: {
+            motion_group_model: "UniversalRobots_UR5e",
+            mounting: {
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+            },
+            tcps: {
+              Flange: {
+                name: "Default-Flange",
+                pose: {
+                  position: [0, 0, 0],
+                  orientation: [0, 0, 0],
+                },
+              },
+            },
+            payloads: {
+              "FPay-0": {
+                name: "FPay-0",
+                payload: 0,
+                center_of_mass: [0, 0, 0],
+                moment_of_inertia: [0, 0, 0],
+              },
+            },
+            cycle_time: 8,
+            dh_parameters: [
+              {
+                alpha: 1.5707963267948966,
+                d: 162.25,
+              },
+              {
+                a: -425,
+              },
+              {
+                a: -392.2,
+              },
+              {
+                alpha: 1.5707963267948966,
+                d: 1...
+Line 99: _tmp_21.mounting = {
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+            }
+Line 100: _tmp_22.position = [0, 0, 0]
+Line 101: _tmp_22.orientation = [0, 0, 0]
+Line 103: _tmp_21.tcps = {
+              Flange: {
+                name: "Default-Flange",
+                pose: {
+                  position: [0, 0, 0],
+                  orientation: [0, 0, 0],
+                },
+              },
+            }
+Line 104: _tmp_25.Flange = {
+                name: "Default-Flange",
+                pose: {
+                  position: [0, 0, 0],
+                  orientation: [0, 0, 0],
+                },
+              }
+Line 106: _tmp_26.pose = {
+                  position: [0, 0, 0],
+                  orientation: [0, 0, 0],
+                }
+Line 107: _tmp_27.position = [0, 0, 0]
+Line 108: _tmp_27.orientation = [0, 0, 0]
+Line 112: _tmp_21.payloads = {
+              "FPay-0": {
+                name: "FPay-0",
+                payload: 0,
+                center_of_mass: [0, 0, 0],
+                moment_of_inertia: [0, 0, 0],
+              },
+            }
+Line 113: _tmp_30.FPay-0 = {
+                name: "FPay-0",
+                payload: 0,
+                center_of_mass: [0, 0, 0],
+                moment_of_inertia: [0, 0, 0],
+              }
+Line 116: _tmp_31.center_of_mass = [0, 0, 0]
+Line 117: _tmp_31.moment_of_inertia = [0, 0, 0]
+Line 122: _tmp_34.push({
+                alpha: 1.5707963267948966,
+                d: 162.25,
+              })
+Line 126: _tmp_34.push({
+                a: -425,
+              })
+Line 129: _tmp_34.push({
+                a: -392.2,
+              })
+Line 132: _tmp_34.push({
+                alpha: 1.5707963267948966,
+                d: 133.3,
+              })
+Line 136: _tmp_34.push({
+                alpha: -1.5707963267948966,
+                d: 99.7,
+              })
+Line 140: _tmp_34.push({
+                d: 99.6,
+              })
+Line 147: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 156: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 165: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 174: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 183: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 192: _tmp_43.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 214: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 223: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 232: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 241: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 250: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 259: _tmp_60.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 275: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 284: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 293: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 302: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 311: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 320: _tmp_75.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 336: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 345: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 354: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 150,
+                  })
+Line 363: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 372: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 381: _tmp_90.push({
+                    position: {
+                      lower_limit: -6.283185307179586,
+                      upper_limit: 6.283185307179586,
+                    },
+                    velocity: 3.34159255027771,
+                    acceleration: 40,
+                    torque: 28,
+                  })
+Line 400: _tmp_0.push({
+        method: "GET",
+        path: "/cells/:cellId/controllers/:controllerId/coordinate-systems",
+        handle() {
+          return [
+            {
+              coordinate_system: "",
+              name: "world",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            },
+            {
+              coordinate_system: "CS-0",
+              name: "Default-CS",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            },
+          ] //satisfies CoordinateSystems
+        },
+      })
+Line 404: [
+            {
+              coordinate_system: "",
+              name: "world",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            },
+            {
+              coordinate_system: "CS-0",
+              name: "Default-CS",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            },
+          ]
+Line 405: _tmp_105.push({
+              coordinate_system: "",
+              name: "world",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            })
+Line 409: _tmp_106.position = [0, 0, 0]
+Line 410: _tmp_106.orientation = [0, 0, 0]
+Line 413: _tmp_105.push({
+              coordinate_system: "CS-0",
+              name: "Default-CS",
+              reference_coordinate_system: "",
+              position: [0, 0, 0],
+              orientation: [0, 0, 0],
+              orientation_type: "ROTATION_VECTOR",
+            })
+Line 417: _tmp_109.position = [0, 0, 0]
+Line 418: _tmp_109.orientation = [0, 0, 0]
+Line 427: const path = `/cells${config.url?.split("/cells")[1]?.split("?")[0]}`
+Line 429: _iterator_0.next()
+Line 465: {
+    this.connections.push(socket)
+
+    setTimeout(() => {
+      socket.dispatchEvent(new Event("open"))
+
+      console.log("Websocket connection opened from", socket.url)
+
+      if (socket.url.includes("/state-stream")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify(defaultMotionState),
+          }),
+        )
+      }
+
+      if (socket.url.includes("/execution/jogging")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({
+              result: {
+                message: "string",
+                kind: "INITIALIZE_RECEIVED",
+              },
+            }),
+          }),
+        )
+      }
+    }, 10)
+  }
+Line 466: this.connections.push(socket)
+Line 468: setTimeout(() => {
+      socket.dispatchEvent(new Event("open"))
+
+      console.log("Websocket connection opened from", socket.url)
+
+      if (socket.url.includes("/state-stream")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify(defaultMotionState),
+          }),
+        )
+      }
+
+      if (socket.url.includes("/execution/jogging")) {
+        socket.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({
+              result: {
+                message: "string",
+                kind: "INITIALIZE_RECEIVED",
+              },
+            }),
+          }),
+        )
+      }
+    }, 10)
+Line 473: socket.url.includes("/state-stream")
+Line 481: socket.url.includes("/execution/jogging")
+Line 501: const defaultMotionState = {
+  result: {
+    motion_group: "0@universalrobots-ur5e",
+    controller: "universalrobots-ur5e",
+    timestamp: new Date().toISOString(),
+    sequence_number: 1,
+    joint_position: [
+      1.1699999570846558, -1.5700000524520874, 1.3600000143051147,
+      1.0299999713897705, 1.2899999618530273, 1.2799999713897705,
+    ],
+    joint_limit_reached: {
+      limit_reached: [false, false, false, false, false, false],
+    },
+    standstill: false,
+    flange_pose: {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    },
+    tcp_pose: {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    },
+  } satisfies MotionGroupState,
+}
+Line 502: _tmp_126.result = {
+    motion_group: "0@universalrobots-ur5e",
+    controller: "universalrobots-ur5e",
+    timestamp: new Date().toISOString(),
+    sequence_number: 1,
+    joint_position: [
+      1.1699999570846558, -1.5700000524520874, 1.3600000143051147,
+      1.0299999713897705, 1.2899999618530273, 1.2799999713897705,
+    ],
+    joint_limit_reached: {
+      limit_reached: [false, false, false, false, false, false],
+    },
+    standstill: false,
+    flange_pose: {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    },
+    tcp_pose: {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    },
+  }
+Line 508: _tmp_130.push(-1.5700000524520874)
+Line 509: _tmp_130.push(1.2799999713897705)
+Line 511: _tmp_127.joint_limit_reached = {
+      limit_reached: [false, false, false, false, false, false],
+    }
+Line 512: _tmp_131.limit_reached = [false, false, false, false, false, false]
+Line 515: _tmp_127.flange_pose = {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    }
+Line 516: _tmp_133.position = [1.3300010259703043, -409.2680714682808, 531.0203477065281]
+Line 518: _tmp_135.push(-1.7542521568325058)
+Line 521: _tmp_127.tcp_pose = {
+      position: [1.3300010259703043, -409.2680714682808, 531.0203477065281],
+      orientation: [
+        1.7564919306270736, -1.7542521568325058, 0.7326972590614671,
+      ],
+    }
+Line 522: _tmp_136.position = [1.3300010259703043, -409.2680714682808, 531.0203477065281]
+Line 524: _tmp_138.push(-1.7542521568325058)
+
+// File: src/lib/v2/wandelscriptUtils.ts
+// ======================================================================
+Line 1: var Pose = require("@wandelbots/nova-api/v2").Pose
+Line 9: {
+  const position = [
+    pose.position?.[0] ?? 0,
+    pose.position?.[1] ?? 0,
+    pose.position?.[2] ?? 0,
+  ]
+
+  const orientation = [
+    pose.orientation?.[0] ?? 0,
+    pose.orientation?.[1] ?? 0,
+    pose.orientation?.[2] ?? 0,
+  ]
+
+  const positionValues = position.map((v) => v.toFixed(1))
+  // Rotation needs more precision since it's in radians
+  const rotationValues = orientation.map((v) => v.toFixed(4))
+
+  return `(${positionValues.concat(rotationValues).join(", ")})`
+}
+Line 10: const position = [
+    pose.position?.[0] ?? 0,
+    pose.position?.[1] ?? 0,
+    pose.position?.[2] ?? 0,
+  ]
+Line 11: _tmp_0.push(pose.position?.[0] ?? 0)
+Line 12: _tmp_0.push(pose.position?.[1] ?? 0)
+Line 13: _tmp_0.push(pose.position?.[2] ?? 0)
+Line 16: const orientation = [
+    pose.orientation?.[0] ?? 0,
+    pose.orientation?.[1] ?? 0,
+    pose.orientation?.[2] ?? 0,
+  ]
+Line 17: _tmp_1.push(pose.orientation?.[0] ?? 0)
+Line 18: _tmp_1.push(pose.orientation?.[1] ?? 0)
+Line 19: _tmp_1.push(pose.orientation?.[2] ?? 0)
+Line 26: positionValues.concat(rotationValues).join(", ")

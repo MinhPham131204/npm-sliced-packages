@@ -1,0 +1,2465 @@
+// File: esm/adapter/TestRunnerLoader.js
+// ======================================================================
+Line 1: var ConfigurationError = require("@serenity-js/core").ConfigurationError
+Line 2: var FileSystem = require("@serenity-js/core/lib/io/index.js").FileSystem
+Line 24: this.mochaAdapter(config?.mochaOpts)
+Line 30: _tmp_4 = this.loader.require('@serenity-js/cucumber/lib/adapter/index.js')
+Line 39: Path.from(format.output).basename()
+Line 45: filenameParts.join('.')
+Line 54: _tmp_18 = this.loader.require('@serenity-js/jasmine/adapter')
+Line 59: _tmp_21 = this.loader.require('@serenity-js/mocha/lib/adapter/index.js')
+
+// File: esm/adapter/WebdriverIOFrameworkAdapter.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var AnsiDiffFormatter = require("@serenity-js/core").AnsiDiffFormatter
+Line 3: var Path = require("@serenity-js/core/lib/io/index.js").Path
+Line 4: var CallAnApi = require("@serenity-js/rest").CallAnApi
+Line 5: var deepmerge = require("deepmerge")
+Line 6: var isRecord = require("tiny-types/lib/objects/isRecord.js").isRecord
+Line 7: var BrowseTheWebWithWebdriverIO = require("../screenplay/index.js").BrowseTheWebWithWebdriverIO
+Line 8: var BrowserCapabilitiesReporter = require("./reporter/index.js").BrowserCapabilitiesReporter
+Line 9: var OutputStreamBufferPrinter = require("./reporter/OutputStreamBufferPrinter.js").OutputStreamBufferPrinter
+Line 10: var TestRunnerLoader = require("./TestRunnerLoader.js").TestRunnerLoader
+Line 11: var WebdriverIONotifier = require("./WebdriverIONotifier.js").WebdriverIONotifier
+Line 22: {
+        this.serenity = serenity;
+        this.loader = loader;
+        this.cwd = cwd;
+        this.cid = cid;
+        this.specs = specs;
+        this.capabilities = capabilities;
+        this.reporter = reporter;
+        const config = deepmerge.default(this.defaultConfig(), webdriverIOConfig, {
+            isMergeableObject: isRecord,
+        });
+        // SauceLabs service serialises the config object for debugging.
+        // However, since Serenity/JS Stage is a pub/sub mechanism,
+        // it contains cyclic references which are not serialisable.
+        // We get rid of them from the config object to avoid confusing other services.
+        delete webdriverIOConfig.serenity;
+        this.adapter = new TestRunnerLoader(this.loader, this.cwd, this.cid)
+            .runnerAdapterFor(config);
+        this.notifier = new WebdriverIONotifier(config, capabilities, reporter, this.adapter.successThreshold(), cid, this.specs);
+        const outputStreamBuffer = new OutputStreamBuf...
+Line 38: new TestRunnerLoader(this.loader, this.cwd, this.cid)
+            .runnerAdapterFor(config)
+Line 40: this.adapter.successThreshold()
+Line 41: const outputStreamBuffer = new OutputStreamBuffer(`[${this.cid}]`)
+Line 42: reporter.getWriteStreamObject('@serenity-js/webdriverio-8')
+Line 52: _tmp_11.push(...config.serenity.crew)
+Line 53: _tmp_11.push(this.notifier)
+Line 54: _tmp_11.push(outputStreamBufferPrinter)
+Line 64: _tmp_13.push({
+                serenity: this.serenity
+            })
+Line 68: this.reporter._reporters.push(browserCapabilitiesReporter)
+Line 70: Path.from(pathToSpec)
+Line 71: this.adapter.load(absolutePaths)
+Line 77: {
+        await this.adapter.run();
+        return this.notifier.failureCount();
+    }
+Line 78: await this.adapter.run()
+Line 79: this.notifier.failureCount()
+Line 85: _tmp_23.push(ArtifactArchiver.storingArtifactsAt(this.cwd.value, 'target/site/serenity'))
+
+// File: esm/adapter/WebdriverIOFrameworkAdapterFactory.js
+// ======================================================================
+Line 1: var WebdriverIOFrameworkAdapter = require("./WebdriverIOFrameworkAdapter.js").WebdriverIOFrameworkAdapter
+Line 15: new WebdriverIOFrameworkAdapter(this.serenity, this.loader, this.cwd, cid, config, specs, capabilities, reporter).init()
+
+// File: esm/adapter/WebdriverIONotifier.js
+// ======================================================================
+Line 1: var LogicError = require("@serenity-js/core").LogicError
+Line 2: var AsyncOperationAttempted = require("@serenity-js/core/lib/events/index.js").AsyncOperationAttempted
+Line 3: var ExecutionFailedWithAssertionError = require("@serenity-js/core/lib/model/index.js").ExecutionFailedWithAssertionError
+Line 4: var match = require("tiny-types").match
+Line 50: suites = [];
+Line 51: {
+        this.config = config;
+        this.capabilities = capabilities;
+        this.reporter = reporter;
+        this.successThreshold = successThreshold;
+        this.cid = cid;
+        this.specs = specs;
+        this.failures = failures;
+        this.stage = stage;
+    }
+Line 66: match(event)
+            .when(TestSuiteStarts, WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this))
+            .when(TestSuiteFinished, WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this))
+            .when(SceneStarts, WebdriverIONotifier.prototype.onSceneStarts.bind(this))
+            .when(SceneFinished, WebdriverIONotifier.prototype.onSceneFinished.bind(this))
+            .when(TestRunFinishes, WebdriverIONotifier.prototype.onTestRunFinishes.bind(this))
+            .else(() => void 0)
+Line 67: WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this)
+Line 68: WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this)
+Line 69: WebdriverIONotifier.prototype.onSceneStarts.bind(this)
+Line 70: WebdriverIONotifier.prototype.onSceneFinished.bind(this)
+Line 71: WebdriverIONotifier.prototype.onTestRunFinishes.bind(this)
+Line 75: _tmp_12.push(this.capabilities)
+Line 83: this.reporter.emit('suite:start', suite)
+Line 84: this.suites.push(started.details)
+Line 85: _tmp_16.push(suite)
+Line 91: this.reporter.emit('suite:end', suite)
+Line 92: _tmp_20.push(suite)
+Line 108: this.suites.map(suite => suite.name.value).concat(name).join(' ')
+Line 114: finished.timestamp.diff(started.timestamp)
+Line 120: this.reporter.emit(test.type, test)
+Line 121: _tmp_30.push(WebdriverIONotifier.dummmyContext)
+Line 130: this.testEndEventFrom(started, finished)
+Line 132: this.reporter.emit(type, {
+                ...testEnd,
+                type,
+                error: this.errorFrom(finished.outcome),
+            })
+Line 140: this.reporter.emit(testResultEvent.type, testResultEvent)
+Line 141: this.testEndEventFrom(started, finished)
+Line 142: this.reporter.emit(testEnd.type, testEnd)
+Line 144: _tmp_37.push(this.testResultFrom(started, finished))
+Line 150: started.details.name.value
+            .replace(new RegExp(`^.*?(${this.parentSuiteName()})`), '')
+            .trim()
+Line 194: finished.timestamp.diff(started.timestamp)
+Line 197: match(finished.outcome)
+            .when(ExecutionCompromised, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                error,
+                exception: error.message,
+                passed: passedOrFailed(outcome),
+                status: 'broken',
+                retries: defaultRetries
+            };
+        })
+            .when(ExecutionFailedWithError, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                error,
+                exception: error.message,
+                passed: passedOrFailed(outcome),
+                status: 'broken',
+                retries: defaultRetries
+            };
+        })
+            .when(ExecutionFailedWithAssertionError, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                error,
+                exception: error.message,
+    ...
+Line 269: finished.timestamp.diff(started.timestamp)
+Line 282: this.testEndEventFrom(started, finished)
+Line 284: match(finished.outcome)
+            .when(ExecutionCompromised, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(ExecutionFailedWithError, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(ExecutionFailedWithAssertionError, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(ImplementationPending, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:pending'),
+            error: this.errorFrom(outcome),
+            pending: true,
+            pendingReason: outcome.error.message
+        }))
+            .when(ExecutionIgnored, (outcome) => ({
+            ...test,
+            // In WebdriverIO, skipped ...
+Line 287: unlessSuccessful(outcome, 'test:fail')
+Line 292: unlessSuccessful(outcome, 'test:fail')
+Line 297: unlessSuccessful(outcome, 'test:fail')
+Line 302: unlessSuccessful(outcome, 'test:pending')
+Line 311: unlessSuccessful(outcome, 'test:pending')
+Line 320: unlessSuccessful(outcome, 'test:pending')
+Line 347: {
+        const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [hookFunctions];
+        const asyncOperationId = CorrelationId.create();
+        this.stage.announce(new AsyncOperationAttempted(new Name(`WebdriverIONotifier#invokeHooks`), new Description(`Invoking ${hookName} hook`), asyncOperationId, this.stage.currentTime()));
+        return Promise.all(hooks.map((hook) => new Promise((resolve) => {
+            let result;
+            try {
+                result = hook(...args);
+            }
+            catch (error) {
+                return resolve(error);
+            }
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error) => {
+                    resolve(error);
+                });
+            }
+         ...
+Line 348: const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [hookFunctions]
+Line 350: _tmp_79.push(hookFunctions)
+Line 352: this.stage.announce(new AsyncOperationAttempted(new Name(`WebdriverIONotifier#invokeHooks`), new Description(`Invoking ${hookName} hook`), asyncOperationId, this.stage.currentTime()))
+Line 353: Promise.all(hooks.map((hook) => new Promise((resolve) => {
+            let result;
+            try {
+                result = hook(...args);
+            }
+            catch (error) {
+                return resolve(error);
+            }
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error) => {
+                    resolve(error);
+                });
+            }
+            resolve(result);
+        }))).
+            then(results => {
+            this.stage.announce(new AsyncOperationCompleted(asyncOperationId, this.stage.currentTime()));
+            return results;
+        })
+Line 356: hook(...args)
+Line 366: result.then(resolve, (error) => {
+                    resolve(error);
+                })
+Line 373: this.stage.announce(new AsyncOperationCompleted(asyncOperationId, this.stage.currentTime()))
+
+// File: esm/adapter/index.js
+// ======================================================================
+Line 1: var _WebdriverIOFrameworkAdapterFactory.js = require("./WebdriverIOFrameworkAdapterFactory.js")
+
+// File: esm/adapter/reporter/BrowserCapabilitiesReporter.js
+// ======================================================================
+Line 1: var SceneTagged = require("@serenity-js/core/lib/events/index.js").SceneTagged
+Line 2: var Reporter = require("@wdio/reporter")
+Line 3: var TagPrinter = require("./TagPrinter.js").TagPrinter
+Line 10: tags = [];
+Line 11: {
+        super({ ...options, stdout: false });
+        this.serenity = options.serenity;
+        this.on('runner:start', BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this));
+        this.on('test:start', BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this));
+    }
+Line 14: BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this)
+Line 15: BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this)
+Line 21: this.tags.push(...tags)
+Line 24: Object.keys(capabilities)
+Line 25: {
+            const newTags = this.tagPrinter.tagsFor(capabilities[entryName]);
+            const uniqueNewTags = newTags.filter(tag => !existingTags.some((existingTag) => existingTag.equals(tag)));
+            return [
+                ...existingTags,
+                // todo: maybe add some additional tag to indicate the custom capability name,
+                //  or the fact that it's a multi-remote scenario?
+                ...uniqueNewTags,
+            ];
+        }
+Line 26: const newTags = this.tagPrinter.tagsFor(capabilities[entryName])
+Line 27: existingTags.some((existingTag) => existingTag.equals(tag))
+Line 29: _tmp_8.push(...existingTags)
+Line 32: _tmp_8.push(...uniqueNewTags)
+Line 38: this.serenity.announce(new SceneTagged(this.serenity.currentSceneId(), tag, this.serenity.currentTime()))
+
+// File: esm/adapter/reporter/OutputStreamBuffer.js
+// ======================================================================
+Line 17: this.buffer
+            .split('\n')
+            .map(line => `${this.prefix} ${line}\n`)
+            .join('')
+
+// File: esm/adapter/reporter/OutputStreamBufferPrinter.js
+// ======================================================================
+Line 1: var SceneFinished = require("@serenity-js/core/lib/events/index.js").SceneFinished
+Line 19: {
+            this.outputStream.write(this.buffer.flush());
+        }
+Line 20: this.outputStream.write(this.buffer.flush())
+
+// File: esm/adapter/reporter/TagPrinter.js
+// ======================================================================
+Line 1: var PlatformTag = require("@serenity-js/core/lib/model/index.js").PlatformTag
+Line 9: _tmp_0.push(this.browserTagFor(desiredCapabilities))
+Line 10: _tmp_0.push(this.platformTagFor(desiredCapabilities))
+Line 17: this.platformNameFrom(capabilities)
+Line 20: capabilities['browserName']
+            || capabilities['browser']
+            || (capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', ''))
+            || 'unknown'
+Line 21: capabilities["browser"]
+Line 22: capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', '')
+Line 26: capabilities['deviceName'] // mobile web
+            || capabilities['appium:deviceName']
+            || capabilities['browserVersion'] // W3C format
+            || capabilities['version'] // JSONWP format
+            || capabilities['browser_version']
+Line 27: capabilities["appium:deviceName"]
+Line 28: capabilities["browserVersion"]
+Line 29: capabilities["version"]
+Line 30: capabilities["browser_version"]
+Line 33: capabilities['platformName']
+            || capabilities['appium:platformName']
+            || capabilities['platform']
+            || capabilities['os']
+            || 'unknown'
+Line 34: capabilities["appium:platformName"]
+Line 35: capabilities["platform"]
+Line 36: capabilities["os"]
+Line 40: capabilities['appium:platformVersion']
+            || capabilities['os_version']
+Line 41: capabilities["os_version"]
+
+// File: esm/adapter/reporter/index.js
+// ======================================================================
+Line 1: var _BrowserCapabilitiesReporter.js = require("./BrowserCapabilitiesReporter.js")
+Line 2: var _InitialisesReporters.js = require("./InitialisesReporters.js")
+Line 3: var _OutputStreamBuffer.js = require("./OutputStreamBuffer.js")
+Line 4: var _ProvidesWriteStream.js = require("./ProvidesWriteStream.js")
+Line 5: var _TagPrinter.js = require("./TagPrinter.js")
+
+// File: esm/api.js
+// ======================================================================
+Line 1: var _index.js = require("./screenplay/index.js")
+
+// File: esm/config/index.js
+// ======================================================================
+Line 1: var _WebdriverIOConfig.js = require("./WebdriverIOConfig.js")
+Line 2: var _WithSerenityConfig.js = require("./WithSerenityConfig.js")
+
+// File: esm/index.js
+// ======================================================================
+Line 1: var serenity = require("@serenity-js/core").serenity
+Line 2: var ModuleLoader = require("@serenity-js/core/lib/io/index.js").ModuleLoader
+Line 8: _tmp_1 = await import('./adapter/index.js')
+Line 9: Path.from(process.cwd())
+Line 10: adapterFactory.init(cid, config, specs, capabilities, reporter)
+Line 13: var _api.js = require("./api.js")
+
+// File: esm/screenplay/abilities/BrowseTheWebWithWebdriverIO.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var BrowseTheWeb = require("@serenity-js/web").BrowseTheWeb
+Line 3: var WebdriverIOBrowsingSession = require("../models/index.js").WebdriverIOBrowsingSession
+
+// File: esm/screenplay/abilities/index.js
+// ======================================================================
+Line 1: var _BrowseTheWebWithWebdriverIO.js = require("./BrowseTheWebWithWebdriverIO.js")
+
+// File: esm/screenplay/index.js
+// ======================================================================
+Line 1: var _index.js = require("./abilities/index.js")
+Line 2: var _index.js = require("./models/index.js")
+
+// File: esm/screenplay/models/WebdriverIOBrowsingSession.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var LogicError = require("@serenity-js/core").LogicError
+Line 3: var CorrelationId = require("@serenity-js/core/lib/model/index.js").CorrelationId
+Line 4: var BrowsingSession = require("@serenity-js/web").BrowsingSession
+Line 5: var WebdriverIOPage = require("../models/index.js").WebdriverIOPage
+Line 6: var WebdriverIOErrorHandler = require("./WebdriverIOErrorHandler.js").WebdriverIOErrorHandler
+Line 7: var WebdriverIOModalDialogHandler = require("./WebdriverIOModalDialogHandler.js").WebdriverIOModalDialogHandler
+Line 8: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 25: this.browser.getWindowHandles()
+Line 28: windowHandles.includes(id.value)
+Line 33: _iterator_0.next()
+Line 37: this.register(new WebdriverIOPage(this, this.browser, modalDialogHandler, errorHandler, new CorrelationId(newlyOpenedWindowHandle)))
+Line 39: super.allPages()
+Line 65: ['NoSuchWindowError', 'no such window'].includes(error.name)
+Line 66: this.browser.getWindowHandles()
+Line 76: {
+        const actualCurrentPageHandle = await this.activeWindowHandle();
+        const actualCurrentPageId = CorrelationId.fromJSON(actualCurrentPageHandle);
+        if (this.currentBrowserPage && this.currentBrowserPage.id.equals(actualCurrentPageId)) {
+            return this.currentBrowserPage;
+        }
+        // Looks like the actual current page is not what we thought the current page was.
+        // Is it one of the pages we are aware of?
+        const allPages = await this.allPages();
+        const found = allPages.find(page => page.id.equals(actualCurrentPageId));
+        if (found) {
+            this.currentBrowserPage = found;
+            return this.currentBrowserPage;
+        }
+        // OK, so that's a handle that we haven't seen before, let's register it and set as current page.
+        this.currentBrowserPage = await this.registerCurrentPage();
+        return this.currentBrowserPage;
+    }
+Line 78: CorrelationId.fromJSON(actualCurrentPageHandle)
+Line 84: this.allPages()
+Line 85: const found = allPages.find(page => page.id.equals(actualCurrentPageId))
+Line 95: this.assignPageId()
+Line 100: this.register(page)
+Line 123: _iterator_1.next()
+
+// File: esm/screenplay/models/WebdriverIOCookie.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var Timestamp = require("@serenity-js/core").Timestamp
+Line 3: var CookieMissingError = require("@serenity-js/web").CookieMissingError
+Line 4: var isDefined = require("tiny-types").isDefined
+Line 20: {
+        const [cookie] = await this.browser.getCookies(this.cookieName);
+        if (!cookie) {
+            throw new CookieMissingError(`Cookie '${this.cookieName}' not set`);
+        }
+        // There _might_ be a bug in WDIO where the expiry date is set on "expires" rather than the "expiry" key
+        // and possibly another one around deserialising the timestamp, since WDIO seems to add several hundred milliseconds
+        // to the original expiry date
+        const expiry = cookie.expiry || cookie.expires;
+        return {
+            name: cookie.name,
+            value: cookie.value,
+            domain: cookie.domain,
+            path: cookie.path,
+            expiry: typeof expiry === 'number' && expiry >= 0
+                ? Timestamp.fromTimestampInSeconds(Math.round(expiry))
+                : undefined,
+            httpOnly: cookie.httpOnly,
+            secure: cookie.secure,
+        };
+    }
+Line 21: const [cookie] = await this.browser.getCookies(this.cookieName)
+
+// File: esm/screenplay/models/WebdriverIOModalDialogHandler.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var DismissedModalDialog = require("@serenity-js/web").DismissedModalDialog
+Line 3: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 25: this.tryToHandleDialog.bind(this)
+Line 35: error.message.includes(WebdriverProtocolErrorCode.NoSuchAlertError)
+
+// File: esm/screenplay/models/WebdriverIOPage.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var URL = require("node:url").URL
+Line 3: var LogicError = require("@serenity-js/core").LogicError
+Line 4: var BrowserWindowClosedError = require("@serenity-js/web").BrowserWindowClosedError
+Line 5: var scripts = require("@serenity-js/web/lib/scripts/index.js")
+Line 6: var WebdriverIOExistingElementLocator = require("./locators/index.js").WebdriverIOExistingElementLocator
+Line 7: var WebdriverIOCookie = require("./WebdriverIOCookie.js").WebdriverIOCookie
+Line 8: var WebdriverIOPageElement = require("./WebdriverIOPageElement.js").WebdriverIOPageElement
+Line 40: this.browser.back()
+Line 58: this.browser.keys(keySequence)
+Line 64: const executableScript = new Function(`
+            var parameters = (${scripts.rehydrate}).apply(null, arguments);
+            return (${serialisedScript}).apply(null, parameters);
+        `)
+Line 70: await this.browser.execute(executableScript, ...dehydratedArguments)
+Line 79: const executableScript = new Function(`
+            var args = Array.prototype.slice.call(arguments, 0, -1);
+            var callback = arguments[arguments.length - 1];
+            var parameters = (${scripts.rehydrate}).apply(null, args);
+            (${serialisedScript}).apply(null, parameters.concat(callback));
+        `)
+Line 87: this.browser.executeAsync(executableScript, ...dehydratedArguments)
+Line 108: error.message.includes('Target closed')
+Line 141: await this.inContextOfThisPage(() => this.browser.execute(() => document.title))
+Line 145: this.browser.execute(() => window.name)
+Line 150: new URL(await this.browser.execute(() => window.location.href))
+Line 154: {
+            const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `);
+            // Chrome headless hard-codes window.innerWidth and window.innerHeight to 0
+            if (calculatedViewportSize.width > 0 && calculatedViewportSize.height > 0) {
+                return calculatedViewportSize;
+            }
+            return this.browser.getWindowSize();
+        }
+Line 155: const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `)
+Line 181: this.session.allPages()
+Line 182: _iterator_0.next()
+Line 205: await this.errorHandler.executeIfHandled(error, action)
+
+// File: esm/screenplay/models/WebdriverIOPageElement.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var LogicError = require("@serenity-js/core").LogicError
+Line 3: var SelectOption = require("@serenity-js/web").SelectOption
+Line 4: var scripts = require("@serenity-js/web/lib/scripts/index.js")
+Line 5: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 21: Array.from({ length })
+Line 24: {
+            await browser.execute(
+            /* c8 ignore next */
+            function focusOn(element) {
+                element.focus();
+            }, element);
+            await browser.keys([
+                Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, Key.Delete.utf16codePoint),
+            ]);
+        }
+Line 25: await browser.execute(
+            /* c8 ignore next */
+            function focusOn(element) {
+                element.focus();
+            }, element)
+Line 30: browser.keys([
+                Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, Key.Delete.utf16codePoint),
+            ])
+Line 31: _tmp_6.push(Key.Home.utf16codePoint)
+Line 32: _tmp_6.push(...times(numberOfCharacters, Key.Delete.utf16codePoint))
+Line 40: removeCharactersFrom(browser, element, value.length)
+Line 42: element.getAttribute('contenteditable')
+Line 46: removeCharactersFrom(browser, element, text.length)
+Line 58: value.join('')
+Line 60: element.addValue(text)
+Line 76: _iterator_0.next()
+Line 85: {
+        const element = await this.nativeElement();
+        const browser = await this.browserFor(element);
+        const options = await browser.execute(
+        /* c8 ignore start */
+        (select) => {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }, element
+        /* c8 ignore stop */
+        );
+        return options.map(option => new SelectOption(option.label, option.value, option.selected, option.disabled));
+    }
+Line 88: const options = await browser.execute(
+        /* c8 ignore start */
+        (select) => {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }, element
+        /* c8 ignore stop */
+        )
+Line 90: {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }
+Line 91: const options = []
+Line 92: select.querySelectorAll('option')
+Line 93: options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                })
+Line 108: element.getAttribute(name)
+Line 116: element.getValue()
+Line 127: ['iframe', 'frame'].includes(tagName)
+Line 143: {
+                // focus on element
+                const previouslyFocusedElement = await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element) {
+                    const currentlyFocusedElement = document.activeElement;
+                    element.focus();
+                    return currentlyFocusedElement;
+                }, element);
+                return {
+                    switchBack: async () => {
+                        await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement);
+                    }
+                };
+            }
+Line 145: const previouslyFocusedElement = await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element) {
+                    const currentlyFocusedElement = document.activeElement;
+                    element.focus();
+                    return currentlyFocusedElement;
+                }, element)
+Line 153: {
+                        await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement);
+                    }
+Line 154: await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement)
+Line 194: await browser.execute(scripts.isVisible, element)
+Line 200: /element.*not found/i.test(error.message)
+
+// File: esm/screenplay/models/WebdriverProtocolErrorCode.js
+// ======================================================================
+Line 8: {
+    WebdriverProtocolErrorCode["WebDriverError"] = "unknown error";
+    WebdriverProtocolErrorCode["DetachedShadowRootError"] = "detached shadow root";
+    WebdriverProtocolErrorCode["ElementClickInterceptedError"] = "element click intercepted";
+    WebdriverProtocolErrorCode["ElementNotInteractableError"] = "element not interactable";
+    WebdriverProtocolErrorCode["ElementNotSelectableError"] = "element not selectable";
+    WebdriverProtocolErrorCode["InsecureCertificateError"] = "insecure certificate";
+    WebdriverProtocolErrorCode["InvalidArgumentError"] = "invalid argument";
+    WebdriverProtocolErrorCode["InvalidCookieDomainError"] = "invalid cookie domain";
+    WebdriverProtocolErrorCode["InvalidCoordinatesError"] = "invalid coordinates";
+    WebdriverProtocolErrorCode["InvalidElementStateError"] = "invalid element state";
+    WebdriverProtocolErrorCode["InvalidSelectorError"] = "invalid selector";
+    WebdriverProtocolErrorCode["NoSuchSessionError"] = "invalid session id"...
+Line 9: WebdriverProtocolErrorCode["WebDriverError"] = "unknown error"
+Line 10: WebdriverProtocolErrorCode["DetachedShadowRootError"] = "detached shadow root"
+Line 11: WebdriverProtocolErrorCode["ElementClickInterceptedError"] = "element click intercepted"
+Line 12: WebdriverProtocolErrorCode["ElementNotInteractableError"] = "element not interactable"
+Line 13: WebdriverProtocolErrorCode["ElementNotSelectableError"] = "element not selectable"
+Line 14: WebdriverProtocolErrorCode["InsecureCertificateError"] = "insecure certificate"
+Line 15: WebdriverProtocolErrorCode["InvalidArgumentError"] = "invalid argument"
+Line 16: WebdriverProtocolErrorCode["InvalidCookieDomainError"] = "invalid cookie domain"
+Line 17: WebdriverProtocolErrorCode["InvalidCoordinatesError"] = "invalid coordinates"
+Line 18: WebdriverProtocolErrorCode["InvalidElementStateError"] = "invalid element state"
+Line 19: WebdriverProtocolErrorCode["InvalidSelectorError"] = "invalid selector"
+Line 20: WebdriverProtocolErrorCode["NoSuchSessionError"] = "invalid session id"
+Line 21: WebdriverProtocolErrorCode["JavascriptError"] = "javascript error"
+Line 22: WebdriverProtocolErrorCode["MoveTargetOutOfBoundsError"] = "move target out of bounds"
+Line 23: WebdriverProtocolErrorCode["NoSuchAlertError"] = "no such alert"
+Line 24: WebdriverProtocolErrorCode["NoSuchCookieError"] = "no such cookie"
+Line 25: WebdriverProtocolErrorCode["NoSuchElementError"] = "no such element"
+Line 26: WebdriverProtocolErrorCode["NoSuchFrameError"] = "no such frame"
+Line 27: WebdriverProtocolErrorCode["NoSuchShadowRootError"] = "no such shadow root"
+Line 28: WebdriverProtocolErrorCode["NoSuchWindowError"] = "no such window"
+Line 29: WebdriverProtocolErrorCode["ScriptTimeoutError"] = "script timeout"
+Line 30: WebdriverProtocolErrorCode["SessionNotCreatedError"] = "session not created"
+Line 31: WebdriverProtocolErrorCode["StaleElementReferenceError"] = "stale element reference"
+Line 32: WebdriverProtocolErrorCode["TimeoutError"] = "timeout"
+Line 33: WebdriverProtocolErrorCode["UnableToSetCookieError"] = "unable to set cookie"
+Line 34: WebdriverProtocolErrorCode["UnableToCaptureScreenError"] = "unable to capture screen"
+Line 35: WebdriverProtocolErrorCode["UnexpectedAlertOpenError"] = "unexpected alert open"
+Line 36: WebdriverProtocolErrorCode["UnknownCommandError"] = "unknown command"
+Line 37: WebdriverProtocolErrorCode["UnknownMethodError"] = "unknown method"
+Line 38: WebdriverProtocolErrorCode["UnsupportedOperationError"] = "unsupported operation"
+
+// File: esm/screenplay/models/index.js
+// ======================================================================
+Line 1: var _WebdriverIOBrowsingSession.js = require("./WebdriverIOBrowsingSession.js")
+Line 2: var _WebdriverIOCookie.js = require("./WebdriverIOCookie.js")
+Line 3: var _WebdriverIOPage.js = require("./WebdriverIOPage.js")
+Line 4: var _WebdriverIOPageElement.js = require("./WebdriverIOPageElement.js")
+
+// File: esm/screenplay/models/locators/WebdriverIOLocator.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var LogicError = require("@serenity-js/core").LogicError
+Line 3: var ByCssContainingText = require("@serenity-js/web").ByCssContainingText
+Line 4: var WebdriverIOPageElement = require("../WebdriverIOPageElement.js").WebdriverIOPageElement
+Line 31: this.selector.options.name && typeof this.selector.options.name === 'string' ? <operator>.formatString("aria/", this.selector.options.name, "") : <operator>.formatString("[role=", this.selector.value, "]")
+Line 33: <operator>.formatString("[role=", this.selector.value, "]")
+Line 41: _tmp_1.push(" is not supported by ")
+Line 45: this.resolveNativeElement()
+Line 54: this.resolveNativeElement()
+Line 57: await this.errorHandler.executeIfHandled(error, () => this.resolveNativeElement())
+Line 105: _tmp_13.push(this.existingNativeElement)
+Line 120: (_tmp_15 = child.$(
+        /* c8 ignore next */
+        new Function(`return this.closest(\`${cssSelector.value}\`)`)))
+Line 125: _tmp_17.push(await this.nativeElement())
+
+// File: esm/screenplay/models/locators/WebdriverIORootLocator.js
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 2: var RootLocator = require("@serenity-js/web").RootLocator
+
+// File: esm/screenplay/models/locators/index.js
+// ======================================================================
+Line 1: var _WebdriverIOLocator.js = require("./WebdriverIOLocator.js")
+Line 2: var _WebdriverIORootLocator.js = require("./WebdriverIORootLocator.js")
+
+// File: lib/adapter/TestRunnerLoader.js
+// ======================================================================
+Line 4: const core_1 = require("@serenity-js/core")
+Line 5: const index_js_1 = require("@serenity-js/core/lib/io/index.js")
+Line 27: this.mochaAdapter(config?.mochaOpts)
+Line 33: _tmp_5 = this.loader.require('@serenity-js/cucumber/lib/adapter/index.js')
+Line 42: index_js_1.Path.from(format.output).basename()
+Line 48: filenameParts.join('.')
+Line 57: _tmp_20 = this.loader.require('@serenity-js/jasmine/adapter')
+Line 62: _tmp_23 = this.loader.require('@serenity-js/mocha/lib/adapter/index.js')
+
+// File: lib/adapter/WebdriverIOFrameworkAdapter.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 15: {
+    o["default"] = v;
+}
+Line 16: o["default"] = v
+Line 18: var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})()
+Line 20: {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        }
+Line 21: var ar = []
+Line 22: Object.prototype.hasOwnProperty.call(o, k)
+Line 38: const core_1 = require("@serenity-js/core")
+Line 39: const index_js_1 = require("@serenity-js/core/lib/io/index.js")
+Line 40: const rest_1 = require("@serenity-js/rest")
+Line 41: const deepmerge = __importStar(require("deepmerge"))
+Line 42: const isRecord_js_1 = require("tiny-types/lib/objects/isRecord.js")
+Line 43: const index_js_2 = require("../screenplay/index.js")
+Line 44: const index_js_3 = require("./reporter/index.js")
+Line 45: const OutputStreamBufferPrinter_js_1 = require("./reporter/OutputStreamBufferPrinter.js")
+Line 46: const TestRunnerLoader_js_1 = require("./TestRunnerLoader.js")
+Line 47: const WebdriverIONotifier_js_1 = require("./WebdriverIONotifier.js")
+Line 58: {
+        this.serenity = serenity;
+        this.loader = loader;
+        this.cwd = cwd;
+        this.cid = cid;
+        this.specs = specs;
+        this.capabilities = capabilities;
+        this.reporter = reporter;
+        const config = deepmerge.default(this.defaultConfig(), webdriverIOConfig, {
+            isMergeableObject: isRecord_js_1.isRecord,
+        });
+        // SauceLabs service serialises the config object for debugging.
+        // However, since Serenity/JS Stage is a pub/sub mechanism,
+        // it contains cyclic references which are not serialisable.
+        // We get rid of them from the config object to avoid confusing other services.
+        delete webdriverIOConfig.serenity;
+        this.adapter = new TestRunnerLoader_js_1.TestRunnerLoader(this.loader, this.cwd, this.cid)
+            .runnerAdapterFor(config);
+        this.notifier = new WebdriverIONotifier_js_1.WebdriverIONotifier(config, capabilities, reporter, this.adapter.successThreshold(), cid, this.s...
+Line 74: new TestRunnerLoader_js_1.TestRunnerLoader(this.loader, this.cwd, this.cid)
+            .runnerAdapterFor(config)
+Line 76: this.adapter.successThreshold()
+Line 77: const outputStreamBuffer = new index_js_3.OutputStreamBuffer(`[${this.cid}]`)
+Line 78: reporter.getWriteStreamObject('@serenity-js/webdriverio-8')
+Line 88: _tmp_20.push(...config.serenity.crew)
+Line 89: _tmp_20.push(this.notifier)
+Line 90: _tmp_20.push(outputStreamBufferPrinter)
+Line 100: _tmp_22.push({
+                serenity: this.serenity
+            })
+Line 104: this.reporter._reporters.push(browserCapabilitiesReporter)
+Line 106: index_js_1.Path.from(pathToSpec)
+Line 107: this.adapter.load(absolutePaths)
+Line 113: {
+        await this.adapter.run();
+        return this.notifier.failureCount();
+    }
+Line 114: await this.adapter.run()
+Line 115: this.notifier.failureCount()
+Line 121: _tmp_33.push(core_1.ArtifactArchiver.storingArtifactsAt(this.cwd.value, 'target/site/serenity'))
+
+// File: lib/adapter/WebdriverIOFrameworkAdapterFactory.js
+// ======================================================================
+Line 4: const WebdriverIOFrameworkAdapter_js_1 = require("./WebdriverIOFrameworkAdapter.js")
+Line 18: new WebdriverIOFrameworkAdapter_js_1.WebdriverIOFrameworkAdapter(this.serenity, this.loader, this.cwd, cid, config, specs, capabilities, reporter).init()
+
+// File: lib/adapter/WebdriverIONotifier.js
+// ======================================================================
+Line 4: const core_1 = require("@serenity-js/core")
+Line 5: const index_js_1 = require("@serenity-js/core/lib/events/index.js")
+Line 6: const index_js_2 = require("@serenity-js/core/lib/model/index.js")
+Line 7: const tiny_types_1 = require("tiny-types")
+Line 53: suites = [];
+Line 54: {
+        this.config = config;
+        this.capabilities = capabilities;
+        this.reporter = reporter;
+        this.successThreshold = successThreshold;
+        this.cid = cid;
+        this.specs = specs;
+        this.failures = failures;
+        this.stage = stage;
+    }
+Line 69: (0, tiny_types_1.match)(event)
+            .when(index_js_1.TestSuiteStarts, WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this))
+            .when(index_js_1.TestSuiteFinished, WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this))
+            .when(index_js_1.SceneStarts, WebdriverIONotifier.prototype.onSceneStarts.bind(this))
+            .when(index_js_1.SceneFinished, WebdriverIONotifier.prototype.onSceneFinished.bind(this))
+            .when(index_js_1.TestRunFinishes, WebdriverIONotifier.prototype.onTestRunFinishes.bind(this))
+            .else(() => void 0)
+Line 70: WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this)
+Line 71: WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this)
+Line 72: WebdriverIONotifier.prototype.onSceneStarts.bind(this)
+Line 73: WebdriverIONotifier.prototype.onSceneFinished.bind(this)
+Line 74: WebdriverIONotifier.prototype.onTestRunFinishes.bind(this)
+Line 78: _tmp_13.push(this.capabilities)
+Line 86: this.reporter.emit('suite:start', suite)
+Line 87: this.suites.push(started.details)
+Line 88: _tmp_17.push(suite)
+Line 94: this.reporter.emit('suite:end', suite)
+Line 95: _tmp_21.push(suite)
+Line 111: this.suites.map(suite => suite.name.value).concat(name).join(' ')
+Line 117: finished.timestamp.diff(started.timestamp)
+Line 123: this.reporter.emit(test.type, test)
+Line 124: _tmp_31.push(WebdriverIONotifier.dummmyContext)
+Line 133: this.testEndEventFrom(started, finished)
+Line 135: this.reporter.emit(type, {
+                ...testEnd,
+                type,
+                error: this.errorFrom(finished.outcome),
+            })
+Line 143: this.reporter.emit(testResultEvent.type, testResultEvent)
+Line 144: this.testEndEventFrom(started, finished)
+Line 145: this.reporter.emit(testEnd.type, testEnd)
+Line 147: _tmp_38.push(this.testResultFrom(started, finished))
+Line 153: started.details.name.value
+            .replace(new RegExp(`^.*?(${this.parentSuiteName()})`), '')
+            .trim()
+Line 197: finished.timestamp.diff(started.timestamp)
+Line 200: (0, tiny_types_1.match)(finished.outcome)
+            .when(index_js_2.ExecutionCompromised, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                error,
+                exception: error.message,
+                passed: passedOrFailed(outcome),
+                status: 'broken',
+                retries: defaultRetries
+            };
+        })
+            .when(index_js_2.ExecutionFailedWithError, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                error,
+                exception: error.message,
+                passed: passedOrFailed(outcome),
+                status: 'broken',
+                retries: defaultRetries
+            };
+        })
+            .when(index_js_2.ExecutionFailedWithAssertionError, (outcome) => {
+            const error = this.errorFrom(outcome);
+            return {
+                duration,
+                er...
+Line 272: finished.timestamp.diff(started.timestamp)
+Line 285: this.testEndEventFrom(started, finished)
+Line 287: (0, tiny_types_1.match)(finished.outcome)
+            .when(index_js_2.ExecutionCompromised, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(index_js_2.ExecutionFailedWithError, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(index_js_2.ExecutionFailedWithAssertionError, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:fail'),
+            error: this.errorFrom(outcome),
+        }))
+            .when(index_js_2.ImplementationPending, (outcome) => ({
+            ...test,
+            type: unlessSuccessful(outcome, 'test:pending'),
+            error: this.errorFrom(outcome),
+            pending: true,
+            pendingReason: outcome.error.message
+        }))
+            .when(index_js_2.ExecutionIgnored, (ou...
+Line 290: unlessSuccessful(outcome, 'test:fail')
+Line 295: unlessSuccessful(outcome, 'test:fail')
+Line 300: unlessSuccessful(outcome, 'test:fail')
+Line 305: unlessSuccessful(outcome, 'test:pending')
+Line 314: unlessSuccessful(outcome, 'test:pending')
+Line 323: unlessSuccessful(outcome, 'test:pending')
+Line 350: {
+        const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [hookFunctions];
+        const asyncOperationId = index_js_2.CorrelationId.create();
+        this.stage.announce(new index_js_1.AsyncOperationAttempted(new index_js_2.Name(`WebdriverIONotifier#invokeHooks`), new index_js_2.Description(`Invoking ${hookName} hook`), asyncOperationId, this.stage.currentTime()));
+        return Promise.all(hooks.map((hook) => new Promise((resolve) => {
+            let result;
+            try {
+                result = hook(...args);
+            }
+            catch (error) {
+                return resolve(error);
+            }
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error) => {
+                    resolve(error);...
+Line 351: const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [hookFunctions]
+Line 353: _tmp_80.push(hookFunctions)
+Line 355: this.stage.announce(new index_js_1.AsyncOperationAttempted(new index_js_2.Name(`WebdriverIONotifier#invokeHooks`), new index_js_2.Description(`Invoking ${hookName} hook`), asyncOperationId, this.stage.currentTime()))
+Line 356: Promise.all(hooks.map((hook) => new Promise((resolve) => {
+            let result;
+            try {
+                result = hook(...args);
+            }
+            catch (error) {
+                return resolve(error);
+            }
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error) => {
+                    resolve(error);
+                });
+            }
+            resolve(result);
+        }))).
+            then(results => {
+            this.stage.announce(new index_js_1.AsyncOperationCompleted(asyncOperationId, this.stage.currentTime()));
+            return results;
+        })
+Line 359: hook(...args)
+Line 369: result.then(resolve, (error) => {
+                    resolve(error);
+                })
+Line 376: this.stage.announce(new index_js_1.AsyncOperationCompleted(asyncOperationId, this.stage.currentTime()))
+
+// File: lib/adapter/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/adapter/reporter/BrowserCapabilitiesReporter.js
+// ======================================================================
+Line 2: var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+}
+Line 7: const index_js_1 = require("@serenity-js/core/lib/events/index.js")
+Line 8: const reporter_1 = __importDefault(require("@wdio/reporter"))
+Line 9: const TagPrinter_js_1 = require("./TagPrinter.js")
+Line 16: tags = [];
+Line 17: {
+        super({ ...options, stdout: false });
+        this.serenity = options.serenity;
+        this.on('runner:start', BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this));
+        this.on('test:start', BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this));
+    }
+Line 20: BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this)
+Line 21: BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this)
+Line 27: this.tags.push(...tags)
+Line 30: Object.keys(capabilities)
+Line 31: {
+            const newTags = this.tagPrinter.tagsFor(capabilities[entryName]);
+            const uniqueNewTags = newTags.filter(tag => !existingTags.some((existingTag) => existingTag.equals(tag)));
+            return [
+                ...existingTags,
+                // todo: maybe add some additional tag to indicate the custom capability name,
+                //  or the fact that it's a multi-remote scenario?
+                ...uniqueNewTags,
+            ];
+        }
+Line 32: const newTags = this.tagPrinter.tagsFor(capabilities[entryName])
+Line 33: existingTags.some((existingTag) => existingTag.equals(tag))
+Line 35: _tmp_10.push(...existingTags)
+Line 38: _tmp_10.push(...uniqueNewTags)
+Line 44: this.serenity.announce(new index_js_1.SceneTagged(this.serenity.currentSceneId(), tag, this.serenity.currentTime()))
+
+// File: lib/adapter/reporter/OutputStreamBuffer.js
+// ======================================================================
+Line 20: this.buffer
+            .split('\n')
+            .map(line => `${this.prefix} ${line}\n`)
+            .join('')
+
+// File: lib/adapter/reporter/OutputStreamBufferPrinter.js
+// ======================================================================
+Line 4: const index_js_1 = require("@serenity-js/core/lib/events/index.js")
+Line 22: {
+            this.outputStream.write(this.buffer.flush());
+        }
+Line 23: this.outputStream.write(this.buffer.flush())
+
+// File: lib/adapter/reporter/TagPrinter.js
+// ======================================================================
+Line 4: const index_js_1 = require("@serenity-js/core/lib/model/index.js")
+Line 12: _tmp_1.push(this.browserTagFor(desiredCapabilities))
+Line 13: _tmp_1.push(this.platformTagFor(desiredCapabilities))
+Line 20: this.platformNameFrom(capabilities)
+Line 23: capabilities['browserName']
+            || capabilities['browser']
+            || (capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', ''))
+            || 'unknown'
+Line 24: capabilities["browser"]
+Line 25: capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', '')
+Line 29: capabilities['deviceName'] // mobile web
+            || capabilities['appium:deviceName']
+            || capabilities['browserVersion'] // W3C format
+            || capabilities['version'] // JSONWP format
+            || capabilities['browser_version']
+Line 30: capabilities["appium:deviceName"]
+Line 31: capabilities["browserVersion"]
+Line 32: capabilities["version"]
+Line 33: capabilities["browser_version"]
+Line 36: capabilities['platformName']
+            || capabilities['appium:platformName']
+            || capabilities['platform']
+            || capabilities['os']
+            || 'unknown'
+Line 37: capabilities["appium:platformName"]
+Line 38: capabilities["platform"]
+Line 39: capabilities["os"]
+Line 43: capabilities['appium:platformVersion']
+            || capabilities['os_version']
+Line 44: capabilities["os_version"]
+
+// File: lib/adapter/reporter/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/api.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/config/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 15: {
+    o["default"] = v;
+}
+Line 16: o["default"] = v
+Line 18: var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})()
+Line 20: {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        }
+Line 21: var ar = []
+Line 22: Object.prototype.hasOwnProperty.call(o, k)
+Line 36: Object.prototype.hasOwnProperty.call(exports, p)
+Line 39: const core_1 = require("@serenity-js/core")
+Line 40: const index_js_1 = require("@serenity-js/core/lib/io/index.js")
+Line 44: exports.default = {
+    async init(cid, config, specs, capabilities, reporter) {
+        const { WebdriverIOFrameworkAdapterFactory } = await Promise.resolve().then(() => __importStar(require('./adapter/index.js')));
+        const adapterFactory = new WebdriverIOFrameworkAdapterFactory(core_1.serenity, new index_js_1.ModuleLoader(process.cwd()), index_js_1.Path.from(process.cwd()));
+        return adapterFactory.init(cid, config, specs, capabilities, reporter);
+    }
+}
+Line 46: _tmp_8 = await Promise.resolve().then(() => __importStar(require('./adapter/index.js')))
+Line 47: index_js_1.Path.from(process.cwd())
+Line 48: adapterFactory.init(cid, config, specs, capabilities, reporter)
+
+// File: lib/screenplay/abilities/BrowseTheWebWithWebdriverIO.js
+// ======================================================================
+Line 5: const web_1 = require("@serenity-js/web")
+Line 6: const index_js_1 = require("../models/index.js")
+
+// File: lib/screenplay/abilities/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/screenplay/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/screenplay/models/WebdriverIOBrowsingSession.js
+// ======================================================================
+Line 5: const core_1 = require("@serenity-js/core")
+Line 6: const index_js_1 = require("@serenity-js/core/lib/model/index.js")
+Line 7: const web_1 = require("@serenity-js/web")
+Line 8: const index_js_2 = require("../models/index.js")
+Line 9: const WebdriverIOErrorHandler_js_1 = require("./WebdriverIOErrorHandler.js")
+Line 10: const WebdriverIOModalDialogHandler_js_1 = require("./WebdriverIOModalDialogHandler.js")
+Line 11: const WebdriverProtocolErrorCode_js_1 = require("./WebdriverProtocolErrorCode.js")
+Line 28: this.browser.getWindowHandles()
+Line 31: windowHandles.includes(id.value)
+Line 36: _iterator_0.next()
+Line 40: this.register(new index_js_2.WebdriverIOPage(this, this.browser, modalDialogHandler, errorHandler, new index_js_1.CorrelationId(newlyOpenedWindowHandle)))
+Line 42: super.allPages()
+Line 68: ['NoSuchWindowError', 'no such window'].includes(error.name)
+Line 69: this.browser.getWindowHandles()
+Line 79: {
+        const actualCurrentPageHandle = await this.activeWindowHandle();
+        const actualCurrentPageId = index_js_1.CorrelationId.fromJSON(actualCurrentPageHandle);
+        if (this.currentBrowserPage && this.currentBrowserPage.id.equals(actualCurrentPageId)) {
+            return this.currentBrowserPage;
+        }
+        // Looks like the actual current page is not what we thought the current page was.
+        // Is it one of the pages we are aware of?
+        const allPages = await this.allPages();
+        const found = allPages.find(page => page.id.equals(actualCurrentPageId));
+        if (found) {
+            this.currentBrowserPage = found;
+            return this.currentBrowserPage;
+        }
+        // OK, so that's a handle that we haven't seen before, let's register it and set as current page.
+        this.currentBrowserPage = await this.registerCurrentPage();
+        return this.currentBrowserPage;
+    }
+Line 81: index_js_1.CorrelationId.fromJSON(actualCurrentPageHandle)
+Line 87: this.allPages()
+Line 88: const found = allPages.find(page => page.id.equals(actualCurrentPageId))
+Line 98: this.assignPageId()
+Line 103: this.register(page)
+Line 126: _iterator_1.next()
+
+// File: lib/screenplay/models/WebdriverIOCookie.js
+// ======================================================================
+Line 5: const core_1 = require("@serenity-js/core")
+Line 6: const web_1 = require("@serenity-js/web")
+Line 7: const tiny_types_1 = require("tiny-types")
+Line 23: {
+        const [cookie] = await this.browser.getCookies(this.cookieName);
+        if (!cookie) {
+            throw new web_1.CookieMissingError(`Cookie '${this.cookieName}' not set`);
+        }
+        // There _might_ be a bug in WDIO where the expiry date is set on "expires" rather than the "expiry" key
+        // and possibly another one around deserialising the timestamp, since WDIO seems to add several hundred milliseconds
+        // to the original expiry date
+        const expiry = cookie.expiry || cookie.expires;
+        return {
+            name: cookie.name,
+            value: cookie.value,
+            domain: cookie.domain,
+            path: cookie.path,
+            expiry: typeof expiry === 'number' && expiry >= 0
+                ? core_1.Timestamp.fromTimestampInSeconds(Math.round(expiry))
+                : undefined,
+            httpOnly: cookie.httpOnly,
+            secure: cookie.secure,
+        };
+    }
+Line 24: const [cookie] = await this.browser.getCookies(this.cookieName)
+
+// File: lib/screenplay/models/WebdriverIOModalDialogHandler.js
+// ======================================================================
+Line 5: const web_1 = require("@serenity-js/web")
+Line 6: const WebdriverProtocolErrorCode_js_1 = require("./WebdriverProtocolErrorCode.js")
+Line 28: this.tryToHandleDialog.bind(this)
+Line 38: error.message.includes(WebdriverProtocolErrorCode_js_1.WebdriverProtocolErrorCode.NoSuchAlertError)
+
+// File: lib/screenplay/models/WebdriverIOPage.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 15: {
+    o["default"] = v;
+}
+Line 16: o["default"] = v
+Line 18: var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})()
+Line 20: {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        }
+Line 21: var ar = []
+Line 22: Object.prototype.hasOwnProperty.call(o, k)
+Line 38: const node_url_1 = require("node:url")
+Line 39: const core_1 = require("@serenity-js/core")
+Line 40: const web_1 = require("@serenity-js/web")
+Line 41: const scripts = __importStar(require("@serenity-js/web/lib/scripts/index.js"))
+Line 42: const index_js_1 = require("./locators/index.js")
+Line 43: const WebdriverIOCookie_js_1 = require("./WebdriverIOCookie.js")
+Line 44: const WebdriverIOPageElement_js_1 = require("./WebdriverIOPageElement.js")
+Line 76: this.browser.back()
+Line 94: this.browser.keys(keySequence)
+Line 100: const executableScript = new Function(`
+            var parameters = (${scripts.rehydrate}).apply(null, arguments);
+            return (${serialisedScript}).apply(null, parameters);
+        `)
+Line 106: await this.browser.execute(executableScript, ...dehydratedArguments)
+Line 115: const executableScript = new Function(`
+            var args = Array.prototype.slice.call(arguments, 0, -1);
+            var callback = arguments[arguments.length - 1];
+            var parameters = (${scripts.rehydrate}).apply(null, args);
+            (${serialisedScript}).apply(null, parameters.concat(callback));
+        `)
+Line 123: this.browser.executeAsync(executableScript, ...dehydratedArguments)
+Line 144: error.message.includes('Target closed')
+Line 177: await this.inContextOfThisPage(() => this.browser.execute(() => document.title))
+Line 181: this.browser.execute(() => window.name)
+Line 186: new node_url_1.URL(await this.browser.execute(() => window.location.href))
+Line 190: {
+            const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `);
+            // Chrome headless hard-codes window.innerWidth and window.innerHeight to 0
+            if (calculatedViewportSize.width > 0 && calculatedViewportSize.height > 0) {
+                return calculatedViewportSize;
+            }
+            return this.browser.getWindowSize();
+        }
+Line 191: const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `)
+Line 217: this.session.allPages()
+Line 218: _iterator_1.next()
+Line 241: await this.errorHandler.executeIfHandled(error, action)
+
+// File: lib/screenplay/models/WebdriverIOPageElement.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 15: {
+    o["default"] = v;
+}
+Line 16: o["default"] = v
+Line 18: var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})()
+Line 20: {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        }
+Line 21: var ar = []
+Line 22: Object.prototype.hasOwnProperty.call(o, k)
+Line 38: const core_1 = require("@serenity-js/core")
+Line 39: const web_1 = require("@serenity-js/web")
+Line 40: const scripts = __importStar(require("@serenity-js/web/lib/scripts/index.js"))
+Line 41: const WebdriverProtocolErrorCode_js_1 = require("./WebdriverProtocolErrorCode.js")
+Line 57: Array.from({ length })
+Line 60: {
+            await browser.execute(
+            /* c8 ignore next */
+            function focusOn(element) {
+                element.focus();
+            }, element);
+            await browser.keys([
+                web_1.Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, web_1.Key.Delete.utf16codePoint),
+            ]);
+        }
+Line 61: await browser.execute(
+            /* c8 ignore next */
+            function focusOn(element) {
+                element.focus();
+            }, element)
+Line 66: browser.keys([
+                web_1.Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, web_1.Key.Delete.utf16codePoint),
+            ])
+Line 67: _tmp_11.push(web_1.Key.Home.utf16codePoint)
+Line 68: _tmp_11.push(...times(numberOfCharacters, web_1.Key.Delete.utf16codePoint))
+Line 76: removeCharactersFrom(browser, element, value.length)
+Line 78: element.getAttribute('contenteditable')
+Line 82: removeCharactersFrom(browser, element, text.length)
+Line 94: value.join('')
+Line 96: element.addValue(text)
+Line 112: _iterator_1.next()
+Line 121: {
+        const element = await this.nativeElement();
+        const browser = await this.browserFor(element);
+        const options = await browser.execute(
+        /* c8 ignore start */
+        (select) => {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }, element
+        /* c8 ignore stop */
+        );
+        return options.map(option => new web_1.SelectOption(option.label, option.value, option.selected, option.disabled));
+    }
+Line 124: const options = await browser.execute(
+        /* c8 ignore start */
+        (select) => {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }, element
+        /* c8 ignore stop */
+        )
+Line 126: {
+            const options = [];
+            select.querySelectorAll('option').forEach((option) => {
+                options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                });
+            });
+            return options;
+        }
+Line 127: const options = []
+Line 128: select.querySelectorAll('option')
+Line 129: options.push({
+                    selected: option.selected,
+                    disabled: option.disabled,
+                    label: option.label,
+                    value: option.value,
+                })
+Line 144: element.getAttribute(name)
+Line 152: element.getValue()
+Line 163: ['iframe', 'frame'].includes(tagName)
+Line 179: {
+                // focus on element
+                const previouslyFocusedElement = await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element) {
+                    const currentlyFocusedElement = document.activeElement;
+                    element.focus();
+                    return currentlyFocusedElement;
+                }, element);
+                return {
+                    switchBack: async () => {
+                        await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement);
+                    }
+                };
+            }
+Line 181: const previouslyFocusedElement = await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element) {
+                    const currentlyFocusedElement = document.activeElement;
+                    element.focus();
+                    return currentlyFocusedElement;
+                }, element)
+Line 189: {
+                        await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement);
+                    }
+Line 190: await browser.execute(
+                        /* c8 ignore next */
+                        function focusOn(element) {
+                            element.focus();
+                        }, previouslyFocusedElement)
+Line 230: await browser.execute(scripts.isVisible, element)
+Line 236: /element.*not found/i.test(error.message)
+
+// File: lib/screenplay/models/WebdriverProtocolErrorCode.js
+// ======================================================================
+Line 11: {
+    WebdriverProtocolErrorCode["WebDriverError"] = "unknown error";
+    WebdriverProtocolErrorCode["DetachedShadowRootError"] = "detached shadow root";
+    WebdriverProtocolErrorCode["ElementClickInterceptedError"] = "element click intercepted";
+    WebdriverProtocolErrorCode["ElementNotInteractableError"] = "element not interactable";
+    WebdriverProtocolErrorCode["ElementNotSelectableError"] = "element not selectable";
+    WebdriverProtocolErrorCode["InsecureCertificateError"] = "insecure certificate";
+    WebdriverProtocolErrorCode["InvalidArgumentError"] = "invalid argument";
+    WebdriverProtocolErrorCode["InvalidCookieDomainError"] = "invalid cookie domain";
+    WebdriverProtocolErrorCode["InvalidCoordinatesError"] = "invalid coordinates";
+    WebdriverProtocolErrorCode["InvalidElementStateError"] = "invalid element state";
+    WebdriverProtocolErrorCode["InvalidSelectorError"] = "invalid selector";
+    WebdriverProtocolErrorCode["NoSuchSessionError"] = "invalid session id"...
+Line 12: WebdriverProtocolErrorCode["WebDriverError"] = "unknown error"
+Line 13: WebdriverProtocolErrorCode["DetachedShadowRootError"] = "detached shadow root"
+Line 14: WebdriverProtocolErrorCode["ElementClickInterceptedError"] = "element click intercepted"
+Line 15: WebdriverProtocolErrorCode["ElementNotInteractableError"] = "element not interactable"
+Line 16: WebdriverProtocolErrorCode["ElementNotSelectableError"] = "element not selectable"
+Line 17: WebdriverProtocolErrorCode["InsecureCertificateError"] = "insecure certificate"
+Line 18: WebdriverProtocolErrorCode["InvalidArgumentError"] = "invalid argument"
+Line 19: WebdriverProtocolErrorCode["InvalidCookieDomainError"] = "invalid cookie domain"
+Line 20: WebdriverProtocolErrorCode["InvalidCoordinatesError"] = "invalid coordinates"
+Line 21: WebdriverProtocolErrorCode["InvalidElementStateError"] = "invalid element state"
+Line 22: WebdriverProtocolErrorCode["InvalidSelectorError"] = "invalid selector"
+Line 23: WebdriverProtocolErrorCode["NoSuchSessionError"] = "invalid session id"
+Line 24: WebdriverProtocolErrorCode["JavascriptError"] = "javascript error"
+Line 25: WebdriverProtocolErrorCode["MoveTargetOutOfBoundsError"] = "move target out of bounds"
+Line 26: WebdriverProtocolErrorCode["NoSuchAlertError"] = "no such alert"
+Line 27: WebdriverProtocolErrorCode["NoSuchCookieError"] = "no such cookie"
+Line 28: WebdriverProtocolErrorCode["NoSuchElementError"] = "no such element"
+Line 29: WebdriverProtocolErrorCode["NoSuchFrameError"] = "no such frame"
+Line 30: WebdriverProtocolErrorCode["NoSuchShadowRootError"] = "no such shadow root"
+Line 31: WebdriverProtocolErrorCode["NoSuchWindowError"] = "no such window"
+Line 32: WebdriverProtocolErrorCode["ScriptTimeoutError"] = "script timeout"
+Line 33: WebdriverProtocolErrorCode["SessionNotCreatedError"] = "session not created"
+Line 34: WebdriverProtocolErrorCode["StaleElementReferenceError"] = "stale element reference"
+Line 35: WebdriverProtocolErrorCode["TimeoutError"] = "timeout"
+Line 36: WebdriverProtocolErrorCode["UnableToSetCookieError"] = "unable to set cookie"
+Line 37: WebdriverProtocolErrorCode["UnableToCaptureScreenError"] = "unable to capture screen"
+Line 38: WebdriverProtocolErrorCode["UnexpectedAlertOpenError"] = "unexpected alert open"
+Line 39: WebdriverProtocolErrorCode["UnknownCommandError"] = "unknown command"
+Line 40: WebdriverProtocolErrorCode["UnknownMethodError"] = "unknown method"
+Line 41: WebdriverProtocolErrorCode["UnsupportedOperationError"] = "unsupported operation"
+
+// File: lib/screenplay/models/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: lib/screenplay/models/locators/WebdriverIOLocator.js
+// ======================================================================
+Line 5: const core_1 = require("@serenity-js/core")
+Line 6: const web_1 = require("@serenity-js/web")
+Line 7: const WebdriverIOPageElement_js_1 = require("../WebdriverIOPageElement.js")
+Line 34: this.selector.options.name && typeof this.selector.options.name === 'string' ? <operator>.formatString("aria/", this.selector.options.name, "") : <operator>.formatString("[role=", this.selector.value, "]")
+Line 36: <operator>.formatString("[role=", this.selector.value, "]")
+Line 44: _tmp_2.push(" is not supported by ")
+Line 48: this.resolveNativeElement()
+Line 57: this.resolveNativeElement()
+Line 60: await this.errorHandler.executeIfHandled(error, () => this.resolveNativeElement())
+Line 109: _tmp_14.push(this.existingNativeElement)
+Line 125: (_tmp_16 = child.$(
+        /* c8 ignore next */
+        new Function(`return this.closest(\`${cssSelector.value}\`)`)))
+Line 130: _tmp_18.push(await this.nativeElement())
+
+// File: lib/screenplay/models/locators/WebdriverIORootLocator.js
+// ======================================================================
+Line 5: const web_1 = require("@serenity-js/web")
+
+// File: lib/screenplay/models/locators/index.js
+// ======================================================================
+Line 4: Object.getOwnPropertyDescriptor(m, k)
+Line 5: {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+Line 6: desc = { enumerable: true, get: function() { return m[k]; } }
+Line 9: {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}
+Line 11: o[k2] = m[k]
+Line 14: Object.prototype.hasOwnProperty.call(exports, p)
+
+// File: src/adapter/TestRunnerLoader.ts
+// ======================================================================
+Line 1: var ConfigurationError = require("@serenity-js/core").ConfigurationError
+Line 2: var TestRunnerAdapter = require("@serenity-js/core/lib/adapter/index.js").TestRunnerAdapter
+Line 3: var ModuleLoader = require("@serenity-js/core/lib/io/index.js").ModuleLoader
+Line 4: var FileSystem = require("@serenity-js/core/lib/io/index.js").FileSystem
+Line 6: var WebdriverIOConfig = require("../config/index.js").WebdriverIOConfig
+Line 37: this.mochaAdapter(config?.mochaOpts)
+Line 45: _tmp_4 = this.loader.require('@serenity-js/cucumber/lib/adapter/index.js')
+Line 59: Path.from(format.output).basename()
+Line 68: filenameParts.join('.')
+Line 81: _tmp_18 = this.loader.require('@serenity-js/jasmine/adapter')
+Line 87: _tmp_21 = this.loader.require('@serenity-js/mocha/lib/adapter/index.js')
+
+// File: src/adapter/WebdriverIOFrameworkAdapter.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var Serenity = require("@serenity-js/core").Serenity
+Line 4: var AnsiDiffFormatter = require("@serenity-js/core").AnsiDiffFormatter
+Line 5: var TestRunnerAdapter = require("@serenity-js/core/lib/adapter/index.js").TestRunnerAdapter
+Line 6: var ModuleLoader = require("@serenity-js/core/lib/io/index.js").ModuleLoader
+Line 7: var Path = require("@serenity-js/core/lib/io/index.js").Path
+Line 8: var CallAnApi = require("@serenity-js/rest").CallAnApi
+Line 9: var Capabilities = require("@wdio/types").Capabilities
+Line 10: var deepmerge = require("deepmerge")
+Line 11: var EventEmitter = require("events").EventEmitter
+Line 12: var isRecord = require("tiny-types/lib/objects/isRecord.js").isRecord
+Line 14: var WebdriverIOConfig = require("../config/index.js").WebdriverIOConfig
+Line 15: var BrowseTheWebWithWebdriverIO = require("../screenplay/index.js").BrowseTheWebWithWebdriverIO
+Line 16: var InitialisesReporters = require("./reporter/index.js").InitialisesReporters
+Line 17: var BrowserCapabilitiesReporter = require("./reporter/index.js").BrowserCapabilitiesReporter
+Line 18: var OutputStreamBufferPrinter = require("./reporter/OutputStreamBufferPrinter.js").OutputStreamBufferPrinter
+Line 19: var TestRunnerLoader = require("./TestRunnerLoader.js").TestRunnerLoader
+Line 20: var WebdriverIONotifier = require("./WebdriverIONotifier.js").WebdriverIONotifier
+Line 47: new TestRunnerLoader(this.loader, this.cwd, this.cid)
+            .runnerAdapterFor(config)
+Line 54: this.adapter.successThreshold()
+Line 59: new OutputStreamBuffer(
+            `[${ this.cid }]`,
+        )
+Line 60: <operator>.formatString("[", this.cid, "]")
+Line 65: reporter.getWriteStreamObject('@serenity-js/webdriverio-8')
+Line 84: _tmp_11.push(...config.serenity.crew)
+Line 85: _tmp_11.push(this.notifier)
+Line 86: _tmp_11.push(outputStreamBufferPrinter)
+Line 99: _tmp_13.push({
+                serenity: this.serenity
+            })
+Line 104: (this.reporter as any)._reporters.push(browserCapabilitiesReporter)
+Line 107: Path.from(pathToSpec)
+Line 109: this.adapter.load(absolutePaths)
+Line 118: {
+        await this.adapter.run();
+        return this.notifier.failureCount();
+    }
+Line 119: await this.adapter.run()
+Line 120: this.notifier.failureCount()
+Line 127: _tmp_23.push(ArtifactArchiver.storingArtifactsAt(this.cwd.value, 'target/site/serenity'))
+
+// File: src/adapter/WebdriverIOFrameworkAdapterFactory.ts
+// ======================================================================
+Line 1: var Serenity = require("@serenity-js/core").Serenity
+Line 2: var ModuleLoader = require("@serenity-js/core/lib/io/index.js").ModuleLoader
+Line 3: var Capabilities = require("@wdio/types").Capabilities
+Line 4: var EventEmitter = require("events").EventEmitter
+Line 6: var WebdriverIOConfig = require("../config/index.js").WebdriverIOConfig
+Line 7: var InitialisesReporters = require("./reporter/index.js").InitialisesReporters
+Line 8: var WebdriverIOFrameworkAdapter = require("./WebdriverIOFrameworkAdapter.js").WebdriverIOFrameworkAdapter
+Line 28: new WebdriverIOFrameworkAdapter(
+            this.serenity,
+            this.loader,
+            this.cwd,
+            cid,
+            config,
+            specs,
+            capabilities,
+            reporter,
+        ).init()
+
+// File: src/adapter/WebdriverIONotifier.ts
+// ======================================================================
+Line 1: var StageCrewMember = require("@serenity-js/core").StageCrewMember
+Line 2: var LogicError = require("@serenity-js/core").LogicError
+Line 3: var DomainEvent = require("@serenity-js/core/lib/events/index.js").DomainEvent
+Line 4: var AsyncOperationAttempted = require("@serenity-js/core/lib/events/index.js").AsyncOperationAttempted
+Line 13: var TestSuiteDetails = require("@serenity-js/core/lib/model/index.js").TestSuiteDetails
+Line 14: var ExecutionFailedWithAssertionError = require("@serenity-js/core/lib/model/index.js").ExecutionFailedWithAssertionError
+Line 26: var testStats = require("@wdio/reporter").Test
+Line 27: var Capabilities = require("@wdio/types").Capabilities
+Line 28: var EventEmitter = require("events").EventEmitter
+Line 29: var match = require("tiny-types").match
+Line 31: var WebdriverIOConfig = require("../config/index.js").WebdriverIOConfig
+Line 93: match<DomainEvent, void>(event)
+            .when(TestSuiteStarts,          WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this))
+            .when(TestSuiteFinished,        WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this))
+            .when(SceneStarts,              WebdriverIONotifier.prototype.onSceneStarts.bind(this))
+            .when(SceneFinished,            WebdriverIONotifier.prototype.onSceneFinished.bind(this))
+            .when(TestRunFinishes,          WebdriverIONotifier.prototype.onTestRunFinishes.bind(this))
+            .else(() => void 0)
+Line 94: WebdriverIONotifier.prototype.onTestSuiteStarts.bind(this)
+Line 95: WebdriverIONotifier.prototype.onTestSuiteFinished.bind(this)
+Line 96: WebdriverIONotifier.prototype.onSceneStarts.bind(this)
+Line 97: WebdriverIONotifier.prototype.onSceneFinished.bind(this)
+Line 98: WebdriverIONotifier.prototype.onTestRunFinishes.bind(this)
+Line 103: _tmp_12.push(this.capabilities)
+Line 115: this.reporter.emit('suite:start', suite)
+Line 117: this.suites.push(started.details)
+Line 119: _tmp_16.push(suite as any)
+Line 128: this.reporter.emit('suite:end', suite)
+Line 130: _tmp_20.push(suite as any)
+Line 148: this.suites.map(suite => suite.name.value).concat(name).join(' ')
+Line 155: finished.timestamp.diff(started.timestamp)
+Line 164: this.reporter.emit(test.type, test)
+Line 166: _tmp_30.push(WebdriverIONotifier.dummmyContext)
+Line 179: this.testEndEventFrom(started, finished)
+Line 183: this.reporter.emit(type, {
+                ...testEnd,
+                type,
+                error:  this.errorFrom(finished.outcome),
+            })
+Line 192: this.reporter.emit(testResultEvent.type, testResultEvent)
+Line 194: this.testEndEventFrom(started, finished)
+Line 195: this.reporter.emit(testEnd.type, testEnd)
+Line 198: _tmp_37.push(this.testResultFrom(started, finished))
+Line 206: started.details.name.value
+            .replace(new RegExp(`^.*?(${ this.parentSuiteName() })`), '')
+            .trim()
+Line 256: finished.timestamp.diff(started.timestamp)
+Line 262: match<Outcome, Frameworks.TestResult>(finished.outcome)
+            .when(ExecutionCompromised, (outcome: ExecutionCompromised) => {
+                const error = this.errorFrom(outcome);
+                return {
+                    duration,
+                    error,
+                    exception: error.message,
+                    passed: passedOrFailed(outcome),
+                    status: 'broken',
+                    retries: defaultRetries
+                }
+            })
+            .when(ExecutionFailedWithError, (outcome: ExecutionFailedWithError) => {
+                const error = this.errorFrom(outcome);
+                return {
+                    duration,
+                    error,
+                    exception: error.message,
+                    passed: passedOrFailed(outcome),
+                    status: 'broken',
+                    retries: defaultRetries
+                }
+            })
+            .when(ExecutionFailedWithAssertionError, (outcome: ExecutionFaile...
+Line 335: finished.timestamp.diff(started.timestamp)
+Line 350: this.testEndEventFrom(started, finished)
+Line 355: match<Outcome, testStats>(finished.outcome)
+            .when(ExecutionCompromised, (outcome: ExecutionCompromised) => ({
+                ...test,
+                type:   unlessSuccessful(outcome, 'test:fail'),
+                error:  this.errorFrom(outcome),
+            }))
+            .when(ExecutionFailedWithError, (outcome: ExecutionFailedWithError) => ({
+                ...test,
+                type:   unlessSuccessful(outcome, 'test:fail'),
+                error:  this.errorFrom(outcome),
+            }))
+            .when(ExecutionFailedWithAssertionError, (outcome: ExecutionFailedWithAssertionError) => ({
+                ...test,
+                type:   unlessSuccessful(outcome, 'test:fail'),
+                error:  this.errorFrom(outcome),
+            }))
+            .when(ImplementationPending, (outcome: ImplementationPending) => ({
+                ...test,
+                type:           unlessSuccessful(outcome, 'test:pending'),
+                error:          this.errorF...
+Line 358: unlessSuccessful(outcome, 'test:fail')
+Line 363: unlessSuccessful(outcome, 'test:fail')
+Line 368: unlessSuccessful(outcome, 'test:fail')
+Line 373: unlessSuccessful(outcome, 'test:pending')
+Line 382: unlessSuccessful(outcome, 'test:pending')
+Line 391: unlessSuccessful(outcome, 'test:pending')
+Line 425: {
+
+        const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [ hookFunctions ];
+
+        const asyncOperationId = CorrelationId.create();
+
+        this.stage.announce(new AsyncOperationAttempted(
+            new Name(`WebdriverIONotifier#invokeHooks`),
+            new Description(`Invoking ${ hookName } hook`),
+            asyncOperationId,
+            this.stage.currentTime(),
+        ));
+
+        return Promise.all(hooks.map((hook) => new Promise<Result | Error>((resolve) => {
+            let result
+
+            try {
+                result = hook(...args);
+            } catch (error) {
+                return resolve(error);
+            }
+
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error: Error) => {
+...
+Line 427: const hooks = Array.isArray(hookFunctions)
+            ? hookFunctions
+            : [ hookFunctions ]
+Line 429: _tmp_79.push(hookFunctions)
+Line 433: this.stage.announce(new AsyncOperationAttempted(
+            new Name(`WebdriverIONotifier#invokeHooks`),
+            new Description(`Invoking ${ hookName } hook`),
+            asyncOperationId,
+            this.stage.currentTime(),
+        ))
+Line 440: Promise.all(hooks.map((hook) => new Promise<Result | Error>((resolve) => {
+            let result
+
+            try {
+                result = hook(...args);
+            } catch (error) {
+                return resolve(error);
+            }
+
+            /**
+             * if a promise is returned make sure we don't have a catch handler
+             * so in case of a rejection it won't cause the hook to fail
+             */
+            if (result && typeof result.then === 'function') {
+                return result.then(resolve, (error: Error) => {
+                    resolve(error);
+                })
+            }
+
+            resolve(result);
+        }))).
+        then(results => {
+
+            this.stage.announce(new AsyncOperationCompleted(
+                asyncOperationId,
+                this.stage.currentTime(),
+            ));
+
+            return results;
+        })
+Line 444: hook(...args)
+Line 454: result.then(resolve, (error: Error) => {
+                    resolve(error);
+                })
+Line 463: this.stage.announce(new AsyncOperationCompleted(
+                asyncOperationId,
+                this.stage.currentTime(),
+            ))
+
+// File: src/adapter/index.ts
+// ======================================================================
+Line 1: var _WebdriverIOFrameworkAdapterFactory.js = require("./WebdriverIOFrameworkAdapterFactory.js")
+
+// File: src/adapter/reporter/BrowserCapabilitiesReporter.ts
+// ======================================================================
+Line 1: var Serenity = require("@serenity-js/core").Serenity
+Line 2: var SceneTagged = require("@serenity-js/core/lib/events/index.js").SceneTagged
+Line 3: var Tag = require("@serenity-js/core/lib/model/index.js").Tag
+Line 4: var Reporter = require("@wdio/reporter")
+Line 5: var Capabilities = require("@wdio/types").Capabilities
+Line 7: var TagPrinter = require("./TagPrinter.js").TagPrinter
+Line 17: private readonly tags: Tag[] = [];
+Line 19: {
+        super({ ...options, stdout: false });
+
+        this.serenity = options.serenity;
+
+        this.on('runner:start', BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this));
+        this.on('test:start',   BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this));
+    }
+Line 24: BrowserCapabilitiesReporter.prototype.recordBrowserAndPlatformTags.bind(this)
+Line 25: BrowserCapabilitiesReporter.prototype.emitRecordedTags.bind(this)
+Line 33: this.tags.push(...tags)
+Line 37: Object.keys(capabilities)
+Line 38: {
+
+                const newTags       = this.tagPrinter.tagsFor(capabilities[entryName]);
+                const uniqueNewTags = newTags.filter(tag => ! existingTags.some((existingTag: Tag) => existingTag.equals(tag)));
+
+                return [
+                    ...existingTags,
+                    // todo: maybe add some additional tag to indicate the custom capability name,
+                    //  or the fact that it's a multi-remote scenario?
+                    ...uniqueNewTags,
+                ];
+            }
+Line 40: const newTags       = this.tagPrinter.tagsFor(capabilities[entryName])
+Line 41: existingTags.some((existingTag: Tag) => existingTag.equals(tag))
+Line 44: _tmp_8.push(...existingTags)
+Line 47: _tmp_8.push(...uniqueNewTags)
+Line 54: this.serenity.announce(
+                new SceneTagged(
+                    this.serenity.currentSceneId(),
+                    tag,
+                    this.serenity.currentTime(),
+                )
+            )
+
+// File: src/adapter/reporter/InitialisesReporters.ts
+// ======================================================================
+Line 1: var Reporters = require("@wdio/types").Reporters
+
+// File: src/adapter/reporter/OutputStreamBuffer.ts
+// ======================================================================
+Line 1: var OutputStream = require("@serenity-js/core/lib/adapter/index.js").OutputStream
+Line 21: this.buffer
+            .split('\n')
+            .map(line => `${ this.prefix } ${ line }\n`)
+            .join('')
+
+// File: src/adapter/reporter/OutputStreamBufferPrinter.ts
+// ======================================================================
+Line 1: var StageCrewMember = require("@serenity-js/core").StageCrewMember
+Line 2: var OutputStream = require("@serenity-js/core/lib/adapter/index.js").OutputStream
+Line 3: var DomainEvent = require("@serenity-js/core/lib/events/index.js").DomainEvent
+Line 4: var SceneFinished = require("@serenity-js/core/lib/events/index.js").SceneFinished
+Line 6: var OutputStreamBuffer = require("./OutputStreamBuffer.js").OutputStreamBuffer
+Line 26: {
+            this.outputStream.write(this.buffer.flush());
+        }
+Line 27: this.outputStream.write(this.buffer.flush())
+
+// File: src/adapter/reporter/ProvidesWriteStream.ts
+// ======================================================================
+Line 1: var OutputStream = require("@serenity-js/core/lib/adapter/index.js").OutputStream
+
+// File: src/adapter/reporter/TagPrinter.ts
+// ======================================================================
+Line 1: var Tag = require("@serenity-js/core/lib/model/index.js").Tag
+Line 2: var PlatformTag = require("@serenity-js/core/lib/model/index.js").PlatformTag
+Line 3: var Capabilities = require("@wdio/types").Capabilities
+Line 13: _tmp_0.push(this.browserTagFor(desiredCapabilities))
+Line 14: _tmp_0.push(this.platformTagFor(desiredCapabilities))
+Line 27: this.platformNameFrom(capabilities)
+Line 33: capabilities['browserName']
+            || capabilities['browser']
+            || (capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', ''))
+            || 'unknown'
+Line 34: capabilities["browser"]
+Line 35: capabilities['appium:app'] && capabilities['appium:app'].replace('sauce-storage:', '')
+Line 40: capabilities['deviceName']          // mobile web
+            || capabilities['appium:deviceName']
+            || capabilities['browserVersion']      // W3C format
+            || capabilities['version']             // JSONWP format
+            || capabilities['browser_version']
+Line 41: capabilities["appium:deviceName"]
+Line 42: capabilities["browserVersion"]
+Line 43: capabilities["version"]
+Line 44: capabilities["browser_version"]
+Line 48: capabilities['platformName']
+            || capabilities['appium:platformName']
+            || capabilities['platform']
+            || capabilities['os']
+            || 'unknown'
+Line 49: capabilities["appium:platformName"]
+Line 50: capabilities["platform"]
+Line 51: capabilities["os"]
+Line 56: capabilities['appium:platformVersion']
+            || capabilities['os_version']
+Line 57: capabilities["os_version"]
+
+// File: src/adapter/reporter/index.ts
+// ======================================================================
+Line 1: var _BrowserCapabilitiesReporter.js = require("./BrowserCapabilitiesReporter.js")
+Line 2: var _InitialisesReporters.js = require("./InitialisesReporters.js")
+Line 3: var _OutputStreamBuffer.js = require("./OutputStreamBuffer.js")
+Line 4: var _ProvidesWriteStream.js = require("./ProvidesWriteStream.js")
+Line 5: var _TagPrinter.js = require("./TagPrinter.js")
+
+// File: src/api.ts
+// ======================================================================
+Line 1: var _index.js = require("./config/index.js")
+Line 2: var _index.js = require("./screenplay/index.js")
+
+// File: src/config/WebdriverIOConfig.ts
+// ======================================================================
+Line 1: var WithSerenityConfig = require("./WithSerenityConfig.js").WithSerenityConfig
+
+// File: src/config/WithSerenityConfig.ts
+// ======================================================================
+Line 1: var SerenityConfig = require("@serenity-js/core").SerenityConfig
+
+// File: src/config/index.ts
+// ======================================================================
+Line 1: var _WebdriverIOConfig.js = require("./WebdriverIOConfig.js")
+Line 2: var _WithSerenityConfig.js = require("./WithSerenityConfig.js")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var serenity = require("@serenity-js/core").serenity
+Line 2: var ModuleLoader = require("@serenity-js/core/lib/io/index.js").ModuleLoader
+Line 3: var Capabilities = require("@wdio/types").Capabilities
+Line 4: var EventEmitter = require("events").EventEmitter
+Line 6: var InitialisesReporters = require("./adapter/reporter/index.js").InitialisesReporters
+Line 7: var WebdriverIOConfig = require("./config/index.js").WebdriverIOConfig
+Line 20: _tmp_1 = await import('./adapter/index.js')
+Line 25: Path.from(process.cwd())
+Line 28: adapterFactory.init(cid, config, specs, capabilities, reporter)
+Line 32: var _api.js = require("./api.js")
+
+// File: src/screenplay/abilities/BrowseTheWebWithWebdriverIO.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var Discardable = require("@serenity-js/core").Discardable
+Line 4: var BrowseTheWeb = require("@serenity-js/web").BrowseTheWeb
+Line 6: var WebdriverIOBrowsingSession = require("../models/index.js").WebdriverIOBrowsingSession
+
+// File: src/screenplay/abilities/index.ts
+// ======================================================================
+Line 1: var _BrowseTheWebWithWebdriverIO.js = require("./BrowseTheWebWithWebdriverIO.js")
+
+// File: src/screenplay/index.ts
+// ======================================================================
+Line 1: var _index.js = require("./abilities/index.js")
+Line 2: var _index.js = require("./models/index.js")
+
+// File: src/screenplay/models/WebdriverIOBrowsingSession.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var Discardable = require("@serenity-js/core").Discardable
+Line 4: var CorrelationId = require("@serenity-js/core/lib/model/index.js").CorrelationId
+Line 5: var BrowserCapabilities = require("@serenity-js/web").BrowserCapabilities
+Line 6: var BrowsingSession = require("@serenity-js/web").BrowsingSession
+Line 8: var WebdriverIOPage = require("../models/index.js").WebdriverIOPage
+Line 9: var WebdriverIOErrorHandler = require("./WebdriverIOErrorHandler.js").WebdriverIOErrorHandler
+Line 10: var WebdriverIOModalDialogHandler = require("./WebdriverIOModalDialogHandler.js").WebdriverIOModalDialogHandler
+Line 11: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 28: {
+        // scan all the active window handles and add any newly opened windows if needed
+        const windowHandles: string[] = await this.browser.getWindowHandles();
+
+        // remove pages that are no longer open
+        const closedPageIds = this.registeredPageIds()
+            .filter(id => ! windowHandles.includes(id.value));
+
+        this.deregister(...closedPageIds);
+
+        // add any new pages that might have been opened (e.g. popup windows)
+        const registeredWindowHandles   = new Set(this.registeredPageIds().map(id => id.value));
+        const newlyOpenedWindowHandles  = windowHandles.filter(windowHandle => ! registeredWindowHandles.has(windowHandle));
+
+        for (const newlyOpenedWindowHandle of newlyOpenedWindowHandles) {
+            const modalDialogHandler = new WebdriverIOModalDialogHandler(this.browser);
+            const errorHandler = new WebdriverIOErrorHandler();
+            errorHandler.setHandlerFor(WebdriverProtocolErrorCode.UnexpectedAlertOpenErr...
+Line 30: const windowHandles: string[] = await this.browser.getWindowHandles()
+Line 34: windowHandles.includes(id.value)
+Line 42: _iterator_0.next()
+Line 47: this.register(
+                new WebdriverIOPage(
+                    this,
+                    this.browser,
+                    modalDialogHandler,
+                    errorHandler,
+                    new CorrelationId(newlyOpenedWindowHandle)
+                )
+            )
+Line 58: super.allPages()
+Line 90: ['NoSuchWindowError', 'no such window'].includes(error.name)
+Line 91: this.browser.getWindowHandles()
+Line 103: {
+        const actualCurrentPageHandle   = await this.activeWindowHandle();
+        const actualCurrentPageId       = CorrelationId.fromJSON(actualCurrentPageHandle);
+
+        if (this.currentBrowserPage && this.currentBrowserPage.id.equals(actualCurrentPageId)) {
+            return this.currentBrowserPage;
+        }
+
+        // Looks like the actual current page is not what we thought the current page was.
+        // Is it one of the pages we are aware of?
+
+        const allPages = await this.allPages();
+        const found = allPages.find(page => page.id.equals(actualCurrentPageId));
+        if (found) {
+            this.currentBrowserPage = found;
+            return this.currentBrowserPage;
+        }
+
+        // OK, so that's a handle that we haven't seen before, let's register it and set as current page.
+        this.currentBrowserPage = await this.registerCurrentPage();
+
+        return this.currentBrowserPage;
+    }
+Line 105: CorrelationId.fromJSON(actualCurrentPageHandle)
+Line 114: this.allPages()
+Line 115: const found = allPages.find(page => page.id.equals(actualCurrentPageId))
+Line 128: this.assignPageId()
+Line 142: this.register(page)
+Line 174: _iterator_1.next()
+
+// File: src/screenplay/models/WebdriverIOCookie.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var Timestamp = require("@serenity-js/core").Timestamp
+Line 4: var CookieData = require("@serenity-js/web").CookieData
+Line 5: var CookieMissingError = require("@serenity-js/web").CookieMissingError
+Line 6: var isDefined = require("tiny-types").isDefined
+Line 27: {
+        const [ cookie ] = await this.browser.getCookies(this.cookieName);
+
+        if (! cookie) {
+            throw new CookieMissingError(`Cookie '${ this.cookieName }' not set`);
+        }
+
+        // There _might_ be a bug in WDIO where the expiry date is set on "expires" rather than the "expiry" key
+        // and possibly another one around deserialising the timestamp, since WDIO seems to add several hundred milliseconds
+        // to the original expiry date
+        const expiry: number | undefined = cookie.expiry || (cookie as any).expires;
+
+        return {
+            name:       cookie.name,
+            value:      cookie.value,
+            domain:     cookie.domain,
+            path:       cookie.path,
+            expiry:     typeof expiry === 'number' && expiry >= 0
+                ? Timestamp.fromTimestampInSeconds(Math.round(expiry))
+                : undefined,
+            httpOnly:   cookie.httpOnly,
+            secure:     cookie.secure,
+        }
+    }
+Line 28: const [ cookie ] = await this.browser.getCookies(this.cookieName)
+
+// File: src/screenplay/models/WebdriverIOErrorHandler.ts
+// ======================================================================
+Line 1: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+
+// File: src/screenplay/models/WebdriverIOModalDialogHandler.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var Discardable = require("@serenity-js/core").Discardable
+Line 4: var DismissedModalDialog = require("@serenity-js/web").DismissedModalDialog
+Line 6: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 36: this.tryToHandleDialog.bind(this)
+Line 48: error.message.includes(WebdriverProtocolErrorCode.NoSuchAlertError)
+
+// File: src/screenplay/models/WebdriverIOPage.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var URL = require("node:url").URL
+Line 5: var Discardable = require("@serenity-js/core").Discardable
+Line 6: var CorrelationId = require("@serenity-js/core/lib/model/index.js").CorrelationId
+Line 7: var ModalDialogHandler = require("@serenity-js/web").ModalDialogHandler
+Line 8: var BrowserWindowClosedError = require("@serenity-js/web").BrowserWindowClosedError
+Line 17: var scripts = require("@serenity-js/web/lib/scripts/index.js")
+Line 18: var TransformElement = require("webdriverio").TransformElement
+Line 20: var WebdriverIOExistingElementLocator = require("./locators/index.js").WebdriverIOExistingElementLocator
+Line 21: var WebdriverIOBrowsingSession = require("./WebdriverIOBrowsingSession.js").WebdriverIOBrowsingSession
+Line 22: var WebdriverIOCookie = require("./WebdriverIOCookie.js").WebdriverIOCookie
+Line 23: var WebdriverIOErrorHandler = require("./WebdriverIOErrorHandler.js").WebdriverIOErrorHandler
+Line 24: var WebdriverIOModalDialogHandler = require("./WebdriverIOModalDialogHandler.js").WebdriverIOModalDialogHandler
+Line 25: var WebdriverIOPageElement = require("./WebdriverIOPageElement.js").WebdriverIOPageElement
+Line 89: this.browser.back()
+Line 112: this.browser.keys(keySequence)
+Line 124: const executableScript = new Function(`
+            var parameters = (${ scripts.rehydrate }).apply(null, arguments);
+            return (${ serialisedScript }).apply(null, parameters);
+        `)
+Line 133: await this.browser.execute(executableScript as any, ...dehydratedArguments) as Promise<Result>
+Line 150: const executableScript = new Function(`
+            var args = Array.prototype.slice.call(arguments, 0, -1);
+            var callback = arguments[arguments.length - 1];
+            var parameters = (${ scripts.rehydrate }).apply(null, args);
+            (${ serialisedScript }).apply(null, parameters.concat(callback));
+        `)
+Line 161: this.browser.executeAsync<Result, [ { argsCount: number, refsCount: number }, ...any[] ]>(
+                executableScript as (...args: [ { argsCount: number, refsCount: number }, ...any[], callback: (result: TransformElement<Result>) => void ]) => void,
+                ...dehydratedArguments as [ { argsCount: number, refsCount: number }, ...any[] ],
+            )
+Line 162: executableScript as (...args: [ { argsCount: number, refsCount: number }, ...any[], callback: (result: TransformElement<Result>) => void ]) => void
+Line 163: ...dehydratedArguments as [ { argsCount: number, refsCount: number }, ...any[] ]
+Line 191: error.message.includes('Target closed')
+Line 232: await this.inContextOfThisPage(() => this.browser.execute(() => document.title))
+Line 237: this.browser.execute(() => window.name)
+Line 243: new URL(await this.browser.execute(() => window.location.href))
+Line 248: {
+            const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `) as { width: number, height: number };
+
+            // Chrome headless hard-codes window.innerWidth and window.innerHeight to 0
+            if (calculatedViewportSize.width > 0 && calculatedViewportSize.height > 0) {
+                return calculatedViewportSize;
+            }
+
+            return this.browser.getWindowSize();
+        }
+Line 249: const calculatedViewportSize = await this.browser.execute(`
+                return {
+                    width:  Math.max(document.documentElement.clientWidth,  window.innerWidth || 0),
+                    height: Math.max(document.documentElement.clientHeight, window.innerHeight || 0),
+                }
+            `) as { width: number, height: number }
+Line 281: this.session.allPages()
+Line 282: _iterator_0.next()
+Line 311: await this.errorHandler.executeIfHandled(error, action)
+
+// File: src/screenplay/models/WebdriverIOPageElement.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var LogicError = require("@serenity-js/core").LogicError
+Line 4: var SwitchableOrigin = require("@serenity-js/web").SwitchableOrigin
+Line 5: var SelectOption = require("@serenity-js/web").SelectOption
+Line 6: var scripts = require("@serenity-js/web/lib/scripts/index.js")
+Line 8: var WebdriverIOLocator = require("./locators/index.js").WebdriverIOLocator
+Line 9: var WebdriverProtocolErrorCode = require("./WebdriverProtocolErrorCode.js").WebdriverProtocolErrorCode
+Line 28: Array.from({ length })
+Line 32: {
+            await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element: any) {
+                    element.focus();
+                },
+                element
+            );
+            await browser.keys([
+                Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, Key.Delete.utf16codePoint),
+            ]);
+        }
+Line 33: await browser.execute(
+                /* c8 ignore next */
+                function focusOn(element: any) {
+                    element.focus();
+                },
+                element
+            )
+Line 40: browser.keys([
+                Key.Home.utf16codePoint,
+                ...times(numberOfCharacters, Key.Delete.utf16codePoint),
+            ])
+Line 41: _tmp_6.push(Key.Home.utf16codePoint)
+Line 42: _tmp_6.push(...times(numberOfCharacters, Key.Delete.utf16codePoint))
+Line 52: removeCharactersFrom(browser, element, value.length)
+Line 55: element.getAttribute('contenteditable')
+Line 60: removeCharactersFrom(browser, element, text.length)
+Line 75: value.join('')
+Line 78: element.addValue(text)
+Line 99: _iterator_0.next()
+Line 109: {
+        const element = await this.nativeElement();
+        const browser = await this.browserFor(element);
+
+        const options = await browser.execute(
+            /* c8 ignore start */
+            (select: HTMLSelectElement) => {
+                const options: Array<Pick<HTMLOptionElement, 'selected' | 'disabled' | 'label' | 'value'>> = [];
+                select.querySelectorAll('option').forEach((option: HTMLOptionElement) => {
+                    options.push({
+                        selected:   option.selected,
+                        disabled:   option.disabled,
+                        label:      option.label,
+                        value:      option.value,
+                    });
+                });
+
+                return options;
+            },
+            element as unknown
+            /* c8 ignore stop */
+        );
+
+        return options.map(option =>
+            new SelectOption(option.label, option.value, option.selected, option.disabled)
+        );
+    }
+Line 113: const options = await browser.execute(
+            /* c8 ignore start */
+            (select: HTMLSelectElement) => {
+                const options: Array<Pick<HTMLOptionElement, 'selected' | 'disabled' | 'label' | 'value'>> = [];
+                select.querySelectorAll('option').forEach((option: HTMLOptionElement) => {
+                    options.push({
+                        selected:   option.selected,
+                        disabled:   option.disabled,
+                        label:      option.label,
+                        value:      option.value,
+                    });
+                });
+
+                return options;
+            },
+            element as unknown
+            /* c8 ignore stop */
+        )
+Line 115: {
+                const options: Array<Pick<HTMLOptionElement, 'selected' | 'disabled' | 'label' | 'value'>> = [];
+                select.querySelectorAll('option').forEach((option: HTMLOptionElement) => {
+                    options.push({
+                        selected:   option.selected,
+                        disabled:   option.disabled,
+                        label:      option.label,
+                        value:      option.value,
+                    });
+                });
+
+                return options;
+            }
+Line 116: const options: Array<Pick<HTMLOptionElement, 'selected' | 'disabled' | 'label' | 'value'>> = []
+Line 117: select.querySelectorAll('option')
+Line 118: options.push({
+                        selected:   option.selected,
+                        disabled:   option.disabled,
+                        label:      option.label,
+                        value:      option.value,
+                    })
+Line 139: element.getAttribute(name)
+Line 149: element.getValue()
+Line 165: [ 'iframe', 'frame' ].includes(tagName)
+Line 183: {
+                // focus on element
+                const previouslyFocusedElement = await browser.execute(
+                    /* c8 ignore next */
+                    function focusOn(element: any) {
+                        const currentlyFocusedElement = document.activeElement;
+                        element.focus();
+                        return currentlyFocusedElement;
+                    },
+                    element
+                );
+
+                return {
+                    switchBack: async (): Promise<void> => {
+                        await browser.execute(
+                            /* c8 ignore next */
+                            function focusOn(element: any) {
+                                element.focus();
+                            },
+                            previouslyFocusedElement
+                        );
+                    }
+                }
+            }
+Line 185: const previouslyFocusedElement = await browser.execute(
+                    /* c8 ignore next */
+                    function focusOn(element: any) {
+                        const currentlyFocusedElement = document.activeElement;
+                        element.focus();
+                        return currentlyFocusedElement;
+                    },
+                    element
+                )
+Line 196: {
+                        await browser.execute(
+                            /* c8 ignore next */
+                            function focusOn(element: any) {
+                                element.focus();
+                            },
+                            previouslyFocusedElement
+                        );
+                    }
+Line 197: await browser.execute(
+                            /* c8 ignore next */
+                            function focusOn(element: any) {
+                                element.focus();
+                            },
+                            previouslyFocusedElement
+                        )
+Line 248: await browser.execute(scripts.isVisible, element as unknown as HTMLElement)
+Line 255: /element.*not found/i.test(error.message)
+
+// File: src/screenplay/models/index.ts
+// ======================================================================
+Line 1: var _WebdriverIOBrowsingSession.js = require("./WebdriverIOBrowsingSession.js")
+Line 2: var _WebdriverIOCookie.js = require("./WebdriverIOCookie.js")
+Line 3: var _WebdriverIOPage.js = require("./WebdriverIOPage.js")
+Line 4: var _WebdriverIOPageElement.js = require("./WebdriverIOPageElement.js")
+
+// File: src/screenplay/models/locators/WebdriverIOLocator.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var LogicError = require("@serenity-js/core").LogicError
+Line 4: var RootLocator = require("@serenity-js/web").RootLocator
+Line 5: var ByCssContainingText = require("@serenity-js/web").ByCssContainingText
+Line 7: var WebdriverIOErrorHandler = require("../WebdriverIOErrorHandler.js").WebdriverIOErrorHandler
+Line 8: var WebdriverIOPageElement = require("../WebdriverIOPageElement.js").WebdriverIOPageElement
+Line 9: var WebdriverIORootLocator = require("./WebdriverIORootLocator.js").WebdriverIORootLocator
+Line 45: this.selector.options.name && typeof this.selector.options.name === 'string' ? <operator>.formatString("aria/", this.selector.options.name, "") : <operator>.formatString("[role=", this.selector.value, "]")
+Line 47: <operator>.formatString("[role=", this.selector.value, "]")
+Line 58: _tmp_1.push(" is not supported by ")
+Line 63: this.resolveNativeElement()
+Line 73: this.resolveNativeElement()
+Line 76: await this.errorHandler.executeIfHandled(error, () => this.resolveNativeElement())
+Line 151: _tmp_13.push(this.existingNativeElement)
+Line 173: (_tmp_15 = child.$(
+            /* c8 ignore next */
+            new Function(`return this.closest(\`${ cssSelector.value }\`)`) as () => HTMLElement
+        ))
+Line 180: _tmp_17.push(await this.nativeElement())
+
+// File: src/screenplay/models/locators/WebdriverIORootLocator.ts
+// ======================================================================
+Line 1: var webdriverio = require("webdriverio")
+Line 3: var RootLocator = require("@serenity-js/web").RootLocator
+
+// File: src/screenplay/models/locators/index.ts
+// ======================================================================
+Line 1: var _WebdriverIOLocator.js = require("./WebdriverIOLocator.js")
+Line 2: var _WebdriverIORootLocator.js = require("./WebdriverIORootLocator.js")

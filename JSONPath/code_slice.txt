@@ -1,0 +1,204 @@
+// File: lib/jsonpath.js
+// ======================================================================
+Line 9: {'use strict';
+
+// Keep compatibility with old browsers
+if (!Array.isArray) {
+    Array.isArray = function (vArg) {
+        return Object.prototype.toString.call(vArg) === '[object Array]';
+    };
+}
+
+// Make sure to know if we are in real node or not (the `require` variable
+// could actually be require.js, for example.
+var isNode = typeof module !== 'undefined' && !!module.exports;
+
+var allowedResultTypes = ['value', 'path', 'parent', 'parentProperty', 'all'];
+
+var vm = isNode ?
+    require('vm') : {
+        runInNewContext: function (expr, context) {
+            return eval(Object.keys(context).reduce(function (s, vr) {
+                return 'var ' + vr + '=' + JSON.stringify(context[vr]).replace(/\u2028|\u2029/g, function (m) {
+                    // http://www.thespanner.co.uk/2011/07/25/the-json-specification-is-now-wrong/
+                    return '\\u202' + (m === '\u2028' ? '8' : '9');
+                }) + ';' + s;
+            }, expr));
+        }
+ ...
+Line 14: Object.prototype.toString.call(vArg)
+Line 22: var allowedResultTypes = ['value', 'path', 'parent', 'parentProperty', 'all']
+Line 24: var vm = isNode ?
+    require('vm') : {
+        runInNewContext: function (expr, context) {
+            return eval(Object.keys(context).reduce(function (s, vr) {
+                return 'var ' + vr + '=' + JSON.stringify(context[vr]).replace(/\u2028|\u2029/g, function (m) {
+                    // http://www.thespanner.co.uk/2011/07/25/the-json-specification-is-now-wrong/
+                    return '\\u202' + (m === '\u2028' ? '8' : '9');
+                }) + ';' + s;
+            }, expr));
+        }
+    }
+Line 27: eval(Object.keys(context).reduce(function (s, vr) {
+                return 'var ' + vr + '=' + JSON.stringify(context[vr]).replace(/\u2028|\u2029/g, function (m) {
+                    // http://www.thespanner.co.uk/2011/07/25/the-json-specification-is-now-wrong/
+                    return '\\u202' + (m === '\u2028' ? '8' : '9');
+                }) + ';' + s;
+            }, expr))
+Line 36: arr.push(elem)
+Line 69: this.evaluate({
+            path: (objArgs ? opts.path : expr),
+            json: (objArgs ? opts.json : obj)
+        })
+Line 82: {
+    var self = this,
+        flatten = this.flatten,
+        wrap = this.wrap,
+        currParent = this.parent,
+        currParentProperty = this.parentProperty;
+
+    this.currResultType = this.resultType;
+    this.currPreventEval = this.preventEval;
+    this.currSandbox = this.sandbox;
+    callback = callback || this.callback;
+    this.currOtherTypeCallback = otherTypeCallback || this.otherTypeCallback;
+
+    json = json || this.json;
+    expr = expr || this.path;
+    if (expr && typeof expr === 'object') {
+        if (!expr.path) {
+            throw "You must supply a 'path' property when providing an object argument to JSONPath.evaluate().";
+        }
+        json = expr.hasOwnProperty('json') ? expr.json : json;
+        flatten = expr.hasOwnProperty('flatten') ? expr.flatten : flatten;
+        this.currResultType = expr.hasOwnProperty('resultType') ? expr.resultType : this.currResultType;
+        this.currSandbox = expr.hasOwnProperty('sandbox') ? expr.sa...
+Line 117: JSONPath.toPathString(expr)
+Line 126: var result = this._trace(exprList, json, ['$'], currParent, currParentProperty, callback)
+Line 139: result.push(valOrPath)
+Line 152: JSONPath.toPathString(ea.path)
+Line 157: JSONPath.toPathString(ea[resultType])
+Line 164: JSONPath.toPathString(fullRetObj.path)
+Line 165: callback(preferredOutput, type, fullRetObj)
+Line 169: {
+    // No expr to follow? return path and value as the result of this trace branch
+    var retObj, self = this;
+    if (!expr.length) {
+        retObj = {path: path, value: val, parent: parent, parentProperty: parentPropName};
+        this._handleCallback(retObj, callback, 'value');
+        return retObj;
+    }
+
+    var loc = expr[0], x = expr.slice(1);
+
+    // We need to gather the return value of recursive trace calls in order to
+    // do the parent sel computation.
+    var ret = [];
+    function addRet (elems) {ret = ret.concat(elems);}
+
+    if (val && val.hasOwnProperty(loc)) { // simple case--directly follow property
+        addRet(this._trace(x, val[loc], push(path, loc), val, loc, callback));
+    }
+    else if (loc === '*') { // all child properties
+        this._walk(loc, x, val, path, parent, parentPropName, callback, function (m, l, x, v, p, par, pr, cb) {
+            addRet(self._trace(unshift(m, x), v, p, par, pr, cb));
+        });
+    }
+    el...
+Line 178: var loc = expr[0], x = expr.slice(1);
+Line 182: var ret = []
+Line 185: { // simple case--directly follow property
+        addRet(this._trace(x, val[loc], push(path, loc), val, loc, callback));
+    }
+Line 186: addRet(this._trace(x, val[loc], push(path, loc), val, loc, callback))
+Line 197: { // Keep going with recursive descent on val's object children
+                addRet(self._trace(unshift(l, x), v[m], push(p, m), v, m, cb));
+            }
+Line 198: addRet(self._trace(unshift(l, x), v[m], push(p, m), v, m, cb))
+Line 202: { // [(expr)] (dynamic property/index)
+        if (this.currPreventEval) {
+            throw "Eval [(expr)] prevented in JSONPath expression.";
+        }
+        // As this will resolve to a property name (but we don't know it yet), property and parent information is relative to the parent of the property to which this expression will resolve
+        addRet(this._trace(unshift(this._eval(loc, val, path[path.length - 1], path.slice(0, -1), parent, parentPropName), x), val, path, parent, parentPropName, callback));
+    }
+Line 203: {
+            throw "Eval [(expr)] prevented in JSONPath expression.";
+        }
+Line 204: throw "Eval [(expr)] prevented in JSONPath expression.";
+Line 207: addRet(this._trace(unshift(this._eval(loc, val, path[path.length - 1], path.slice(0, -1), parent, parentPropName), x), val, path, parent, parentPropName, callback))
+Line 220: push(path, loc)
+Line 228: {
+            throw "Eval [?(expr)] prevented in JSONPath expression.";
+        }
+Line 229: throw "Eval [?(expr)] prevented in JSONPath expression.";
+Line 239: {
+            addRet(this._trace(unshift(parts[i], x), val, path, parent, parentPropName, callback));
+        }
+Line 240: addRet(this._trace(unshift(parts[i], x), val, path, parent, parentPropName, callback))
+Line 253: isFinite(val)
+Line 258: isFinite(val)
+Line 276: isFinite(val)
+Line 292: /^(-?[0-9]*):(-?[0-9]*):?([0-9]*)$/.test(loc)
+Line 312: _iterator_0.next()
+Line 320: {
+    if (!Array.isArray(val)) {return;}
+    var i,
+        len = val.length, parts = loc.split(':'),
+        start = (parts[0] && parseInt(parts[0], 10)) || 0,
+        end = (parts[1] && parseInt(parts[1], 10)) || len,
+        step = (parts[2] && parseInt(parts[2], 10)) || 1;
+    start = (start < 0) ? Math.max(0, start + len) : Math.min(len, start);
+    end    = (end < 0)    ? Math.max(0, end + len) : Math.min(len, end);
+    var ret = [];
+    for (i = start; i < end; i += step) {
+        ret = ret.concat(this._trace(unshift(i, expr), val, path, parent, parentPropName, callback));
+    }
+    return ret;
+}
+Line 322: var i,
+        len = val.length, parts = loc.split(':'),
+        start = (parts[0] && parseInt(parts[0], 10)) || 0,
+        end = (parts[1] && parseInt(parts[1], 10)) || len,
+        step = (parts[2] && parseInt(parts[2], 10)) || 1;
+Line 324: var start = (parts[0] && parseInt(parts[0], 10)) || 0
+Line 325: var end = (parts[1] && parseInt(parts[1], 10)) || len
+Line 326: var step = (parts[2] && parseInt(parts[2], 10)) || 1
+Line 329: var ret = []
+Line 350: {
+        this.currSandbox._$_path = JSONPath.toPathString(path.concat([_vname]));
+        code = code.replace(/@path/g, '_$_path');
+    }
+Line 351: this.currSandbox._$_path = JSONPath.toPathString(path.concat([_vname]))
+Line 374: {
+        p += (/~|@.*\(\)/).test(x[i]) ? x[i] : ((/^[0-9*]+$/).test(x[i]) ? ('[' + x[i] + ']') : ("['" + x[i] + "']"));
+    }
+Line 375: p += (/~|@.*\(\)/).test(x[i]) ? x[i] : ((/^[0-9*]+$/).test(x[i]) ? ('[' + x[i] + ']') : ("['" + x[i] + "']"))
+Line 380: {
+    var cache = JSONPath.cache;
+    if (cache[expr]) {return cache[expr];}
+    var subx = [];
+    var normalized = expr
+                    // Properties
+                    .replace(/@(?:null|boolean|number|string|array|object|integer|undefined|nonFinite|function|other)\(\)/g, ';$&;')
+                    .replace(/~/g, ';~;')
+                    // Parenthetical evaluations (filtering and otherwise), directly within brackets or single quotes
+                    .replace(/[\['](\??\(.*?\))[\]']/g, function ($0, $1) {return '[#' + (subx.push($1) - 1) + ']';})
+                    // Escape periods within properties
+                    .replace(/\['([^'\]]*)'\]/g, function ($0, prop) {
+                        return "['" + prop.replace(/\./g, '%@%') + "']";
+                    })
+                    // Split by property boundaries
+                    .replace(/'?\.'?(?![^\[]*\])|\['?/g, ';')
+                    // Reinsert periods within properties
+                  ...
+Line 383: var subx = []
+Line 389: subx.push($1)
+Line 399: ups.split('').join(';')
+Line 404: {
+        var match = expr.match(/#([0-9]+)/);
+        return !match || !match[1] ? expr : subx[match[1]];
+    }
+Line 405: var match = expr.match(/#([0-9]+)/)
+Line 408: cache[expr] = exprList
+Line 414: JSONPath(opts, expr, obj)

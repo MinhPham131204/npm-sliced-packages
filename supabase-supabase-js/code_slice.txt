@@ -1,0 +1,155 @@
+// File: src/SupabaseClient.ts
+// ======================================================================
+Line 1: var AuthChangeEvent = require("@supabase/auth-js").AuthChangeEvent
+Line 2: var FunctionsClient = require("@supabase/functions-js").FunctionsClient
+Line 3: var PostgrestFilterBuilder = require("@supabase/postgrest-js").PostgrestFilterBuilder
+Line 8: var RealtimeChannelOptions = require("@supabase/realtime-js").RealtimeChannelOptions
+Line 14: var SupabaseStorageClient = require("@supabase/storage-js").StorageClient
+Line 15: var DEFAULT_REALTIME_OPTIONS = require("./lib/constants").DEFAULT_REALTIME_OPTIONS
+Line 21: var fetchWithAuth = require("./lib/fetch").fetchWithAuth
+Line 22: var applySettingDefaults = require("./lib/helpers").applySettingDefaults
+Line 23: var SupabaseAuthClient = require("./lib/SupabaseAuthClient").SupabaseAuthClient
+Line 24: var SupabaseAuthClientOptions = require("./lib/types").SupabaseAuthClientOptions
+Line 30: var GetRpcFunctionFilterBuilderByArgs = require("./lib/rest/types/common/rpc").GetRpcFunctionFilterBuilderByArgs
+Line 37: SupabaseClient = src/SupabaseClient.ts::program:SupabaseClient:<init>
+Line 116: {
+    const baseUrl = validateSupabaseUrl(supabaseUrl)
+    if (!supabaseKey) throw new Error('supabaseKey is required.')
+
+    this.realtimeUrl = new URL('realtime/v1', baseUrl)
+    this.realtimeUrl.protocol = this.realtimeUrl.protocol.replace('http', 'ws')
+    this.authUrl = new URL('auth/v1', baseUrl)
+    this.storageUrl = new URL('storage/v1', baseUrl)
+    this.functionsUrl = new URL('functions/v1', baseUrl)
+
+    // default storage key uses the supabase project ref as a namespace
+    const defaultStorageKey = `sb-${baseUrl.hostname.split('.')[0]}-auth-token`
+    const DEFAULTS = {
+      db: DEFAULT_DB_OPTIONS,
+      realtime: DEFAULT_REALTIME_OPTIONS,
+      auth: { ...DEFAULT_AUTH_OPTIONS, storageKey: defaultStorageKey },
+      global: DEFAULT_GLOBAL_OPTIONS,
+    }
+
+    const settings = applySettingDefaults(options ?? {}, DEFAULTS)
+
+    this.storageKey = settings.auth.storageKey ?? ''
+    this.headers = settings.global.headers ?? {}
+
+    if (!settings.accessToken) {
+      this.aut...
+Line 127: const defaultStorageKey = `sb-${baseUrl.hostname.split('.')[0]}-auth-token`
+Line 135: applySettingDefaults(options ?? {}, DEFAULTS)
+Line 141: this.auth = this._initSupabaseAuthClient(
+        settings.auth ?? {},
+        this.headers,
+        settings.global.fetch
+      )
+Line 160: this.fetch = fetchWithAuth(supabaseKey, this._getAccessToken.bind(this), settings.global.fetch)
+Line 163: this._getAccessToken.bind(this)
+Line 168: this.accessToken()
+        .then((token) => this.realtime.setAuth(token))
+Line 170: console.warn('Failed to set initial Realtime auth token:', e)
+Line 173: this.rest = new PostgrestClient(new URL('rest/v1', baseUrl).href, {
+      headers: this.headers,
+      schema: settings.db.schema,
+      fetch: this.fetch,
+    })
+Line 176: _tmp_24.fetch = this.fetch
+Line 179: this.storage = new SupabaseStorageClient(
+      this.storageUrl.href,
+      this.headers,
+      this.fetch,
+      options?.storage
+    )
+Line 197: _tmp_27.customFetch = this.fetch
+Line 215: this.rest.from(relation)
+Line 379: _tmp_43.fetch = fetch
+Line 382: Object.keys(this.headers).some(
+        (key) => key.toLowerCase() === 'authorization'
+      )
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var SupabaseClient = require("./SupabaseClient")
+Line 2: var SupabaseClientOptions = require("./lib/types").SupabaseClientOptions
+Line 4: var _auth-js = require("@supabase/auth-js")
+Line 5: var _auth-js = require("@supabase/auth-js")
+Line 6: var _postgrest-js = require("@supabase/postgrest-js")
+Line 12: exports.FunctionInvokeOptions = _functions-js.FunctionInvokeOptions
+Line 20: var _realtime-js = require("@supabase/realtime-js")
+Line 21: var _SupabaseClient = require("./SupabaseClient")
+Line 22: var _types = require("./lib/types")
+Line 62: {
+  // Skip in browser environments
+  if (typeof window !== 'undefined') {
+    return false
+  }
+
+  // Skip if process is not available (e.g., Edge Runtime)
+  if (typeof process === 'undefined') {
+    return false
+  }
+
+  // Use dynamic property access to avoid Next.js Edge Runtime static analysis warnings
+  const processVersion = (process as any)['version']
+  if (processVersion === undefined || processVersion === null) {
+    return false
+  }
+
+  const versionMatch = processVersion.match(/^v(\d+)\./)
+  if (!versionMatch) {
+    return false
+  }
+
+  const majorVersion = parseInt(versionMatch[1], 10)
+  return majorVersion <= 18
+}
+Line 74: const processVersion = (process as any)['version']
+Line 84: const majorVersion = parseInt(versionMatch[1], 10)
+Line 88: shouldShowDeprecationWarning()
+Line 89: console.warn(
+    `⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. ` +
+      `Please upgrade to Node.js 20 or later. ` +
+      `For more information, visit: https://github.com/orgs/supabase/discussions/37217`
+  )
+
+// File: src/lib/SupabaseAuthClient.ts
+// ======================================================================
+Line 1: var AuthClient = require("@supabase/auth-js").AuthClient
+Line 2: var SupabaseAuthClientOptions = require("./types").SupabaseAuthClientOptions
+
+// File: src/lib/constants.ts
+// ======================================================================
+Line 2: var RealtimeClientOptions = require("@supabase/realtime-js").RealtimeClientOptions
+Line 3: var SupabaseAuthClientOptions = require("./types").SupabaseAuthClientOptions
+Line 4: var version = require("./version").version
+
+// File: src/lib/fetch.ts
+// ======================================================================
+Line 14: exports.fetchWithAuth = fetchWithAuth
+Line 19: resolveFetch(customFetch)
+
+// File: src/lib/helpers.ts
+// ======================================================================
+Line 2: var SupabaseClientOptions = require("./types").SupabaseClientOptions
+Line 8: v.toString(16)
+Line 13: url.endsWith('/')
+
+// File: src/lib/rest/types/common/common.ts
+// ======================================================================
+Line 52: exports.GenericFunction = GenericFunction
+
+// File: src/lib/rest/types/common/rpc.ts
+// ======================================================================
+Line 11: var GenericSetofOption = require("./common").GenericSetofOption
+Line 75: exports.GetRpcFunctionFilterBuilderByArgs = GetRpcFunctionFilterBuilderByArgs
+
+// File: src/lib/types.ts
+// ======================================================================
+Line 1: var GoTrueClientOptions = require("@supabase/auth-js").GoTrueClientOptions
+Line 2: var RealtimeClientOptions = require("@supabase/realtime-js").RealtimeClientOptions
+Line 3: var PostgrestError = require("@supabase/postgrest-js").PostgrestError
+Line 4: var StorageClientOptions = require("@supabase/storage-js").StorageClientOptions
+Line 5: var GenericNonUpdatableView = require("./rest/types/common/common").GenericNonUpdatableView
+Line 14: exports.GenericFunction = GenericFunction

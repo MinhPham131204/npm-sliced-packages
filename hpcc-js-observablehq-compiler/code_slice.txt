@@ -1,0 +1,867 @@
+// File: bin/ojscc.mjs
+// ======================================================================
+Line 9: var fs = require("fs").promises
+Line 10: var download = require("../dist/node/index.js").download
+Line 11: var yargsMode = require("yargs/yargs")
+Line 14: download(url)
+Line 18: console.info(nb)
+Line 22: {
+    const nb = await download(url);
+    const define = await compile(nb, process.cwd());
+    const js = define.toString();
+    if (filePath) {
+        await fs.writeFile(filePath, js);
+    } else {
+        console.info(js);
+    }
+}
+Line 23: download(url)
+Line 24: const define = await compile(nb, process.cwd())
+Line 25: define.toString()
+Line 29: console.info(js)
+Line 34: (_tmp_1 = yargs
+    .scriptName("ojscc")
+    .wrap(Math.min(90, yargs.terminalWidth()))
+    .demandCommand(1, "You need to provide at least one command...")
+    .command("download", "Download ObservableHQ Notebook",
+        function (yargs) {
+            return yargs
+                .usage("ojscc download [-o myfile.ojsnb] https://observablehq.com/@user/notebook")
+                .demandCommand(1, "URL required")
+                .option("o", {
+                    alias: "output",
+                    describe: "Optional output file path"
+                });
+        }, function (argv) {
+            doDownload(argv._[1], argv.o);
+        }
+    )
+    .command("compile", "Compile ObservableHQ Notebook",
+        function (yargs) {
+            return yargs
+                .usage("ojscc compile [-o myfile.js] myfile.ojsnb")
+                .demandCommand(1, "URL required")
+                .option("o", {
+                    alias: "output",
+                    describe: "Optional output file path"
+   ...)
+Line 40: (_tmp_9 = yargs
+                .usage("ojscc download [-o myfile.ojsnb] https://observablehq.com/@user/notebook")
+                .demandCommand(1, "URL required"))
+Line 47: {
+            doDownload(argv._[1], argv.o);
+        }
+Line 48: doDownload(argv._[1], argv.o)
+Line 53: (_tmp_12 = yargs
+                .usage("ojscc compile [-o myfile.js] myfile.ojsnb")
+                .demandCommand(1, "URL required"))
+Line 61: {
+            doCompile(argv._[1], argv.o);
+        }
+Line 62: doCompile(argv._[1], argv.o)
+
+// File: src/compiler.ts
+// ======================================================================
+Line 2: var obfuscatedImport = require("./kit/index.ts").obfuscatedImport
+Line 3: var splitModule = require("./observable-shim.ts").splitModule
+Line 4: var ParsedImportCell = require("./cst.ts").ParsedImportCell
+Line 5: var Writer = require("./writer.ts").Writer
+Line 6: var encodeBacktick = require("./util.ts").encodeBacktick
+Line 26: function importFile = async function importFile(relativePath: string, baseUrl: string) {
+    const path = fixRelativeUrl(relativePath, baseUrl);
+    const content = await fetchEx(path).then(r => r.text());
+    let notebook: ohq.Notebook;
+    if (relativePath.endsWith(".ojsnb")) {
+        notebook = JSON.parse(content);
+    } else if (relativePath.endsWith(".ojs")) {
+        notebook = ojs2notebook(content);
+    } else if (relativePath.endsWith(".omd")) {
+        notebook = omd2notebook(content);
+    } else {
+        console.warn(`Unknown file type: ${relativePath}, assuming .ojsnb`);
+        notebook = JSON.parse(content);
+    }
+    const retVal: ImportDefine = compile(notebook, { baseUrl }) as any;
+    retVal.delete = () => { };
+    retVal.write = (w: Writer) => {
+        w.import(path);
+    };
+    return retVal;
+}
+Line 28: const content = await fetchEx(path).then(r => r.text())
+Line 30: relativePath.endsWith(".ojsnb")
+Line 31: notebook = JSON.parse(content)
+Line 32: relativePath.endsWith(".ojs")
+Line 33: ojs2notebook(content)
+Line 34: relativePath.endsWith(".omd")
+Line 35: omd2notebook(content)
+Line 37: console.warn(`Unknown file type: ${relativePath}, assuming .ojsnb`)
+Line 38: notebook = JSON.parse(content)
+Line 40: const retVal: ImportDefine = compile(notebook, { baseUrl }) as any
+Line 49: function importCompiledNotebook = async function importCompiledNotebook(partial: string) {
+    const url = `https://api.observablehq.com/${partial[0] === "@" ? partial : `d/${partial}`}.js?v=3`;
+    let impMod = {
+        default: function (runtime: ohq.Runtime, inspector?: InspectorFactoryEx): ohq.Module | undefined {
+            return undefined;
+        } as any
+    };
+    try {
+        impMod = await obfuscatedImport(url);
+    } catch (e) {
+    }
+    const retVal: ImportDefine = impMod.default;
+    retVal.delete = () => { };
+    retVal.write = (w: Writer) => {
+        w.import(url);
+    };
+    return retVal;
+}
+Line 50: <operator>.formatString("https://api.observablehq.com/", partial[0] === "@" ? partial : `d/${partial}`, ".js?v=3")
+Line 57: obfuscatedImport(url)
+Line 69: function importNotebook = async function importNotebook(partial: string) {
+    const url = `https://api.observablehq.com/document/${partial}`;
+    const notebook = fetchEx(url)
+        .then(r => {
+            return r.json();
+        }).catch(e => {
+            console.error(url);
+            console.error(e);
+        });
+    const retVal: ImportDefine = compile(await notebook) as any;
+    retVal.delete = () => { };
+    retVal.write = (w: Writer) => {
+        w.import(url);
+    };
+    return retVal;
+}
+Line 70: <operator>.formatString("https://api.observablehq.com/document/", partial, "")
+Line 71: const notebook = fetchEx(url)
+        .then(r => {
+            return r.json();
+        }).catch(e => {
+            console.error(url);
+            console.error(e);
+        })
+Line 73: r.json()
+Line 78: const retVal: ImportDefine = compile(await notebook) as any
+Line 86: {
+    const otherModule = isRelativePath(parsed.src) ?
+        await importFile(parsed.src, baseUrl ?? "") :
+        importMode === "recursive" ?
+            await importNotebook(parsed.src) :
+            await importCompiledNotebook(parsed.src);
+
+    const importVariables: ImportVariableFunc[] = [];
+    const variables: VariableFunc[] = [];
+    parsed.specifiers.forEach(spec => {
+        const viewof = spec.view ? "viewof " : "";
+        importVariables.push(createImportVariable(viewof + spec.name, viewof + spec.alias));
+        if (spec.view) {
+            importVariables.push(createImportVariable(spec.name, spec.alias));
+        }
+    });
+
+    const retVal = (runtime: ohq.Runtime, main: ohq.Module, inspector?: InspectorFactoryEx) => {
+
+        let mod = runtime.module(otherModule);
+        if (parsed.injections.length) {
+            mod = mod.derive(parsed.injections, main);
+        }
+        variables.forEach(v => v(main, inspector));
+        importVariables.forEach(v => v(main,...
+Line 87: const otherModule = isRelativePath(parsed.src) ?
+        await importFile(parsed.src, baseUrl ?? "") :
+        importMode === "recursive" ?
+            await importNotebook(parsed.src) :
+            await importCompiledNotebook(parsed.src)
+Line 93: const importVariables: ImportVariableFunc[] = []
+Line 94: const variables: VariableFunc[] = []
+Line 97: importVariables.push(createImportVariable(viewof + spec.name, viewof + spec.alias))
+Line 99: importVariables.push(createImportVariable(spec.name, spec.alias))
+Line 113: retVal.importVariables = importVariables
+Line 120: {
+        otherModule.write(w);
+        w.importDefine(parsed);
+    }
+Line 121: otherModule.write(w)
+Line 122: w.importDefine(parsed)
+Line 138: module.variable(i)
+Line 147: module.variable(inspector(name, node.id))
+Line 149: _tmp_6.push("md")
+Line 150: _tmp_7.push("\`\`\`js
+")
+Line 151: _tmp_7.push("
+\`\`\`")
+Line 176: w.function({ id: name, func: definition })
+Line 189: main.variable()
+Line 205: {
+    const modules: ModuleFunc[] = [];
+    const variables: VariableFunc[] = [];
+    try {
+        const text = node.mode && node.mode !== "js" ? `${node.mode}\`${encodeBacktick(node.value)}\`` : node.value;
+        const parsedModule = splitModule(text);
+        for (const cell of parsedModule) {
+            const parsed = parseCell(cell.text, options.baseUrl ?? "");
+            switch (parsed.type) {
+                case "import":
+                    modules.push(await createModule(node, parsed, cell.text, options));
+                    break;
+                case "viewof":
+                    variables.push(createVariable(node, true, parsed.variable.id, parsed.variable.inputs, parsed.variable.func));
+                    variables.push(createVariable(node, false, parsed.variableValue.id, parsed.variableValue.inputs, parsed.variableValue.func, true));
+                    break;
+                case "mutable":
+                    variables.push(createVariable(node, false, parsed.in...
+Line 206: const modules: ModuleFunc[] = []
+Line 207: const variables: VariableFunc[] = []
+Line 211: _iterator_0.next()
+Line 215: modules.push(await createModule(node, parsed, cell.text, options))
+Line 218: variables.push(createVariable(node, true, parsed.variable.id, parsed.variable.inputs, parsed.variable.func))
+Line 219: variables.push(createVariable(node, false, parsed.variableValue.id, parsed.variableValue.inputs, parsed.variableValue.func, true))
+Line 222: variables.push(createVariable(node, false, parsed.initial.id, parsed.initial.inputs, parsed.initial.func))
+Line 223: variables.push(createVariable(node, false, parsed.variable.id, parsed.variable.inputs, parsed.variable.func))
+Line 224: variables.push(createVariable(node, true, parsed.variableValue.id, parsed.variableValue.inputs, parsed.variableValue.func, true))
+Line 227: variables.push(createVariable(node, true, parsed.id, parsed.inputs, parsed.func))
+Line 231: catch (e: any) {
+        variables.push(createVariable(node, true, undefined, [], e.message ?? "Unkown error"));
+    }
+Line 232: variables.push(createVariable(node, true, undefined, [], e.message ?? "Unkown error"))
+Line 260: _tmp_11.push({ url: new URL(fixRelativeUrl(file.url, options.baseUrl ?? "")), mimeType: file.mime_type, toString })
+Line 269: {
+    const files: FileFunc[] = _files.map(f => createFile(f, { baseUrl, importMode }));
+    const fileAttachments = new Map<string, any>(files);
+    const cells = new Map<string | number, CellFunc>(_cells.map(c => [c.id, c]));
+
+    const retVal = (runtime: ohq.Runtime, inspector?: InspectorFactoryEx): ohq.Module => {
+        const main = runtime.module();
+        main.builtin("FileAttachment", runtime.fileAttachments(name => {
+            return fileAttachments.get(name) ?? { url: new URL(fixRelativeUrl(name, baseUrl)), mimeType: null };
+        }));
+        main.builtin("fetchEx", fetchEx);
+
+        cells.forEach(cell => {
+            cell(runtime, main, inspector);
+        });
+        return main;
+    };
+    retVal.fileAttachments = fileAttachments;
+    retVal.cells = cells;
+    retVal.set = async (n: ohq.Node): Promise<CellFunc> => {
+        const cell = await createCell(n, { baseUrl, importMode });
+        retVal.delete(cell.id);
+        cells.set(cell.id, cell);
+        return...
+Line 270: const files: FileFunc[] = _files.map(f => createFile(f, { baseUrl, importMode }))
+Line 272: const cells = new Map<string | number, CellFunc>(_cells.map(c => [c.id, c]))
+Line 282: cell(runtime, main, inspector)
+Line 289: const cell = await createCell(n, { baseUrl, importMode })
+Line 313: {
+        retVal.write(w);
+        return w.toString().trim();
+    }
+Line 314: retVal.write(w)
+Line 315: w.toString().trim()
+Line 331: {
+    if (isNotebookKit(notebookOrOjs)) {
+        return compileNotebook(notebookOrOjs);
+    } else if (typeof notebookOrOjs === "string") {
+        notebookOrOjs = ojs2notebook(notebookOrOjs);
+    }
+    const _cells: CellFunc[] = await Promise.all(notebookOrOjs.nodes.map(n => createCell(n, { baseUrl, importMode })));
+    return notebook(notebookOrOjs.files, _cells, { baseUrl, importMode });
+}
+Line 335: ojs2notebook(notebookOrOjs)
+Line 337: const _cells: CellFunc[] = await Promise.all(notebookOrOjs.nodes.map(n => createCell(n, { baseUrl, importMode })))
+Line 338: notebook(notebookOrOjs.files, _cells, { baseUrl, importMode })
+
+// File: src/cst.ts
+// ======================================================================
+Line 1: var AncestorVisitors = require("./observable-shim.ts").AncestorVisitors
+Line 2: var createFunction = require("./kit/index.ts").createFunction
+Line 4: {
+    if (cellAst.references === undefined) return { inputs: [], args: [], patches: [] };
+
+    const dedup: { [id: string]: boolean } = {};
+    cellAst.references.forEach((r: any) => dedup[cellStr.substring(r.start, r.end)] = true);
+    const retVal: Refs = {
+        inputs: Object.keys(dedup),
+        args: Object.keys(dedup).map(r => r.split(" ").join("_")),
+        patches: []
+    };
+    const pushPatch = (node: Node, newText: string) => retVal.patches.push({ start: node.start - (cellAst.body?.start ?? 0), end: node.end - (cellAst.body?.start ?? 0), newText });
+    if (cellAst.body) {
+        ancestor(cellAst.body, {
+            Identifier(node) {
+                const value = cellStr.substring(node.start, node.end);
+                if (dedup[value]) {
+                }
+            },
+            MutableExpression(node: Node) {
+                const value = cellStr.substring(node.start, node.end);
+                const newText = value.split(" ").join("_") + ".value";
+            ...
+Line 7: const dedup: { [id: string]: boolean } = {}
+Line 8: cellAst.references.forEach((r: any) => dedup[cellStr.substring(r.start, r.end)] = true)
+Line 10: Object.keys(dedup)
+Line 11: r.split(" ").join("_")
+Line 14: retVal.patches.push({ start: node.start - (cellAst.body?.start ?? 0), end: node.end - (cellAst.body?.start ?? 0), newText })
+Line 16: ancestor(cellAst.body, {
+            Identifier(node) {
+                const value = cellStr.substring(node.start, node.end);
+                if (dedup[value]) {
+                }
+            },
+            MutableExpression(node: Node) {
+                const value = cellStr.substring(node.start, node.end);
+                const newText = value.split(" ").join("_") + ".value";
+                pushPatch(node, newText);
+            },
+            ViewExpression(node: Node) {
+                const value = cellStr.substring(node.start, node.end);
+                const newText = value.split(" ").join("_");
+                pushPatch(node, newText);
+            },
+            ThisExpression(node: Node, ancestors: Node[]) {
+                const value = cellStr.substring(node.start, node.end);
+                if (value === "this" && !ancestors.find(n => n.type === "FunctionExpression")) {
+                    pushPatch(node, "((this === globalThis || this === globalThis.window)? undefined ...
+Line 24: value.split(" ").join("_")
+Line 29: value.split(" ").join("_")
+Line 34: ancestors.find(n => n.type === "FunctionExpression")
+Line 56: _tmp_11.type = "import"
+Line 58: _tmp_11.specifiers = cellAst.body.specifiers?.map((spec: any) => {
+            return {
+                view: spec.view,
+                name: spec.imported.name,
+                alias: (spec.local?.name && spec.imported.name !== spec.local.name) ? spec.local.name : spec.imported.name
+            };
+        }) ?? []
+Line 61: _tmp_12.name = spec.imported.name
+Line 62: _tmp_12.alias = spec.local?.name && spec.imported.name !== spec.local.name ? spec.local.name : spec.imported.name
+Line 65: _tmp_11.injections = cellAst.body.injections?.map((inj: any) => {
+            return {
+                name: inj.imported.name,
+                alias: inj.local?.name ?? inj.imported.name
+            };
+        }) ?? []
+Line 67: _tmp_13.name = inj.imported.name
+Line 68: _tmp_13.alias = inj.local?.name ?? inj.imported.name
+Line 89: {
+        type: "viewof",
+        variable: {
+            type: "variable",
+            id,
+            inputs: refs.inputs,
+            func: createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+        },
+        variableValue: {
+            type: "variable",
+            id: cellAst?.id?.id?.name,
+            inputs: ["Generators", id],
+            func: (G: any, _: any) => G.input(_)
+        }
+    }
+Line 91: _tmp_14.variable = {
+            type: "variable",
+            id,
+            inputs: refs.inputs,
+            func: createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+        }
+Line 95: _tmp_15.func = createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+Line 97: _tmp_14.variableValue = {
+            type: "variable",
+            id: cellAst?.id?.id?.name,
+            inputs: ["Generators", id],
+            func: (G: any, _: any) => G.input(_)
+        }
+Line 100: _tmp_16.inputs = ["Generators", id]
+Line 117: {
+        type: "mutable",
+        initial: {
+            type: "variable",
+            id: initialId,
+            inputs: refs.inputs,
+            func: createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+        },
+        variable: {
+            type: "variable",
+            id,
+            inputs: ["Mutable", initialId],
+            func: (M: any, _: any) => new M(_)
+        },
+        variableValue: {
+            type: "variable",
+            id: initialValueId,
+            inputs: [id],
+            func: (_: any) => _.generator
+        }
+    }
+Line 119: _tmp_18.initial = {
+            type: "variable",
+            id: initialId,
+            inputs: refs.inputs,
+            func: createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+        }
+Line 123: _tmp_19.func = createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+Line 125: _tmp_18.variable = {
+            type: "variable",
+            id,
+            inputs: ["Mutable", initialId],
+            func: (M: any, _: any) => new M(_)
+        }
+Line 128: _tmp_20.inputs = ["Mutable", initialId]
+Line 131: _tmp_18.variableValue = {
+            type: "variable",
+            id: initialValueId,
+            inputs: [id],
+            func: (_: any) => _.generator
+        }
+Line 134: _tmp_23.inputs = [id]
+Line 152: _tmp_25.func = createFunction(refs, cellAst.async, cellAst.generator, cellAst.body.type === "BlockStatement", bodyStr)
+Line 157: ohqParseCell(cellStr)
+Line 165: bodyStr = `import("${fixRelativeUrl("" + cellAst.body.source.value, baseUrl)}")`
+Line 171: calcRefs(cellAst, cellStr)
+
+// File: src/index.node.ts
+// ======================================================================
+Line 1: var JSDOM = require("jsdom").JSDOM
+Line 7: var _index.ts = require("./index.ts")
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _observable-shim.ts = require("./observable-shim.ts")
+Line 3: var _compiler.ts = require("./compiler.ts")
+Line 4: var _util.ts = require("./util.ts")
+Line 5: var _index.ts = require("./kit/index.ts")
+Line 6: var _writer.ts = require("./writer.ts")
+
+// File: src/kit/compiler.ts
+// ======================================================================
+Line 2: var transpile = require("@observablehq/notebook-kit").transpile
+Line 3: var Definition = require("@observablehq/notebook-kit/runtime").Definition
+Line 4: var constructFunction = require("./util.ts").constructFunction
+Line 14: {
+    const retVal: Definition[] = [];
+    const sourceIDOffset = 1000000;
+    try {
+        const compiled = transpile(cell, { resolveLocalImports });
+        retVal.push({
+            id: cell.id,
+            ...compiled,
+            body: inline ? constructFunction(compiled.body, `cell_${cell.id}`) : compiled.body,
+        });
+        if (includePinned && cell.pinned) {
+            const compiled = transpile({
+                ...cell,
+                mode: "md",
+                value: `\
+\`\`\`${cell.mode}
+${cell.value}
+\`\`\``
+            });
+            retVal.push({
+                id: sourceIDOffset + cell.id,
+                ...compiled,
+                body: inline ? constructFunction(compiled.body, `cell_${sourceIDOffset + cell.id}`) : compiled.body,
+            });
+        }
+    } catch (error) {
+        console.error(`Error compiling cell ${cell.id}:`, error);
+    }
+    return retVal;
+}
+Line 15: const retVal: Definition[] = []
+Line 19: retVal.push({
+            id: cell.id,
+            ...compiled,
+            body: inline ? constructFunction(compiled.body, `cell_${cell.id}`) : compiled.body,
+        })
+Line 22: _tmp_3.body = inline ? constructFunction(compiled.body, `cell_${cell.id}`) : compiled.body
+Line 33: retVal.push({
+                id: sourceIDOffset + cell.id,
+                ...compiled,
+                body: inline ? constructFunction(compiled.body, `cell_${sourceIDOffset + cell.id}`) : compiled.body,
+            })
+Line 36: _tmp_5.body = inline ? constructFunction(compiled.body, `cell_${sourceIDOffset + cell.id}`) : compiled.body
+Line 45: {
+    const retVal: Definition[] = [];
+    for (const cell of notebook.cells) {
+        const cellDefs = compileCell(cell, { inline, resolveLocalImports, includePinned });
+        retVal.push(...cellDefs);
+    }
+    return retVal;
+}
+Line 46: const retVal: Definition[] = []
+Line 47: _iterator_0.next()
+Line 49: retVal.push(...cellDefs)
+Line 55: _iterator_1.next()
+
+// File: src/kit/index.ts
+// ======================================================================
+Line 1: var _compiler.ts = require("./compiler.ts")
+Line 2: var _util.ts = require("./util.ts")
+
+// File: src/kit/runtime.ts
+// ======================================================================
+Line 1: var NotebookRuntimeBase = require("@observablehq/notebook-kit/runtime").NotebookRuntime
+Line 3: var @observablehq/notebook-kit/index.css = require("@observablehq/notebook-kit/index.css")
+Line 4: var @observablehq/notebook-kit/theme-air.css = require("@observablehq/notebook-kit/theme-air.css")
+Line 20: {
+        if (this.stateById.has(definition.id)) {
+            throw new Error(`Cell with id ${definition.id} already exists`);
+        }
+        const placeholderDiv = document.createElement("div");
+        placeholderDiv.className = "observablehq observablehq--cell";
+        const state = { root: placeholderDiv, expanded: [], variables: [] };
+        this.stateById.set(definition.id, state);
+        this.define(state, definition);
+        await this.runtime._computeNow();
+        return state.root;
+    }
+Line 26: const state = { root: placeholderDiv, expanded: [], variables: [] }
+Line 44: {
+        const state = this.stateById.get(cellId);
+        if (!state) {
+            throw new Error(`Cell with id ${cellId} does not exist`);
+        }
+        [...state.variables].forEach(v => v.delete());
+        await this.runtime._computeNow();
+        state.variables = [];
+        state.expanded = [];
+        state.root.innerHTML = "";
+    }
+Line 49: [...state.variables].forEach(v => v.delete())
+Line 51: state.variables = []
+Line 52: state.expanded = []
+Line 67: {
+        const keys = [...this.stateById.keys()];
+        for (const key of keys) {
+            this.remove(key);
+        }
+        await this.runtime._computeNow();
+    }
+Line 68: const keys = [...this.stateById.keys()]
+Line 69: _iterator_0.next()
+Line 76: for (const definition of definitions) {
+            let observableDiv: HTMLDivElement;
+            if (this.stateById.has(definition.id)) {
+                observableDiv = await this.update(definition);
+            } else {
+                observableDiv = await this.add(definition);
+            }
+            target.appendChild(observableDiv);
+        }
+Line 83: target.appendChild(observableDiv)
+
+// File: src/kit/util.ts
+// ======================================================================
+Line 1: var parseJavaScript = require("@observablehq/notebook-kit").parseJavaScript
+Line 2: var Definition = require("@observablehq/notebook-kit/runtime").Definition
+Line 9: exports.RegularFunction = RegularFunction
+Line 16: exports.AsyncFunction = AsyncFunction
+Line 23: exports.GeneratorFunction = GeneratorFunction
+Line 30: exports.AsyncGeneratorFunction = AsyncGeneratorFunction
+Line 37: exports.AnyFunction = AnyFunction
+Line 39: const FunctionConstructors: {
+    regular: RegularFunctionConstructor;
+    async: AsyncFunctionConstructor;
+    generator: GeneratorFunctionConstructor;
+    asyncGenerator: AsyncGeneratorFunctionConstructor;
+} = {
+    regular: Object.getPrototypeOf(function () { }).constructor as RegularFunctionConstructor,
+    async: Object.getPrototypeOf(async function () { }).constructor as AsyncFunctionConstructor,
+    generator: Object.getPrototypeOf(function* () { }).constructor as GeneratorFunctionConstructor,
+    asyncGenerator: Object.getPrototypeOf(async function* () { }).constructor as AsyncGeneratorFunctionConstructor,
+}
+Line 45: _tmp_4.regular = Object.getPrototypeOf(function () { }).constructor as RegularFunctionConstructor
+Line 46: _tmp_4.async = Object.getPrototypeOf(async function () { }).constructor as AsyncFunctionConstructor
+Line 47: _tmp_4.generator = Object.getPrototypeOf(function* () { }).constructor as GeneratorFunctionConstructor
+Line 48: _tmp_4.asyncGenerator = Object.getPrototypeOf(async function* () { }).constructor as AsyncGeneratorFunctionConstructor
+Line 70: function createFunction = function createFunction(refs: Refs, async = false, generator = false, blockStatement = false, body?: string) {
+    if (body === undefined) {
+        return undefined;
+    }
+
+    refs.patches.sort((l, r) => r.start - l.start);
+    refs.patches.forEach(r => {
+        body = body!.substring(0, r.start) + r.newText + body!.substring(r.end);
+    });
+    return new (funcType(async, generator))(...refs.args, blockStatement ?
+        body.substring(1, body.length - 1).trim() :
+        `return (\n${body}\n);`);
+}
+Line 75: refs.patches.sort((l, r) => r.start - l.start)
+Line 79: funcType(async, generator)
+Line 80: body.substring(1, body.length - 1).trim()
+Line 93: join(basePath, path)
+Line 99: const obfuscatedImportFunction = new FunctionConstructors.async("url", "return import(url)")
+Line 101: obfuscatedImportFunction(url)
+Line 104: function _constructFunction = function _constructFunction(body: any, bodyStr: string, name?: string) {
+    if (body.type !== "FunctionExpression" && body.type !== "FunctionDeclaration" && body.type !== "ArrowFunctionExpression") {
+        throw new Error(`Unsupported function type: ${body.type}`);
+    }
+    const func = body.async && body.generator ?
+        FunctionConstructors.asyncGenerator :
+        body.async ?
+            FunctionConstructors.async :
+            body.generator ?
+                FunctionConstructors.generator :
+                FunctionConstructors.regular;
+
+    const params = body.params?.map((param) => bodyStr.slice(param.start, param.end)).join(", ") ?? "";
+    const isBlock = body.body.type === "BlockStatement";
+    const { start, end } = body.body;
+    const inner = isBlock
+        ? bodyStr.slice(start + 1, end - 1)
+        : `return ${bodyStr.slice(start, end)}`;
+    // If a name is provided, build a true named function expression for reliable naming.
+    if (name) {
+        // Saniti...
+Line 108: const func = body.async && body.generator ?
+        FunctionConstructors.asyncGenerator :
+        body.async ?
+            FunctionConstructors.async :
+            body.generator ?
+                FunctionConstructors.generator :
+                FunctionConstructors.regular
+Line 125: {
+            let s = n.replace(/[^A-Za-z0-9_$]/g, "_");
+            if (!/^[A-Za-z_$]/.test(s)) s = "_" + s;
+            return s;
+        }
+Line 126: let s = n.replace(/[^A-Za-z0-9_$]/g, "_")
+Line 127: /^[A-Za-z_$]/.test(s)
+Line 130: sanitize(name)
+Line 135: const builtNamed = (new Function(src)()) as AnyFunction
+Line 141: const built = func(params, inner) as AnyFunction
+Line 145: function constructFunction = function constructFunction(bodyStr: string, name?: string) {
+    const { body } = parseJavaScript(bodyStr);
+    if (body.type === "Program") {
+        if (body.body.length !== 1) {
+            throw new Error(`Expected a single function, but found ${body.body.length} statements`);
+        }
+        return _constructFunction(body.body[0], bodyStr, name);
+    }
+    return _constructFunction(body, bodyStr, name);
+}
+
+// File: src/observable-shim.ts
+// ======================================================================
+Line 1: var _types.ts = require("./types.ts")
+Line 2: var _parse.ts = require("./parse.ts")
+
+// File: src/parse.ts
+// ======================================================================
+Line 2: var ModuleDeclaration = require("acorn").ModuleDeclaration
+Line 3: var RecursiveVisitors = require("acorn-walk").RecursiveVisitors
+Line 4: var ohqParseCell = require("@observablehq/parser").parseCell
+Line 5: var defaultGlobals = require("../../../node_modules/@observablehq/parser/src/globals.js")
+Line 6: var findReferences = require("../../../node_modules/@observablehq/parser/src/references.js")
+Line 7: var findFeatures = require("../../../node_modules/@observablehq/parser/src/features.js")
+Line 23: {
+        cell.references = [];
+    }
+Line 24: cell.references = []
+Line 27: cell.references = cell.body.specifiers
+            ? cell.body.specifiers.map(i => i.imported)
+            : []
+Line 53: findFeatures(cell, "FileAttachment")
+Line 54: findFeatures(cell, "DatabaseClient")
+Line 55: findFeatures(cell, "Secret")
+Line 84: node.cells.push(cell)
+Line 87: this.next()
+Line 97: _iterator_0.next()
+Line 133: ohqParseCell(input)
+
+// File: src/util.ts
+// ======================================================================
+Line 1: var toNotebook = require("./kit/index.ts").toNotebook
+Line 3: var ohq = require("./observable-shim.ts").ohq
+Line 4: var splitModule = require("./observable-shim.ts").splitModule
+Line 15: str
+        .split("`").join("\\`")
+Line 37: {
+    const retVal: ParsedOJS[] = [];
+    //  Load Markdown  ---
+    const re = /(```(?:\s|\S)[\s\S]*?```)/g;
+    let prevOffset = 0;
+    let match = re.exec(_);
+    while (match !== null) {
+        if (match.index > prevOffset) {
+            retVal.push(createParsedOJS(_.substring(prevOffset, match.index), prevOffset, true));
+        }
+
+        const outer = match[0];
+        if (outer.indexOf("``` ") === 0 || outer.indexOf("```\n") === 0 || outer.indexOf("```\r\n") === 0) {
+            const prefixLen = 3;
+            const inner = outer.substring(prefixLen, outer.length - prefixLen);
+            retVal.push(createParsedOJS(inner, match.index + prefixLen, false));
+        } else {
+            retVal.push(createParsedOJS(outer, match.index, true));
+        }
+
+        prevOffset = match.index + match[0].length;
+        match = re.exec(_);
+    }
+    if (_.length > prevOffset) {
+        retVal.push(createParsedOJS(_.substring(prevOffset, _.length), prevOffset, true));
+    }
+    return...
+Line 38: const retVal: ParsedOJS[] = []
+Line 40: const re = /(```(?:\s|\S)[\s\S]*?```)/g
+Line 42: let match = re.exec(_)
+Line 43: {
+        if (match.index > prevOffset) {
+            retVal.push(createParsedOJS(_.substring(prevOffset, match.index), prevOffset, true));
+        }
+
+        const outer = match[0];
+        if (outer.indexOf("``` ") === 0 || outer.indexOf("```\n") === 0 || outer.indexOf("```\r\n") === 0) {
+            const prefixLen = 3;
+            const inner = outer.substring(prefixLen, outer.length - prefixLen);
+            retVal.push(createParsedOJS(inner, match.index + prefixLen, false));
+        } else {
+            retVal.push(createParsedOJS(outer, match.index, true));
+        }
+
+        prevOffset = match.index + match[0].length;
+        match = re.exec(_);
+    }
+Line 45: retVal.push(createParsedOJS(_.substring(prevOffset, match.index), prevOffset, true))
+Line 48: const outer = match[0]
+Line 52: retVal.push(createParsedOJS(inner, match.index + prefixLen, false))
+Line 54: retVal.push(createParsedOJS(outer, match.index, true))
+Line 57: prevOffset = match.index + match[0].length
+Line 58: match = re.exec(_)
+Line 61: retVal.push(createParsedOJS(_.substring(prevOffset, _.length), prevOffset, true))
+Line 67: const parsed: ohq.Notebook = JSON.parse(_)
+Line 99: splitOmd(omd)
+Line 114: {
+    const cells: Cell[] = [];
+    splitOmd(omd).forEach((cell) => {
+        if (!cell.inlineMD) {
+            splitModule(cell.ojs).forEach((subCell) => {
+                cells.push(toCell({
+                    id: cells.length + 1,
+                    mode: "ojs",
+                    value: subCell.text
+                }));
+            });
+        } else {
+            cells.push(toCell({
+                id: cells.length + 1,
+                mode: "md",
+                value: cell.ojs
+            }));
+        }
+    });
+    return toNotebook({ cells });
+}
+Line 115: const cells: Cell[] = []
+Line 116: splitOmd(omd)
+Line 119: cells.push(toCell({
+                    id: cells.length + 1,
+                    mode: "ojs",
+                    value: subCell.text
+                }))
+Line 126: cells.push(toCell({
+                id: cells.length + 1,
+                mode: "md",
+                value: cell.ojs
+            }))
+Line 136: function fetchEx = function fetchEx(url: string, proxyPrefix = "https://api.codetabs.com/v1/proxy/?quest=", proxyPostfix = "") {
+    const matches = url.match(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img);
+    if (!matches || matches.length === 0) {
+        throw new Error(`Invalid URL:  ${url}`);
+    }
+    return fetch(url, { headers: { origin: matches[0], referer: url } }).then(response => {
+        if (response.ok) return response;
+        throw new Error("CORS?");
+    }).catch(e => {
+        url = `${proxyPrefix}${url}${proxyPostfix}`;
+        return fetch(url, { headers: { origin: matches[0], referer: url } });
+    });
+}
+Line 137: const matches = url.match(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img)
+Line 141: (_tmp_16 = fetch(url, { headers: { origin: matches[0], referer: url } }).then(response => {
+        if (response.ok) return response;
+        throw new Error("CORS?");
+    }))
+Line 151: const isShared = impUrl.indexOf("https://observablehq.com/d") === 0
+Line 152: fetchEx(impUrl.replace(`https://observablehq.com/${isShared ? "d/" : ""}`, "https://api.observablehq.com/document/"), proxyPrefix, proxyPostfix)
+        .then(r => r.json())
+Line 153: r.json()
+
+// File: src/writer.ts
+// ======================================================================
+Line 1: var ohq = require("./observable-shim.ts").ohq
+Line 2: var ParsedImportCell = require("./cst.ts").ParsedImportCell
+Line 17: <operator>.formatString("\
+", this._imports.join("\n"), "
+
+", this._functions.join("\n").split("\n) {").join("){"), "
+
+export default function define(runtime, observer) {
+  const main = runtime.module();
+
+  function toString() { return this.url; }
+  const fileAttachments = new Map([
+    ", this._files.map(f => `["${f.name}", { url: new URL("${f.url}"), mimeType: ${JSON.stringify(f.mime_type)}, toString }]`).join(",\n    "), "
+  ]);
+  main.builtin("FileAttachment", runtime.fileAttachments(name => fileAttachments.get(name)));
+
+  ", this._defines.join("\n  "), "
+
+  return main;
+}\n")
+Line 18: this._imports.join("\n")
+Line 20: this._functions.join("\n").split("\n) {").join("){")
+Line 27: this._files.map(f => `["${f.name}", { url: new URL("${f.url}"), mimeType: ${JSON.stringify(f.mime_type)}, toString }]`).join(",\n    ")
+Line 31: this._defines.join("\n  ")
+Line 37: {
+        this._files = [...this._files, ...files];
+    }
+Line 38: this._files = [...this._files, ...files]
+Line 42: this._imports.push(`import define${++this._defineUid} from "${url}"; `)
+Line 45: {
+        const impInjections = imp.injections ?? [];
+        const injections = impInjections.map(inj => {
+            return inj.name === inj.alias ?
+                `"${inj.name}"` :
+                `{name: "${inj.name}", alias: "${inj.alias}"}`;
+        });
+        const derive = impInjections.length ? `.derive([${injections.join(", ")}], main)` : "";
+        this._defines.push(`const child${this._defineUid} = runtime.module(define${this._defineUid})${derive};`);
+        const impSpecifiers = imp.specifiers ?? [];
+        impSpecifiers.forEach(s => {
+            this._defines.push(`main.import("${s.name}"${s.alias && s.alias !== s.name ? `, "${s.alias}"` : ""}, child${this._defineUid}); `);
+        });
+    }
+Line 46: const impInjections = imp.injections ?? []
+Line 52: const derive = impInjections.length ? `.derive([${injections.join(", ")}], main)` : ""
+Line 53: this._defines.push(`const child${this._defineUid} = runtime.module(define${this._defineUid})${derive};`)
+Line 54: const impSpecifiers = imp.specifiers ?? []
+Line 56: this._defines.push(`main.import("${s.name}"${s.alias && s.alias !== s.name ? `, "${s.alias}"` : ""}, child${this._defineUid}); `)
+Line 60: {
+        let id = variable.id ?? `${++this._functionUid}`;
+        const idParts = id.split(" ");
+        id = `_${idParts[idParts.length - 1]}`;
+        this._functions.push(`${variable.func?.toString()?.replace("anonymous", `${id}`)}`);
+        return id;
+    }
+Line 63: id = `_${idParts[idParts.length - 1]}`
+Line 64: this._functions.push(`${variable.func?.toString()?.replace("anonymous", `${id}`)}`)
+Line 68: {
+        funcId = funcId ?? variable.id;
+        const observe = observable ? `.variable(observer(${variable.id ? JSON.stringify(variable.id) : ""}))` : "";
+        const id = variable.id ? `${JSON.stringify(variable.id)}, ` : "";
+        const variableInputs = variable.inputs ?? [];
+        const inputs = variableInputs.length ? `[${variableInputs.map(i => JSON.stringify(i)).join(", ")}], ` : "";
+        const func = inlineFunc ?
+            variable.func?.toString() :
+            funcId;
+        this._defines.push(`main${observe}.define(${id}${inputs}${func});`);
+    }
+Line 72: const variableInputs = variable.inputs ?? []
+Line 73: const inputs = variableInputs.length ? `[${variableInputs.map(i => JSON.stringify(i)).join(", ")}], ` : ""
+Line 77: this._defines.push(`main${observe}.define(${id}${inputs}${func});`)

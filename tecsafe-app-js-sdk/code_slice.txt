@@ -1,0 +1,374 @@
+// File: src/TecsafeApi.ts
+// ======================================================================
+Line 1: var BaseWidget = require("./types/BaseWidget").BaseWidget
+Line 2: var OfcpConfig = require("./types/Config").OfcpConfig
+Line 3: var FullScreenOpenedMessage = require("./types/messages").FullScreenOpenedMessage
+Line 10: var AppWidget = require("./widget/AppWidget").AppWidget
+Line 11: var parseCustomerJwt = require("@tecsafe/jwt-sdk").parseCustomerJwt
+Line 12: var CartWidget = require("./widget/CartWidget").CartWidget
+Line 13: var ProductDetailWidget = require("./widget/ProductDetailWidget").ProductDetailWidget
+Line 14: var clearUrlParams = require("./util/UrlParamRW").clearUrlParams
+Line 15: var EventType = require("./types/EventType").EventType
+Line 31: {
+    const url = new URL(config.widgetBaseURL)
+    if (!config.allowedOrigins.includes(url.origin)) {
+      throw new Error('The widgetBaseURL must be in the allowedOrigins list')
+    }
+    this.appWidget = new AppWidget(config, document.createElement('div'), this)
+    // To don't make it to obvious thats a "browserID"
+    // We shorten it to "bid"
+    this.browserId = localStorage.getItem('ofcp-bid')
+    if (!this.browserId) {
+      this.browserId = Math.random().toString(36).slice(2)
+      localStorage.setItem('ofcp-bid', this.browserId)
+    }
+    const params = readUrlParams()
+    if (!params.browserId) return
+    if (this.browserId !== params.browserId) {
+      clearUrlParams()
+      console.warn('[OFCP] Browser ID mismatch, clearing URL params')
+      return
+    }
+    try {
+      this.openFullScreen(params.url)
+    } catch (e) {
+      console.error('[OFCP] Failed to open full screen:', e)
+    }
+  }
+Line 33: config.allowedOrigins.includes(url.origin)
+Line 41: Math.random().toString(36)
+Line 46: {
+      clearUrlParams()
+      console.warn('[OFCP] Browser ID mismatch, clearing URL params')
+      return
+    }
+Line 48: console.warn('[OFCP] Browser ID mismatch, clearing URL params')
+Line 53: catch (e) {
+      console.error('[OFCP] Failed to open full screen:', e)
+    }
+Line 54: console.error('[OFCP] Failed to open full screen:', e)
+Line 59: private widgets: BaseWidget[] = []
+Line 66: private eventListeners: { [key: string]: ((...args: any[]) => void)[] } = {}
+Line 76: {
+    if (!this.eventListeners[event]) this.eventListeners[event] = []
+    this.eventListeners[event].push(listener)
+  }
+Line 78: this.eventListeners[event].push(listener)
+Line 89: {
+    if (!this.eventListeners[event]) return
+    const index = this.eventListeners[event].indexOf(listener)
+    if (index !== -1) this.eventListeners[event].splice(index, 1)
+    if (this.eventListeners[event].length === 0)
+      delete this.eventListeners[event]
+  }
+Line 91: const index = this.eventListeners[event].indexOf(listener)
+Line 122: this.sendToAllWidgets({
+      type: MessageType.FULL_SCREEN_OPENED,
+      payload: null,
+    } as FullScreenOpenedMessage)
+Line 134: this.appWidget.hide()
+Line 136: this.sendToAllWidgets({
+      type: MessageType.FULL_SCREEN_CLOSED,
+      payload: null,
+    } as FullScreenClosedMessage)
+Line 147: _iterator_0.next()
+Line 156: {
+    if (this.refreshTimeoutId) clearTimeout(this.refreshTimeoutId)
+    this.token = token
+    const body = await parseCustomerJwt(this.token)
+    if (!body)
+      console.error(
+        '[OFCP] Failed to parse token, is the tokenFN correctly implemented?'
+      )
+    const in60s = Date.now() + 60_000
+    this.tokenTimeout = body
+      ? Math.max(body.exp * 1_000 - 60_000, in60s)
+      : in60s
+    this.refreshTimeoutId = setTimeout(
+      () => this.refreshToken(),
+      this.tokenTimeout - Date.now()
+    )
+    return token
+  }
+Line 157: clearTimeout(this.refreshTimeoutId)
+Line 159: parseCustomerJwt(this.token)
+Line 168: this.refreshTimeoutId = setTimeout(
+      () => this.refreshToken(),
+      this.tokenTimeout - Date.now()
+    )
+Line 169: this.refreshToken()
+Line 195: this.getToken(true)
+Line 196: this.sendToAllWidgets({
+      type: MessageType.SET_TOKEN,
+      payload: token,
+    } as SetTokenMessage)
+Line 205: {
+    if (this.refreshTimeoutId) clearTimeout(this.refreshTimeoutId)
+    this.refreshTimeoutId = null
+    this.appWidget.destroy()
+    for (const widget of this.widgets) widget.destroy()
+    this.widgets = []
+  }
+Line 206: clearTimeout(this.refreshTimeoutId)
+Line 208: this.appWidget.destroy()
+Line 209: _iterator_1.next()
+Line 210: this.widgets = []
+Line 219: this.widgets.push(widget)
+Line 220: widget.show()
+Line 230: this.createWidget(
+      new CartWidget(this.config, el, this)
+    )
+Line 241: this.createWidget(
+      new ProductDetailWidget(this.config, el, this)
+    )
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var tsApiImport = require("./TecsafeApi").TecsafeApi
+Line 3: var _TecsafeApi = require("./TecsafeApi")
+Line 4: var _BaseWidget = require("./types/BaseWidget")
+Line 5: var _messages = require("./types/messages")
+Line 6: var _Config = require("./types/Config")
+Line 7: var _EventType = require("./types/EventType")
+Line 8: var _UrlParamRW = require("./util/UrlParamRW")
+Line 9: var _AppWidget = require("./widget/AppWidget")
+Line 10: var _CartWidget = require("./widget/CartWidget")
+Line 11: var _ProductDetailWidget = require("./widget/ProductDetailWidget")
+
+// File: src/types/BaseWidget.ts
+// ======================================================================
+Line 1: var TecsafeApi = require("../TecsafeApi").TecsafeApi
+Line 2: var SDK_VERSION = require("../util/Version").SDK_VERSION
+Line 3: var OfcpConfig = require("./Config").OfcpConfig
+Line 4: var FullScreenClosedMessage = require("./messages").FullScreenClosedMessage
+Line 16: var SizeUpdateMessage = require("./messages/SizeUpdate").SizeUpdateMessage
+Line 27: window.addEventListener('message', this.onMessage.bind(this))
+Line 49: this.config.allowedOrigins.includes(origin)
+Line 69: this.config.allowedOrigins.includes(event.origin)
+Line 74: switch (event.data.type) {
+      case MessageType.REQUEST_TOKEN:
+        this.sendMessage({
+          type: MessageType.SET_TOKEN,
+          payload: await this.api.getToken(),
+        } as SetTokenMessage)
+        break
+
+      case MessageType.OPEN_FULL_SCREEN:
+        const data = event.data as OpenFullScreenMessage
+        try {
+          this.api.openFullScreen(data.payload)
+        } catch (e) {
+          console.error(
+            '[OFCP] Widget',
+            this.el,
+            'failed to open full screen',
+            e
+          )
+        }
+        break
+
+      case MessageType.CLOSE_FULL_SCREEN:
+        this.api.closeFullScreen()
+        break
+
+      case MessageType.DESTROY_FULL_SCREEN:
+        this.api.closeFullScreen(true)
+        break
+
+      case MessageType.STYLES_REQUEST_DATA:
+        this.sendMessage({
+          type: MessageType.STYLES_SEND_DATA,
+          payload: this.config.styles,
+        } as StylesSendDataMessage)
+        break
+
+      case MessageType.PING:...
+Line 78: this.api.getToken()
+Line 126: const listeners = this.api.getEventListeners()[callEvent.payload.event]
+Line 127: _iterator_0.next()
+Line 134: Object.keys(this.api.getEventListeners())
+Line 140: this.api.getAppWidget()
+Line 158: {
+    this.preShow()
+    if (this.iframe) {
+      this.iframe.style.display = 'block'
+      this.postShow()
+      return
+    }
+    this.preCreate()
+    this.iframe = document.createElement('iframe')
+    this.iframe.src = `${this.config.widgetBaseURL}/${this.uiPath}`
+    const s = this.iframe.style
+    s.width = '100%'
+    s.height = '0px'
+    s.backgroundColor = 'transparent'
+    s.border = 'none'
+    s.transition = this.config.iframeTransition
+    // this.iframe.setAttribute('allow', 'camera') // Maybe needed for the editor
+    this.iframe.setAttribute('allowtransparency', 'true')
+    this.el.appendChild(this.iframe)
+    this.postCreate()
+    this.postShow()
+  }
+Line 162: this.postShow()
+Line 175: this.iframe.setAttribute('allowtransparency', 'true')
+Line 176: this.el.appendChild(this.iframe)
+Line 178: this.postShow()
+Line 219: this.postHide()
+
+// File: src/types/Config.ts
+// ======================================================================
+Line 8: public widgetBaseURL: string = 'https://tecsafe.github.io/app-ui/iframe'
+Line 13: public allowedOrigins: string[] = ['https://tecsafe.github.io']
+
+// File: src/types/messages/CallParentEvent.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/CloseFullScreen.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/DestroyFullScreen.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/FullScreenClosed.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/FullScreenOpened.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/Message.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+
+// File: src/types/messages/MetaRequest.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/MetaSendData.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/OpenFullScreen.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/Ping.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/Pong.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/RequestFullScreenState.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/RequestToken.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/SetToken.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/SizeUpdate.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+
+// File: src/types/messages/StylesRequest.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var NoPayload = require("./Message").NoPayload
+
+// File: src/types/messages/StylesSendData.ts
+// ======================================================================
+Line 1: var MessageType = require("../MessageType").MessageType
+Line 2: var Message = require("./Message").Message
+Line 3: var OfcpConfig = require("../Config").OfcpConfig
+
+// File: src/types/messages/index.ts
+// ======================================================================
+Line 1: var OfcpConfig = require("../Config").OfcpConfig
+Line 3: var _MessageType = require("../MessageType")
+Line 4: var _Message = require("./Message")
+Line 5: var _RequestToken = require("./RequestToken")
+Line 6: var _SetToken = require("./SetToken")
+Line 7: var _StylesRequest = require("./StylesRequest")
+Line 8: var _StylesSendData = require("./StylesSendData")
+Line 9: var _CallParentEvent = require("./CallParentEvent")
+Line 10: var _MetaRequest = require("./MetaRequest")
+Line 11: var _MetaSendData = require("./MetaSendData")
+Line 12: var _Ping = require("./Ping")
+Line 13: var _Pong = require("./Pong")
+Line 14: var _CloseFullScreen = require("./CloseFullScreen")
+Line 15: var _OpenFullScreen = require("./OpenFullScreen")
+Line 16: var _DestroyFullScreen = require("./DestroyFullScreen")
+Line 17: var _FullScreenOpened = require("./FullScreenOpened")
+Line 18: var _FullScreenClosed = require("./FullScreenClosed")
+Line 19: var _RequestFullScreenState = require("./RequestFullScreenState")
+Line 20: var _SizeUpdate = require("./SizeUpdate")
+
+// File: src/util/UrlParamRW.ts
+// ======================================================================
+Line 18: window.history.replaceState({}, '', url.toString())
+Line 39: window.history.replaceState({}, '', url.toString())
+
+// File: src/widget/AppWidget.ts
+// ======================================================================
+Line 1: var BaseWidget = require("../types/BaseWidget").BaseWidget
+Line 2: var MessageType = require("../types/messages").MessageType
+Line 3: var writeUrlParams = require("../util/UrlParamRW").writeUrlParams
+Line 23: this.config.allowedOrigins.includes(origin)
+Line 24: new Error(
+        `[OFCP] Widget ${this.el} cannot set url to origin ${origin}`
+      )
+Line 25: <operator>.formatString("[OFCP] Widget ", this.el, " cannot set url to origin ", origin, "")
+Line 29: this.api.getBrowserId()
+Line 30: this.show()
+Line 46: {
+      this.el = document.createElement('div')
+      document.body.appendChild(this.el)
+    }
+Line 48: document.body.appendChild(this.el)
+Line 72: this.api.getBrowserId()
+Line 83: {
+      this.destroy()
+      console.error('[OFCP] Widget', this.el, 'cannot load url', url)
+    }
+Line 84: this.destroy()
+Line 85: console.error('[OFCP] Widget', this.el, 'cannot load url', url)
+Line 93: {
+      this.destroy()
+      throw new Error(`[OFCP] Widget ${this.el} cannot show without a url`)
+    }
+Line 94: this.destroy()
+Line 95: throw new Error(`[OFCP] Widget ${this.el} cannot show without a url`)
+Line 101: this.api.getBrowserId()
+
+// File: src/widget/CartWidget.ts
+// ======================================================================
+Line 1: var BaseWidget = require("../types/BaseWidget").BaseWidget
+
+// File: src/widget/ProductDetailWidget.ts
+// ======================================================================
+Line 1: var BaseWidget = require("../types/BaseWidget").BaseWidget

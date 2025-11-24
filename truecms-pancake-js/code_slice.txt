@@ -1,0 +1,224 @@
+// File: lib/js.js
+// ======================================================================
+Line 16: const Esbuild = require('esbuild')
+Line 17: const Path = require('path')
+Line 22: _tmp_0 = require('@truecms/pancake')
+Line 32: _tmp_1.push("es2019")
+Line 37: filePath.endsWith('.mjs')
+Line 40: filePath.endsWith('.js')
+Line 61: {
+    const result = await Esbuild.build({
+      stdin: {
+        contents: source,
+        loader: 'js',
+        sourcefile,
+        resolveDir: Path.dirname(sourcefile)
+      },
+      write: false,
+      bundle: false,
+      minify: Boolean(minify),
+      sourcemap: sourcemap ? 'linked' : false,
+      format,
+      target: DEFAULT_TARGET,
+      platform: 'browser',
+      legalComments,
+      banner: banner ? {
+        js: banner
+      } : undefined,
+      outfile
+    });
+    const jsFile = result.outputFiles.find(file => /\.(?:cjs|mjs|js)$/.test(file.path));
+    const mapFile = result.outputFiles.find(file => file.path.endsWith('.map'));
+    return {
+      code: jsFile ? jsFile.text : '',
+      map: mapFile ? mapFile.text : null,
+      codeWithoutSourceMap: jsFile ? stripSourceMappingURL(jsFile.text) : ''
+    };
+  }
+Line 82: const jsFile = result.outputFiles.find(file => /\.(?:cjs|mjs|js)$/.test(file.path))
+Line 83: const mapFile = result.outputFiles.find(file => file.path.endsWith('.map'))
+Line 142: {
+  let source;
+  try {
+    source = await ReadFile(from);
+  } catch (error) {
+    Log.error(`Unable to read file ${Style.yellow(from)}`);
+    Log.error(error);
+    throw error;
+  }
+  const sourcemapEnabled = Boolean(settings.sourcemap);
+  const minify = Boolean(settings.minified);
+  const esmPath = toEsmPath(to);
+  const banner = `/*! ${tag} */`;
+  const [cjsOutput, esmOutput] = await Promise.all([buildOutput({
+    source,
+    format: 'cjs',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: from,
+    outfile: Path.basename(to),
+    banner
+  }), buildOutput({
+    source,
+    format: 'esm',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: from,
+    outfile: Path.basename(esmPath),
+    banner
+  })]);
+  if (settings.modules) {
+    await Promise.all([writeArtifact(to, cjsOutput, sourcemapEnabled), writeArtifact(esmPath, esmOutput, sourcemapEnabled)]);
+    Log.verbose(`JS: Wrote module outputs for ${Style.yellow(from)}`);
+  }
+  return {
+    tag,
+    from,
+    sourc...
+Line 145: ReadFile(from)
+Line 155: const [cjsOutput, esmOutput] = await Promise.all([buildOutput({
+    source,
+    format: 'cjs',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: from,
+    outfile: Path.basename(to),
+    banner
+  }), buildOutput({
+    source,
+    format: 'esm',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: from,
+    outfile: Path.basename(esmPath),
+    banner
+  })])
+Line 161: Path.basename(to)
+Line 163: _tmp_12.push(buildOutput({
+    source,
+    format: 'esm',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: from,
+    outfile: Path.basename(esmPath),
+    banner
+  }))
+Line 169: Path.basename(esmPath)
+Line 172: {
+    await Promise.all([writeArtifact(to, cjsOutput, sourcemapEnabled), writeArtifact(esmPath, esmOutput, sourcemapEnabled)]);
+    Log.verbose(`JS: Wrote module outputs for ${Style.yellow(from)}`);
+  }
+Line 173: await Promise.all([writeArtifact(to, cjsOutput, sourcemapEnabled), writeArtifact(esmPath, esmOutput, sourcemapEnabled)])
+Line 195: {
+  const Package = require(Path.normalize(`${__dirname}/../package.json`));
+  const sourcemapEnabled = Boolean(settings.sourcemap);
+  const minify = Boolean(settings.minified);
+  const locationJS = Path.normalize(`${pkgPath}/${settings.location}/${settings.name}`);
+  const esmLocation = toEsmPath(locationJS);
+  const header = `/* PANCAKE v${version} PANCAKE-JS v${Package.version} */`;
+  const outputs = (moduleOutputs || []).filter(Boolean);
+  const cjsSource = outputs.map(output => output.cjs.codeWithoutSourceMap || output.cjs.code).join('\n');
+  const esmSource = outputs.map(output => output.esm.codeWithoutSourceMap || output.esm.code).join('\n');
+  const [cjsOutput, esmOutput] = await Promise.all([buildOutput({
+    source: cjsSource,
+    format: 'cjs',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: settings.name,
+    outfile: Path.basename(locationJS),
+    banner: header
+  }), buildOutput({
+    source: esmSource,
+    format: 'esm',
+    minify,
+    sourcemap: sourcem...
+Line 196: const Package = require(Path.normalize(`${__dirname}/../package.json`))
+Line 202: const outputs = (moduleOutputs || []).filter(Boolean)
+Line 203: outputs.map(output => output.cjs.codeWithoutSourceMap || output.cjs.code).join('\n')
+Line 204: outputs.map(output => output.esm.codeWithoutSourceMap || output.esm.code).join('\n')
+Line 205: const [cjsOutput, esmOutput] = await Promise.all([buildOutput({
+    source: cjsSource,
+    format: 'cjs',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: settings.name,
+    outfile: Path.basename(locationJS),
+    banner: header
+  }), buildOutput({
+    source: esmSource,
+    format: 'esm',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: Path.basename(esmLocation),
+    outfile: Path.basename(esmLocation),
+    banner: header
+  })])
+Line 211: Path.basename(locationJS)
+Line 213: _tmp_21.push(buildOutput({
+    source: esmSource,
+    format: 'esm',
+    minify,
+    sourcemap: sourcemapEnabled,
+    sourcefile: Path.basename(esmLocation),
+    outfile: Path.basename(esmLocation),
+    banner: header
+  }))
+Line 218: Path.basename(esmLocation)
+Line 219: Path.basename(esmLocation)
+Line 222: await Promise.all([writeArtifact(locationJS, cjsOutput, sourcemapEnabled), writeArtifact(esmLocation, esmOutput, sourcemapEnabled)])
+
+// File: lib/pancake.js
+// ======================================================================
+Line 18: const Path = require('path')
+Line 19: const Fs = require('fs')
+Line 24: _tmp_0 = require('@truecms/pancake')
+Line 31: _tmp_1 = require('./js')
+Line 69: {
+    //some housekeeping
+    if (typeof version !== 'string') {
+      reject(`Plugin pancake-js got a mismatch for the data that was passed to it! ${Style.yellow(`version`)} was ${Style.yellow(typeof version)} ` + `but should have been ${Style.yellow(`string`)}`);
+    }
+    if (typeof modules !== 'object') {
+      reject(`Plugin pancake-js got a mismatch for the data that was passed to it! ${Style.yellow(`modules`)} was ${Style.yellow(typeof modules)} ` + `but should have been ${Style.yellow(`object`)}`);
+    }
+    if (typeof settings !== 'object') {
+      reject(`Plugin pancake-js got a mismatch for the data that was passed to it! ${Style.yellow(`settings`)} was ${Style.yellow(typeof settings)} ` + `but should have been ${Style.yellow(`object`)}`);
+    }
+    if (typeof cwd !== 'string') {
+      reject(`Plugin pancake-js got a mismatch for the data that was passed to it! ${Style.yellow(`cwd`)} was ${Style.yellow(typeof cwd)} ` + `but should have been ${Style.yellow(`string`)}`);
+  ...
+Line 87: const modulePromises = []
+Line 92: _iterator_0.next()
+Line 97: {
+        jsModulePath = Path.normalize(`${modulePackage.path}/${modulePackage.pancake['pancake-module'].js.path}`);
+      }
+Line 98: jsModulePath = Path.normalize(`${modulePackage.path}/${modulePackage.pancake['pancake-module'].js.path}`)
+Line 102: {
+        Log.verbose(`JS: ${Style.green('⌘')} Found Javascript files in ${Style.yellow(jsModulePath)}`);
+        const jsModuleToPath = Path.normalize(`${cwd}/${SETTINGS.js.location}/${modulePackage.name.split('/')[1]}.js`);
+
+        //compile js and write to file depending on settings
+        const jsPromise = HandleJS(jsModulePath, SETTINGS.js, jsModuleToPath, `${modulePackage.name} v${modulePackage.version}`).catch(error => {
+          Log.error(error);
+        });
+        modulePromises.push(jsPromise); //collect all js promises so we can save the SETTINGS.js.name file later
+      }
+Line 104: const jsModuleToPath = Path.normalize(`${cwd}/${SETTINGS.js.location}/${modulePackage.name.split('/')[1]}.js`)
+Line 107: HandleJS(jsModulePath, SETTINGS.js, jsModuleToPath, `${modulePackage.name} v${modulePackage.version}`)
+Line 110: modulePromises.push(jsPromise)
+Line 114: Loading.stop('pancake-js', Log.verboseMode)
+Line 116: Log.info(`No pancake modules found 😬`)
+Line 121: tasks.push(Promise.all(modulePromises).then(outputs => MinifyAllJS(version, outputs, SETTINGS.js, cwd)).catch(error => {
+          Log.error(error);
+        }))
+Line 127: Promise.all(tasks).catch(error => {
+        Loading.stop('pancake-js', Log.verboseMode); //stop loading animation
+
+        Log.error(`Js plugin ran into an error: ${error}`);
+      }).then(() => {
+        Log.ok('JS PLUGIN FINISHED');
+        Loading.stop('pancake-js', Log.verboseMode); //stop loading animation
+        resolve(SETTINGS);
+      })
+Line 128: Loading.stop('pancake-js', Log.verboseMode)
+Line 133: Loading.stop('pancake-js', Log.verboseMode)

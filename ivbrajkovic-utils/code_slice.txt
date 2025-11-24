@@ -1,0 +1,612 @@
+// File: autoScript.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const childProcess = require('child_process')
+Line 5: const packageJson = require('./package.json')
+Line 10: const readline = require('readline').createInterface({
+  input: process.stdin,
+  output: process.stdout,
+})
+Line 11: _tmp_15.input = process.stdin
+Line 16: const minifyDirectory = require('./minify')
+Line 38: match = /ver:(.)/.exec(arg)
+Line 39: match = /lint:(\d)/.exec(arg)
+Line 40: match = /comp:(\d)/.exec(arg)
+Line 41: match = /min:(\d)/.exec(arg)
+Line 42: match = /bump:(\d)/.exec(arg)
+Line 43: match = /npm:(\d)/.exec(arg)
+Line 44: {
+    // if (!match) return;
+    isGit = match[1] === '1';
+    isDefaultComment = match[2] === '1';
+  }
+Line 46: isGit = match[1] === '1'
+Line 47: isDefaultComment = match[2] === '1'
+Line 79: process.exit(0)
+Line 88: {
+  const { status } = childProcess.spawnSync(command, args, {
+    cwd: process.cwd(),
+    env: process.env,
+    stdio: 'inherit',
+    encoding: 'utf-8',
+    shell: true,
+  });
+  if (status !== 0) throw new Error(`Error: '${command}' failed`);
+}
+Line 89: const { status } = childProcess.spawnSync(command, args, {
+    cwd: process.cwd(),
+    env: process.env,
+    stdio: 'inherit',
+    encoding: 'utf-8',
+    shell: true,
+  })
+Line 104: readline.question(question, (msg) => resolve(msg))
+Line 120: {
+  printHeader('Lint and TS compile');
+  execCommand('npm.cmd', ['run', 'lint']);
+  printFooter('Success');
+}
+Line 122: execCommand('npm.cmd', ['run', 'lint'])
+Line 129: {
+  printHeader('Lint and TS compile');
+  execCommand('npm.cmd', ['run', 'build:rollup']);
+  printFooter('Success');
+}
+Line 131: execCommand('npm.cmd', ['run', 'build:rollup'])
+Line 138: {
+  printHeader("Bump 'package.json'");
+
+  // Get version from package.json
+  const regex = /^(\d+).(\d+).(\d+)$/g;
+  const ver = regex.exec(packageJson.version);
+  if (!ver || ver.length !== 4)
+    throw new Error('Invalid version in package.json');
+
+  printInfo('Current version', packageJson.version);
+
+  let skip = false;
+  for (;;) {
+    // Input version update (r-release, m-minor, p-patch, s-skip)
+    if (!/r|m|p|s/.test(ch))
+      ch = await readLineAsync('Update version (r|m|p|s): ');
+    if (ch === 'r' || ch === 'R') {
+      ver[1] = +ver[1] + 1;
+      ver[2] = 0;
+      ver[3] = 0;
+      break;
+    } else if (ch === 'm' || ch === 'M') {
+      ver[2] = +ver[2] + 1;
+      ver[3] = 0;
+      break;
+    } else if (ch === 'p' || ch === 'P') {
+      ver[3] = +ver[3] + 1;
+      break;
+    } else if (ch === 's' || ch === 'S') {
+      skip = true;
+      break;
+    }
+  }
+
+  if (!skip) {
+    // Save new version
+    packageJson.version = `${ver[1]}.${ve...
+Line 143: const ver = regex.exec(packageJson.version)
+Line 152: /r|m|p|s/.test(ch)
+Line 154: {
+      ver[1] = +ver[1] + 1;
+      ver[2] = 0;
+      ver[3] = 0;
+      break;
+    }
+Line 155: ver[1] = +ver[1] + 1
+Line 156: ver[2] = 0
+Line 157: ver[3] = 0
+Line 159: {
+      ver[2] = +ver[2] + 1;
+      ver[3] = 0;
+      break;
+    }
+Line 160: ver[2] = +ver[2] + 1
+Line 161: ver[3] = 0
+Line 163: {
+      ver[3] = +ver[3] + 1;
+      break;
+    }
+Line 164: ver[3] = +ver[3] + 1
+Line 172: {
+    // Save new version
+    packageJson.version = `${ver[1]}.${ver[2]}.${ver[3]}`;
+    printInfo('New version', packageJson.version);
+
+    // Write new version to package.json
+    fs.writeFileSync('package.json', JSON.stringify(packageJson));
+    printInfo("'package.json'", 'updated\n');
+    //
+  }
+Line 174: packageJson.version = `${ver[1]}.${ver[2]}.${ver[3]}`
+Line 185: {
+    // Track all files
+    printHeader('Push to github');
+    execCommand('git', ['add', '.']);
+
+    let message;
+    if (!isDefaultComment) {
+      message = await readLineAsync(
+        `Commit message (Release v${packageJson.version}): `
+      );
+    }
+    if (!message) message = `Release v${packageJson.version}`;
+
+    printInfo('Commit message', message);
+
+    execCommand('git', ['commit', '-m', `"${message}"`]);
+    execCommand('git', ['push']);
+    printFooter('Success');
+  }
+Line 188: execCommand('git', ['add', '.'])
+Line 200: _tmp_10.push(<operator>.formatString(""", message, """))
+Line 201: execCommand('git', ['push'])
+Line 209: {
+    // NPM publish
+    printHeader('Publish package to NPM');
+    execCommand('npm', ['publish', '--access=public']);
+    printFooter('Success');
+  }
+Line 212: execCommand('npm', ['publish', '--access=public'])
+Line 220: {
+    deleteDirectory(DIST_DIR);
+    isLint && lint();
+    isCompile && compile();
+    isMinify && (await minifyDirectory(DIST_DIR));
+    isBump && (await updateVersion(verIncrement));
+    isGit && (await gitPush());
+    isNpm && npmPublish();
+
+    process.exit(0);
+  }
+Line 222: lint()
+Line 223: isCompile && compile()
+Line 229: process.exit(0)
+
+// File: lib/index.esm.js
+// ======================================================================
+Line 1: function fetchJsonAsync = async function fetchJsonAsync(url, options = {}) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(response.status.toString());
+  const contentType = response.headers.get("content-type");
+  if (!contentType || !contentType.includes("application/json")) throw new Error("Oops, we haven't got JSON!");
+  const json = await response.json();
+  return json;
+}
+Line 2: const response = await fetch(url, options)
+Line 3: response.status.toString()
+Line 5: contentType.includes("application/json")
+Line 6: response.json()
+Line 10: function fetchTextAsync = async function fetchTextAsync(url, options = {}) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(response.status.toString());
+  return await response.text();
+}
+Line 11: const response = await fetch(url, options)
+Line 12: response.status.toString()
+Line 13: response.text()
+Line 16: function fetchJsonAbortCb$1 = function fetchJsonAbortCb$1(url, options, cb) {
+  const abortController = new AbortController;
+  const signal = abortController.signal;
+  if (typeof arguments[1] === "function") cb = arguments[1];
+  fetchTextAsync(url, {
+    ...options,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })).catch((err => {
+    cb && cb(err);
+  }));
+  return () => abortController.abort();
+}
+Line 20: (_tmp_9 = fetchTextAsync(url, {
+    ...options,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })))
+Line 31: function fetchJsonAbortCb = function fetchJsonAbortCb(url, options, cb) {
+  const abortController = new AbortController;
+  const signal = abortController.signal;
+  if (typeof arguments[1] === "function") cb = arguments[1];
+  fetchJsonAsync(url, {
+    ...options,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })).catch((err => {
+    cb && cb(err);
+  }));
+  return () => abortController.abort();
+}
+Line 35: (_tmp_13 = fetchJsonAsync(url, {
+    ...options,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })))
+Line 46: function fetchUploadFileAbortCb = function fetchUploadFileAbortCb(url, file, cb) {
+  const abortController = new AbortController;
+  const signal = abortController.signal;
+  const body = new FormData;
+  body.append("file", file);
+  fetchJsonAsync(url, {
+    method: "POST",
+    body,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })).catch((err => {
+    cb && cb(err);
+  }));
+  return () => abortController.abort();
+}
+Line 51: (_tmp_18 = fetchJsonAsync(url, {
+    method: "POST",
+    body,
+    signal
+  }).then((data => {
+    cb && cb(null, data);
+  })))
+Line 63: {
+  const handlers = Symbol("handlers");
+  observed[handlers] = [];
+  observed.getObserversCount = function() {
+    return observed[handlers].length;
+  };
+  observed.unobserveAll = function() {
+    observed[handlers].length = 0;
+  };
+  observed.observe = function(...handler) {
+    this[handlers].push(handler);
+    return function() {
+      observed[handlers] = observed[handlers].filter((h => h !== handler));
+    };
+  };
+  return new Proxy(observed, {
+    set(target, property, value, receiver) {
+      const reflectValue = Reflect.get(target, property, receiver);
+      if (typeof property === "symbol" || value === reflectValue) return true;
+      const success = Reflect.set(target, property, value, receiver);
+      if (success) {
+        target[handlers].forEach((handler => {
+          const [first, second] = handler;
+          if (typeof first === "function") first(property, value); else if (typeof second === "function" && first === property) second(value);
+        }));
+      }
+     ...
+Line 65: observed[handlers] = []
+Line 69: {
+    observed[handlers].length = 0;
+  }
+Line 70: observed[handlers].length = 0
+Line 72: {
+    this[handlers].push(handler);
+    return function() {
+      observed[handlers] = observed[handlers].filter((h => h !== handler));
+    };
+  }
+Line 73: this[handlers].push(handler)
+Line 74: {
+      observed[handlers] = observed[handlers].filter((h => h !== handler));
+    }
+Line 75: observed[handlers] = observed[handlers].filter((h => h !== handler))
+Line 83: {
+        target[handlers].forEach((handler => {
+          const [first, second] = handler;
+          if (typeof first === "function") first(property, value); else if (typeof second === "function" && first === property) second(value);
+        }));
+      }
+Line 84: target[handlers].forEach((handler => {
+          const [first, second] = handler;
+          if (typeof first === "function") first(property, value); else if (typeof second === "function" && first === property) second(value);
+        }))
+Line 85: const [first, second] = handler
+Line 95: Array.prototype.slice.call(document.querySelectorAll(selector))
+Line 99: Object.keys(listeners)
+Line 100: {
+          event: k,
+          listeners: listeners[k]
+        }
+Line 102: _tmp_26.listeners = listeners[k]
+Line 112: {
+  const el = document.createElement(element);
+  classes && classes.length >= 0 && el.classList.add(...classes);
+  innerHtml && (el.innerHTML = innerHtml);
+  text && el.appendChild(document.createTextNode(text));
+  data && data.length >= 0 && el.setAttribute("data-index", data);
+  return el;
+}
+Line 116: text && el.appendChild(document.createTextNode(text))
+Line 117: el.setAttribute("data-index", data)
+Line 121: Object.keys(obj)
+Line 127: (_tmp_35 = await fetch(url, opt))
+Line 129: (_tmp_36 = await fetch(url, opt))
+Line 173: {
+    const context = this;
+    clearTimeout(timer);
+    timer = setTimeout((() => func.apply(context, args)), delay);
+  }
+Line 175: clearTimeout(timer)
+Line 176: timer = setTimeout((() => func.apply(context, args)), delay)
+Line 179: clearTimeout(timer)
+Line 199: exports.fetchUploadFileAbortCb = fetchUploadFileAbortCb
+
+// File: minify.js
+// ======================================================================
+Line 1: const fs = require("fs")
+Line 2: const path = require("path")
+Line 3: const Terser = require("terser")
+Line 4: const options = require(process.env.TERSER_CONFIG || "./terserrc.json")
+Line 13: fs.statSync(file)
+Line 24: ensureDirectoryExistence(dirname)
+Line 37: const terserResult = await Terser.minify(
+    fs.readFileSync(file, "utf8"),
+    options
+  )
+Line 38: fs.readFileSync(file, "utf8")
+Line 62: _iterator_0 = <operator>.iterator(fs.readdirSync(root))
+Line 64: path.join(root, file)
+Line 67: const type = fs.statSync(fullPath)
+Line 76: ensureDirectoryExistence(fullPath)
+Line 78: fullPath.endsWith(".js")
+
+// File: src/domFunctions.ts
+// ======================================================================
+Line 21: Array.prototype.slice
+    .call(document.querySelectorAll(selector))
+Line 22: document.querySelectorAll(selector)
+Line 29: Object.keys(listeners)
+Line 54: {
+  const el = document.createElement(element);
+  // classes && classes.forEach((c) => c && el.classList.add(c));
+  classes && classes.length >= 0 && el.classList.add(...classes);
+  innerHtml && (el.innerHTML = innerHtml);
+  text && el.appendChild(document.createTextNode(text));
+  data && data.length >= 0 && el.setAttribute('data-index', data);
+  return el;
+}
+Line 59: text && el.appendChild(document.createTextNode(text))
+Line 60: el.setAttribute('data-index', data)
+
+// File: src/fetch/fetchJsonAbortCb.ts
+// ======================================================================
+Line 3: var fetchJsonAsync = require("./fetchJsonAsync")
+Line 13: function fetchJsonAbortCb = function fetchJsonAbortCb(
+  url: string,
+  options: RequestInit | Callback,
+  cb: Callback | null
+): () => void {
+  const abortController = new AbortController();
+  const signal = abortController.signal;
+
+  // eslint-disable-next-line prefer-rest-params
+  if (typeof arguments[1] === 'function') cb = arguments[1];
+
+  fetchJsonAsync(url, { ...options, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    })
+    .catch((err) => {
+      cb && cb(err);
+    });
+
+  return () => abortController.abort();
+}
+Line 24: (_tmp_1 = fetchJsonAsync(url, { ...options, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    }))
+Line 35: exports["default"] = fetchJsonAbortCb
+
+// File: src/fetch/fetchJsonAsync.ts
+// ======================================================================
+Line 8: function fetchJsonAsync = async function fetchJsonAsync(
+  url: RequestInfo,
+  options: RequestInit = {}
+): Promise<string> {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(response.status.toString());
+
+  // Check if response is JSON
+  const contentType = response.headers.get('content-type');
+  if (!contentType || !contentType.includes('application/json'))
+    throw new Error("Oops, we haven't got JSON!");
+
+  // Get JSON from response
+  const json = await response.json();
+  return json;
+}
+Line 12: const response = await fetch(url, options)
+Line 13: response.status.toString()
+Line 17: contentType.includes('application/json')
+Line 21: response.json()
+Line 25: exports["default"] = fetchJsonAsync
+
+// File: src/fetch/fetchTextAbortCb.ts
+// ======================================================================
+Line 3: var fetchTextAsync = require("./fetchTextAsync")
+Line 13: function fetchJsonAbortCb = function fetchJsonAbortCb(
+  url: RequestInfo,
+  options: RequestInit | Callback,
+  cb: Callback | null
+): () => void {
+  const abortController = new AbortController();
+  const signal = abortController.signal;
+
+  // eslint-disable-next-line prefer-rest-params
+  if (typeof arguments[1] === 'function') cb = arguments[1];
+
+  fetchTextAsync(url, { ...options, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    })
+    .catch((err) => {
+      cb && cb(err);
+    });
+
+  return () => abortController.abort();
+}
+Line 24: (_tmp_1 = fetchTextAsync(url, { ...options, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    }))
+Line 35: exports["default"] = fetchJsonAbortCb
+
+// File: src/fetch/fetchTextAsync.ts
+// ======================================================================
+Line 6: function fetchTextAsync = async function fetchTextAsync(
+  url: RequestInfo,
+  options: RequestInit = {}
+): Promise<string> {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(response.status.toString());
+
+  // Return response text
+  return await response.text();
+}
+Line 10: const response = await fetch(url, options)
+Line 11: response.status.toString()
+Line 14: response.text()
+Line 17: exports["default"] = fetchTextAsync
+
+// File: src/fetch/fetchUploadFileAbortCb.ts
+// ======================================================================
+Line 3: var fetchJsonAsync = require("./fetchJsonAsync")
+Line 11: function fetchUploadFileAbortCb = function fetchUploadFileAbortCb(
+  url: RequestInfo,
+  file: string,
+  cb: (err: Error | null, data?: unknown) => void
+): () => void {
+  const abortController = new AbortController();
+  const signal = abortController.signal;
+
+  const body = new FormData();
+  body.append('file', file);
+
+  fetchJsonAsync(url, { method: 'POST', body, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    })
+    .catch((err) => {
+      cb && cb(err);
+    });
+
+  return () => abortController.abort();
+}
+Line 22: (_tmp_2 = fetchJsonAsync(url, { method: 'POST', body, signal })
+    .then((data) => {
+      cb && cb(null, data);
+    }))
+Line 33: exports["default"] = fetchUploadFileAbortCb
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var fetchJsonAsync = require("./fetch/fetchJsonAsync")
+Line 2: var fetchTextAbortCb = require("./fetch/fetchTextAbortCb")
+Line 3: var fetchTextAsync = require("./fetch/fetchTextAsync")
+Line 4: var fetchJsonAbortCb = require("./fetch/fetchJsonAbortCb")
+Line 5: var fetchUploadFileAbortCb = require("./fetch/fetchUploadFileAbortCb")
+Line 6: var makeObservable = require("./observer/makeObservable")
+Line 8: var _domFunctions = require("./domFunctions")
+Line 9: var _inlineFunctions = require("./inlineFunctions")
+Line 10: var _other = require("./other")
+Line 12: exports.fetchUploadFileAbortCb = fetchUploadFileAbortCb
+
+// File: src/inlineFunctions.ts
+// ======================================================================
+Line 8: Object.keys(obj)
+Line 26: exports.fetchSimpleTextAsync = fetchSimpleTextAsync
+Line 29: (_tmp_1 = await fetch(url, opt))
+Line 38: exports.fetchSimpleJsonAsync = fetchSimpleJsonAsync
+Line 42: (_tmp_2 = await fetch(url, opt))
+
+// File: src/observer/makeObservable.ts
+// ======================================================================
+Line 21: {
+  // Initialize handlers array
+  const handlers = Symbol('handlers');
+  observed[handlers] = [];
+
+  observed.getObserversCount = function () {
+    return observed[handlers].length;
+  };
+
+  observed.unobserveAll = function () {
+    observed[handlers].length = 0;
+  };
+
+  // Add handler to array
+  observed.observe = function (
+    ...handler: [select: Select, callback: CallbackOneParam]
+  ) {
+    // TODO Add handler reference equality check
+    this[handlers].push(handler);
+
+    // Remove handler from the list
+    return function () {
+      observed[handlers] = observed[handlers].filter((h) => h !== handler);
+    };
+  };
+
+  // 2. Create a proxy to handle changes
+  return new Proxy(observed, {
+    set(target, property, value, receiver) {
+      const reflectValue = Reflect.get(target, property, receiver);
+
+      // Update only if different and property is a string
+      if (typeof property === 'symbol' || value === reflectValue) return true;
+
+      // ...
+Line 24: observed[handlers] = []
+Line 30: {
+    observed[handlers].length = 0;
+  }
+Line 31: observed[handlers].length = 0
+Line 37: {
+    // TODO Add handler reference equality check
+    this[handlers].push(handler);
+
+    // Remove handler from the list
+    return function () {
+      observed[handlers] = observed[handlers].filter((h) => h !== handler);
+    };
+  }
+Line 39: this[handlers].push(handler)
+Line 42: {
+      observed[handlers] = observed[handlers].filter((h) => h !== handler);
+    }
+Line 43: observed[handlers] = observed[handlers].filter((h) => h !== handler)
+Line 58: {
+        target[handlers].forEach((handler) => {
+          const [first, second] = handler;
+          if (typeof first === 'function') first(property, value);
+          else if (typeof second === 'function' && first === property)
+            second(value);
+        });
+      }
+Line 59: target[handlers].forEach((handler) => {
+          const [first, second] = handler;
+          if (typeof first === 'function') first(property, value);
+          else if (typeof second === 'function' && first === property)
+            second(value);
+        })
+Line 60: const [first, second] = handler
+
+// File: src/other.ts
+// ======================================================================
+Line 3: exports.DebouncedFunction = DebouncedFunction
+Line 23: {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const context = this;
+    clearTimeout(timer as ReturnType<typeof setTimeout>);
+    timer = setTimeout(() => func.apply(context, args), delay);
+  }
+Line 26: clearTimeout(timer as ReturnType<typeof setTimeout>)
+Line 27: timer = setTimeout(() => func.apply(context, args), delay)
+Line 32: clearTimeout(timer as ReturnType<typeof setTimeout>)

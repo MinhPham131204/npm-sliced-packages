@@ -1,0 +1,404 @@
+// File: build.mjs
+// ======================================================================
+Line 1: var execSync = require("node:child_process").execSync
+Line 7: {
+    execSync(
+      `npx esbuild src/iife.mjs --bundle --outfile=dist/js-plot-tools.js`,
+      { encoding: "utf8" },
+    )
+
+    execSync(
+      `npx esbuild src/iife.mjs --bundle --minify --outfile=dist/js-plot-tools.min.js`,
+      { encoding: "utf8" },
+    )
+
+    console.log("\nDone! 🎉\n")
+  }
+Line 8: execSync(
+      `npx esbuild src/iife.mjs --bundle --outfile=dist/js-plot-tools.js`,
+      { encoding: "utf8" },
+    )
+Line 13: execSync(
+      `npx esbuild src/iife.mjs --bundle --minify --outfile=dist/js-plot-tools.min.js`,
+      { encoding: "utf8" },
+    )
+
+// File: eslint.config.js
+// ======================================================================
+Line 1: var globals = require("globals")
+Line 2: var pluginJs = require("@eslint/js")
+Line 4: export default [
+  {
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-unused-vars": ["error", { caughtErrors: "none" }],
+    },
+  },
+  pluginJs.configs.recommended,
+]
+Line 5: _tmp_0.push({
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-unused-vars": ["error", { caughtErrors: "none" }],
+    },
+  })
+Line 7: _tmp_1.rules = {
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-unused-vars": ["error", { caughtErrors: "none" }],
+    }
+Line 8: _tmp_4.no-empty = ["error", { allowEmptyCatch: true }]
+Line 9: _tmp_4.no-unused-vars = ["error", { caughtErrors: "none" }]
+Line 12: _tmp_0.push(pluginJs.configs.recommended)
+
+// File: src/abstract-plotter.mjs
+// ======================================================================
+Line 1: var MathError = require("@jrc03c/js-math-tools").MathError
+Line 4: {
+    this.instructions = []
+    this.shouldDrawAxes = true
+    this.shouldDrawAxisTicks = true
+    this.shouldSetBoundsAutomatically = true
+    this.padding = 25
+  }
+Line 5: this.instructions = []
+Line 12: {
+    this.instructions = []
+    return this
+  }
+Line 13: this.instructions = []
+Line 24: this.instructions.push({
+      action: "set-bounds",
+      data: { xmin, ymin, xmax, ymax },
+    })
+Line 33: this.instructions.push({
+      action: "draw",
+      type: "scatter",
+      data: { x, y },
+    })
+Line 43: this.instructions.push({
+      action: "draw",
+      type: "line",
+      data: { x, y },
+    })
+Line 52: {
+    bins = bins || 20
+
+    const xmin = min(values)
+    const xmax = max(values)
+    const xrange = xmax - xmin
+    const xstep = xrange / bins
+    const x = range(xmin, xmax, xstep)
+    const y = []
+
+    for (let i = 0; i < x.length; i++) {
+      const count = values.filter(v => v >= x[i] && v < x[i] + xstep).length
+      y.push(count)
+    }
+
+    this.instructions.push({
+      action: "draw",
+      type: "hist",
+      data: { x, y },
+    })
+
+    return this
+  }
+Line 60: const y = []
+Line 62: {
+      const count = values.filter(v => v >= x[i] && v < x[i] + xstep).length
+      y.push(count)
+    }
+Line 63: const count = values.filter(v => v >= x[i] && v < x[i] + xstep).length
+Line 64: y.push(count)
+Line 67: this.instructions.push({
+      action: "draw",
+      type: "hist",
+      data: { x, y },
+    })
+
+// File: src/browser-plotter.mjs
+// ======================================================================
+Line 1: var floor = require("@jrc03c/js-math-tools").floor
+Line 14: var AbstractPlotter = require("./abstract-plotter.mjs").AbstractPlotter
+Line 16: {
+  const xpow10 = floor(log(abs(xrange)) / log(10))
+  const a = pow(10, xpow10)
+  const b = a / 2
+  const c = b / 2
+
+  let closest = a
+  let score = Infinity
+  const options = [a, b, c]
+
+  options.forEach(v => {
+    const s = pow(xrange / v - 10, 2)
+
+    if (s < score) {
+      score = s
+      closest = v
+    }
+  })
+
+  return closest
+}
+Line 24: const options = [a, b, c]
+Line 45: ceil(a / x)
+Line 78: {
+    const { width, height } = this.element.getBoundingClientRect()
+    const canvas = document.createElement("canvas")
+    canvas.width = width
+    canvas.height = height
+    this.element.appendChild(canvas)
+
+    const context = canvas.getContext("2d")
+    context.fillStyle = "rgb(245, 245, 245)"
+    context.fillRect(0, 0, width, height)
+
+    if (this.instructions.length === 0) {
+      return this
+    }
+
+    // get all points (for bounds setting and tick mark drawing)
+    const drawInstructions = this.instructions
+      .filter(i => i.action === "draw")
+      .map(i => {
+        if (i.type === "hist") {
+          return {
+            data: {
+              x: i.data.x,
+              y: [0, max(i.data.y)],
+            },
+          }
+        } else {
+          return i
+        }
+      })
+
+    const allXValues = drawInstructions.map(i => i.data.x || [])
+    const allYValues = drawInstructions.map(i => i.data.y || [])
+
+    // set bounds automatically
+    if (this.shouldSetBoundsAutomat...
+Line 83: this.element.appendChild(canvas)
+Line 87: context.fillRect(0, 0, width, height)
+Line 98: {
+            data: {
+              x: i.data.x,
+              y: [0, max(i.data.y)],
+            },
+          }
+Line 99: _tmp_8.data = {
+              x: i.data.x,
+              y: [0, max(i.data.y)],
+            }
+Line 101: _tmp_9.y = [0, max(i.data.y)]
+Line 109: const allXValues = drawInstructions.map(i => i.data.x || [])
+Line 110: const allYValues = drawInstructions.map(i => i.data.y || [])
+Line 121: {
+      const setBoundsInstructions = this.instructions.filter(
+        i => i.action === "set-bounds",
+      )
+
+      const instruction =
+        setBoundsInstructions[setBoundsInstructions.length - 1]
+
+      this.left = instruction.data.xmin
+      this.right = instruction.data.xmax
+      this.bottom = instruction.data.ymin
+      this.top = instruction.data.ymax
+    }
+Line 126: const instruction =
+        setBoundsInstructions[setBoundsInstructions.length - 1]
+Line 127: setBoundsInstructions[setBoundsInstructions.length - 1]
+Line 219: context.fillText(tick.toString(), x, y - 10)
+Line 244: context.fillText(tick.toString(), x + 10, y)
+Line 282: {
+            context.beginPath()
+            context.arc(x[i], y[i], 2, 0, Math.PI * 2, false)
+            context.fill()
+          }
+Line 284: context.arc(x[i], y[i], 2, 0, Math.PI * 2, false)
+Line 285: context.fill()
+Line 317: {
+            context.moveTo(x[i], y[i])
+            context.lineTo(x[i + 1], y[i + 1])
+          }
+Line 318: context.moveTo(x[i], y[i])
+Line 319: context.lineTo(x[i + 1], y[i + 1])
+Line 326: {
+          context.fillStyle = `hsla(${lastAngle}deg, 100%, 50%, 0.5)`
+          context.strokeStyle = "black"
+          lastAngle += angleStep
+
+          const w = remap(
+            instruction.data.x[1] - instruction.data.x[0],
+            0,
+            this.right - this.left,
+            0,
+            width - 2 * this.padding,
+          )
+
+          console.log("w:", w)
+
+          for (let i = 0; i < instruction.data.x.length; i++) {
+            const x = remap(
+              instruction.data.x[i],
+              this.left,
+              this.right,
+              this.padding,
+              width - this.padding,
+            )
+
+            const h = remap(
+              instruction.data.y[i],
+              0,
+              max(instruction.data.y),
+              0,
+              height - 2 * this.padding,
+            )
+
+            context.fillRect(x, height - this.padding - h, w, h)
+            context.strokeRect(x, height - this.padding - h, w, h)
+          }
+        }
+Line 331: const w = remap(
+            instruction.data.x[1] - instruction.data.x[0],
+            0,
+            this.right - this.left,
+            0,
+            width - 2 * this.padding,
+          )
+Line 332: instruction.data.x[1] - instruction.data.x[0]
+Line 341: {
+            const x = remap(
+              instruction.data.x[i],
+              this.left,
+              this.right,
+              this.padding,
+              width - this.padding,
+            )
+
+            const h = remap(
+              instruction.data.y[i],
+              0,
+              max(instruction.data.y),
+              0,
+              height - 2 * this.padding,
+            )
+
+            context.fillRect(x, height - this.padding - h, w, h)
+            context.strokeRect(x, height - this.padding - h, w, h)
+          }
+Line 342: const x = remap(
+              instruction.data.x[i],
+              this.left,
+              this.right,
+              this.padding,
+              width - this.padding,
+            )
+Line 343: instruction.data.x[i]
+Line 350: const h = remap(
+              instruction.data.y[i],
+              0,
+              max(instruction.data.y),
+              0,
+              height - 2 * this.padding,
+            )
+Line 351: instruction.data.y[i]
+Line 358: context.fillRect(x, height - this.padding - h, w, h)
+
+// File: src/iife.mjs
+// ======================================================================
+Line 1: var BrowserPlotter = require("./browser-plotter.mjs").BrowserPlotter
+
+// File: src/index-browser.mjs
+// ======================================================================
+Line 1: var BrowserPlotter = require("./browser-plotter.mjs").BrowserPlotter
+
+// File: src/index-node.mjs
+// ======================================================================
+Line 1: var NodePlotter = require("./node-plotter.mjs").NodePlotter
+
+// File: src/node-plotter.mjs
+// ======================================================================
+Line 1: var AbstractPlotter = require("./abstract-plotter.mjs").AbstractPlotter
+Line 2: var makeKey = require("@jrc03c/make-key").makeKey
+Line 10: {
+    const { exec } = await import("node:child_process")
+    const fs = await import("node:fs")
+    const path = await import("node:path")
+
+    let cwd
+
+    if (typeof __dirname !== "undefined") {
+      cwd = __dirname
+    }
+
+    if (typeof cwd === "undefined") {
+      try {
+        cwd = import.meta.dirname
+      } catch (e) {}
+    }
+
+    let tempDir
+
+    try {
+      tempDir = path.join(cwd, "temp")
+
+      if (fs.existsSync(tempDir)) {
+        fs.rmSync(tempDir, { recursive: true, force: true })
+      }
+
+      fs.mkdirSync(tempDir)
+    } catch (e) {}
+
+    const template = fs.readFileSync(
+      path.join(cwd, "..", "src/public/index.html"),
+      "utf8",
+    )
+
+    const minifiedScript = fs.readFileSync(
+      path.join(cwd, "../dist/js-plot-tools.min.js"),
+      "utf8",
+    )
+
+    let out = template
+    const minifiedScriptPattern = `"<% minified-script %>"`
+    const objPattern = `"<% obj %>"`
+
+    if (out.includes(minifiedScriptPattern)) {
+      out =
+        out.substring(0, o...
+Line 11: _tmp_0 = await import("node:child_process")
+Line 12: const fs = await import("node:fs")
+Line 13: const path = await import("node:path")
+Line 23: cwd = import.meta.dirname
+Line 30: path.join(cwd, "temp")
+Line 39: const template = fs.readFileSync(
+      path.join(cwd, "..", "src/public/index.html"),
+      "utf8",
+    )
+Line 40: path.join(cwd, "..", "src/public/index.html")
+Line 44: const minifiedScript = fs.readFileSync(
+      path.join(cwd, "../dist/js-plot-tools.min.js"),
+      "utf8",
+    )
+Line 45: path.join(cwd, "../dist/js-plot-tools.min.js")
+Line 53: out.includes(minifiedScriptPattern)
+Line 62: out.includes(objPattern)
+Line 70: path.join(tempDir, `${key}.html`)
+Line 73: exec(
+      `${this.browserCommand.replace("$FILE", `"file://${outfile}"`)}`,
+      (error, stdout, stderr) => {
+        if (error) console.log(error)
+        if (stderr.trim().length > 0) console.log(stderr)
+        console.log(stdout)
+      },
+    )
+Line 77: stderr.trim()
+
+// File: src/utils.mjs
+// ======================================================================
+Line 1: var range = require("@jrc03c/js-math-tools").range

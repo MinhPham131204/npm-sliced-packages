@@ -1,0 +1,290 @@
+// File: src/PostgrestBuilder.ts
+// ======================================================================
+Line 1: var PostgrestResponseSuccess = require("./types/types").PostgrestResponseSuccess
+Line 8: var ClientServerOptions = require("./types/common/common").ClientServerOptions
+Line 9: var PostgrestError = require("./PostgrestError")
+Line 10: var ContainsNull = require("./select-query-parser/types").ContainsNull
+Line 12: PostgrestBuilder = src/PostgrestBuilder.ts::program:PostgrestBuilder:<init>
+Line 65: this.fetch = builder.fetch
+Line 67: this.fetch = fetch
+Line 110: ['GET', 'HEAD'].includes(this.method)
+Line 121: const _fetch = this.fetch
+Line 122: let res = _fetch(this.url.toString(), {
+      method: this.method,
+      headers: this.headers,
+      body: JSON.stringify(this.body),
+      signal: this.signal,
+    }).then(async (res) => {
+      let error = null
+      let data = null
+      let count: number | null = null
+      let status = res.status
+      let statusText = res.statusText
+
+      if (res.ok) {
+        if (this.method !== 'HEAD') {
+          const body = await res.text()
+          if (body === '') {
+            // Prefer: return=minimal
+          } else if (this.headers.get('Accept') === 'text/csv') {
+            data = body
+          } else if (
+            this.headers.get('Accept') &&
+            this.headers.get('Accept')?.includes('application/vnd.pgrst.plan+text')
+          ) {
+            data = body
+          } else {
+            data = JSON.parse(body)
+          }
+        }
+
+        const countHeader = this.headers.get('Prefer')?.match(/count=(exact|planned|estimated)/)
+        const contentRange = res.headers.g...
+Line 136: res.text()
+Line 147: data = JSON.parse(body)
+Line 153: {
+          count = parseInt(contentRange[1])
+        }
+Line 154: count = parseInt(contentRange[1])
+Line 161: error = {
+              // https://github.com/PostgREST/postgrest/blob/a867d79c42419af16c18c3fb019eba8df992626f/src/PostgREST/Error.hs#L553
+              code: 'PGRST116',
+              details: `Results contain ${data.length} rows, application/vnd.pgrst.object+json requires 1 row`,
+              hint: null,
+              message: 'JSON object requested, multiple (or no) rows returned',
+            }
+Line 164: _tmp_16.details = <operator>.formatString("Results contain ", data.length, " rows, application/vnd.pgrst.object+json requires 1 row")
+Line 172: {
+            data = data[0]
+          }
+Line 173: data = data[0]
+Line 179: res.text()
+Line 182: error = JSON.parse(body)
+Line 185: {
+            data = []
+            error = null
+            status = 200
+            statusText = 'OK'
+          }
+Line 186: data = []
+Line 225: res = res.catch((fetchError) => {
+        // Build detailed error information including cause if available
+        // Note: We don't populate code/hint for client-side network errors since those
+        // fields are meant for upstream service errors (PostgREST/PostgreSQL)
+        let errorDetails = ''
+
+        // Add cause information if available (e.g., DNS errors, network failures)
+        const cause = fetchError?.cause
+        if (cause) {
+          const causeMessage = cause?.message ?? ''
+          const causeCode = cause?.code ?? ''
+
+          errorDetails = `${fetchError?.name ?? 'FetchError'}: ${fetchError?.message}`
+          errorDetails += `\n\nCaused by: ${cause?.name ?? 'Error'}: ${causeMessage}`
+          if (causeCode) {
+            errorDetails += ` (${causeCode})`
+          }
+          if (cause?.stack) {
+            errorDetails += `\n${cause.stack}`
+          }
+        } else {
+          // No cause available, just include the error stack
+          errorDetails ...
+Line 232: const cause = fetchError?.cause
+Line 237: errorDetails = `${fetchError?.name ?? 'FetchError'}: ${fetchError?.message}`
+Line 247: errorDetails = fetchError?.stack ?? ''
+Line 251: _tmp_20.error = {
+            message: `${fetchError?.name ?? 'FetchError'}: ${fetchError?.message}`,
+            details: errorDetails,
+            hint: '',
+            code: '',
+          }
+Line 252: _tmp_21.message = <operator>.formatString("", fetchError?.name ?? 'FetchError', ": ", fetchError?.message, "")
+Line 265: res.then(onfulfilled, onrejected)
+
+// File: src/PostgrestClient.ts
+// ======================================================================
+Line 1: var PostgrestQueryBuilder = require("./PostgrestQueryBuilder")
+Line 2: var PostgrestFilterBuilder = require("./PostgrestFilterBuilder")
+Line 3: var ClientServerOptions = require("./types/common/common").ClientServerOptions
+Line 4: var GetRpcFunctionFilterBuilderByArgs = require("./types/common/rpc").GetRpcFunctionFilterBuilderByArgs
+Line 16: PostgrestClient = src/PostgrestClient.ts::program:PostgrestClient:<init>
+Line 66: fetch = _tmp_1.fetch
+Line 76: this.fetch = fetch
+Line 91: relation.trim()
+Line 99: _tmp_7.fetch = this.fetch
+Line 121: _tmp_10.fetch = this.fetch
+Line 187: _tmp_18.push(Array.isArray(value) ? <operator>.formatString("{", value.join(','), "}") : <operator>.formatString("", value, ""))
+Line 207: _tmp_22.fetch = this.fetch ?? fetch
+
+// File: src/PostgrestFilterBuilder.ts
+// ======================================================================
+Line 1: var PostgrestTransformBuilder = require("./PostgrestTransformBuilder")
+Line 2: var JsonPathToAccessor = require("./select-query-parser/utils").JsonPathToAccessor
+Line 3: var ClientServerOptions = require("./types/common/common").ClientServerOptions
+Line 214: patterns.join(',')
+Line 230: patterns.join(',')
+Line 259: patterns.join(',')
+Line 275: patterns.join(',')
+Line 370: Array.from(new Set(values))
+      .map((s) => {
+        // handle postgrest reserved characters
+        // https://postgrest.org/en/v7.0.0/api.html#reserved-characters
+        if (typeof s === 'string' && PostgrestReservedCharsRegexp.test(s)) return `"${s}"`
+        else return `${s}`
+      })
+      .join(',')
+Line 374: PostgrestReservedCharsRegexp.test(s)
+Line 401: value.join(',')
+Line 427: value.join(',')
+Line 526: value.join(',')
+
+// File: src/PostgrestQueryBuilder.ts
+// ======================================================================
+Line 1: var PostgrestFilterBuilder = require("./PostgrestFilterBuilder")
+Line 2: var GetResult = require("./select-query-parser/result").GetResult
+Line 3: var ClientServerOptions = require("./types/common/common").ClientServerOptions
+Line 11: PostgrestQueryBuilder = src/PostgrestQueryBuilder.ts::program:PostgrestQueryBuilder:<init>
+Line 42: fetch = param2_0.fetch
+Line 52: this.fetch = fetch
+Line 106: (columns ?? '*')
+      .split('')
+      .map((c) => {
+        if (/\s/.test(c) && !quoted) {
+          return ''
+        }
+        if (c === '"') {
+          quoted = !quoted
+        }
+        return c
+      })
+      .join('')
+Line 109: /\s/.test(c)
+Line 129: _tmp_10.fetch = this.fetch
+Line 216: {
+      const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), [] as string[])
+      if (columns.length > 0) {
+        const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+        this.url.searchParams.set('columns', uniqueColumns.join(','))
+      }
+    }
+Line 217: const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), [] as string[])
+Line 218: {
+        const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+        this.url.searchParams.set('columns', uniqueColumns.join(','))
+      }
+Line 219: const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+Line 220: uniqueColumns.join(',')
+Line 230: _tmp_20.fetch = this.fetch ?? fetch
+Line 340: {
+      const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), [] as string[])
+      if (columns.length > 0) {
+        const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+        this.url.searchParams.set('columns', uniqueColumns.join(','))
+      }
+    }
+Line 341: const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), [] as string[])
+Line 342: {
+        const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+        this.url.searchParams.set('columns', uniqueColumns.join(','))
+      }
+Line 343: const uniqueColumns = [...new Set(columns)].map((column) => `"${column}"`)
+Line 344: uniqueColumns.join(',')
+Line 354: _tmp_32.fetch = this.fetch ?? fetch
+Line 406: _tmp_37.fetch = this.fetch ?? fetch
+Line 452: _tmp_42.fetch = this.fetch ?? fetch
+
+// File: src/PostgrestTransformBuilder.ts
+// ======================================================================
+Line 1: var PostgrestBuilder = require("./PostgrestBuilder")
+Line 2: var InvalidMethodError = require("./PostgrestFilterBuilder").InvalidMethodError
+Line 3: var GetResult = require("./select-query-parser/result").GetResult
+Line 4: var CheckMatchingArrayTypes = require("./types/types").CheckMatchingArrayTypes
+Line 5: var ClientServerOptions = require("./types/common/common").ClientServerOptions
+Line 6: var MaxAffectedEnabled = require("./types/feature-flags").MaxAffectedEnabled
+Line 46: (columns ?? '*')
+      .split('')
+      .map((c) => {
+        if (/\s/.test(c) && !quoted) {
+          return ''
+        }
+        if (c === '"') {
+          quoted = !quoted
+        }
+        return c
+      })
+      .join('')
+Line 49: /\s/.test(c)
+Line 295: [
+      analyze ? 'analyze' : null,
+      verbose ? 'verbose' : null,
+      settings ? 'settings' : null,
+      buffers ? 'buffers' : null,
+      wal ? 'wal' : null,
+    ]
+      .filter(Boolean)
+      .join('|')
+Line 296: _tmp_26.push(analyze ? "analyze" : null)
+Line 297: _tmp_26.push(verbose ? "verbose" : null)
+Line 298: _tmp_26.push(settings ? "settings" : null)
+Line 299: _tmp_26.push(buffers ? "buffers" : null)
+Line 300: _tmp_26.push(wal ? "wal" : null)
+
+// File: src/constants.ts
+// ======================================================================
+Line 1: var version = require("./version").version
+
+// File: src/index.ts
+// ======================================================================
+Line 2: var PostgrestClient = require("./PostgrestClient")
+Line 3: var PostgrestQueryBuilder = require("./PostgrestQueryBuilder")
+Line 4: var PostgrestFilterBuilder = require("./PostgrestFilterBuilder")
+Line 5: var PostgrestTransformBuilder = require("./PostgrestTransformBuilder")
+Line 6: var PostgrestBuilder = require("./PostgrestBuilder")
+Line 7: var PostgrestError = require("./PostgrestError")
+Line 25: var _types = require("./types/types")
+Line 32: var _common = require("./types/common/common")
+Line 35: var _result = require("./select-query-parser/result")
+
+// File: src/select-query-parser/parser.ts
+// ======================================================================
+Line 4: var SimplifyDeep = require("../types/types").SimplifyDeep
+Line 5: var JsonPathToAccessor = require("./utils").JsonPathToAccessor
+Line 475: exports.AggregateFunction = AggregateFunction
+
+// File: src/select-query-parser/result.ts
+// ======================================================================
+Line 1: var ParseQuery = require("./parser").ParseQuery
+Line 2: var ExtractFirstProperty = require("./types").ExtractFirstProperty
+Line 16: var CheckDuplicateEmbededReference = require("./utils").CheckDuplicateEmbededReference
+Line 27: var SpreadOnManyEnabled = require("../types/feature-flags").SpreadOnManyEnabled
+
+// File: src/select-query-parser/types.ts
+// ======================================================================
+Line 1: var GenericRelationship = require("../types/common/common").GenericRelationship
+Line 9: var Prettify = require("../types/types").Prettify
+Line 11: exports.GenericFunction = GenericFunction
+Line 21: exports.AggregateWithoutColumnFunctions = AggregateWithoutColumnFunctions
+Line 23: exports.AggregateWithColumnFunctions = AggregateWithColumnFunctions
+Line 30: exports.AggregateFunctions = AggregateFunctions
+
+// File: src/select-query-parser/utils.ts
+// ======================================================================
+Line 1: var Ast = require("./parser").Ast
+Line 2: var GenericRelationship = require("./types").GenericRelationship
+
+// File: src/types/common/common.ts
+// ======================================================================
+Line 42: exports.GenericFunction = GenericFunction
+
+// File: src/types/common/rpc.ts
+// ======================================================================
+Line 1: var GenericSetofOption = require("./common").GenericSetofOption
+Line 65: exports.GetRpcFunctionFilterBuilderByArgs = GetRpcFunctionFilterBuilderByArgs
+
+// File: src/types/types.ts
+// ======================================================================
+Line 1: var PostgrestError = require("../PostgrestError")
+Line 2: var ContainsNull = require("../select-query-parser/types").ContainsNull
+Line 3: var SelectQueryError = require("../select-query-parser/utils").SelectQueryError
+Line 4: var ClientServerOptions = require("./common/common").ClientServerOptions

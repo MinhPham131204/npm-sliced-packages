@@ -1,0 +1,234 @@
+// File: src/BinaryReader.js
+// ======================================================================
+Line 26: {
+        let val = ''
+        let size = this.array[this.cur]
+        this.cur++
+
+        for(let i = 0; i<size; i++, this.cur++) {
+            let cascii = this.array[this.cur]
+            let char = String.fromCharCode(cascii)
+            val += char
+        }
+
+        return val
+    }
+Line 28: let size = this.array[this.cur]
+Line 31: {
+            let cascii = this.array[this.cur]
+            let char = String.fromCharCode(cascii)
+            val += char
+        }
+Line 32: let cascii = this.array[this.cur]
+Line 33: let char = String.fromCharCode(cascii)
+Line 41: this.dataView.getInt32(this.cur,true)
+Line 47: this.dataView.getInt32(this.cur, true)
+Line 77: this.dataView.getInt16(this.cur, true)
+
+// File: src/Vologram.js
+// ======================================================================
+Line 1: var THREE = require("three")
+Line 2: var createElement = require("./utils.js").createElement
+Line 3: var VologramHeaderReader = require("./VologramHeaderReader.js").VologramHeaderReader
+Line 4: var VologramBodyReader = require("./VologramBodyReader.js").VologramBodyReader
+Line 31: this.onVideoFrameCallback.bind(this)
+Line 33: this.init(folder)
+Line 43: this.elVideo.play()
+Line 51: this.bodyReader = await this.fetch(folder)
+Line 53: this.readFrameGeo(0)
+Line 61: new VologramHeaderReader().init(folder + '/' + this.options.header)
+Line 83: this.readFrameGeo(frameIdx)
+Line 89: this.onVideoFrameCallback.bind(this)
+Line 113: geometry.setIndex(new THREE.BufferAttribute(body.indicesData, 1))
+Line 114: geometry.setAttribute('position', new THREE.BufferAttribute(body.verticesData, 3))
+Line 115: geometry.setAttribute('normal', new THREE.BufferAttribute(body.normalsData, 3))
+Line 116: geometry.setAttribute('uv', new THREE.BufferAttribute(body.uvsData, 2))
+
+// File: src/VologramBodyReader.js
+// ======================================================================
+Line 1: var BinaryReader = require("./BinaryReader.js").BinaryReader
+Line 2: var fetchOnProgress = require("./utils.js").fetchOnProgress
+Line 47: let response = await fetchOnProgress(this._url, this.onProgress)
+Line 55: {
+
+            let cur = this.reader.cur
+            this.readNextFrame(false)
+
+            if (this.isKeyFrame()) {
+                keyFrameNumber = this.frameNumber
+            }
+
+            this.framesDirectory[this.frameNumber] = {
+                cur,
+                frameNumber: this.frameNumber,
+                meshDataSize: this.meshDataSize,
+                keyFrame: this.keyFrame,
+                keyFrameNumber
+            }
+        }
+Line 64: this.framesDirectory[this.frameNumber] = {
+                cur,
+                frameNumber: this.frameNumber,
+                meshDataSize: this.meshDataSize,
+                keyFrame: this.keyFrame,
+                keyFrameNumber
+            }
+Line 78: {
+        const frameDirectory = this.framesDirectory[frameNum]
+
+        if(!frameDirectory) {
+            console.error(`frame ${frameNum} not found in `, this.framesDirectory, '. Will skip that frame. Check the configured fps, if video has same number of frames than sequences file, etc')
+            return
+        }
+
+        // if keyframe not loaded
+        if(frameDirectory.keyFrame === 0 && frameDirectory.keyFrameNumber !== this.lastKeyFrameNumber) {
+            //prev version, was more optimized because was loading only this.readFrameData() not unnecessary data such as vertices, but cleaner code now. And normally skipped frame should not happen often
+            const keyframeDirectory = this.framesDirectory[frameDirectory.keyFrameNumber]
+            this.reader.cur = keyframeDirectory.cur //put pointer to the closest previous keyframe
+            this.readNextFrame(true)
+        }
+
+        this.reader.cur = frameDirectory.cur //put pointer to frameNum frame
+        this.readN...
+Line 79: const frameDirectory = this.framesDirectory[frameNum]
+Line 87: {
+            //prev version, was more optimized because was loading only this.readFrameData() not unnecessary data such as vertices, but cleaner code now. And normally skipped frame should not happen often
+            const keyframeDirectory = this.framesDirectory[frameDirectory.keyFrameNumber]
+            this.reader.cur = keyframeDirectory.cur //put pointer to the closest previous keyframe
+            this.readNextFrame(true)
+        }
+Line 89: const keyframeDirectory = this.framesDirectory[frameDirectory.keyFrameNumber]
+Line 106: this.reader.readByte()
+Line 107: this.frameHeaderCheck()
+Line 123: this.readVerticesData()
+Line 177: { //TODO try it, current vols file; do not contains texture
+        this._textureSize = this.reader.readInt32()
+        this.textureData = []
+
+        if (this._textureSize <= 0) throw new Error(`Invalid texture size value (${this._textureSize})`)
+        this.textureData = this.reader.readArray(this._textureSize, TypedArrays.uint8)
+    }
+Line 179: this.textureData = []
+
+// File: src/VologramHeaderReader.js
+// ======================================================================
+Line 1: var BinaryReader = require("./BinaryReader.js").BinaryReader
+Line 9: let response = await fetch(url)
+Line 22: reader.readByte()
+Line 23: reader.readByte()
+Line 28: {
+                this.translation = [reader.readSingle(), reader.readSingle(), reader.readSingle()]
+                //data.dataView.getFloat32(75, true) //position 74 in C#
+                this.rotation = [reader.readSingle(), reader.readSingle(), reader.readSingle(), reader.readSingle()]
+                // this.scale0 = data.dataView.getFloat32(90, true)
+                this.scale = reader.readSingle()
+            }
+Line 29: this.translation = [reader.readSingle(), reader.readSingle(), reader.readSingle()]
+Line 31: this.rotation = [reader.readSingle(), reader.readSingle(), reader.readSingle(), reader.readSingle()]
+
+// File: src/demo.js
+// ======================================================================
+Line 1: var THREE = require("three")
+Line 2: var OrbitControls = require("three/examples/jsm/controls/OrbitControls.js").OrbitControls
+Line 3: var Vologram = require("./Vologram.js").Vologram
+Line 31: vologram.elVideo.play()
+Line 39: vologram.elVideo.play()
+Line 43: let url = 'https://www.metalograms.com/ftp/vv/volograms/1670754904327_ld'
+Line 47: {
+    requestAnimationFrame(animate)
+    renderer.render(scene, camera)
+}
+Line 49: renderer.render(scene, camera)
+
+// File: src/utils.js
+// ======================================================================
+Line 9: function fetchOnProgress = function fetchOnProgress(url, onProgress, responseType = 'arraybuffer') {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.responseType = responseType
+        xhr.addEventListener('progress', e => onProgress(e.loaded / e.total))
+        xhr.addEventListener('loadend', () => resolve(xhr)) //or' load'
+        xhr.addEventListener('error', () => reject(xhr))
+        xhr.addEventListener('abort', () => reject(xhr))
+        xhr.open('GET', url)
+        xhr.send()
+    })
+}
+Line 10: {
+        const xhr = new XMLHttpRequest()
+        xhr.responseType = responseType
+        xhr.addEventListener('progress', e => onProgress(e.loaded / e.total))
+        xhr.addEventListener('loadend', () => resolve(xhr)) //or' load'
+        xhr.addEventListener('error', () => reject(xhr))
+        xhr.addEventListener('abort', () => reject(xhr))
+        xhr.open('GET', url)
+        xhr.send()
+    }
+Line 13: xhr.addEventListener('progress', e => onProgress(e.loaded / e.total))
+Line 14: xhr.addEventListener('loadend', () => resolve(xhr))
+Line 15: xhr.addEventListener('error', () => reject(xhr))
+Line 16: xhr.addEventListener('abort', () => reject(xhr))
+Line 17: xhr.open('GET', url)
+Line 18: xhr.send()
+
+// File: webpack.config.cjs
+// ======================================================================
+Line 1: const path = require('path')
+Line 3: module.exports = {
+  mode: 'production',
+  entry: {
+    'demo': './src/demo.js',
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: 'build/bundle.[name].js',
+  },
+  performance: {
+    maxEntrypointSize: 1024000,
+    maxAssetSize: 1024000,
+  },
+  devServer: {
+    static: './dist',
+    compress: true,
+    https: true,
+    // port: 9000,
+    hot: true,
+    host: '0.0.0.0',
+    // disableHostCheck: true,
+  },
+  devtool: 'source-map',
+  module: {
+    rules: [
+      {
+        test: /\.css$/,
+        use: ['style-loader', 'css-loader']
+      },
+    ]
+  },
+  // externals: { three: 'THREE'}
+}
+Line 8: _tmp_0.output = {
+    path: path.resolve(__dirname, 'dist'),
+    filename: 'build/bundle.[name].js',
+  }
+Line 10: _tmp_2.filename = "build/bundle.[name].js"
+Line 26: _tmp_0.module = {
+    rules: [
+      {
+        test: /\.css$/,
+        use: ['style-loader', 'css-loader']
+      },
+    ]
+  }
+Line 27: _tmp_5.rules = [
+      {
+        test: /\.css$/,
+        use: ['style-loader', 'css-loader']
+      },
+    ]
+Line 28: _tmp_6.push({
+        test: /\.css$/,
+        use: ['style-loader', 'css-loader']
+      })
+Line 30: _tmp_7.use = ['style-loader', 'css-loader']

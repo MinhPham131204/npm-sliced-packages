@@ -1,0 +1,145 @@
+// File: connector.js
+// ======================================================================
+Line 14: const AWS = require('aws-sdk')
+Line 15: const HttpConnector = require('elasticsearch/src/lib/connectors/http')
+Line 16: const HttpClient = require('./src/node')
+Line 17: const crypto = require('crypto')
+Line 19: HttpAmazonESConnector = connector.js::program:HttpAmazonESConnector:<init>
+Line 30: this.awsConfig = config.awsConfig || AWS.config
+Line 32: this.httpOptions = config.httpOptions || this.awsConfig.httpOptions
+Line 54: this.getAWSCredentials()
+      .catch(e => {
+        if (e && e.message) e.message = `AWS Credentials error: ${e.message}`;
+        throw e;
+      })
+      .then(creds => {
+        if (cancelled) {
+          return;
+        }
+
+        const request = this.createRequest(params, reqParams);
+        // Sign the request (Sigv4)
+        this.signRequest(request, creds);
+
+        request.headers['x-amz-content-sha256'] = crypto
+        .createHash('sha256')
+        .update(request.body || '', 'utf8')
+        .digest('hex');
+        
+        req = this.httpClient.handleRequest(request, this.httpOptions, done);
+      })
+Line 59: {
+        if (cancelled) {
+          return;
+        }
+
+        const request = this.createRequest(params, reqParams);
+        // Sign the request (Sigv4)
+        this.signRequest(request, creds);
+
+        request.headers['x-amz-content-sha256'] = crypto
+        .createHash('sha256')
+        .update(request.body || '', 'utf8')
+        .digest('hex');
+        
+        req = this.httpClient.handleRequest(request, this.httpOptions, done);
+      }
+Line 68: request.headers['x-amz-content-sha256'] = crypto
+        .createHash('sha256')
+        .update(request.body || '', 'utf8')
+        .digest('hex')
+Line 82: (_tmp_10 = this.awsConfig)
+Line 89: {
+    const request = new AWS.HttpRequest(this.endpoint);
+
+    // copy across params
+    Object.assign(request, reqParams);
+
+    request.region = this.awsConfig.region;
+    if (!request.headers) request.headers = {};
+    let body = params.body;
+
+    if (body) {
+      let contentLength = Buffer.isBuffer(body)
+        ? body.length
+        : Buffer.byteLength(body);
+      request.headers['Content-Length'] = contentLength;
+      request.body = body;
+    }
+    request.headers['Host'] = this.endpoint.host;
+
+    return request;
+  }
+Line 95: request.region = this.awsConfig.region
+Line 99: {
+      let contentLength = Buffer.isBuffer(body)
+        ? body.length
+        : Buffer.byteLength(body);
+      request.headers['Content-Length'] = contentLength;
+      request.body = body;
+    }
+Line 100: Buffer.isBuffer(body)
+Line 103: request.headers['Content-Length'] = contentLength
+Line 106: request.headers['Host'] = this.endpoint.host
+Line 113: signer.addAuthorization(creds, new Date())
+
+// File: src/node.js
+// ======================================================================
+Line 1: const AWS = require('aws-sdk')
+Line 2: const zlib = require('zlib')
+Line 23: {
+      response = res;
+
+      status = response.statusCode;
+      headers = response.headers;
+      body = '';
+
+      let encoding = (headers['content-encoding'] || '').toLowerCase();
+      if (encoding === 'gzip' || encoding === 'deflate') {
+        response = response.pipe(zlib.createUnzip());
+      }
+
+      response.setEncoding('utf8');
+      response.on('data', function (d) {
+        body += d;
+      });
+
+      response.on('error', cleanUp);
+      response.on('end', cleanUp);
+    }
+Line 30: let encoding = (headers['content-encoding'] || '').toLowerCase()
+Line 32: response.pipe(zlib.createUnzip())
+
+// File: src/xhr.js
+// ======================================================================
+Line 1: const AWS = require('aws-sdk')
+Line 8: {
+    let xhr, response, body, status, headers;
+    delete request.headers['presigned-expires'];
+
+    const done = err => {
+      if (err instanceof Error) return cb(err);
+
+      cb(null, body, status, headers);
+    }
+
+    this.client.handleRequest(request, httpOptions, res => {
+      response = res;
+      body = '';
+
+      response.on('headers', (statusCode, _headers) => {
+        status = statusCode;
+        headers = _headers;
+      });
+
+      response.on('data', data => {
+        body += data;
+      });
+
+      response.on('end', done);
+    }, done);
+
+    xhr = request.stream;
+    return xhr;
+  }
+Line 10: delete request.headers['presigned-expires']

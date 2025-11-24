@@ -1,0 +1,187 @@
+// File: engine/Client.js
+// ======================================================================
+Line 1: _tmp_0 = require('./helpers')
+Line 2: const fs = require('fs')
+Line 3: const path = require('path')
+Line 19: path.join(__dirname, this.language, this.client, 'index.twig')
+Line 20: path.join(this.destination, 'index.js')
+Line 22: renderTemplateToFile(template, file, this)
+Line 26: path.join(__dirname, this.language, this.client, 'request.twig')
+Line 27: path.join(this.destination, 'request.js')
+Line 29: renderTemplateToFile(template, file, this)
+
+// File: engine/Engine.js
+// ======================================================================
+Line 3: const yaml = require('js-yaml')
+Line 4: const fs = require('fs')
+Line 5: const path = require('path')
+Line 6: const semver = require('semver')
+Line 7: const log = require('./Logger')
+Line 8: const _ = require('lodash')
+Line 10: const ApiPath = require('./Path')
+Line 11: _tmp_0 = require('./helpers')
+Line 94: _tmp_2.push("url")
+Line 98: log.info('Start generate')
+Line 100: this
+        .loadAndConvert()
+        .then((json) => {
+          this._json = json
+
+          this.renderIndexFile()
+          this.renderRequestFile()
+
+          if (!Array.isArray(this._paths)) {
+            return Promise.reject(new Error('Missing paths in documentation'))
+          }
+
+          const paths = this._paths.map(path => path.renderToFile(this))
+
+          return Promise.all(paths)
+            .then((results) => {
+              resolve(true)
+            })
+            .catch(e => {
+              console.error(e)
+              reject(e)
+            })
+        })
+Line 112: path.renderToFile(this)
+Line 114: Promise.all(paths)
+            .then((results) => {
+              resolve(true)
+            })
+Line 143: path.join(__dirname, this.language, this.client, 'index.twig')
+Line 144: path.join(this.destination, 'index.js')
+Line 146: renderTemplateToFile(template, file, this)
+Line 150: path.join(__dirname, this.language, this.client, 'request.twig')
+Line 151: path.join(this.destination, 'request.js')
+Line 153: renderTemplateToFile(template, file, this)
+Line 159: const json = yaml.load(fs.readFileSync(this._file, 'utf8'))
+Line 162: log.info('JSON', json)
+Line 164: this.extractPaths(json)
+Line 178: Object.keys(info)
+Line 192: {
+      this._paths = []
+      Object.keys(paths).forEach(path => {
+        const methods = paths[path]
+        Object.keys(methods).forEach(method1 => {
+          const object = ApiPath.extract(methods[method1], method1, path, json)
+          this._paths.push(object)
+        })
+      })
+    }
+Line 193: this._paths = []
+Line 194: {
+        const methods = paths[path]
+        Object.keys(methods).forEach(method1 => {
+          const object = ApiPath.extract(methods[method1], method1, path, json)
+          this._paths.push(object)
+        })
+      }
+Line 195: const methods = paths[path]
+Line 196: {
+          const object = ApiPath.extract(methods[method1], method1, path, json)
+          this._paths.push(object)
+        }
+Line 197: const object = ApiPath.extract(methods[method1], method1, path, json)
+Line 198: this._paths.push(object)
+
+// File: engine/Linter.js
+// ======================================================================
+Line 19: const CLIEngine = require("eslint").CLIEngine
+Line 30: {
+    const { destination } = this._options
+    // lint
+    const report = this._linter.executeOnFiles([destination]);
+
+    // output fixes to disk
+    this._linter.outputFixes(report);
+  }
+Line 33: const report = this._linter.executeOnFiles([destination])
+
+// File: engine/Logger.js
+// ======================================================================
+Line 6: console.info(...arguments)
+Line 8: console.warn(...arguments)
+
+// File: engine/Parameter.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: _tmp_0 = require('./helpers')
+Line 31: {
+    const type = _.get(this.options, ['schema', 'type'], '')
+    switch (type) {
+      case 'integer': return 'Number'
+      case 'array': return 'Array'
+      case 'string': return 'String'
+      default:
+        return ''
+    }
+  }
+Line 32: const type = _.get(this.options, ['schema', 'type'], '')
+Line 98: Object.keys(this.options)
+
+// File: engine/Path.js
+// ======================================================================
+Line 1: const _ = require('lodash')
+Line 2: const path = require('path')
+Line 3: const Parameter = require('./Parameter.js')
+Line 4: _tmp_0 = require('./helpers')
+Line 12: _tmp_2.push("_options")
+Line 15: {
+    this._options[key] = value
+    return this
+  }
+Line 16: this._options[key] = value
+Line 43: this.getProperty('parameters', []).find(option => option.in === 'path')
+Line 47: this.getProperty('parameters', []).find(option => option.in === 'query')
+Line 68: _tmp_9.push(this.importStatement)
+Line 69: _tmp_9.push(this.importRawUrlStatement)
+Line 70: _tmp_9.push(this.importParametersStatement)
+Line 98: Object.keys(requestBody.content)
+Line 108: {
+    // check if we have any $refs convert them to real values
+    const ref = _.get(properties, ['requestBody', 'content', 'application/json', 'schema', '$ref'])
+    if (ref) {
+      const schemaPath = ref.replace('#', '').replace('/', '').replace(/\//gmi, '.')
+      const schema = _.get(json, schemaPath, false)
+      if (!schema) {
+        throw new Error(`Schema $ref ${ref} not found in schemas`)
+      }
+      _.set(properties, ['requestBody', 'content', 'application/json', 'schema'], schema)
+
+      return new Path({ ...properties, method, path, json })
+    }
+
+    return new Path({ ...properties, method, path, json })
+  }
+Line 110: const ref = _.get(properties, ['requestBody', 'content', 'application/json', 'schema', '$ref'])
+Line 111: {
+      const schemaPath = ref.replace('#', '').replace('/', '').replace(/\//gmi, '.')
+      const schema = _.get(json, schemaPath, false)
+      if (!schema) {
+        throw new Error(`Schema $ref ${ref} not found in schemas`)
+      }
+      _.set(properties, ['requestBody', 'content', 'application/json', 'schema'], schema)
+
+      return new Path({ ...properties, method, path, json })
+    }
+Line 117: _.set(properties, ['requestBody', 'content', 'application/json', 'schema'], schema)
+Line 132: this.renderMethod(engine)
+Line 134: this.renderParameters(engine)
+Line 143: path.join(__dirname,engine.language, engine.client, 'parameters.twig')
+Line 144: path.join(engine.destination, `${this.operationId}_PARAMETERS.js`)
+Line 145: renderTemplateToFile(template, file, this)
+Line 149: path.join(__dirname,engine.language, engine.client, 'method.twig')
+Line 150: path.join(engine.destination, `${this.operationId}.js`)
+Line 152: renderTemplateToFile(template, file, this)
+Line 156: path.join(__dirname, engine.language, engine.client, 'raw_url.twig')
+Line 157: path.join(engine.destination, `${this.operationId}_RAW_URL.js`)
+Line 158: renderTemplateToFile(template, file, this)
+
+// File: engine/helpers.js
+// ======================================================================
+Line 1: const fs = require('fs')
+Line 2: const twig = require('twig')
+Line 8: _tmp_0.push("integer")
+Line 14: _tmp_1.push("string")

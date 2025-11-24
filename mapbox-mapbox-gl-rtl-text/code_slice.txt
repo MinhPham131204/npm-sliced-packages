@@ -1,0 +1,246 @@
+// File: src/index.js
+// ======================================================================
+Line 2: var icu = require("./icu.wasm.js")
+Line 16: {
+        if (!input)
+            return input;
+
+        const nDataBytes = (input.length + 1) * 2;
+        const stringInputPtr = Module._malloc(nDataBytes);
+        Module.stringToUTF16(input, stringInputPtr, nDataBytes);
+        const returnStringPtr = Module.ccall('ushape_arabic', 'number', ['number', 'number'], [stringInputPtr, input.length]);
+        Module._free(stringInputPtr);
+
+        if (returnStringPtr === 0)
+            return input;
+
+        const result = Module.UTF16ToString(returnStringPtr);
+        Module._free(returnStringPtr);
+
+        return result;
+    }
+Line 23: const returnStringPtr = Module.ccall('ushape_arabic', 'number', ['number', 'number'], [stringInputPtr, input.length])
+Line 35: {
+        const mergedParagraphLineBreakPoints = [];
+
+        for (let i = 0; i < paragraphCount; i++) {
+            const paragraphEndIndex = Module.ccall('bidi_getParagraphEndIndex', 'number', ['number'], [i]);
+            // TODO: Handle error?
+
+            for (const lineBreakPoint of lineBreakPoints) {
+                if (lineBreakPoint < paragraphEndIndex &&
+                    (!mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1] || lineBreakPoint > mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1]))
+                    mergedParagraphLineBreakPoints.push(lineBreakPoint);
+            }
+            mergedParagraphLineBreakPoints.push(paragraphEndIndex);
+        }
+
+        for (const lineBreakPoint of lineBreakPoints) {
+            if (lineBreakPoint > mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1])
+                mergedParagraphLineBreakPoints.push(lineBreakPoint);
+        }
+
+        return mergedParagra...
+Line 36: const mergedParagraphLineBreakPoints = []
+Line 38: {
+            const paragraphEndIndex = Module.ccall('bidi_getParagraphEndIndex', 'number', ['number'], [i]);
+            // TODO: Handle error?
+
+            for (const lineBreakPoint of lineBreakPoints) {
+                if (lineBreakPoint < paragraphEndIndex &&
+                    (!mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1] || lineBreakPoint > mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1]))
+                    mergedParagraphLineBreakPoints.push(lineBreakPoint);
+            }
+            mergedParagraphLineBreakPoints.push(paragraphEndIndex);
+        }
+Line 39: const paragraphEndIndex = Module.ccall('bidi_getParagraphEndIndex', 'number', ['number'], [i])
+Line 42: _iterator_0.next()
+Line 43: lineBreakPoint < paragraphEndIndex &&
+                    (!mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1] || lineBreakPoint > mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1])
+Line 44: !mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1] || lineBreakPoint > mergedParagraphLineBreakPoints[mergedParagraphLineBreakPoints.length - 1]
+Line 45: mergedParagraphLineBreakPoints.push(lineBreakPoint)
+Line 47: mergedParagraphLineBreakPoints.push(paragraphEndIndex)
+Line 50: _iterator_1.next()
+Line 52: mergedParagraphLineBreakPoints.push(lineBreakPoint)
+Line 60: {
+        if (!input) {
+            return null;
+        }
+
+        Module.stringToUTF16(input, stringInputPtr, nDataBytes);
+        const paragraphCount = Module.ccall('bidi_processText', 'number', ['number', 'number'], [stringInputPtr, input.length]);
+
+        if (paragraphCount === 0) {
+            Module._free(stringInputPtr);
+            return null;
+        }
+        return paragraphCount;
+    }
+Line 66: const paragraphCount = Module.ccall('bidi_processText', 'number', ['number', 'number'], [stringInputPtr, input.length])
+Line 85: {
+        const nDataBytes = (input.length + 1) * 2;
+        const stringInputPtr = Module._malloc(nDataBytes);
+        const paragraphCount = setParagraph(input, stringInputPtr, nDataBytes);
+        if (!paragraphCount) {
+            return [input];
+        }
+
+        const mergedParagraphLineBreakPoints = mergeParagraphLineBreakPoints(lineBreakPoints, paragraphCount);
+
+        let lineStartIndex = 0;
+        const lines = [];
+
+        for (const lineBreakPoint of mergedParagraphLineBreakPoints) {
+            const returnStringPtr = Module.ccall('bidi_getLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint]);
+
+            if (returnStringPtr === 0) {
+                Module._free(stringInputPtr);
+                return []; // TODO: throw exception?
+            }
+
+            lines.push(Module.UTF16ToString(returnStringPtr));
+            Module._free(returnStringPtr);
+
+            lineStartIndex = lineBreakPoint;
+        }
+
+        Module._free(stringInputPtr); // I...
+Line 88: setParagraph(input, stringInputPtr, nDataBytes)
+Line 90: _tmp_6.push(input)
+Line 96: const lines = []
+Line 98: for (const lineBreakPoint of mergedParagraphLineBreakPoints) {
+            const returnStringPtr = Module.ccall('bidi_getLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint]);
+
+            if (returnStringPtr === 0) {
+                Module._free(stringInputPtr);
+                return []; // TODO: throw exception?
+            }
+
+            lines.push(Module.UTF16ToString(returnStringPtr));
+            Module._free(returnStringPtr);
+
+            lineStartIndex = lineBreakPoint;
+        }
+Line 99: const returnStringPtr = Module.ccall('bidi_getLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint])
+Line 106: lines.push(Module.UTF16ToString(returnStringPtr))
+Line 121: {
+        const heapView = new Int32Array(Module.HEAPU8.buffer, ptr, 1);
+        const result = heapView[0];
+        Module._free(ptr);
+        return result;
+    }
+Line 123: const result = heapView[0]
+Line 128: {
+        const returnStringPtr = Module.ccall('bidi_writeReverse', 'number', ['number', 'number', 'number'], [stringInputPtr, logicalStart, logicalEnd - logicalStart]);
+
+        if (returnStringPtr === 0) {
+            return null;
+        }
+        const reversed = Module.UTF16ToString(returnStringPtr);
+        Module._free(returnStringPtr);
+        return reversed;
+    }
+Line 129: const returnStringPtr = Module.ccall('bidi_writeReverse', 'number', ['number', 'number', 'number'], [stringInputPtr, logicalStart, logicalEnd - logicalStart])
+Line 157: {
+        const nDataBytes = (text.length + 1) * 2;
+        const stringInputPtr = Module._malloc(nDataBytes);
+        const paragraphCount = setParagraph(text, stringInputPtr, nDataBytes);
+        if (!paragraphCount) {
+            return [{text, styleIndices}];
+        }
+
+        const mergedParagraphLineBreakPoints = mergeParagraphLineBreakPoints(lineBreakPoints, paragraphCount);
+
+        let lineStartIndex = 0;
+        const lines = [];
+
+        for (const lineBreakPoint of mergedParagraphLineBreakPoints) {
+            let lineText = '';
+            let lineStyleIndices = [];
+            const runCount = Module.ccall('bidi_setLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint]);
+
+            if (!runCount) {
+                Module._free(stringInputPtr);
+                return []; // TODO: throw exception?
+            }
+
+            for (let i = 0; i < runCount; i++) {
+                const logicalStartPtr = createInt32Ptr();
+                const logicalLengt...
+Line 160: setParagraph(text, stringInputPtr, nDataBytes)
+Line 162: _tmp_12.push({text, styleIndices})
+Line 168: const lines = []
+Line 170: {
+            let lineText = '';
+            let lineStyleIndices = [];
+            const runCount = Module.ccall('bidi_setLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint]);
+
+            if (!runCount) {
+                Module._free(stringInputPtr);
+                return []; // TODO: throw exception?
+            }
+
+            for (let i = 0; i < runCount; i++) {
+                const logicalStartPtr = createInt32Ptr();
+                const logicalLengthPtr = createInt32Ptr();
+                const isReversed = Module.ccall('bidi_getVisualRun', 'number', ['number', 'number', 'number'], [i, logicalStartPtr, logicalLengthPtr]);
+
+                const logicalStart = lineStartIndex + consumeInt32Ptr(logicalStartPtr);
+                const logicalLength = consumeInt32Ptr(logicalLengthPtr);
+                const logicalEnd = logicalStart + logicalLength;
+                if (isReversed) {
+                    // Within this reversed section, iterate logically backwa...
+Line 172: let lineStyleIndices = []
+Line 173: const runCount = Module.ccall('bidi_setLine', 'number', ['number', 'number'], [lineStartIndex, lineBreakPoint])
+Line 180: {
+                const logicalStartPtr = createInt32Ptr();
+                const logicalLengthPtr = createInt32Ptr();
+                const isReversed = Module.ccall('bidi_getVisualRun', 'number', ['number', 'number', 'number'], [i, logicalStartPtr, logicalLengthPtr]);
+
+                const logicalStart = lineStartIndex + consumeInt32Ptr(logicalStartPtr);
+                const logicalLength = consumeInt32Ptr(logicalLengthPtr);
+                const logicalEnd = logicalStart + logicalLength;
+                if (isReversed) {
+                    // Within this reversed section, iterate logically backwards
+                    // Each time we see a change in style, render a reversed chunk
+                    // of everything since the last change
+                    let styleRunStart = logicalEnd;
+                    let currentStyleIndex = styleIndices[styleRunStart - 1];
+                    for (let j = logicalEnd - 1; j >= logicalStart; j--) {
+                        if (currentSty...
+Line 183: const isReversed = Module.ccall('bidi_getVisualRun', 'number', ['number', 'number', 'number'], [i, logicalStartPtr, logicalLengthPtr])
+Line 188: {
+                    // Within this reversed section, iterate logically backwards
+                    // Each time we see a change in style, render a reversed chunk
+                    // of everything since the last change
+                    let styleRunStart = logicalEnd;
+                    let currentStyleIndex = styleIndices[styleRunStart - 1];
+                    for (let j = logicalEnd - 1; j >= logicalStart; j--) {
+                        if (currentStyleIndex !== styleIndices[j] || j === logicalStart) {
+                            const styleRunEnd = j === logicalStart ? j : j + 1;
+                            const reversed = writeReverse(stringInputPtr, styleRunEnd, styleRunStart);
+                            if (!reversed) {
+                                Module._free(stringInputPtr);
+                                return [];
+                            }
+                            lineText += reversed;
+                            for (let k = 0; k < reversed.length;...
+Line 193: let currentStyleIndex = styleIndices[styleRunStart - 1]
+Line 195: {
+                            const styleRunEnd = j === logicalStart ? j : j + 1;
+                            const reversed = writeReverse(stringInputPtr, styleRunEnd, styleRunStart);
+                            if (!reversed) {
+                                Module._free(stringInputPtr);
+                                return [];
+                            }
+                            lineText += reversed;
+                            for (let k = 0; k < reversed.length; k++) {
+                                lineStyleIndices.push(currentStyleIndex);
+                            }
+                            currentStyleIndex = styleIndices[j];
+                            styleRunStart = styleRunEnd;
+                        }
+Line 197: writeReverse(stringInputPtr, styleRunEnd, styleRunStart)
+Line 204: lineStyleIndices.push(currentStyleIndex)
+Line 206: currentStyleIndex = styleIndices[j]
+Line 217: lines.push([lineText, lineStyleIndices])

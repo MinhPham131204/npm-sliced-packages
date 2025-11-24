@@ -1,0 +1,208 @@
+// File: lib/es6/index.js
+// ======================================================================
+Line 9: _iterator_0.next()
+Line 10: {
+/******/ 				Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
+/******/ 			}
+Line 11: Object.defineProperty(exports, key, { enumerable: true, get: definition[key] })
+Line 19: Object.prototype.hasOwnProperty.call(obj, prop)
+Line 76: {
+    RunPageLayout[RunPageLayout["SCROLLABLE"] = 1] = "SCROLLABLE";
+    RunPageLayout[RunPageLayout["FIXED"] = 2] = "FIXED";
+}
+Line 77: RunPageLayout[RunPageLayout["SCROLLABLE"] = 1] = "SCROLLABLE"
+Line 78: RunPageLayout[RunPageLayout["FIXED"] = 2] = "FIXED"
+Line 90: window.addEventListener("message", (event) => {
+        console.log("sm2 -> iframe", event.data);
+    })
+Line 93: window.addEventListener("message", (event) => {
+        if (event.source !== window.parent) {
+            console.error("SM SDK: invalid event.source");
+            return;
+        }
+        if (event.data == null) {
+            console.error("SM SDK: invalid event.data in app", event.data);
+            return;
+        }
+        if (postMessageCallbacks[event.data.id] != null) {
+            postMessageCallbacks[event.data.id](event.data.result);
+        }
+        if (event.data.externalCallbackId != null) {
+            const externalCallbackSet = externalCallbacks[event.data.externalCallbackId];
+            if (externalCallbackSet.size != null) {
+                const externalCallbacksArray = Array.from(externalCallbackSet.values());
+                externalCallbacksArray.forEach((externalCallback) => {
+                    if (Array.isArray(event.data.restParams)) {
+                        externalCallback(event.data.params, ...event.data.restParams);
+                    }
+         ...
+Line 102: {
+            postMessageCallbacks[event.data.id](event.data.result);
+        }
+Line 103: postMessageCallbacks[event.data.id](event.data.result)
+Line 105: {
+            const externalCallbackSet = externalCallbacks[event.data.externalCallbackId];
+            if (externalCallbackSet.size != null) {
+                const externalCallbacksArray = Array.from(externalCallbackSet.values());
+                externalCallbacksArray.forEach((externalCallback) => {
+                    if (Array.isArray(event.data.restParams)) {
+                        externalCallback(event.data.params, ...event.data.restParams);
+                    }
+                    else {
+                        externalCallback(event.data.params);
+                    }
+                });
+            }
+        }
+Line 106: const externalCallbackSet = externalCallbacks[event.data.externalCallbackId]
+Line 108: Array.from(externalCallbackSet.values())
+Line 111: externalCallback(event.data.params, ...event.data.restParams)
+Line 114: externalCallback(event.data.params)
+Line 122: {
+        const id = getId();
+        postMessageCallbacks[id] = (result) => {
+            delete postMessageCallbacks[id];
+            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+            // @ts-expect-error
+            if (result.error != null) {
+                const errorResult = result;
+                const errorCode = (errorResult.errorCode != null) ? errorResult.errorCode + ": " : "";
+                reject(errorCode + errorResult.error);
+            }
+            else {
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-expect-error
+                resolve(result.success);
+            }
+        };
+        setTimeout(() => {
+            delete postMessageCallbacks[id];
+            reject(new TimeoutError(`SM SDK: call "${method}" timeout`));
+        }, timeout);
+        window.parent.postMessage({
+            id,
+            method,
+            params
+        }, "*");
+    }
+Line 124: postMessageCallbacks[id] = (result) => {
+            delete postMessageCallbacks[id];
+            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+            // @ts-expect-error
+            if (result.error != null) {
+                const errorResult = result;
+                const errorCode = (errorResult.errorCode != null) ? errorResult.errorCode + ": " : "";
+                reject(errorCode + errorResult.error);
+            }
+            else {
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-expect-error
+                resolve(result.success);
+            }
+        }
+Line 125: delete postMessageCallbacks[id]
+Line 139: setTimeout(() => {
+            delete postMessageCallbacks[id];
+            reject(new TimeoutError(`SM SDK: call "${method}" timeout`));
+        }, timeout)
+Line 140: delete postMessageCallbacks[id]
+Line 156: isPositiveNumber(height)
+Line 173: {
+                console.log("SM SDK: init, retry:", retry);
+                await postMessagePromise("init", [], 100)
+                    .then((configData) => {
+                    inited = true;
+                    if (configData != null) {
+                        config = configData;
+                    }
+                })
+                    .catch(async (error) => {
+                    if (error instanceof TimeoutError) {
+                        if (retry < 100) {
+                            await sendInitWithRetry(retry + 1);
+                        }
+                        else {
+                            throw new Error("SM SDK: init timeout");
+                        }
+                    }
+                    else {
+                        throw error;
+                    }
+                });
+            }
+Line 175: await postMessagePromise("init", [], 100)
+                    .then((configData) => {
+                    inited = true;
+                    if (configData != null) {
+                        config = configData;
+                    }
+                })
+                    .catch(async (error) => {
+                    if (error instanceof TimeoutError) {
+                        if (retry < 100) {
+                            await sendInitWithRetry(retry + 1);
+                        }
+                        else {
+                            throw new Error("SM SDK: init timeout");
+                        }
+                    }
+                    else {
+                        throw error;
+                    }
+                })
+Line 219: {
+            if (callback == null || typeof callback !== "function") {
+                throw new Error("SM SDK: addCallback should have a callback function");
+            }
+            if (typeof event !== "string") {
+                throw new Error("SM SDK: event argument of addCallback should be a string");
+            }
+            if (!inited) {
+                throw new Error(`SM SDK is not inited, couldn't add callback to event ${event}`);
+            }
+            if (externalCallbacks[event] == null) {
+                externalCallbacks[event] = new Set();
+            }
+            externalCallbacks[event].add(callback);
+            if (externalCallbacks[event].size === 1) {
+                postMessagePromise("listener.init", [{ eventName: event }])
+                    .catch((error) => {
+                    throw new Error(`SM SDK: error by listener init of ${event}, ${error}`);
+                });
+            }
+            return () => {
+                externalCallbacks[e...
+Line 229: {
+                externalCallbacks[event] = new Set();
+            }
+Line 230: externalCallbacks[event] = new Set()
+Line 232: externalCallbacks[event].add(callback)
+Line 233: {
+                postMessagePromise("listener.init", [{ eventName: event }])
+                    .catch((error) => {
+                    throw new Error(`SM SDK: error by listener init of ${event}, ${error}`);
+                });
+            }
+Line 234: postMessagePromise("listener.init", [{ eventName: event }])
+                    .catch((error) => {
+                    throw new Error(`SM SDK: error by listener init of ${event}, ${error}`);
+                })
+Line 239: {
+                externalCallbacks[event].delete(callback);
+                if (externalCallbacks[event].size === 0) {
+                    postMessagePromise("listener.destroy", [{ eventName: event }]).catch((error) => {
+                        throw new Error(`SM SDK: error by listener destroy of ${event}, ${error}`);
+                    });
+                }
+            }
+Line 240: externalCallbacks[event].delete(callback)
+Line 241: {
+                    postMessagePromise("listener.destroy", [{ eventName: event }]).catch((error) => {
+                        throw new Error(`SM SDK: error by listener destroy of ${event}, ${error}`);
+                    });
+                }
+Line 242: postMessagePromise("listener.destroy", [{ eventName: event }]).catch((error) => {
+                        throw new Error(`SM SDK: error by listener destroy of ${event}, ${error}`);
+                    })
+Line 262: isPositiveNumber(params.minHeightReduceToResize)
+Line 266: isPositiveNumber(params.minHeightExpandToResize)

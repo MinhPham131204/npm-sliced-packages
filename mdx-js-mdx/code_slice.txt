@@ -1,0 +1,2454 @@
+// File: index.js
+// ======================================================================
+Line 12: var _compile.js = require("./lib/compile.js")
+Line 13: var _core.js = require("./lib/core.js")
+Line 14: var _evaluate.js = require("./lib/evaluate.js")
+Line 15: var _node-types.js = require("./lib/node-types.js")
+Line 16: var _run.js = require("./lib/run.js")
+
+// File: lib/compile.js
+// ======================================================================
+Line 24: var resolveFileAndOptions = require("./util/resolve-file-and-options.js").resolveFileAndOptions
+Line 25: var createProcessor = require("./core.js").createProcessor
+
+// File: lib/core.js
+// ======================================================================
+Line 124: var unreachable = require("devlop").unreachable
+Line 125: var recmaBuildJsx = require("recma-build-jsx")
+Line 126: var recmaJsx = require("recma-jsx")
+Line 127: var recmaStringify = require("recma-stringify")
+Line 128: var rehypeRecma = require("rehype-recma")
+Line 129: var remarkMdx = require("remark-mdx")
+Line 130: var remarkParse = require("remark-parse")
+Line 131: var remarkRehype = require("remark-rehype")
+Line 132: var unified = require("unified").unified
+Line 133: var recmaBuildJsxTransform = require("./plugin/recma-build-jsx-transform.js").recmaBuildJsxTransform
+Line 134: var recmaDocument = require("./plugin/recma-document.js").recmaDocument
+Line 135: var recmaJsxRewrite = require("./plugin/recma-jsx-rewrite.js").recmaJsxRewrite
+Line 136: var rehypeRemoveRaw = require("./plugin/rehype-remove-raw.js").rehypeRemoveRaw
+Line 137: var remarkMarkAndUnravel = require("./plugin/remark-mark-and-unravel.js").remarkMarkAndUnravel
+Line 138: var nodeTypes = require("./node-types.js").nodeTypes
+Line 141: _tmp_0.push("compilers")
+Line 142: _tmp_0.push("filepath")
+Line 143: _tmp_0.push("hastPlugins")
+Line 144: _tmp_0.push("mdPlugins")
+Line 145: _tmp_0.push("skipExport")
+Line 146: _tmp_0.push("wrapExport")
+Line 161: {
+  const settings = options || {}
+  let index = -1
+
+  while (++index < removedOptions.length) {
+    const key = removedOptions[index]
+    if (key in settings) {
+      unreachable(
+        'Unexpected removed option `' +
+          key +
+          '`; see <https://mdxjs.com/migrating/v2/> on how to migrate'
+      )
+    }
+  }
+
+  // @ts-expect-error: throw an error for a runtime value which is not allowed
+  // by the types.
+  if (settings.format === 'detect') {
+    unreachable(
+      "Unexpected `format: 'detect'`, which is not supported by `createProcessor`, expected `'mdx'` or `'md'`"
+    )
+  }
+
+  if (
+    (settings.jsxRuntime === 'classic' ||
+      settings.pragma ||
+      settings.pragmaFrag ||
+      settings.pragmaImportSource) &&
+    !warned
+  ) {
+    warned = true
+    console.warn(
+      "Unexpected deprecated option `jsxRuntime: 'classic'`, `pragma`, `pragmaFrag`, or `pragmaImportSource`; see <https://mdxjs.com/migrating/v3/> on how to migrate"
+    )
+  }
+
+  const pipeline = uni...
+Line 165: {
+    const key = removedOptions[index]
+    if (key in settings) {
+      unreachable(
+        'Unexpected removed option `' +
+          key +
+          '`; see <https://mdxjs.com/migrating/v2/> on how to migrate'
+      )
+    }
+  }
+Line 166: const key = removedOptions[index]
+Line 192: console.warn(
+      "Unexpected deprecated option `jsxRuntime: 'classic'`, `pragma`, `pragmaFrag`, or `pragmaImportSource`; see <https://mdxjs.com/migrating/v3/> on how to migrate"
+    )
+Line 205: pipeline
+    .use(remarkMarkAndUnravel)
+    .use(settings.remarkPlugins || [])
+    .use(remarkRehype, {
+      ...remarkRehypeOptions,
+      allowDangerousHtml: true,
+      passThrough: [...(remarkRehypeOptions.passThrough || []), ...nodeTypes]
+    })
+    .use(settings.rehypePlugins || [])
+Line 207: settings.remarkPlugins || []
+Line 208: {
+      ...remarkRehypeOptions,
+      allowDangerousHtml: true,
+      passThrough: [...(remarkRehypeOptions.passThrough || []), ...nodeTypes]
+    }
+Line 211: _tmp_7.passThrough = [...(remarkRehypeOptions.passThrough || []), ...nodeTypes]
+Line 213: settings.rehypePlugins || []
+Line 230: pipeline
+    .use(recmaJsx)
+    .use(recmaStringify, settings)
+    .use(settings.recmaPlugins || [])
+Line 233: settings.recmaPlugins || []
+
+// File: lib/evaluate.js
+// ======================================================================
+Line 7: var resolveEvaluateOptions = require("./util/resolve-evaluate-options.js").resolveEvaluateOptions
+Line 8: var compileSync = require("./compile.js").compileSync
+Line 9: var runSync = require("./run.js").runSync
+
+// File: lib/node-types.js
+// ======================================================================
+Line 6: _tmp_0.push("mdxFlowExpression")
+Line 7: _tmp_0.push("mdxJsxFlowElement")
+Line 8: _tmp_0.push("mdxJsxTextElement")
+Line 9: _tmp_0.push("mdxTextExpression")
+Line 10: _tmp_0.push("mdxjsEsm")
+
+// File: lib/plugin/recma-build-jsx-transform.js
+// ======================================================================
+Line 13: var specifiersToDeclarations = require("../util/estree-util-specifiers-to-declarations.js").specifiersToDeclarations
+Line 14: var toIdOrMemberExpression = require("../util/estree-util-to-id-or-member-expression.js").toIdOrMemberExpression
+Line 46: {
+      let index = 0
+
+      // Skip directives: JS currently only has `use strict`, but Acorn allows
+      // arbitrary ones.
+      // Practically things like `use client` could be used?
+      while (index < tree.body.length) {
+        const child = tree.body[index]
+        if ('directive' in child && child.directive) {
+          index++
+        } else {
+          break
+        }
+      }
+
+      const declaration = tree.body[index]
+
+      if (
+        declaration &&
+        declaration.type === 'ImportDeclaration' &&
+        typeof declaration.source.value === 'string' &&
+        /\/jsx-(dev-)?runtime$/.test(declaration.source.value)
+      ) {
+        tree.body[index] = {
+          type: 'VariableDeclaration',
+          kind: 'const',
+          declarations: specifiersToDeclarations(
+            declaration.specifiers,
+            toIdOrMemberExpression(['arguments', 0])
+          )
+        }
+      }
+    }
+Line 52: {
+        const child = tree.body[index]
+        if ('directive' in child && child.directive) {
+          index++
+        } else {
+          break
+        }
+      }
+Line 53: const child = tree.body[index]
+Line 61: const declaration = tree.body[index]
+Line 67: /\/jsx-(dev-)?runtime$/.test(declaration.source.value)
+Line 68: {
+        tree.body[index] = {
+          type: 'VariableDeclaration',
+          kind: 'const',
+          declarations: specifiersToDeclarations(
+            declaration.specifiers,
+            toIdOrMemberExpression(['arguments', 0])
+          )
+        }
+      }
+Line 69: tree.body[index] = {
+          type: 'VariableDeclaration',
+          kind: 'const',
+          declarations: specifiersToDeclarations(
+            declaration.specifiers,
+            toIdOrMemberExpression(['arguments', 0])
+          )
+        }
+Line 72: _tmp_4.declarations = specifiersToDeclarations(
+            declaration.specifiers,
+            toIdOrMemberExpression(['arguments', 0])
+          )
+Line 74: toIdOrMemberExpression(['arguments', 0])
+
+// File: lib/plugin/recma-document.js
+// ======================================================================
+Line 32: var assert = require("devlop").ok
+Line 33: var createVisitors = require("estree-util-scope").createVisitors
+Line 34: var walk = require("estree-walker").walk
+Line 35: var positionFromEstree = require("unist-util-position-from-estree").positionFromEstree
+Line 36: var stringifyPosition = require("unist-util-stringify-position").stringifyPosition
+Line 37: var create = require("../util/estree-util-create.js").create
+Line 38: var declarationToExpression = require("../util/estree-util-declaration-to-expression.js").declarationToExpression
+Line 39: var isDeclaration = require("../util/estree-util-is-declaration.js").isDeclaration
+Line 40: var specifiersToDeclarations = require("../util/estree-util-specifiers-to-declarations.js").specifiersToDeclarations
+Line 41: var toIdOrMemberExpression = require("../util/estree-util-to-id-or-member-expression.js").toIdOrMemberExpression
+Line 71: {
+    /** @type {Array<[string, string] | string>} */
+    const exportedValues = []
+    /** @type {Array<Directive | ModuleDeclaration | Statement>} */
+    const replacement = []
+    let exportAllCount = 0
+    /** @type {ExportDefaultDeclaration | ExportSpecifier | undefined} */
+    let layout
+    /** @type {boolean | undefined} */
+    let content
+    /** @type {Node} */
+    let child
+
+    if (jsxRuntime === 'classic' && pragmaFrag) {
+      injectPragma(tree, '@jsxFrag', pragmaFrag)
+    }
+
+    if (jsxRuntime === 'classic' && pragma) {
+      injectPragma(tree, '@jsx', pragma)
+    }
+
+    if (jsxRuntime === 'automatic' && jsxImportSource) {
+      injectPragma(tree, '@jsxImportSource', jsxImportSource)
+    }
+
+    if (jsxRuntime) {
+      injectPragma(tree, '@jsxRuntime', jsxRuntime)
+    }
+
+    if (jsxRuntime === 'classic' && pragmaImportSource) {
+      if (!pragma) {
+        throw new Error(
+          'Missing `pragma` in classic runtime with `pragmaImportSource`'
+        )
+      }
+
+    ...
+Line 73: const exportedValues = []
+Line 75: const replacement = []
+Line 85: injectPragma(tree, '@jsxFrag', pragmaFrag)
+Line 89: injectPragma(tree, '@jsx', pragma)
+Line 93: injectPragma(tree, '@jsxImportSource', jsxImportSource)
+Line 97: injectPragma(tree, '@jsxRuntime', jsxRuntime)
+Line 100: {
+      if (!pragma) {
+        throw new Error(
+          'Missing `pragma` in classic runtime with `pragmaImportSource`'
+        )
+      }
+
+      handleEsm({
+        type: 'ImportDeclaration',
+        specifiers: [
+          {
+            type: 'ImportDefaultSpecifier',
+            local: {type: 'Identifier', name: pragma.split('.')[0]}
+          }
+        ],
+        attributes: [],
+        source: {type: 'Literal', value: pragmaImportSource}
+      })
+    }
+Line 107: handleEsm({
+        type: 'ImportDeclaration',
+        specifiers: [
+          {
+            type: 'ImportDefaultSpecifier',
+            local: {type: 'Identifier', name: pragma.split('.')[0]}
+          }
+        ],
+        attributes: [],
+        source: {type: 'Literal', value: pragmaImportSource}
+      })
+Line 109: _tmp_117.specifiers = [
+          {
+            type: 'ImportDefaultSpecifier',
+            local: {type: 'Identifier', name: pragma.split('.')[0]}
+          }
+        ]
+Line 110: _tmp_118.push({
+            type: 'ImportDefaultSpecifier',
+            local: {type: 'Identifier', name: pragma.split('.')[0]}
+          })
+Line 112: _tmp_119.local = {type: 'Identifier', name: pragma.split('.')[0]}
+Line 122: _iterator_2.next()
+Line 129: {
+          file.fail(
+            'Unexpected duplicate layout, expected a single layout (previous: ' +
+              stringifyPosition(positionFromEstree(layout)) +
+              ')',
+            {
+              ancestors: [tree, child],
+              place: positionFromEstree(child),
+              ruleId: 'duplicate-layout',
+              source: 'recma-document'
+            }
+          )
+        }
+Line 130: file.fail(
+            'Unexpected duplicate layout, expected a single layout (previous: ' +
+              stringifyPosition(positionFromEstree(layout)) +
+              ')',
+            {
+              ancestors: [tree, child],
+              place: positionFromEstree(child),
+              ruleId: 'duplicate-layout',
+              source: 'recma-document'
+            }
+          )
+Line 134: {
+              ancestors: [tree, child],
+              place: positionFromEstree(child),
+              ruleId: 'duplicate-layout',
+              source: 'recma-document'
+            }
+Line 135: _tmp_122.ancestors = [tree, child]
+Line 144: replacement.push({
+          type: 'VariableDeclaration',
+          kind: 'const',
+          declarations: [
+            {
+              type: 'VariableDeclarator',
+              id: {type: 'Identifier', name: 'MDXLayout'},
+              init: isDeclaration(child.declaration)
+                ? declarationToExpression(child.declaration)
+                : child.declaration
+            }
+          ]
+        })
+Line 148: _tmp_125.push({
+              type: 'VariableDeclarator',
+              id: {type: 'Identifier', name: 'MDXLayout'},
+              init: isDeclaration(child.declaration)
+                ? declarationToExpression(child.declaration)
+                : child.declaration
+            })
+Line 166: child.specifiers = child.specifiers.filter(function (specifier) {
+          if (
+            specifier.exported.type === 'Identifier' &&
+            specifier.exported.name === 'default'
+          ) {
+            if (layout) {
+              file.fail(
+                'Unexpected duplicate layout, expected a single layout (previous: ' +
+                  stringifyPosition(positionFromEstree(layout)) +
+                  ')',
+                {
+                  ancestors: [tree, child, specifier],
+                  place: positionFromEstree(child),
+                  ruleId: 'duplicate-layout',
+                  source: 'recma-document'
+                }
+              )
+            }
+
+            layout = specifier
+
+            // Make it just an import: `import MDXLayout from '…'`.
+            /** @type {Array<ImportDefaultSpecifier | ImportSpecifier>} */
+            const specifiers = []
+
+            // Default as default / something else as default.
+            if (
+              spe...
+Line 170: {
+            if (layout) {
+              file.fail(
+                'Unexpected duplicate layout, expected a single layout (previous: ' +
+                  stringifyPosition(positionFromEstree(layout)) +
+                  ')',
+                {
+                  ancestors: [tree, child, specifier],
+                  place: positionFromEstree(child),
+                  ruleId: 'duplicate-layout',
+                  source: 'recma-document'
+                }
+              )
+            }
+
+            layout = specifier
+
+            // Make it just an import: `import MDXLayout from '…'`.
+            /** @type {Array<ImportDefaultSpecifier | ImportSpecifier>} */
+            const specifiers = []
+
+            // Default as default / something else as default.
+            if (
+              specifier.local.type === 'Identifier' &&
+              specifier.local.name === 'default'
+            ) {
+              specifiers.push({
+                type: 'ImportDefaultSpecifier',
+                ...
+Line 171: {
+              file.fail(
+                'Unexpected duplicate layout, expected a single layout (previous: ' +
+                  stringifyPosition(positionFromEstree(layout)) +
+                  ')',
+                {
+                  ancestors: [tree, child, specifier],
+                  place: positionFromEstree(child),
+                  ruleId: 'duplicate-layout',
+                  source: 'recma-document'
+                }
+              )
+            }
+Line 172: file.fail(
+                'Unexpected duplicate layout, expected a single layout (previous: ' +
+                  stringifyPosition(positionFromEstree(layout)) +
+                  ')',
+                {
+                  ancestors: [tree, child, specifier],
+                  place: positionFromEstree(child),
+                  ruleId: 'duplicate-layout',
+                  source: 'recma-document'
+                }
+              )
+Line 176: {
+                  ancestors: [tree, child, specifier],
+                  place: positionFromEstree(child),
+                  ruleId: 'duplicate-layout',
+                  source: 'recma-document'
+                }
+Line 177: _tmp_129.ancestors = [tree, child, specifier]
+Line 189: const specifiers = []
+Line 196: specifiers.push({
+                type: 'ImportDefaultSpecifier',
+                local: {type: 'Identifier', name: 'MDXLayout'}
+              })
+Line 202: const importSpecifier = {
+                type: 'ImportSpecifier',
+                imported: specifier.local,
+                local: {type: 'Identifier', name: 'MDXLayout'}
+              }
+Line 208: specifiers.push(importSpecifier)
+Line 233: handleExport(child)
+Line 244: handleExport(child)
+Line 253: replacement.push(
+          ...createMdxContent(child.expression, outputFormat, Boolean(layout))
+        )
+Line 254: createMdxContent(child.expression, outputFormat, Boolean(layout))
+Line 260: replacement.push(child)
+Line 266: replacement.push(
+        ...createMdxContent(undefined, outputFormat, Boolean(layout))
+      )
+Line 267: createMdxContent(undefined, outputFormat, Boolean(layout))
+Line 271: exportedValues.push(['MDXContent', 'default'])
+Line 274: replacement.push({
+        type: 'ReturnStatement',
+        argument: {
+          type: 'ObjectExpression',
+          properties: [
+            ...Array.from({length: exportAllCount}).map(
+              /**
+               * @param {undefined} _
+               *   Nothing.
+               * @param {number} index
+               *   Index.
+               * @returns {SpreadElement}
+               *   Node.
+               */
+              function (_, index) {
+                return {
+                  type: 'SpreadElement',
+                  argument: {
+                    type: 'Identifier',
+                    name: '_exportAll' + (index + 1)
+                  }
+                }
+              }
+            ),
+            ...exportedValues.map(function (d) {
+              /** @type {Property} */
+              const property = {
+                type: 'Property',
+                kind: 'init',
+                method: false,
+                computed: false,
+                shorthand: typeo...
+Line 279: _tmp_140.push(...Array.from({length: exportAllCount}).map(
+              /**
+               * @param {undefined} _
+               *   Nothing.
+               * @param {number} index
+               *   Index.
+               * @returns {SpreadElement}
+               *   Node.
+               */
+              function (_, index) {
+                return {
+                  type: 'SpreadElement',
+                  argument: {
+                    type: 'Identifier',
+                    name: '_exportAll' + (index + 1)
+                  }
+                }
+              }
+            ))
+Line 298: _tmp_140.push(...exportedValues.map(function (d) {
+              /** @type {Property} */
+              const property = {
+                type: 'Property',
+                kind: 'init',
+                method: false,
+                computed: false,
+                shorthand: typeof d === 'string',
+                key: {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[1]
+                },
+                value: {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[0]
+                }
+              }
+
+              return property
+            }))
+Line 300: const property = {
+                type: 'Property',
+                kind: 'init',
+                method: false,
+                computed: false,
+                shorthand: typeof d === 'string',
+                key: {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[1]
+                },
+                value: {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[0]
+                }
+              }
+Line 306: _tmp_145.key = {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[1]
+                }
+Line 308: _tmp_146.name = typeof d === 'string' ? d : d[1]
+Line 310: _tmp_145.value = {
+                  type: 'Identifier',
+                  name: typeof d === 'string' ? d : d[0]
+                }
+Line 312: _tmp_147.name = typeof d === 'string' ? d : d[0]
+Line 329: walk(tree, {
+        enter(node) {
+          if (
+            (node.type === 'ExportAllDeclaration' ||
+              node.type === 'ExportNamedDeclaration' ||
+              node.type === 'ImportDeclaration') &&
+            node.source
+          ) {
+            // We never hit this branch when generating function bodies, as
+            // statements are already compiled away into import expressions.
+            assert(baseHref, 'unexpected missing `baseHref` in branch')
+
+            let value = node.source.value
+            // The literal source for statements can only be string.
+            assert(typeof value === 'string', 'expected string source')
+
+            // Resolve a specifier.
+            // This is the same as `_resolveDynamicMdxSpecifier`, which has to
+            // be injected to work with expressions at runtime, but as we have
+            // `baseHref` at compile time here and statements are static
+            // strings, we can do it now.
+            try {
+           ...
+Line 374: {
+            usesResolveDynamicHelper = true
+            /** @type {CallExpression} */
+            const replacement = {
+              type: 'CallExpression',
+              callee: {type: 'Identifier', name: '_resolveDynamicMdxSpecifier'},
+              arguments: [node.source],
+              optional: false
+            }
+            node.source = replacement
+            return
+          }
+Line 377: const replacement = {
+              type: 'CallExpression',
+              callee: {type: 'Identifier', name: '_resolveDynamicMdxSpecifier'},
+              arguments: [node.source],
+              optional: false
+            }
+Line 380: _tmp_152.arguments = [node.source]
+Line 400: const replacement = {type: 'Identifier', name: '_importMetaUrl'}
+Line 413: tree.body.push(
+        resolveDynamicMdxSpecifier(
+          baseHref
+            ? {type: 'Literal', value: baseHref}
+            : {type: 'Identifier', name: '_importMetaUrl'}
+        )
+      )
+Line 417: _tmp_158.name = "_importMetaUrl"
+Line 443: {
+          const visitors = createVisitors()
+          // Walk the top-level scope.
+          walk(node, {
+            enter(node) {
+              visitors.enter(node)
+
+              if (
+                node.type === 'ArrowFunctionExpression' ||
+                node.type === 'FunctionDeclaration' ||
+                node.type === 'FunctionExpression'
+              ) {
+                this.skip()
+                visitors.exit(node)
+              }
+            },
+            leave: visitors.exit
+          })
+          exportedValues.push(...visitors.scopes[0].defined)
+        }
+Line 446: walk(node, {
+            enter(node) {
+              visitors.enter(node)
+
+              if (
+                node.type === 'ArrowFunctionExpression' ||
+                node.type === 'FunctionDeclaration' ||
+                node.type === 'FunctionExpression'
+              ) {
+                this.skip()
+                visitors.exit(node)
+              }
+            },
+            leave: visitors.exit
+          })
+Line 455: this.skip()
+Line 456: visitors.exit(node)
+Line 461: exportedValues.push(...visitors.scopes[0].defined)
+Line 468: _iterator_0.next()
+Line 470: exportedValues.push(child.exported.name)
+Line 475: exportedValues.push(child.exported.value)
+Line 534: _tmp_111.push({
+                        type: 'VariableDeclarator',
+                        id: {
+                          type: 'Identifier',
+                          name: '_exportAll' + ++exportAllCount
+                        },
+                        init
+                      })
+Line 538: ++exportAllCount
+Line 543: specifiersToDeclarations(node.specifiers, init)
+Line 548: {
+          /** @type {Array<VariableDeclarator>} */
+          const declarators = []
+
+          for (const specifier of node.specifiers) {
+            // `id` can only be an identifier,
+            // so we ignore literal.
+            if (
+              specifier.exported.type === 'Identifier' &&
+              specifier.local.type === 'Identifier' &&
+              specifier.local.name !== specifier.exported.name
+            ) {
+              declarators.push({
+                type: 'VariableDeclarator',
+                id: specifier.exported,
+                init: specifier.local
+              })
+            }
+          }
+
+          if (declarators.length > 0) {
+            replace = {
+              type: 'VariableDeclaration',
+              kind: 'const',
+              declarations: declarators
+            }
+          }
+        }
+Line 550: const declarators = []
+Line 552: _iterator_1.next()
+Line 560: declarators.push({
+                type: 'VariableDeclarator',
+                id: specifier.exported,
+                init: specifier.local
+              })
+Line 581: replacement.push(replace)
+Line 596: {
+    /** @type {JSXElement} */
+    const element = {
+      type: 'JSXElement',
+      openingElement: {
+        type: 'JSXOpeningElement',
+        name: {type: 'JSXIdentifier', name: 'MDXLayout'},
+        attributes: [
+          {
+            type: 'JSXSpreadAttribute',
+            argument: {type: 'Identifier', name: 'props'}
+          }
+        ],
+        selfClosing: false
+      },
+      closingElement: {
+        type: 'JSXClosingElement',
+        name: {type: 'JSXIdentifier', name: 'MDXLayout'}
+      },
+      children: [
+        {
+          type: 'JSXElement',
+          openingElement: {
+            type: 'JSXOpeningElement',
+            name: {type: 'JSXIdentifier', name: '_createMdxContent'},
+            attributes: [
+              {
+                type: 'JSXSpreadAttribute',
+                argument: {type: 'Identifier', name: 'props'}
+              }
+            ],
+            selfClosing: true
+          },
+          closingElement: null,
+          children: []
+        }
+  ...
+Line 604: _tmp_68.push({
+            type: 'JSXSpreadAttribute',
+            argument: {type: 'Identifier', name: 'props'}
+          })
+Line 616: _tmp_73.push({
+          type: 'JSXElement',
+          openingElement: {
+            type: 'JSXOpeningElement',
+            name: {type: 'JSXIdentifier', name: '_createMdxContent'},
+            attributes: [
+              {
+                type: 'JSXSpreadAttribute',
+                argument: {type: 'Identifier', name: 'props'}
+              }
+            ],
+            selfClosing: true
+          },
+          closingElement: null,
+          children: []
+        })
+Line 622: _tmp_77.push({
+                type: 'JSXSpreadAttribute',
+                argument: {type: 'Identifier', name: 'props'}
+              })
+Line 637: {
+      result = {
+        type: 'ConditionalExpression',
+        test: {type: 'Identifier', name: 'MDXLayout'},
+        consequent: result,
+        alternate: {
+          type: 'CallExpression',
+          callee: {type: 'Identifier', name: '_createMdxContent'},
+          arguments: [{type: 'Identifier', name: 'props'}],
+          optional: false
+        }
+      }
+    }
+Line 638: result = {
+        type: 'ConditionalExpression',
+        test: {type: 'Identifier', name: 'MDXLayout'},
+        consequent: result,
+        alternate: {
+          type: 'CallExpression',
+          callee: {type: 'Identifier', name: '_createMdxContent'},
+          arguments: [{type: 'Identifier', name: 'props'}],
+          optional: false
+        }
+      }
+Line 642: _tmp_80.alternate = {
+          type: 'CallExpression',
+          callee: {type: 'Identifier', name: '_createMdxContent'},
+          arguments: [{type: 'Identifier', name: 'props'}],
+          optional: false
+        }
+Line 645: _tmp_82.arguments = [{type: 'Identifier', name: 'props'}]
+Line 659: argument.type === 'JSXFragment' &&
+      argument.children.length === 1 &&
+      argument.children[0].type === 'JSXElement'
+Line 661: argument.children[0].type === 'JSXElement'
+Line 662: {
+      argument = argument.children[0]
+    }
+Line 663: argument = argument.children[0]
+Line 668: walk(argument, {
+      enter(node) {
+        if (
+          node.type === 'ArrowFunctionExpression' ||
+          node.type === 'FunctionDeclaration' ||
+          node.type === 'FunctionExpression'
+        ) {
+          return this.skip()
+        }
+
+        if (
+          node.type === 'AwaitExpression' ||
+          /* c8 ignore next 2 -- can only occur in a function (which then can
+           * only be async, so skipped it) */
+          (node.type === 'ForOfStatement' && node.await)
+        ) {
+          awaitExpression = true
+        }
+      }
+    })
+Line 675: this.skip()
+Line 690: const declaration = {
+      type: 'FunctionDeclaration',
+      id: {type: 'Identifier', name: 'MDXContent'},
+      params: [
+        {
+          type: 'AssignmentPattern',
+          left: {type: 'Identifier', name: 'props'},
+          right: {type: 'ObjectExpression', properties: []}
+        }
+      ],
+      body: {
+        type: 'BlockStatement',
+        body: [{type: 'ReturnStatement', argument: result}]
+      }
+    }
+Line 691: _tmp_88.type = "FunctionDeclaration"
+Line 693: _tmp_88.params = [
+        {
+          type: 'AssignmentPattern',
+          left: {type: 'Identifier', name: 'props'},
+          right: {type: 'ObjectExpression', properties: []}
+        }
+      ]
+Line 694: _tmp_90.push({
+          type: 'AssignmentPattern',
+          left: {type: 'Identifier', name: 'props'},
+          right: {type: 'ObjectExpression', properties: []}
+        })
+Line 697: _tmp_91.right = {type: 'ObjectExpression', properties: []}
+Line 700: _tmp_88.body = {
+        type: 'BlockStatement',
+        body: [{type: 'ReturnStatement', argument: result}]
+      }
+Line 702: _tmp_94.body = [{type: 'ReturnStatement', argument: result}]
+Line 706: [
+      {
+        type: 'FunctionDeclaration',
+        async: awaitExpression,
+        id: {type: 'Identifier', name: '_createMdxContent'},
+        params: [{type: 'Identifier', name: 'props'}],
+        body: {
+          type: 'BlockStatement',
+          body: [
+            {
+              type: 'ReturnStatement',
+              // Cast because TS doesn’t think `JSXFragment` is an expression.
+              // eslint-disable-next-line object-shorthand
+              argument: /** @type {Expression} */ (argument)
+            }
+          ]
+        }
+      },
+      outputFormat === 'program'
+        ? {type: 'ExportDefaultDeclaration', declaration}
+        : declaration
+    ]
+Line 707: _tmp_97.push({
+        type: 'FunctionDeclaration',
+        async: awaitExpression,
+        id: {type: 'Identifier', name: '_createMdxContent'},
+        params: [{type: 'Identifier', name: 'props'}],
+        body: {
+          type: 'BlockStatement',
+          body: [
+            {
+              type: 'ReturnStatement',
+              // Cast because TS doesn’t think `JSXFragment` is an expression.
+              // eslint-disable-next-line object-shorthand
+              argument: /** @type {Expression} */ (argument)
+            }
+          ]
+        }
+      })
+Line 708: _tmp_98.type = "FunctionDeclaration"
+Line 711: _tmp_98.params = [{type: 'Identifier', name: 'props'}]
+Line 715: _tmp_103.push({
+              type: 'ReturnStatement',
+              // Cast because TS doesn’t think `JSXFragment` is an expression.
+              // eslint-disable-next-line object-shorthand
+              argument: /** @type {Expression} */ (argument)
+            })
+Line 724: _tmp_97.push(outputFormat === 'program' ? {type: 'ExportDefaultDeclaration', declaration} : declaration)
+Line 750: {
+    type: 'FunctionDeclaration',
+    id: {type: 'Identifier', name: '_resolveDynamicMdxSpecifier'},
+    generator: false,
+    async: false,
+    params: [{type: 'Identifier', name: 'd'}],
+    body: {
+      type: 'BlockStatement',
+      body: [
+        {
+          type: 'IfStatement',
+          test: {
+            type: 'BinaryExpression',
+            left: {
+              type: 'UnaryExpression',
+              operator: 'typeof',
+              prefix: true,
+              argument: {type: 'Identifier', name: 'd'}
+            },
+            operator: '!==',
+            right: {type: 'Literal', value: 'string'}
+          },
+          consequent: {
+            type: 'ReturnStatement',
+            argument: {type: 'Identifier', name: 'd'}
+          },
+          alternate: null
+        },
+        // To do: use `URL.canParse` when widely supported (see commented
+        // out code below).
+        {
+          type: 'TryStatement',
+          block: {
+            type: 'BlockStatement',
+   ...
+Line 751: _tmp_2.type = "FunctionDeclaration"
+Line 755: _tmp_2.params = [{type: 'Identifier', name: 'd'}]
+Line 756: _tmp_2.body = {
+      type: 'BlockStatement',
+      body: [
+        {
+          type: 'IfStatement',
+          test: {
+            type: 'BinaryExpression',
+            left: {
+              type: 'UnaryExpression',
+              operator: 'typeof',
+              prefix: true,
+              argument: {type: 'Identifier', name: 'd'}
+            },
+            operator: '!==',
+            right: {type: 'Literal', value: 'string'}
+          },
+          consequent: {
+            type: 'ReturnStatement',
+            argument: {type: 'Identifier', name: 'd'}
+          },
+          alternate: null
+        },
+        // To do: use `URL.canParse` when widely supported (see commented
+        // out code below).
+        {
+          type: 'TryStatement',
+          block: {
+            type: 'BlockStatement',
+            body: [
+              {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', nam...
+Line 758: _tmp_6.body = [
+        {
+          type: 'IfStatement',
+          test: {
+            type: 'BinaryExpression',
+            left: {
+              type: 'UnaryExpression',
+              operator: 'typeof',
+              prefix: true,
+              argument: {type: 'Identifier', name: 'd'}
+            },
+            operator: '!==',
+            right: {type: 'Literal', value: 'string'}
+          },
+          consequent: {
+            type: 'ReturnStatement',
+            argument: {type: 'Identifier', name: 'd'}
+          },
+          alternate: null
+        },
+        // To do: use `URL.canParse` when widely supported (see commented
+        // out code below).
+        {
+          type: 'TryStatement',
+          block: {
+            type: 'BlockStatement',
+            body: [
+              {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{ty...
+Line 759: _tmp_7.push({
+          type: 'IfStatement',
+          test: {
+            type: 'BinaryExpression',
+            left: {
+              type: 'UnaryExpression',
+              operator: 'typeof',
+              prefix: true,
+              argument: {type: 'Identifier', name: 'd'}
+            },
+            operator: '!==',
+            right: {type: 'Literal', value: 'string'}
+          },
+          consequent: {
+            type: 'ReturnStatement',
+            argument: {type: 'Identifier', name: 'd'}
+          },
+          alternate: null
+        })
+Line 780: _tmp_7.push({
+          type: 'TryStatement',
+          block: {
+            type: 'BlockStatement',
+            body: [
+              {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{type: 'Identifier', name: 'd'}]
+                }
+              },
+              {
+                type: 'ReturnStatement',
+                argument: {type: 'Identifier', name: 'd'}
+              }
+            ]
+          },
+          handler: {
+            type: 'CatchClause',
+            param: null,
+            body: {type: 'BlockStatement', body: []}
+          },
+          finalizer: null
+        })
+Line 782: _tmp_15.block = {
+            type: 'BlockStatement',
+            body: [
+              {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{type: 'Identifier', name: 'd'}]
+                }
+              },
+              {
+                type: 'ReturnStatement',
+                argument: {type: 'Identifier', name: 'd'}
+              }
+            ]
+          }
+Line 784: _tmp_16.body = [
+              {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{type: 'Identifier', name: 'd'}]
+                }
+              },
+              {
+                type: 'ReturnStatement',
+                argument: {type: 'Identifier', name: 'd'}
+              }
+            ]
+Line 785: _tmp_17.push({
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{type: 'Identifier', name: 'd'}]
+                }
+              })
+Line 787: _tmp_18.expression = {
+                  type: 'NewExpression',
+                  callee: {type: 'Identifier', name: 'URL'},
+                  arguments: [{type: 'Identifier', name: 'd'}]
+                }
+Line 790: _tmp_19.arguments = [{type: 'Identifier', name: 'd'}]
+Line 793: _tmp_17.push({
+                type: 'ReturnStatement',
+                argument: {type: 'Identifier', name: 'd'}
+              })
+Line 799: _tmp_15.handler = {
+            type: 'CatchClause',
+            param: null,
+            body: {type: 'BlockStatement', body: []}
+          }
+Line 802: _tmp_25.body = {type: 'BlockStatement', body: []}
+Line 821: _tmp_7.push({
+          type: 'IfStatement',
+          test: {
+            type: 'LogicalExpression',
+            left: {
+              type: 'LogicalExpression',
+              left: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: '/'}],
+                optional: false
+              },
+              operator: '||',
+              right: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: './'}],
+                optional: false
+              }
+            },
+            operator: '||',
+            right: {
+              type: 'CallExpression',
+              callee: toIdOrMemberExpression(['d', 'startsWith']),
+              arguments: [{type: 'Literal', value: '../'}],
+              optional: false
+            }
+          },
+          consequent: {
+            type: 'Return...)
+Line 823: _tmp_27.test = {
+            type: 'LogicalExpression',
+            left: {
+              type: 'LogicalExpression',
+              left: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: '/'}],
+                optional: false
+              },
+              operator: '||',
+              right: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: './'}],
+                optional: false
+              }
+            },
+            operator: '||',
+            right: {
+              type: 'CallExpression',
+              callee: toIdOrMemberExpression(['d', 'startsWith']),
+              arguments: [{type: 'Literal', value: '../'}],
+              optional: false
+            }
+          }
+Line 825: _tmp_28.left = {
+              type: 'LogicalExpression',
+              left: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: '/'}],
+                optional: false
+              },
+              operator: '||',
+              right: {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: './'}],
+                optional: false
+              }
+            }
+Line 827: _tmp_29.left = {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: '/'}],
+                optional: false
+              }
+Line 829: _tmp_30.callee = toIdOrMemberExpression(['d', 'startsWith'])
+Line 830: _tmp_30.arguments = [{type: 'Literal', value: '/'}]
+Line 834: _tmp_29.right = {
+                type: 'CallExpression',
+                callee: toIdOrMemberExpression(['d', 'startsWith']),
+                arguments: [{type: 'Literal', value: './'}],
+                optional: false
+              }
+Line 836: _tmp_34.callee = toIdOrMemberExpression(['d', 'startsWith'])
+Line 837: _tmp_34.arguments = [{type: 'Literal', value: './'}]
+Line 842: _tmp_28.right = {
+              type: 'CallExpression',
+              callee: toIdOrMemberExpression(['d', 'startsWith']),
+              arguments: [{type: 'Literal', value: '../'}],
+              optional: false
+            }
+Line 844: _tmp_38.callee = toIdOrMemberExpression(['d', 'startsWith'])
+Line 845: _tmp_38.arguments = [{type: 'Literal', value: '../'}]
+Line 849: _tmp_27.consequent = {
+            type: 'ReturnStatement',
+            argument: {
+              type: 'MemberExpression',
+              object: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'URL'},
+                arguments: [{type: 'Identifier', name: 'd'}, importMetaUrl]
+              },
+              property: {type: 'Identifier', name: 'href'},
+              computed: false,
+              optional: false
+            }
+          }
+Line 851: _tmp_42.argument = {
+              type: 'MemberExpression',
+              object: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'URL'},
+                arguments: [{type: 'Identifier', name: 'd'}, importMetaUrl]
+              },
+              property: {type: 'Identifier', name: 'href'},
+              computed: false,
+              optional: false
+            }
+Line 853: _tmp_43.object = {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'URL'},
+                arguments: [{type: 'Identifier', name: 'd'}, importMetaUrl]
+              }
+Line 856: _tmp_44.arguments = [{type: 'Identifier', name: 'd'}, importMetaUrl]
+Line 865: _tmp_7.push({
+          type: 'ReturnStatement',
+          argument: {type: 'Identifier', name: 'd'}
+        })
+Line 878: [
+    {
+      type: 'VariableDeclaration',
+      declarations: [
+        {
+          type: 'VariableDeclarator',
+          id: {type: 'Identifier', name: '_importMetaUrl'},
+          init: toIdOrMemberExpression(['arguments', 0, 'baseUrl'])
+        }
+      ],
+      kind: 'const'
+    },
+    {
+      type: 'IfStatement',
+      test: {
+        type: 'UnaryExpression',
+        operator: '!',
+        prefix: true,
+        argument: {type: 'Identifier', name: '_importMetaUrl'}
+      },
+      consequent: {
+        type: 'ThrowStatement',
+        argument: {
+          type: 'NewExpression',
+          callee: {type: 'Identifier', name: 'Error'},
+          arguments: [
+            {
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            }
+          ]
+        }
+      },
+      alternate: null
+    }
+  ]
+Line 879: _tmp_51.push({
+      type: 'VariableDeclaration',
+      declarations: [
+        {
+          type: 'VariableDeclarator',
+          id: {type: 'Identifier', name: '_importMetaUrl'},
+          init: toIdOrMemberExpression(['arguments', 0, 'baseUrl'])
+        }
+      ],
+      kind: 'const'
+    })
+Line 881: _tmp_52.declarations = [
+        {
+          type: 'VariableDeclarator',
+          id: {type: 'Identifier', name: '_importMetaUrl'},
+          init: toIdOrMemberExpression(['arguments', 0, 'baseUrl'])
+        }
+      ]
+Line 882: _tmp_53.push({
+          type: 'VariableDeclarator',
+          id: {type: 'Identifier', name: '_importMetaUrl'},
+          init: toIdOrMemberExpression(['arguments', 0, 'baseUrl'])
+        })
+Line 884: _tmp_54.id = {type: 'Identifier', name: '_importMetaUrl'}
+Line 885: _tmp_54.init = toIdOrMemberExpression(['arguments', 0, 'baseUrl'])
+Line 890: _tmp_51.push({
+      type: 'IfStatement',
+      test: {
+        type: 'UnaryExpression',
+        operator: '!',
+        prefix: true,
+        argument: {type: 'Identifier', name: '_importMetaUrl'}
+      },
+      consequent: {
+        type: 'ThrowStatement',
+        argument: {
+          type: 'NewExpression',
+          callee: {type: 'Identifier', name: 'Error'},
+          arguments: [
+            {
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            }
+          ]
+        }
+      },
+      alternate: null
+    })
+Line 892: _tmp_57.test = {
+        type: 'UnaryExpression',
+        operator: '!',
+        prefix: true,
+        argument: {type: 'Identifier', name: '_importMetaUrl'}
+      }
+Line 896: _tmp_58.argument = {type: 'Identifier', name: '_importMetaUrl'}
+Line 898: _tmp_57.consequent = {
+        type: 'ThrowStatement',
+        argument: {
+          type: 'NewExpression',
+          callee: {type: 'Identifier', name: 'Error'},
+          arguments: [
+            {
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            }
+          ]
+        }
+      }
+Line 900: _tmp_60.argument = {
+          type: 'NewExpression',
+          callee: {type: 'Identifier', name: 'Error'},
+          arguments: [
+            {
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            }
+          ]
+        }
+Line 903: _tmp_61.arguments = [
+            {
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            }
+          ]
+Line 904: _tmp_63.push({
+              type: 'Literal',
+              value:
+                'Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`'
+            })
+Line 906: _tmp_64.value = "Unexpected missing `options.baseUrl` needed to support `export … from`, `import`, or `import.meta.url` when generating `function-body`"
+
+// File: lib/plugin/recma-jsx-rewrite.js
+// ======================================================================
+Line 38: var isIdentifierName = require("estree-util-is-identifier-name").name
+Line 39: var createVisitors = require("estree-util-scope").createVisitors
+Line 40: var walk = require("estree-walker").walk
+Line 41: var stringifyPosition = require("unist-util-stringify-position").stringifyPosition
+Line 42: var positionFromEstree = require("unist-util-position-from-estree").positionFromEstree
+Line 43: var specifiersToDeclarations = require("../util/estree-util-specifiers-to-declarations.js").specifiersToDeclarations
+Line 44: var toBinaryAddition = require("../util/estree-util-to-binary-addition.js").toBinaryAddition
+Line 45: var toJsxIdOrMemberExpression = require("../util/estree-util-to-id-or-member-expression.js").toJsxIdOrMemberExpression
+Line 73: {
+    const visitors = createVisitors()
+    /** @type {Array<StackEntry>} */
+    const functionStack = []
+    let importProvider = false
+    let createErrorHelper = false
+
+    walk(tree, {
+      enter(node) {
+        visitors.enter(node)
+
+        if (
+          node.type === 'FunctionDeclaration' ||
+          node.type === 'FunctionExpression' ||
+          node.type === 'ArrowFunctionExpression'
+        ) {
+          functionStack.push({
+            components: [],
+            idToInvalidComponentName: new Map(),
+            node,
+            objects: [],
+            references: {},
+            tags: []
+          })
+
+          // `MDXContent` only ever contains `MDXLayout`.
+          if (
+            isNamedFunction(node, 'MDXContent') &&
+            !inScope(visitors.scopes, 'MDXLayout')
+          ) {
+            functionStack[0].components.push('MDXLayout')
+          }
+        }
+
+        const functionInfo = functionStack[0]
+
+        if (
+          !functionInfo ||
+          (!isN...
+Line 76: const functionStack = []
+Line 80: walk(tree, {
+      enter(node) {
+        visitors.enter(node)
+
+        if (
+          node.type === 'FunctionDeclaration' ||
+          node.type === 'FunctionExpression' ||
+          node.type === 'ArrowFunctionExpression'
+        ) {
+          functionStack.push({
+            components: [],
+            idToInvalidComponentName: new Map(),
+            node,
+            objects: [],
+            references: {},
+            tags: []
+          })
+
+          // `MDXContent` only ever contains `MDXLayout`.
+          if (
+            isNamedFunction(node, 'MDXContent') &&
+            !inScope(visitors.scopes, 'MDXLayout')
+          ) {
+            functionStack[0].components.push('MDXLayout')
+          }
+        }
+
+        const functionInfo = functionStack[0]
+
+        if (
+          !functionInfo ||
+          (!isNamedFunction(functionInfo.node, '_createMdxContent') &&
+            !providerImportSource)
+        ) {
+          return
+        }
+
+        if (node.type === 'JSXElement') {
+   ...
+Line 81: {
+        visitors.enter(node)
+
+        if (
+          node.type === 'FunctionDeclaration' ||
+          node.type === 'FunctionExpression' ||
+          node.type === 'ArrowFunctionExpression'
+        ) {
+          functionStack.push({
+            components: [],
+            idToInvalidComponentName: new Map(),
+            node,
+            objects: [],
+            references: {},
+            tags: []
+          })
+
+          // `MDXContent` only ever contains `MDXLayout`.
+          if (
+            isNamedFunction(node, 'MDXContent') &&
+            !inScope(visitors.scopes, 'MDXLayout')
+          ) {
+            functionStack[0].components.push('MDXLayout')
+          }
+        }
+
+        const functionInfo = functionStack[0]
+
+        if (
+          !functionInfo ||
+          (!isNamedFunction(functionInfo.node, '_createMdxContent') &&
+            !providerImportSource)
+        ) {
+          return
+        }
+
+        if (node.type === 'JSXElement') {
+          let name = node.openingE...
+Line 89: functionStack.push({
+            components: [],
+            idToInvalidComponentName: new Map(),
+            node,
+            objects: [],
+            references: {},
+            tags: []
+          })
+Line 102: {
+            functionStack[0].components.push('MDXLayout')
+          }
+Line 103: functionStack[0].components.push('MDXLayout')
+Line 107: const functionInfo = functionStack[0]
+Line 121: {
+            /** @type {Array<string>} */
+            const ids = []
+
+            // Find the left-most identifier.
+            while (name.type === 'JSXMemberExpression') {
+              ids.unshift(name.property.name)
+              name = name.object
+            }
+
+            ids.unshift(name.name)
+            const fullId = ids.join('.')
+            const id = name.name
+            const isInScope = inScope(visitors.scopes, id)
+
+            if (
+              !Object.hasOwn(functionInfo.references, fullId) &&
+              (!isInScope ||
+                // If the parent scope is `_createMdxContent`, then this
+                // references a component we can add a check statement for.
+                (functionStack.length === 1 &&
+                  functionStack[0].node.type === 'FunctionDeclaration' &&
+                  isNamedFunction(functionStack[0].node, '_createMdxContent')))
+            ) {
+              functionInfo.references[fullId] = {component: true, node}
+          ...
+Line 123: const ids = []
+Line 132: ids.join('.')
+Line 137: !Object.hasOwn(functionInfo.references, fullId) &&
+              (!isInScope ||
+                // If the parent scope is `_createMdxContent`, then this
+                // references a component we can add a check statement for.
+                (functionStack.length === 1 &&
+                  functionStack[0].node.type === 'FunctionDeclaration' &&
+                  isNamedFunction(functionStack[0].node, '_createMdxContent')))
+Line 138: !isInScope ||
+                // If the parent scope is `_createMdxContent`, then this
+                // references a component we can add a check statement for.
+                (functionStack.length === 1 &&
+                  functionStack[0].node.type === 'FunctionDeclaration' &&
+                  isNamedFunction(functionStack[0].node, '_createMdxContent'))
+Line 141: functionStack.length === 1 &&
+                  functionStack[0].node.type === 'FunctionDeclaration' &&
+                  isNamedFunction(functionStack[0].node, '_createMdxContent')
+Line 142: functionStack[0].node.type === 'FunctionDeclaration'
+Line 143: isNamedFunction(functionStack[0].node, '_createMdxContent')
+Line 144: {
+              functionInfo.references[fullId] = {component: true, node}
+            }
+Line 145: functionInfo.references[fullId] = {component: true, node}
+Line 148: functionInfo.objects.includes(id)
+Line 149: functionInfo.objects.push(id)
+Line 160: isIdentifierName(name.name)
+Line 169: {
+                functionInfo.references[id] = {component: true, node}
+              }
+Line 170: functionInfo.references[id] = {component: true, node}
+Line 173: functionInfo.components.includes(id)
+Line 174: functionInfo.components.push(id)
+Line 181: {
+            const id = name.name
+
+            if (!functionInfo.tags.includes(id)) {
+              functionInfo.tags.push(id)
+            }
+
+            /** @type {Array<number | string>} */
+            let jsxIdExpression = ['_components', id]
+            if (isIdentifierName(id) === false) {
+              let invalidComponentName =
+                functionInfo.idToInvalidComponentName.get(id)
+              if (invalidComponentName === undefined) {
+                invalidComponentName = `_component${functionInfo.idToInvalidComponentName.size}`
+                functionInfo.idToInvalidComponentName.set(
+                  id,
+                  invalidComponentName
+                )
+              }
+
+              jsxIdExpression = [invalidComponentName]
+            }
+
+            node.openingElement.name =
+              toJsxIdOrMemberExpression(jsxIdExpression)
+
+            if (node.closingElement) {
+              node.closingElement.name =
+                toJsxIdOrMemberExpression(...
+Line 184: functionInfo.tags.includes(id)
+Line 185: functionInfo.tags.push(id)
+Line 189: let jsxIdExpression = ['_components', id]
+Line 190: {
+              let invalidComponentName =
+                functionInfo.idToInvalidComponentName.get(id)
+              if (invalidComponentName === undefined) {
+                invalidComponentName = `_component${functionInfo.idToInvalidComponentName.size}`
+                functionInfo.idToInvalidComponentName.set(
+                  id,
+                  invalidComponentName
+                )
+              }
+
+              jsxIdExpression = [invalidComponentName]
+            }
+Line 201: jsxIdExpression = [invalidComponentName]
+Line 214: {
+        visitors.exit(node)
+
+        /** @type {Array<Property | SpreadElement>} */
+        const defaults = []
+        /** @type {Array<string>} */
+        const actual = []
+        /** @type {Array<Expression>} */
+        const parameters = []
+        /** @type {Array<VariableDeclarator>} */
+        const declarations = []
+
+        if (
+          node.type === 'FunctionDeclaration' ||
+          node.type === 'FunctionExpression' ||
+          node.type === 'ArrowFunctionExpression'
+        ) {
+          const functionInfo = functionStack[functionStack.length - 1]
+
+          /** @type {string} */
+          let name
+
+          for (name of functionInfo.tags.sort()) {
+            defaults.push({
+              type: 'Property',
+              kind: 'init',
+              key: isIdentifierName(name)
+                ? {type: 'Identifier', name}
+                : {type: 'Literal', value: name},
+              value: {type: 'Literal', value: name},
+              method: false,
+             ...
+Line 215: visitors.exit(node)
+Line 218: const defaults = []
+Line 220: const actual = []
+Line 222: const parameters = []
+Line 224: const declarations = []
+Line 230: {
+          const functionInfo = functionStack[functionStack.length - 1]
+
+          /** @type {string} */
+          let name
+
+          for (name of functionInfo.tags.sort()) {
+            defaults.push({
+              type: 'Property',
+              kind: 'init',
+              key: isIdentifierName(name)
+                ? {type: 'Identifier', name}
+                : {type: 'Literal', value: name},
+              value: {type: 'Literal', value: name},
+              method: false,
+              shorthand: false,
+              computed: false
+            })
+          }
+
+          actual.push(...functionInfo.components)
+
+          for (name of functionInfo.objects) {
+            // In some cases, a component is used directly (`<X>`) but it’s also
+            // used as an object (`<X.Y>`).
+            if (!actual.includes(name)) {
+              actual.push(name)
+            }
+          }
+
+          actual.sort()
+
+          /** @type {Array<Statement>} */
+          const statements = []
+...
+Line 231: const functionInfo = functionStack[functionStack.length - 1]
+Line 236: functionInfo.tags.sort()
+Line 237: defaults.push({
+              type: 'Property',
+              kind: 'init',
+              key: isIdentifierName(name)
+                ? {type: 'Identifier', name}
+                : {type: 'Literal', value: name},
+              value: {type: 'Literal', value: name},
+              method: false,
+              shorthand: false,
+              computed: false
+            })
+Line 240: isIdentifierName(name)
+Line 250: actual.push(...functionInfo.components)
+Line 252: _iterator_1.next()
+Line 255: actual.includes(name)
+Line 256: actual.push(name)
+Line 260: actual.sort()
+Line 263: const statements = []
+Line 269: {
+            if (providerImportSource) {
+              importProvider = true
+              parameters.push({
+                type: 'CallExpression',
+                callee: {type: 'Identifier', name: '_provideComponents'},
+                arguments: [],
+                optional: false
+              })
+            }
+
+            // Accept `components` as a prop if this is the `MDXContent` or
+            // `_createMdxContent` function.
+            if (
+              isNamedFunction(functionInfo.node, 'MDXContent') ||
+              isNamedFunction(functionInfo.node, '_createMdxContent')
+            ) {
+              parameters.push(toIdOrMemberExpression(['props', 'components']))
+            }
+
+            if (defaults.length > 0 || parameters.length > 1) {
+              for (const parameter of parameters) {
+                defaults.push({type: 'SpreadElement', argument: parameter})
+              }
+            }
+
+            // If we’re getting components from several sources, merge ...
+Line 272: parameters.push({
+                type: 'CallExpression',
+                callee: {type: 'Identifier', name: '_provideComponents'},
+                arguments: [],
+                optional: false
+              })
+Line 285: {
+              parameters.push(toIdOrMemberExpression(['props', 'components']))
+            }
+Line 286: parameters.push(toIdOrMemberExpression(['props', 'components']))
+Line 290: _iterator_2.next()
+Line 291: defaults.push({type: 'SpreadElement', argument: parameter})
+Line 297: let componentsInit =
+              defaults.length > 0
+                ? {type: 'ObjectExpression', properties: defaults}
+                : // If we’re only getting components from `props.components`,
+                  // make sure it’s defined.
+                  {
+                    type: 'LogicalExpression',
+                    operator: '||',
+                    left: parameters[0],
+                    right: {type: 'ObjectExpression', properties: []}
+                  }
+Line 298: defaults.length > 0 ? {type: 'ObjectExpression', properties: defaults} : {
+                    type: 'LogicalExpression',
+                    operator: '||',
+                    left: parameters[0],
+                    right: {type: 'ObjectExpression', properties: []}
+                  }
+Line 302: {
+                    type: 'LogicalExpression',
+                    operator: '||',
+                    left: parameters[0],
+                    right: {type: 'ObjectExpression', properties: []}
+                  }
+Line 305: _tmp_38.left = parameters[0]
+Line 306: _tmp_38.right = {type: 'ObjectExpression', properties: []}
+Line 340: declarations.push({
+                type: 'VariableDeclarator',
+                id: {type: 'Identifier', name: '_components'},
+                init: componentsInit
+              })
+Line 349: [
+                ...functionInfo.idToInvalidComponentName
+              ].sort(function ([a], [b]) {
+                return a.localeCompare(b)
+              })
+Line 350: _tmp_48.push(...functionInfo.idToInvalidComponentName)
+Line 359: declarations.push({
+                  type: 'VariableDeclarator',
+                  id: {
+                    type: 'Identifier',
+                    name: componentName
+                  },
+                  init: {
+                    type: 'MemberExpression',
+                    object: {type: 'Identifier', name: '_components'},
+                    property: {type: 'Literal', value: id},
+                    computed: true,
+                    optional: false
+                  }
+                })
+Line 377: declarations.push({
+                type: 'VariableDeclarator',
+                id: componentsPattern,
+                init: componentsInit
+              })
+Line 385: statements.push({
+                type: 'VariableDeclaration',
+                kind: 'const',
+                declarations
+              })
+Line 397: _iterator_4.next()
+Line 402: parts.slice(0, index).join('.')
+Line 403: {
+                  functionInfo.references[partial] = {
+                    component: false,
+                    node: functionInfo.references[key].node
+                  }
+                }
+Line 404: functionInfo.references[partial] = {
+                    component: false,
+                    node: functionInfo.references[key].node
+                  }
+Line 406: _tmp_57.node = functionInfo.references[key].node
+Line 413: Object.keys(functionInfo.references).sort()
+Line 416: {
+            const id = references[index]
+            const info = functionInfo.references[id]
+            const place = stringifyPosition(positionFromEstree(info.node))
+            /** @type {Array<Expression>} */
+            const parameters = [
+              {type: 'Literal', value: id},
+              {type: 'Literal', value: info.component}
+            ]
+
+            createErrorHelper = true
+
+            if (development && place) {
+              parameters.push({type: 'Literal', value: place})
+            }
+
+            statements.push({
+              type: 'IfStatement',
+              test: {
+                type: 'UnaryExpression',
+                operator: '!',
+                prefix: true,
+                argument: toIdOrMemberExpression(id.split('.'))
+              },
+              consequent: {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'CallExpression',
+                  callee: {type: 'Identifier', name: '_missingM...
+Line 417: const id = references[index]
+Line 418: const info = functionInfo.references[id]
+Line 422: _tmp_59.push({type: 'Literal', value: id})
+Line 423: _tmp_59.push({type: 'Literal', value: info.component})
+Line 429: parameters.push({type: 'Literal', value: place})
+Line 432: statements.push({
+              type: 'IfStatement',
+              test: {
+                type: 'UnaryExpression',
+                operator: '!',
+                prefix: true,
+                argument: toIdOrMemberExpression(id.split('.'))
+              },
+              consequent: {
+                type: 'ExpressionStatement',
+                expression: {
+                  type: 'CallExpression',
+                  callee: {type: 'Identifier', name: '_missingMdxReference'},
+                  arguments: parameters,
+                  optional: false
+                }
+              },
+              alternate: undefined
+            })
+Line 455: {
+              node.body = {
+                type: 'BlockStatement',
+                body: [{type: 'ReturnStatement', argument: node.body}]
+              }
+            }
+Line 456: node.body = {
+                type: 'BlockStatement',
+                body: [{type: 'ReturnStatement', argument: node.body}]
+              }
+Line 458: _tmp_68.body = [{type: 'ReturnStatement', argument: node.body}]
+Line 473: createImportProvider(providerImportSource, outputFormat)
+Line 478: {
+      /** @type {Array<Expression>} */
+      const message = [
+        {type: 'Literal', value: 'Expected '},
+        {
+          type: 'ConditionalExpression',
+          test: {type: 'Identifier', name: 'component'},
+          consequent: {type: 'Literal', value: 'component'},
+          alternate: {type: 'Literal', value: 'object'}
+        },
+        {type: 'Literal', value: ' `'},
+        {type: 'Identifier', name: 'id'},
+        {
+          type: 'Literal',
+          value:
+            '` to be defined: you likely forgot to import, pass, or provide it.'
+        }
+      ]
+
+      /** @type {Array<Identifier>} */
+      const parameters = [
+        {type: 'Identifier', name: 'id'},
+        {type: 'Identifier', name: 'component'}
+      ]
+
+      if (development) {
+        message.push({
+          type: 'ConditionalExpression',
+          test: {type: 'Identifier', name: 'place'},
+          consequent: toBinaryAddition([
+            {type: 'Literal', value: '\nIt’s referenced in your c...
+Line 480: const message = [
+        {type: 'Literal', value: 'Expected '},
+        {
+          type: 'ConditionalExpression',
+          test: {type: 'Identifier', name: 'component'},
+          consequent: {type: 'Literal', value: 'component'},
+          alternate: {type: 'Literal', value: 'object'}
+        },
+        {type: 'Literal', value: ' `'},
+        {type: 'Identifier', name: 'id'},
+        {
+          type: 'Literal',
+          value:
+            '` to be defined: you likely forgot to import, pass, or provide it.'
+        }
+      ]
+Line 481: _tmp_73.push({type: 'Literal', value: 'Expected '})
+Line 482: _tmp_73.push({
+          type: 'ConditionalExpression',
+          test: {type: 'Identifier', name: 'component'},
+          consequent: {type: 'Literal', value: 'component'},
+          alternate: {type: 'Literal', value: 'object'}
+        })
+Line 488: _tmp_73.push({type: 'Literal', value: ' `'})
+Line 489: _tmp_73.push({type: 'Identifier', name: 'id'})
+Line 490: _tmp_73.push({
+          type: 'Literal',
+          value:
+            '` to be defined: you likely forgot to import, pass, or provide it.'
+        })
+Line 492: _tmp_81.value = "` to be defined: you likely forgot to import, pass, or provide it."
+Line 499: _tmp_82.push({type: 'Identifier', name: 'id'})
+Line 500: _tmp_82.push({type: 'Identifier', name: 'component'})
+Line 504: message.push({
+          type: 'ConditionalExpression',
+          test: {type: 'Identifier', name: 'place'},
+          consequent: toBinaryAddition([
+            {type: 'Literal', value: '\nIt’s referenced in your code at `'},
+            {type: 'Identifier', name: 'place'},
+            {
+              type: 'Literal',
+              value: (file.path ? '` in `' + file.path : '') + '`'
+            }
+          ]),
+          alternate: {type: 'Literal', value: ''}
+        })
+Line 507: toBinaryAddition([
+            {type: 'Literal', value: '\nIt’s referenced in your code at `'},
+            {type: 'Identifier', name: 'place'},
+            {
+              type: 'Literal',
+              value: (file.path ? '` in `' + file.path : '') + '`'
+            }
+          ])
+Line 508: _tmp_87.push({type: 'Literal', value: '\nIt’s referenced in your code at `'})
+Line 509: _tmp_87.push({type: 'Identifier', name: 'place'})
+Line 510: _tmp_87.push({
+              type: 'Literal',
+              value: (file.path ? '` in `' + file.path : '') + '`'
+            })
+Line 518: parameters.push({type: 'Identifier', name: 'place'})
+Line 521: tree.body.push({
+        type: 'FunctionDeclaration',
+        id: {type: 'Identifier', name: '_missingMdxReference'},
+        generator: false,
+        async: false,
+        params: parameters,
+        body: {
+          type: 'BlockStatement',
+          body: [
+            {
+              type: 'ThrowStatement',
+              argument: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'Error'},
+                arguments: [toBinaryAddition(message)]
+              }
+            }
+          ]
+        }
+      })
+Line 522: _tmp_94.type = "FunctionDeclaration"
+Line 527: _tmp_94.body = {
+          type: 'BlockStatement',
+          body: [
+            {
+              type: 'ThrowStatement',
+              argument: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'Error'},
+                arguments: [toBinaryAddition(message)]
+              }
+            }
+          ]
+        }
+Line 529: _tmp_96.body = [
+            {
+              type: 'ThrowStatement',
+              argument: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'Error'},
+                arguments: [toBinaryAddition(message)]
+              }
+            }
+          ]
+Line 530: _tmp_97.push({
+              type: 'ThrowStatement',
+              argument: {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'Error'},
+                arguments: [toBinaryAddition(message)]
+              }
+            })
+Line 532: _tmp_98.argument = {
+                type: 'NewExpression',
+                callee: {type: 'Identifier', name: 'Error'},
+                arguments: [toBinaryAddition(message)]
+              }
+Line 535: _tmp_99.arguments = [toBinaryAddition(message)]
+Line 563: const specifiers = [
+    {
+      type: 'ImportSpecifier',
+      imported: {type: 'Identifier', name: 'useMDXComponents'},
+      local: {type: 'Identifier', name: '_provideComponents'}
+    }
+  ]
+Line 564: _tmp_0.push({
+      type: 'ImportSpecifier',
+      imported: {type: 'Identifier', name: 'useMDXComponents'},
+      local: {type: 'Identifier', name: '_provideComponents'}
+    })
+Line 571: outputFormat === 'function-body' ? {
+        type: 'VariableDeclaration',
+        kind: 'const',
+        declarations: specifiersToDeclarations(
+          specifiers,
+          toIdOrMemberExpression(['arguments', 0])
+        )
+      } : {
+        type: 'ImportDeclaration',
+        specifiers,
+        attributes: [],
+        source: {type: 'Literal', value: providerImportSource}
+      }
+Line 572: {
+        type: 'VariableDeclaration',
+        kind: 'const',
+        declarations: specifiersToDeclarations(
+          specifiers,
+          toIdOrMemberExpression(['arguments', 0])
+        )
+      }
+Line 575: _tmp_4.declarations = specifiersToDeclarations(
+          specifiers,
+          toIdOrMemberExpression(['arguments', 0])
+        )
+Line 577: toIdOrMemberExpression(['arguments', 0])
+Line 596: function isNamedFunction = function isNamedFunction(node, name) {
+  return Boolean(node && 'id' in node && node.id && node.id.name === name)
+}
+Line 611: {
+    const scope = scopes[index]
+
+    if (scope.defined.includes(id)) {
+      return true
+    }
+  }
+Line 612: const scope = scopes[index]
+Line 614: scope.defined.includes(id)
+
+// File: lib/plugin/rehype-remove-raw.js
+// ======================================================================
+Line 5: var visit = require("unist-util-visit").visit
+
+// File: lib/plugin/remark-mark-and-unravel.js
+// ======================================================================
+Line 5: var collapseWhiteSpace = require("collapse-white-space").collapseWhiteSpace
+Line 6: var walk = require("estree-walker").walk
+Line 7: var visit = require("unist-util-visit").visit
+Line 35: {
+          const child = children[offset]
+
+          if (
+            child.type === 'mdxJsxTextElement' ||
+            child.type === 'mdxTextExpression'
+          ) {
+            oneOrMore = true
+          } else if (
+            child.type === 'text' &&
+            collapseWhiteSpace(child.value, {style: 'html', trim: true}) === ''
+          ) {
+            // Empty.
+          } else {
+            all = false
+            break
+          }
+        }
+Line 36: const child = children[offset]
+Line 54: {
+          offset = -1
+
+          /** @type {Array<RootContent>} */
+          const newChildren = []
+
+          while (++offset < children.length) {
+            const child = children[offset]
+
+            if (child.type === 'mdxJsxTextElement') {
+              // @ts-expect-error: mutate because it is faster; content model is fine.
+              child.type = 'mdxJsxFlowElement'
+            }
+
+            if (child.type === 'mdxTextExpression') {
+              // @ts-expect-error: mutate because it is faster; content model is fine.
+              child.type = 'mdxFlowExpression'
+            }
+
+            if (
+              child.type === 'text' &&
+              /^[\t\r\n ]+$/.test(String(child.value))
+            ) {
+              // Empty.
+            } else {
+              newChildren.push(child)
+            }
+          }
+
+          parent.children.splice(index, 1, ...newChildren)
+          return index
+        }
+Line 58: const newChildren = []
+Line 60: {
+            const child = children[offset]
+
+            if (child.type === 'mdxJsxTextElement') {
+              // @ts-expect-error: mutate because it is faster; content model is fine.
+              child.type = 'mdxJsxFlowElement'
+            }
+
+            if (child.type === 'mdxTextExpression') {
+              // @ts-expect-error: mutate because it is faster; content model is fine.
+              child.type = 'mdxFlowExpression'
+            }
+
+            if (
+              child.type === 'text' &&
+              /^[\t\r\n ]+$/.test(String(child.value))
+            ) {
+              // Empty.
+            } else {
+              newChildren.push(child)
+            }
+          }
+Line 61: const child = children[offset]
+Line 74: child.type === 'text' &&
+              /^[\t\r\n ]+$/.test(String(child.value))
+Line 75: /^[\t\r\n ]+$/.test(String(child.value))
+Line 79: newChildren.push(child)
+Line 103: walk(node.data.estree, {
+          enter(node) {
+            if (node.type === 'JSXElement') {
+              const data = node.data || (node.data = {})
+              data._mdxExplicitJsx = true
+            }
+          }
+        })
+
+// File: lib/util/create-format-aware-processors.js
+// ======================================================================
+Line 25: var createProcessor = require("../core.js").createProcessor
+Line 26: var mdx = require("./extnames.js").mdx
+Line 27: var resolveFileAndOptions = require("./resolve-file-and-options.js").resolveFileAndOptions
+Line 46: {
+    extnames:
+      compileOptions_.format === 'md'
+        ? mdExtensions
+        : compileOptions_.format === 'mdx'
+          ? mdxExtensions
+          : [...mdExtensions, ...mdxExtensions],
+    process
+  }
+Line 47: _tmp_4.extnames = compileOptions_.format === 'md' ? mdExtensions : compileOptions_.format === 'mdx' ? mdxExtensions : [...mdExtensions, ...mdxExtensions]
+Line 48: compileOptions_.format === 'md' ? mdExtensions : compileOptions_.format === 'mdx' ? mdxExtensions : [...mdExtensions, ...mdxExtensions]
+Line 50: compileOptions_.format === 'mdx' ? mdxExtensions : [...mdExtensions, ...mdxExtensions]
+Line 52: _tmp_5.push(...mdxExtensions)
+
+// File: lib/util/estree-util-create.js
+// ======================================================================
+Line 16: {
+  /** @type {Array<keyof Node>} */
+  const fields = ['start', 'end', 'loc', 'range']
+  let index = -1
+
+  while (++index < fields.length) {
+    const field = fields[index]
+
+    if (field in from) {
+      // @ts-expect-error: assume they’re settable.
+      to[field] = from[field]
+    }
+  }
+}
+Line 18: const fields = ['start', 'end', 'loc', 'range']
+Line 21: {
+    const field = fields[index]
+
+    if (field in from) {
+      // @ts-expect-error: assume they’re settable.
+      to[field] = from[field]
+    }
+  }
+Line 22: const field = fields[index]
+Line 24: {
+      // @ts-expect-error: assume they’re settable.
+      to[field] = from[field]
+    }
+Line 26: to[field] = from[field]
+
+// File: lib/util/estree-util-declaration-to-expression.js
+// ======================================================================
+Line 10: var assert = require("devlop").ok
+Line 26: _tmp_0.type = "FunctionExpression"
+
+// File: lib/util/estree-util-specifiers-to-declarations.js
+// ======================================================================
+Line 15: var assert = require("devlop").ok
+Line 16: var create = require("./estree-util-create.js").create
+Line 26: {
+  let index = -1
+  /** @type {Array<VariableDeclarator>} */
+  const declarations = []
+  /** @type {Array<ExportSpecifier | ImportDefaultSpecifier | ImportSpecifier>} */
+  const otherSpecifiers = []
+  // Can only be one according to JS syntax.
+  /** @type {ImportNamespaceSpecifier | undefined} */
+  let importNamespaceSpecifier
+
+  while (++index < specifiers.length) {
+    const specifier = specifiers[index]
+
+    if (specifier.type === 'ImportNamespaceSpecifier') {
+      importNamespaceSpecifier = specifier
+    } else {
+      otherSpecifiers.push(specifier)
+    }
+  }
+
+  if (importNamespaceSpecifier) {
+    /** @type {VariableDeclarator} */
+    const declarator = {
+      type: 'VariableDeclarator',
+      id: importNamespaceSpecifier.local,
+      init
+    }
+    create(importNamespaceSpecifier, declarator)
+    declarations.push(declarator)
+  }
+
+  declarations.push({
+    type: 'VariableDeclarator',
+    id: {
+      type: 'ObjectPattern',
+      properties: otherSpecifiers.map(function (spec...
+Line 29: const declarations = []
+Line 31: const otherSpecifiers = []
+Line 36: {
+    const specifier = specifiers[index]
+
+    if (specifier.type === 'ImportNamespaceSpecifier') {
+      importNamespaceSpecifier = specifier
+    } else {
+      otherSpecifiers.push(specifier)
+    }
+  }
+Line 37: const specifier = specifiers[index]
+Line 42: otherSpecifiers.push(specifier)
+Line 48: const declarator = {
+      type: 'VariableDeclarator',
+      id: importNamespaceSpecifier.local,
+      init
+    }
+Line 50: _tmp_0.id = importNamespaceSpecifier.local
+Line 54: declarations.push(declarator)
+Line 57: declarations.push({
+    type: 'VariableDeclarator',
+    id: {
+      type: 'ObjectPattern',
+      properties: otherSpecifiers.map(function (specifier) {
+        /** @type {Identifier | Literal} */
+        let key =
+          specifier.type === 'ImportSpecifier'
+            ? specifier.imported
+            : specifier.type === 'ExportSpecifier'
+              ? specifier.exported
+              : {type: 'Identifier', name: 'default'}
+        let value = specifier.local
+
+        // Switch them around if we’re exporting.
+        if (specifier.type === 'ExportSpecifier') {
+          value = key
+          key = specifier.local
+        }
+
+        // To do: what to do about literals?
+        // `const { a: 'b' } = c()` does not work?
+        assert(value.type === 'Identifier')
+
+        /** @type {AssignmentProperty} */
+        const property = {
+          type: 'Property',
+          kind: 'init',
+          shorthand:
+            key.type === 'Identifier' &&
+            value.type === 'Identif...
+Line 59: _tmp_1.id = {
+      type: 'ObjectPattern',
+      properties: otherSpecifiers.map(function (specifier) {
+        /** @type {Identifier | Literal} */
+        let key =
+          specifier.type === 'ImportSpecifier'
+            ? specifier.imported
+            : specifier.type === 'ExportSpecifier'
+              ? specifier.exported
+              : {type: 'Identifier', name: 'default'}
+        let value = specifier.local
+
+        // Switch them around if we’re exporting.
+        if (specifier.type === 'ExportSpecifier') {
+          value = key
+          key = specifier.local
+        }
+
+        // To do: what to do about literals?
+        // `const { a: 'b' } = c()` does not work?
+        assert(value.type === 'Identifier')
+
+        /** @type {AssignmentProperty} */
+        const property = {
+          type: 'Property',
+          kind: 'init',
+          shorthand:
+            key.type === 'Identifier' &&
+            value.type === 'Identifier' &&
+            key.name === value.name,
+          metho...
+Line 61: _tmp_2.properties = otherSpecifiers.map(function (specifier) {
+        /** @type {Identifier | Literal} */
+        let key =
+          specifier.type === 'ImportSpecifier'
+            ? specifier.imported
+            : specifier.type === 'ExportSpecifier'
+              ? specifier.exported
+              : {type: 'Identifier', name: 'default'}
+        let value = specifier.local
+
+        // Switch them around if we’re exporting.
+        if (specifier.type === 'ExportSpecifier') {
+          value = key
+          key = specifier.local
+        }
+
+        // To do: what to do about literals?
+        // `const { a: 'b' } = c()` does not work?
+        assert(value.type === 'Identifier')
+
+        /** @type {AssignmentProperty} */
+        const property = {
+          type: 'Property',
+          kind: 'init',
+          shorthand:
+            key.type === 'Identifier' &&
+            value.type === 'Identifier' &&
+            key.name === value.name,
+          method: false,
+          computed: false,
+          ke...
+Line 63: let key =
+          specifier.type === 'ImportSpecifier'
+            ? specifier.imported
+            : specifier.type === 'ExportSpecifier'
+              ? specifier.exported
+              : {type: 'Identifier', name: 'default'}
+Line 98: _tmp_1.init = importNamespaceSpecifier ? {type: 'Identifier', name: importNamespaceSpecifier.local.name} : init
+Line 99: _tmp_5.name = importNamespaceSpecifier.local.name
+
+// File: lib/util/estree-util-to-binary-addition.js
+// ======================================================================
+Line 5: var assert = require("devlop").ok
+Line 18: {
+    const right = expressions[index]
+    left = left ? {type: 'BinaryExpression', left, operator: '+', right} : right
+  }
+Line 19: const right = expressions[index]
+
+// File: lib/util/estree-util-to-id-or-member-expression.js
+// ======================================================================
+Line 11: var assert = require("devlop").ok
+Line 12: var isIdentifierName = require("estree-util-is-identifier-name").name
+Line 25: {
+    const name = ids[index]
+    /** @type {Identifier | Literal} */
+    const id =
+      typeof name === 'string' && isIdentifierName(name)
+        ? {type: 'Identifier', name}
+        : {type: 'Literal', value: name}
+    object = object
+      ? {
+          type: 'MemberExpression',
+          object,
+          property: id,
+          computed: id.type === 'Literal',
+          optional: false
+        }
+      : id
+  }
+Line 26: const name = ids[index]
+Line 29: isIdentifierName(name)
+Line 59: {
+    const name = ids[index]
+    assert(
+      typeof name === 'string' && isIdentifierName(name, {jsx: true}),
+      'expected valid jsx identifier, not `' + name + '`'
+    )
+
+    /** @type {JSXIdentifier} */
+    const id = {type: 'JSXIdentifier', name}
+    object = object ? {type: 'JSXMemberExpression', object, property: id} : id
+  }
+Line 60: const name = ids[index]
+Line 62: isIdentifierName(name, {jsx: true})
+
+// File: lib/util/extnames-to-regex.js
+// ======================================================================
+Line 12: extnames
+        .map(function (d) {
+          return d.slice(1)
+        })
+        .join('|')
+
+// File: lib/util/extnames.js
+// ======================================================================
+Line 1: var markdownExtensions = require("markdown-extensions")
+Line 6: _tmp_0.push(".mdx")
+
+// File: lib/util/resolve-file-and-options.js
+// ======================================================================
+Line 7: var VFile = require("vfile").VFile
+Line 8: var md = require("./extnames.js").md
+Line 32: (rest.mdExtensions || md).includes(file.extname)

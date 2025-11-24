@@ -1,0 +1,1784 @@
+// File: Factory.js
+// ======================================================================
+Line 1: var Validator = require("./Validator.js")
+
+// File: Validator.js
+// ======================================================================
+Line 1: var TermMap = require("@rdfjs/term-map")
+Line 2: var PathList = require("grapoi").PathList
+Line 3: var Context = require("./lib/Context.js")
+Line 4: var ns = require("./lib/namespaces.js")
+Line 5: var Registry = require("./lib/Registry.js")
+Line 6: var Shape = require("./lib/Shape.js")
+Line 7: var validations = require("./lib/validations.js")
+Line 10: {
+    this.factory = factory
+    this.options = options
+    this.registry = new Registry(validations)
+    this.shapesPtr = new PathList({ dataset, factory })
+    this.shapes = new TermMap()
+
+    if (this.options.coverage) {
+      this.options.debug = true
+      this.options.details = true
+      this.options.trace = true
+    }
+
+    if (this.options.validations) {
+      for (const [key, value] of this.options.validations) {
+        this.registry.validations.set(key, value)
+      }
+    }
+
+    const shapePtrs = [
+      ...this.shapesPtr.hasOut([ns.sh.targetClass]),
+      ...this.shapesPtr.hasOut([ns.sh.targetNode]),
+      ...this.shapesPtr.hasOut([ns.sh.targetObjectsOf]),
+      ...this.shapesPtr.hasOut([ns.sh.targetSubjectsOf]),
+      ...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.NodeShape]),
+      ...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.PropertyShape])
+    ]
+
+    for (const shapePtr of shapePtrs) {
+      this.shape(shapePtr)
+    }
+  }
+Line 24: _iterator_0.next()
+Line 29: const shapePtrs = [
+      ...this.shapesPtr.hasOut([ns.sh.targetClass]),
+      ...this.shapesPtr.hasOut([ns.sh.targetNode]),
+      ...this.shapesPtr.hasOut([ns.sh.targetObjectsOf]),
+      ...this.shapesPtr.hasOut([ns.sh.targetSubjectsOf]),
+      ...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.NodeShape]),
+      ...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.PropertyShape])
+    ]
+Line 30: _tmp_5.push(...this.shapesPtr.hasOut([ns.sh.targetClass]))
+Line 31: _tmp_5.push(...this.shapesPtr.hasOut([ns.sh.targetNode]))
+Line 32: _tmp_5.push(...this.shapesPtr.hasOut([ns.sh.targetObjectsOf]))
+Line 33: _tmp_5.push(...this.shapesPtr.hasOut([ns.sh.targetSubjectsOf]))
+Line 34: _tmp_5.push(...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.NodeShape]))
+Line 35: _tmp_5.push(...this.shapesPtr.hasOut([ns.rdf.type], [ns.sh.PropertyShape]))
+Line 38: _iterator_1.next()
+Line 64: this.shapesPtr.node(shape.terms)
+Line 69: _iterator_2.next()
+Line 81: _iterator_3.next()
+Line 82: shape.validate(shapeContext.create({ focusNode }))
+
+// File: index.js
+// ======================================================================
+Line 1: var Validator = require("./Validator.js")
+
+// File: lib/Context.js
+// ======================================================================
+Line 1: var toNT = require("@rdfjs/to-ntriples")
+Line 2: var ns = require("./namespaces.js")
+Line 3: var pathsToString = require("./pathsToString.js")
+Line 4: var Report = require("./Report.js")
+Line 5: var Result = require("./Result.js")
+Line 59: toNT(this.focusNode.term)
+Line 74: {
+      this.results.set(id, new Set([result]))
+    }
+Line 75: this.results.set(id, new Set([result]))
+Line 80: this.report.results.push(result)
+
+// File: lib/Registry.js
+// ======================================================================
+Line 1: var TermMap = require("@rdfjs/term-map")
+Line 2: var ns = require("./namespaces.js")
+Line 3: var compileTraversal = require("./validations/traversal.js").compileTraversal
+Line 10: {
+    const coverage = shape.validator.options.coverage
+
+    // ignore deactivated shape
+    if (shape.deactivated) {
+      return []
+    }
+
+    let propertyValidation = false
+    const selected = new Set()
+
+    for (const property of shape.ptr.execute({ start: 'subject', end: 'predicate' })) {
+      const result = this.validations.get(property.term)
+
+      if (result) {
+        selected.add(result)
+
+        if (property.term.equals(ns.sh.property)) {
+          propertyValidation = true
+        }
+      }
+    }
+
+    // for path coverage, add a dummy validation if there is no property validation
+    if (coverage && shape.isPropertyShape && !propertyValidation) {
+      selected.add(compileTraversal)
+    }
+
+    return [...selected].map(selected => selected(shape)).filter(Boolean)
+  }
+Line 21: for (const property of shape.ptr.execute({ start: 'subject', end: 'predicate' })) {
+      const result = this.validations.get(property.term)
+
+      if (result) {
+        selected.add(result)
+
+        if (property.term.equals(ns.sh.property)) {
+          propertyValidation = true
+        }
+      }
+    }
+Line 38: _tmp_8.push(...selected)
+
+// File: lib/Report.js
+// ======================================================================
+Line 1: var PathList = require("grapoi").PathList
+Line 2: var once = require("lodash/once.js")
+Line 3: var ns = require("./namespaces.js")
+Line 12: once(() => !this.results.some(result => {
+      return (
+        result.severity.equals(ns.sh.Info) ||
+        result.severity.equals(ns.sh.Violation) ||
+        result.severity.equals(ns.sh.Warning)
+      )
+    }))
+Line 20: once(() => this.build())
+Line 40: new PathList({
+      dataset: this.factory.dataset(),
+      factory: this.factory,
+      terms: [this.factory.blankNode()]
+    })
+Line 43: _tmp_7.terms = [this.factory.blankNode()]
+Line 47: _tmp_13.push(ns.sh.ValidationReport)
+Line 48: _tmp_15.push(this.factory.literal(this.conforms.toString(), ns.xsd.boolean))
+Line 50: _iterator_0.next()
+Line 51: _tmp_19.push(this.factory.blankNode())
+Line 60: result.coverage()
+
+// File: lib/Result.js
+// ======================================================================
+Line 1: var toNT = require("@rdfjs/to-ntriples")
+Line 2: var once = require("lodash/once.js")
+Line 3: var ns = require("./namespaces.js")
+Line 8: toNT(value)
+Line 44: once(() => {
+      // shape message has higher prio than validation message
+      if (this.shape.message.length > 0) {
+        message = this.shape.message
+      }
+
+      // last the constraint component message
+      if (message.length === 0) {
+        message = this.shape.ptr.node([this.constraintComponent]).out([ns.sh.message]).terms
+      }
+
+      // create message literal with resolved variables
+      return message.map(message => {
+        return factory.literal(resolveVariables(message.value, args, factory), message.language || null)
+      })
+    })
+Line 51: {
+        message = this.shape.ptr.node([this.constraintComponent]).out([ns.sh.message]).terms
+      }
+Line 52: message = this.shape.ptr.node([this.constraintComponent]).out([ns.sh.message]).terms
+Line 57: resolveVariables(message.value, args, factory)
+Line 68: _tmp_17.push(ns.sh.ValidationResult)
+Line 69: _tmp_18.push(ns.sh.focusNode)
+Line 70: _tmp_19.push(ns.sh.resultSeverity)
+Line 71: _tmp_21.push(ns.sh.sourceConstraint)
+Line 72: _tmp_22.push(ns.sh.sourceConstraintComponent)
+Line 73: _tmp_24.push(ns.sh.sourceShape)
+Line 75: {
+      resultPtr.addOut([ns.sh.resultMessage], this.message)
+    }
+Line 76: resultPtr.addOut([ns.sh.resultMessage], this.message)
+Line 82: resultPtr.node([this.factory.blankNode()])
+Line 86: resultPtr.node([this.factory.blankNode()])
+Line 89: resultPtr.node([step.predicates[0]])
+Line 93: resultPtr.node([this.factory.blankNode()])
+Line 97: resultPtr.node([this.factory.blankNode()])
+Line 101: resultPtr.node([this.factory.blankNode()])
+Line 106: {
+        resultPtr.addOut([ns.sh.resultPath], buildResultStep(this.path[0]).terms)
+      }
+Line 107: resultPtr.addOut([ns.sh.resultPath], buildResultStep(this.path[0]).terms)
+Line 108: {
+        resultPtr.addList([ns.sh.resultPath], this.path.map(step => buildResultStep(step).term))
+      }
+Line 109: resultPtr.addList([ns.sh.resultPath], this.path.map(step => buildResultStep(step).term))
+Line 113: {
+      resultPtr.addOut([ns.sh.value], this.value.terms)
+    }
+Line 114: resultPtr.addOut([ns.sh.value], this.value.terms)
+Line 118: _iterator_0.next()
+Line 119: _tmp_56.push(this.factory.blankNode())
+Line 127: [
+      ...this.valuePaths.flatMap(valuePath => [...valuePath.quads()]),
+      ...this.results.flatMap(result => result.coverage())
+    ]
+Line 128: _tmp_59.push(...this.valuePaths.flatMap(valuePath => [...valuePath.quads()]))
+Line 129: _tmp_59.push(...this.results.flatMap(result => result.coverage()))
+
+// File: lib/Shape.js
+// ======================================================================
+Line 1: var once = require("lodash/once.js")
+Line 2: var fromRdf = require("rdf-literal").fromRdf
+Line 3: var ns = require("./namespaces.js")
+Line 4: var parsePath = require("./parsePath.js")
+Line 5: var ShapeValidator = require("./ShapeValidator.js")
+Line 6: var TargetResolver = require("./TargetResolver.js")
+Line 9: {
+    this.ptr = ptr
+    this.validator = validator
+
+    this._deactivated = once(() => {
+      const deactivatedTerm = this.ptr.out([ns.sh.deactivated]).term
+
+      return deactivatedTerm && fromRdf(deactivatedTerm)
+    })
+    this._message = once(() => this.ptr.out([ns.sh.message]).terms)
+    this._path = once(() => parsePath(this.ptr.out([ns.sh.path])))
+    this._severity = once(() => this.ptr.out([ns.sh.severity]).term)
+    this._shapeValidator = once(() => new ShapeValidator(this))
+    this._sparql = once(() => this.ptr.out([ns.sh.sparql]))
+    this._targetResolver = once(() => new TargetResolver(this.ptr))
+  }
+Line 13: once(() => {
+      const deactivatedTerm = this.ptr.out([ns.sh.deactivated]).term
+
+      return deactivatedTerm && fromRdf(deactivatedTerm)
+    })
+Line 14: const deactivatedTerm = this.ptr.out([ns.sh.deactivated]).term
+Line 18: this._message = once(() => this.ptr.out([ns.sh.message]).terms)
+Line 19: this._path = once(() => parsePath(this.ptr.out([ns.sh.path])))
+Line 20: this._severity = once(() => this.ptr.out([ns.sh.severity]).term)
+Line 21: once(() => new ShapeValidator(this))
+Line 22: this._sparql = once(() => this.ptr.out([ns.sh.sparql]))
+Line 23: once(() => new TargetResolver(this.ptr))
+Line 71: _iterator_0.next()
+Line 72: context.report.results.push(result)
+Line 81: this.shapeValidator.validate(context)
+
+// File: lib/ShapeValidator.js
+// ======================================================================
+Line 1: var TermMap = require("@rdfjs/term-map")
+Line 2: var TermSet = require("@rdfjs/term-set")
+Line 3: var once = require("lodash/once.js")
+Line 9: once(() => this.shape.validator.registry.compile(shape))
+Line 23: this.validateProperty(context)
+Line 25: this.validateNode(context)
+Line 34: _iterator_0.next()
+Line 36: validation.node(shapeContext)
+Line 52: resolved = context.focusNode.executeAll(this.shape.path)
+Line 55: resolved.node(new TermSet(resolved.terms))
+Line 56: {
+      const term = valuePaths.term
+      const value = resolved.node([term])
+
+      if (!valuesPaths.has(term)) {
+        valuesPaths.set(term, { value, valuePaths: [] })
+      }
+
+      valuesPaths.get(term).valuePaths.push(valuePaths)
+
+      return valuesPaths
+    }
+Line 58: const value = resolved.node([term])
+Line 60: {
+        valuesPaths.set(term, { value, valuePaths: [] })
+      }
+Line 61: valuesPaths.set(term, { value, valuePaths: [] })
+Line 64: valuesPaths.get(term).valuePaths.push(valuePaths)
+Line 71: _iterator_1.next()
+Line 73: validation.property(valuesContext)
+Line 77: _iterator_2.next()
+Line 80: _iterator_3.next()
+
+// File: lib/TargetResolver.js
+// ======================================================================
+Line 1: var TermSet = require("@rdfjs/term-set")
+Line 2: var ns = require("./namespaces.js")
+Line 3: var resolveClasses = require("./resolveClasses.js")
+Line 6: {
+    this.targetClass = new TermSet([
+      ...resolveClasses(ptr.hasOut([ns.rdf.type], [ns.sh.NodeShape])),
+      ...resolveClasses(ptr.out([ns.sh.targetClass]))
+    ])
+    this.targetNode = ptr.out([ns.sh.targetNode]).terms
+    this.targetObjectsOf = ptr.out([ns.sh.targetObjectsOf]).terms
+    this.targetSubjectsOf = ptr.out([ns.sh.targetSubjectsOf]).terms
+  }
+Line 7: new TermSet([
+      ...resolveClasses(ptr.hasOut([ns.rdf.type], [ns.sh.NodeShape])),
+      ...resolveClasses(ptr.out([ns.sh.targetClass]))
+    ])
+Line 8: _tmp_1.push(...resolveClasses(ptr.hasOut([ns.rdf.type], [ns.sh.NodeShape])))
+Line 9: _tmp_1.push(...resolveClasses(ptr.out([ns.sh.targetClass])))
+Line 11: this.targetNode = ptr.out([ns.sh.targetNode]).terms
+Line 12: this.targetObjectsOf = ptr.out([ns.sh.targetObjectsOf]).terms
+Line 13: this.targetSubjectsOf = ptr.out([ns.sh.targetSubjectsOf]).terms
+Line 16: {
+    const any = context.focusNode.node([null])
+
+    const ptrs = [
+      ...context.focusNode.hasOut([ns.rdf.type], this.targetClass).ptrs,
+      ...context.focusNode.node(this.targetNode).ptrs,
+      ...any.execute({ start: 'object', end: 'object', predicates: this.targetObjectsOf }).ptrs,
+      ...any.execute({ start: 'subject', end: 'subject', predicates: this.targetSubjectsOf }).ptrs
+    ]
+
+    const resolved = context.focusNode.clone({ ptrs })
+
+    return resolved.node([...new TermSet(resolved.terms)])
+  }
+Line 17: const any = context.focusNode.node([null])
+Line 19: const ptrs = [
+      ...context.focusNode.hasOut([ns.rdf.type], this.targetClass).ptrs,
+      ...context.focusNode.node(this.targetNode).ptrs,
+      ...any.execute({ start: 'object', end: 'object', predicates: this.targetObjectsOf }).ptrs,
+      ...any.execute({ start: 'subject', end: 'subject', predicates: this.targetSubjectsOf }).ptrs
+    ]
+Line 20: _tmp_10.push(...context.focusNode.hasOut([ns.rdf.type], this.targetClass).ptrs)
+Line 21: _tmp_10.push(...context.focusNode.node(this.targetNode).ptrs)
+Line 22: _tmp_10.push(...any.execute({ start: 'object', end: 'object', predicates: this.targetObjectsOf }).ptrs)
+Line 23: _tmp_10.push(...any.execute({ start: 'subject', end: 'subject', predicates: this.targetSubjectsOf }).ptrs)
+Line 28: resolved.node([...new TermSet(resolved.terms)])
+
+// File: lib/async.js
+// ======================================================================
+Line 2: _iterator_0.next()
+Line 3: func(item)
+Line 12: func(item)
+Line 20: _iterator_1.next()
+Line 21: func(item)
+
+// File: lib/compareTerms.js
+// ======================================================================
+Line 1: var fromRdf = require("rdf-literal").fromRdf
+Line 2: var ns = require("./namespaces.js")
+Line 34: pattern.test(term.value)
+
+// File: lib/namespaces.js
+// ======================================================================
+Line 1: var namespace = require("@rdfjs/namespace")
+Line 3: const owl = namespace('http://www.w3.org/2002/07/owl#')
+Line 4: const rdf = namespace('http://www.w3.org/1999/02/22-rdf-syntax-ns#')
+Line 5: const rdfs = namespace('http://www.w3.org/2000/01/rdf-schema#')
+Line 6: const sh = namespace('http://www.w3.org/ns/shacl#')
+Line 7: const shn = namespace('https://schemas.link/shacl-next#')
+Line 8: const xsd = namespace('http://www.w3.org/2001/XMLSchema#')
+
+// File: lib/parsePath.js
+// ======================================================================
+Line 1: var ns = require("./namespaces.js")
+Line 3: {
+  if (ptr.term.termType !== 'BlankNode') {
+    return {
+      quantifier: 'one',
+      start: 'subject',
+      end: 'object',
+      predicates: [ptr.term]
+    }
+  }
+
+  const alternativePtr = ptr.out([ns.sh.alternativePath])
+
+  if (alternativePtr.ptrs.length === 1 && alternativePtr.ptrs[0].isList()) {
+    return {
+      quantifier: 'one',
+      start: 'subject',
+      end: 'object',
+      predicates: [...alternativePtr.list()].map(ptr => ptr.term)
+    }
+  }
+
+  const inversePtr = ptr.out([ns.sh.inversePath])
+
+  if (inversePtr.term) {
+    return {
+      quantifier: 'one',
+      start: 'object',
+      end: 'subject',
+      predicates: [inversePtr.term]
+    }
+  }
+
+  const oneOrMorePtr = ptr.out([ns.sh.oneOrMorePath])
+
+  if (oneOrMorePtr.term) {
+    return {
+      quantifier: 'oneOrMore',
+      start: 'subject',
+      end: 'object',
+      predicates: [oneOrMorePtr.term]
+    }
+  }
+
+  const zeroOrMorePtr = ptr.out([ns.sh.zeroOrMorePath])
+
+  if (zeroOrMorePtr.term) {
+    return {
+      qua...
+Line 5: {
+      quantifier: 'one',
+      start: 'subject',
+      end: 'object',
+      predicates: [ptr.term]
+    }
+Line 9: _tmp_0.predicates = [ptr.term]
+Line 13: const alternativePtr = ptr.out([ns.sh.alternativePath])
+Line 16: {
+      quantifier: 'one',
+      start: 'subject',
+      end: 'object',
+      predicates: [...alternativePtr.list()].map(ptr => ptr.term)
+    }
+Line 20: _tmp_4.predicates = [...alternativePtr.list()].map(ptr => ptr.term)
+Line 24: const inversePtr = ptr.out([ns.sh.inversePath])
+Line 27: {
+      quantifier: 'one',
+      start: 'object',
+      end: 'subject',
+      predicates: [inversePtr.term]
+    }
+Line 31: _tmp_8.predicates = [inversePtr.term]
+Line 35: const oneOrMorePtr = ptr.out([ns.sh.oneOrMorePath])
+Line 38: {
+      quantifier: 'oneOrMore',
+      start: 'subject',
+      end: 'object',
+      predicates: [oneOrMorePtr.term]
+    }
+Line 42: _tmp_11.predicates = [oneOrMorePtr.term]
+Line 46: const zeroOrMorePtr = ptr.out([ns.sh.zeroOrMorePath])
+Line 49: {
+      quantifier: 'zeroOrMore',
+      start: 'subject',
+      end: 'object',
+      predicates: [zeroOrMorePtr.term]
+    }
+Line 53: _tmp_14.predicates = [zeroOrMorePtr.term]
+Line 57: const zeroOrOnePtr = ptr.out([ns.sh.zeroOrOnePath])
+Line 60: {
+      quantifier: 'zeroOrOne',
+      start: 'subject',
+      end: 'object',
+      predicates: [zeroOrOnePtr.term]
+    }
+Line 64: _tmp_17.predicates = [zeroOrOnePtr.term]
+Line 75: _tmp_20.push(parseStep(ptr))
+Line 78: _tmp_22.push(...ptr.list())
+
+// File: lib/pathsToString.js
+// ======================================================================
+Line 1: var toNT = require("@rdfjs/to-ntriples")
+Line 8: [...path.quads()].map(quad => toNT(quad)).join(' ')
+Line 16: paths.map(path => pathToString(path)).join(' ')
+
+// File: lib/resolveClasses.js
+// ======================================================================
+Line 1: var TermSet = require("@rdfjs/term-set")
+Line 2: var PathList = require("grapoi/PathList.js")
+Line 3: var ns = require("./namespaces.js")
+Line 5: {
+  const resolved = new TermSet()
+
+  const ptr = new PathList({ dataset: classes.dataset, terms: classes.terms })
+  const results = ptr.execute({
+    quantifier: 'zeroOrMore',
+    start: 'object',
+    end: 'subject',
+    predicates: [ns.rdfs.subClassOf]
+  })
+
+  for (const result of results.ptrs) {
+    for (const { term } of result.nodes()) {
+      resolved.add(term)
+    }
+  }
+
+  return resolved
+}
+Line 9: const results = ptr.execute({
+    quantifier: 'zeroOrMore',
+    start: 'object',
+    end: 'subject',
+    predicates: [ns.rdfs.subClassOf]
+  })
+Line 13: _tmp_3.predicates = [ns.rdfs.subClassOf]
+Line 16: _iterator_0.next()
+Line 17: _iterator_1.next()
+
+// File: lib/sparql.js
+// ======================================================================
+Line 1: var QueryEngine = require("@comunica/query-sparql-rdfjs-lite").QueryEngine
+Line 2: var BindingsFactory = require("@comunica/utils-bindings-factory").BindingsFactory
+Line 3: var Readable = require("readable-stream").Readable
+Line 5: {
+  const args = {}
+
+  for (const [key, value] of [...row]) {
+    args[key.value] = value
+  }
+
+  return args
+}
+Line 8: for (const [key, value] of [...row]) {
+    args[key.value] = value
+  }
+Line 9: args[key.value] = value
+Line 15: {
+  const store = new DatasetSource(dataset)
+  const engine = new QueryEngine()
+
+  const bindingsFactory = new BindingsFactory(factory)
+  const initialBindings = bindingsFactory.bindings(bindings)
+
+  const stream = await engine.queryBindings(query, {
+    sources: [store],
+    initialBindings
+  })
+
+  return stream.toArray()
+}
+Line 20: bindingsFactory.bindings(bindings)
+Line 22: const stream = await engine.queryBindings(query, {
+    sources: [store],
+    initialBindings
+  })
+Line 23: _tmp_5.sources = [store]
+Line 35: path.map(pathStep => {
+    let sparqlPath = ''
+
+    if (pathStep.start === 'object' && pathStep.end === 'subject') {
+      sparqlPath += '^'
+    }
+
+    sparqlPath += pathStep.predicates.map(p => `<${p.value}>`).join('|')
+
+    if (pathStep.quantifier === 'oneOrMore') {
+      sparqlPath += '+'
+    } else if (pathStep.quantifier === 'zeroOrMore') {
+      sparqlPath += '*'
+    } else if (pathStep.quantifier === 'zeroOrOne') {
+      sparqlPath += '?'
+    }
+
+    return sparqlPath
+  }).join('/')
+Line 42: pathStep.predicates.map(p => `<${p.value}>`).join('|')
+Line 62: Readable.from(this.dataset.match(subject, predicate, object, graph))
+
+// File: lib/validations.js
+// ======================================================================
+Line 1: var TermMap = require("@rdfjs/term-map")
+Line 2: var ns = require("./namespaces.js")
+Line 3: var compileMinCount = require("./validations/cardinality.js").compileMinCount
+Line 4: var compileXone = require("./validations/logical.js").compileXone
+Line 5: var compileClosedNode = require("./validations/other.js").compileClosedNode
+Line 6: var compileLessThanOrEquals = require("./validations/pair.js").compileLessThanOrEquals
+Line 7: var compileMinExclusive = require("./validations/range.js").compileMinExclusive
+Line 8: var compileQualifiedShape = require("./validations/shape.js").compileQualifiedShape
+Line 9: var compileLanguageIn = require("./validations/string.js").compileLanguageIn
+Line 10: var compileNodeKind = require("./validations/type.js").compileNodeKind
+Line 12: [
+  [ns.sh.maxCount, compileMaxCount],
+  [ns.sh.minCount, compileMinCount],
+
+  [ns.sh.and, compileAnd],
+  [ns.sh.not, compileNot],
+  [ns.sh.or, compileOr],
+  [ns.sh.xone, compileXone],
+
+  [ns.sh.closed, compileClosedNode],
+  [ns.sh.hasValue, compileHasValue],
+  [ns.sh.in, compileIn],
+
+  [ns.sh.disjoint, compileDisjoint],
+  [ns.sh.equals, compileEquals],
+  [ns.sh.lessThan, compileLessThan],
+  [ns.sh.lessThanOrEquals, compileLessThanOrEquals],
+
+  [ns.sh.maxExclusive, compileMaxExclusive],
+  [ns.sh.maxInclusive, compileMaxInclusive],
+  [ns.sh.minExclusive, compileMinExclusive],
+  [ns.sh.minInclusive, compileMinInclusive],
+
+  [ns.sh.node, compileNode],
+  [ns.sh.property, compileProperty],
+  [ns.sh.qualifiedValueShape, compileQualifiedShape],
+
+  [ns.sh.languageIn, compileLanguageIn],
+  [ns.sh.maxLength, compileMaxLength],
+  [ns.sh.minLength, compileMinLength],
+  [ns.sh.pattern, compilePattern],
+  [ns.sh.uniqueLang, compileUniqueLang],
+
+  [ns.sh.class, compileClass],
+  [ns.sh.datatype, co...
+Line 13: _tmp_1.push([ns.sh.maxCount, compileMaxCount])
+Line 14: _tmp_1.push([ns.sh.minCount, compileMinCount])
+Line 16: _tmp_1.push([ns.sh.and, compileAnd])
+Line 17: _tmp_1.push([ns.sh.not, compileNot])
+Line 18: _tmp_1.push([ns.sh.or, compileOr])
+Line 19: _tmp_1.push([ns.sh.xone, compileXone])
+Line 21: _tmp_1.push([ns.sh.closed, compileClosedNode])
+Line 22: _tmp_1.push([ns.sh.hasValue, compileHasValue])
+Line 23: _tmp_1.push([ns.sh.in, compileIn])
+Line 25: _tmp_1.push([ns.sh.disjoint, compileDisjoint])
+Line 26: _tmp_1.push([ns.sh.equals, compileEquals])
+Line 27: _tmp_1.push([ns.sh.lessThan, compileLessThan])
+Line 28: _tmp_1.push([ns.sh.lessThanOrEquals, compileLessThanOrEquals])
+Line 30: _tmp_1.push([ns.sh.maxExclusive, compileMaxExclusive])
+Line 31: _tmp_1.push([ns.sh.maxInclusive, compileMaxInclusive])
+Line 32: _tmp_1.push([ns.sh.minExclusive, compileMinExclusive])
+Line 33: _tmp_1.push([ns.sh.minInclusive, compileMinInclusive])
+Line 35: _tmp_1.push([ns.sh.node, compileNode])
+Line 36: _tmp_1.push([ns.sh.property, compileProperty])
+Line 37: _tmp_1.push([ns.sh.qualifiedValueShape, compileQualifiedShape])
+Line 39: _tmp_1.push([ns.sh.languageIn, compileLanguageIn])
+Line 40: _tmp_1.push([ns.sh.maxLength, compileMaxLength])
+Line 41: _tmp_1.push([ns.sh.minLength, compileMinLength])
+Line 42: _tmp_1.push([ns.sh.pattern, compilePattern])
+Line 43: _tmp_1.push([ns.sh.uniqueLang, compileUniqueLang])
+Line 45: _tmp_1.push([ns.sh.class, compileClass])
+Line 46: _tmp_1.push([ns.sh.datatype, compileDatatype])
+Line 47: _tmp_1.push([ns.sh.nodeKind, compileNodeKind])
+
+// File: lib/validations/cardinality.js
+// ======================================================================
+Line 1: var ns = require("../namespaces.js")
+Line 3: {
+  const maxCount = parseInt(shape.ptr.out([ns.sh.maxCount]).value)
+
+  return {
+    property: validateMaxCountProperty(maxCount)
+  }
+}
+Line 4: const maxCount = parseInt(shape.ptr.out([ns.sh.maxCount]).value)
+Line 7: validateMaxCountProperty(maxCount)
+Line 12: {
+    context.test(context.values.terms.length <= maxCount, ns.sh.MaxCountConstraintComponent, {
+      args: { maxCount },
+      message: [context.factory.literal('More than {$maxCount} values')]
+    })
+  }
+Line 13: context.test(context.values.terms.length <= maxCount, ns.sh.MaxCountConstraintComponent, {
+      args: { maxCount },
+      message: [context.factory.literal('More than {$maxCount} values')]
+    })
+Line 15: _tmp_3.message = [context.factory.literal('More than {$maxCount} values')]
+Line 20: {
+  const minCount = parseInt(shape.ptr.out([ns.sh.minCount]).value)
+
+  return {
+    property: validateMinCountProperty(minCount)
+  }
+}
+Line 21: const minCount = parseInt(shape.ptr.out([ns.sh.minCount]).value)
+Line 24: validateMinCountProperty(minCount)
+Line 29: {
+    context.test(context.values.terms.length >= minCount, ns.sh.MinCountConstraintComponent, {
+      args: { minCount },
+      message: [context.factory.literal('Less than {$minCount} values')]
+    })
+  }
+Line 30: context.test(context.values.terms.length >= minCount, ns.sh.MinCountConstraintComponent, {
+      args: { minCount },
+      message: [context.factory.literal('Less than {$minCount} values')]
+    })
+Line 32: _tmp_10.message = [context.factory.literal('Less than {$minCount} values')]
+
+// File: lib/validations/logical.js
+// ======================================================================
+Line 1: var some = require("../async.js").some
+Line 2: var ns = require("../namespaces.js")
+Line 4: {
+  const and = [...shape.ptr.out([ns.sh.and])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+
+  return {
+    generic: validateAnd(and)
+  }
+}
+Line 5: const and = [...shape.ptr.out([ns.sh.and])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+Line 6: _tmp_5.push(...ptr.list())
+Line 17: shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 22: context.test(result, ns.sh.AndConstraintComponent, {
+      results: andReports.flatMap(report => report.results),
+      value: context.valueOrNode
+    })
+Line 29: {
+  const not = shape.validator.shape(shape.ptr.out([ns.sh.not]))
+
+  return {
+    generic: validateNot(not)
+  }
+}
+Line 30: const not = shape.validator.shape(shape.ptr.out([ns.sh.not]))
+Line 38: {
+    const notReport = (await not.validate(context.create({ child: true, focusNode: context.valueOrNode }))).report
+
+    const result = !notReport.conforms
+
+    context.test(result, ns.sh.NotConstraintComponent, {
+      args: { not: not.ptr.term },
+      message: [context.factory.literal('Value does have shape {$not}')],
+      results: notReport.results,
+      value: context.valueOrNode
+    })
+  }
+Line 39: not.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 43: context.test(result, ns.sh.NotConstraintComponent, {
+      args: { not: not.ptr.term },
+      message: [context.factory.literal('Value does have shape {$not}')],
+      results: notReport.results,
+      value: context.valueOrNode
+    })
+Line 45: _tmp_15.message = [context.factory.literal('Value does have shape {$not}')]
+Line 52: {
+  const or = [...shape.ptr.out([ns.sh.or])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+
+  return {
+    generic: validateOr(or)
+  }
+}
+Line 53: const or = [...shape.ptr.out([ns.sh.or])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+Line 54: _tmp_24.push(...ptr.list())
+Line 63: {
+    let results = []
+    let result
+
+    if (context.options.debug || context.options.details) {
+      // all shapes are processed if debug info or details are requested
+      const orReports = await map(or, async shape => {
+        return (await shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))).report
+      })
+
+      results = orReports.flatMap(report => report.results)
+      result = orReports.some(report => report.conforms)
+    } else {
+      // otherwise, we stop after the first shape conforms
+      result = await some(or, async shape => {
+        return (await shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))).report.conforms
+      })
+    }
+
+    context.test(result, ns.sh.OrConstraintComponent, {
+      results,
+      value: context.valueOrNode
+    })
+  }
+Line 64: let results = []
+Line 70: shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 74: orReports.some(report => report.conforms)
+Line 77: some(or, async shape => {
+        return (await shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))).report.conforms
+      })
+Line 78: shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 82: context.test(result, ns.sh.OrConstraintComponent, {
+      results,
+      value: context.valueOrNode
+    })
+Line 89: {
+  const xone = [...shape.ptr.out([ns.sh.xone])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+
+  return {
+    generic: validateXone(xone)
+  }
+}
+Line 90: const xone = [...shape.ptr.out([ns.sh.xone])]
+    .flatMap(ptr => [...ptr.list()])
+    .map(ptr => shape.validator.shape(ptr))
+Line 91: _tmp_35.push(...ptr.list())
+Line 95: validateXone(xone)
+Line 102: shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 107: context.test(result, ns.sh.XoneConstraintComponent, {
+      results: xoneReports.flatMap(report => report.results),
+      value: context.valueOrNode
+    })
+
+// File: lib/validations/other.js
+// ======================================================================
+Line 1: var TermSet = require("@rdfjs/term-set")
+Line 2: var fromRdf = require("rdf-literal").fromRdf
+Line 3: var ns = require("../namespaces.js")
+Line 5: {
+  const closed = fromRdf(shape.ptr.out([ns.sh.closed]).term)
+
+  if (!closed) {
+    return null
+  }
+
+  const propertyShapes = shape.ptr.out([ns.sh.property]).map(ptr => shape.validator.shape(ptr))
+  const properties = new TermSet(propertyShapes.filter(shape => !shape.deactivated).map(shape => shape.path[0].predicates[0]))
+  const ignoredProperties = new TermSet([...(shape.ptr.out([ns.sh.ignoredProperties]).list() || [])].map(item => item.term))
+
+  return {
+    node: validateClosedNode(properties, ignoredProperties)
+  }
+}
+Line 6: const closed = fromRdf(shape.ptr.out([ns.sh.closed]).term)
+Line 12: const propertyShapes = shape.ptr.out([ns.sh.property]).map(ptr => shape.validator.shape(ptr))
+Line 13: const properties = new TermSet(propertyShapes.filter(shape => !shape.deactivated).map(shape => shape.path[0].predicates[0]))
+Line 14: const ignoredProperties = new TermSet([...(shape.ptr.out([ns.sh.ignoredProperties]).list() || [])].map(item => item.term))
+Line 22: {
+    const notAllowed = context.focusNode.execute({ start: 'subject', end: 'predicate' }).filter(property => {
+      if (ignoredProperties.has(property.term)) {
+        return false
+      }
+
+      return !properties.has(property.term)
+    })
+
+    if (notAllowed.ptrs.length > 0) {
+      for (const value of notAllowed) {
+        context.violation(ns.sh.ClosedConstraintComponent, {
+          message: [context.factory.literal('Predicate is not allowed (closed shape)')],
+          path: [{ quantifier: 'one', start: 'subject', end: 'object', predicates: [value.term] }],
+          value: context.focusNode.node([[...value.quads()][0].object])
+        })
+      }
+    } else {
+      context.debug(ns.sh.ClosedConstraintComponent)
+    }
+  }
+Line 23: const notAllowed = context.focusNode.execute({ start: 'subject', end: 'predicate' }).filter(property => {
+      if (ignoredProperties.has(property.term)) {
+        return false
+      }
+
+      return !properties.has(property.term)
+    })
+Line 32: for (const value of notAllowed) {
+        context.violation(ns.sh.ClosedConstraintComponent, {
+          message: [context.factory.literal('Predicate is not allowed (closed shape)')],
+          path: [{ quantifier: 'one', start: 'subject', end: 'object', predicates: [value.term] }],
+          value: context.focusNode.node([[...value.quads()][0].object])
+        })
+      }
+Line 33: context.violation(ns.sh.ClosedConstraintComponent, {
+          message: [context.factory.literal('Predicate is not allowed (closed shape)')],
+          path: [{ quantifier: 'one', start: 'subject', end: 'object', predicates: [value.term] }],
+          value: context.focusNode.node([[...value.quads()][0].object])
+        })
+Line 34: _tmp_18.message = [context.factory.literal('Predicate is not allowed (closed shape)')]
+Line 35: _tmp_18.path = [{ quantifier: 'one', start: 'subject', end: 'object', predicates: [value.term] }]
+Line 36: _tmp_18.value = context.focusNode.node([[...value.quads()][0].object])
+Line 45: {
+  const hasValue = shape.ptr.out([ns.sh.hasValue]).term
+
+  return {
+    node: validateHasValueNode(hasValue),
+    property: validateHasValueProperty(hasValue)
+  }
+}
+Line 46: const hasValue = shape.ptr.out([ns.sh.hasValue]).term
+Line 49: validateHasValueNode(hasValue)
+Line 50: validateHasValueProperty(hasValue)
+Line 55: {
+    context.test(hasValue.equals(context.valueOrNode.term), ns.sh.HasValueConstraintComponent, {
+      args: { hasValue },
+      message: [context.factory.literal('Value must be {$hasValue}')]
+    })
+  }
+Line 56: context.test(hasValue.equals(context.valueOrNode.term), ns.sh.HasValueConstraintComponent, {
+      args: { hasValue },
+      message: [context.factory.literal('Value must be {$hasValue}')]
+    })
+Line 58: _tmp_30.message = [context.factory.literal('Value must be {$hasValue}')]
+Line 64: {
+    const result = [...context.values].some(value => hasValue.equals(value.term))
+
+    context.test(result, ns.sh.HasValueConstraintComponent, {
+      args: { hasValue },
+      message: [context.factory.literal('Missing expected value {$hasValue}')]
+    })
+  }
+Line 65: const result = [...context.values].some(value => hasValue.equals(value.term))
+Line 67: context.test(result, ns.sh.HasValueConstraintComponent, {
+      args: { hasValue },
+      message: [context.factory.literal('Missing expected value {$hasValue}')]
+    })
+Line 69: _tmp_36.message = [context.factory.literal('Missing expected value {$hasValue}')]
+Line 74: {
+  const values = new TermSet([...shape.ptr.out([ns.sh.in]).list()].map(item => item.term))
+
+  return {
+    generic: validateIn(values)
+  }
+}
+Line 75: const values = new TermSet([...shape.ptr.out([ns.sh.in]).list()].map(item => item.term))
+Line 83: {
+    context.test(values.has(context.valueOrNode.term), ns.sh.InConstraintComponent, {
+      args: { in: [...values].map(v => v.value).join(', ') },
+      message: [context.factory.literal('Value is not in {$in}')],
+      value: context.valueOrNode
+    })
+  }
+Line 84: context.test(values.has(context.valueOrNode.term), ns.sh.InConstraintComponent, {
+      args: { in: [...values].map(v => v.value).join(', ') },
+      message: [context.factory.literal('Value is not in {$in}')],
+      value: context.valueOrNode
+    })
+Line 85: _tmp_47.args = { in: [...values].map(v => v.value).join(', ') }
+Line 86: _tmp_47.message = [context.factory.literal('Value is not in {$in}')]
+
+// File: lib/validations/pair.js
+// ======================================================================
+Line 1: var TermSet = require("@rdfjs/term-set")
+Line 2: var compareTerms = require("../compareTerms.js")
+Line 3: var ns = require("../namespaces.js")
+Line 5: {
+  const disjoint = shape.ptr.out([ns.sh.disjoint]).term
+
+  return {
+    generic: validateDisjoint(disjoint)
+  }
+}
+Line 6: const disjoint = shape.ptr.out([ns.sh.disjoint]).term
+Line 9: validateDisjoint(disjoint)
+Line 14: {
+    const matches = context.focusNode.dataset.match(context.focusNode.term, disjoint, context.valueOrNode.term)
+
+    context.test(matches.size === 0, ns.sh.DisjointConstraintComponent, {
+      args: { disjoint },
+      message: [context.factory.literal('Value node must not also be one of the values of {$disjoint}')],
+      value: context.valueOrNode
+    })
+  }
+Line 17: context.test(matches.size === 0, ns.sh.DisjointConstraintComponent, {
+      args: { disjoint },
+      message: [context.factory.literal('Value node must not also be one of the values of {$disjoint}')],
+      value: context.valueOrNode
+    })
+Line 19: _tmp_4.message = [context.factory.literal('Value node must not also be one of the values of {$disjoint}')]
+Line 25: {
+  const equals = shape.ptr.out([ns.sh.equals]).term
+
+  return {
+    node: validateEqualsNode(equals),
+    property: validateEqualsProperty(equals)
+  }
+}
+Line 26: const equals = shape.ptr.out([ns.sh.equals]).term
+Line 35: {
+    const reference = context.focusNode.out([equals])
+    const notEquals = reference.filter(ptr => !ptr.term.equals(context.focusNode.term))
+
+    const result = reference.terms.length !== 0 && notEquals.terms.length === 0
+
+    context.test(result, ns.sh.EqualsConstraintComponent, {
+      args: { equals },
+      message: [context.factory.literal('Must have same values as {$equals}')],
+      value: (notEquals.terms[0] && context.focusNode.node([notEquals.terms[0]])) || context.focusNode
+    })
+  }
+Line 36: const reference = context.focusNode.out([equals])
+Line 41: context.test(result, ns.sh.EqualsConstraintComponent, {
+      args: { equals },
+      message: [context.factory.literal('Must have same values as {$equals}')],
+      value: (notEquals.terms[0] && context.focusNode.node([notEquals.terms[0]])) || context.focusNode
+    })
+Line 43: _tmp_14.message = [context.factory.literal('Must have same values as {$equals}')]
+Line 44: _tmp_14.value = (notEquals.terms[0] && context.focusNode.node([notEquals.terms[0]])) || context.focusNode
+Line 50: {
+    const references = new TermSet(context.focusNode.out([equals]).terms)
+    const values = new TermSet(context.values.terms)
+    const missingReferences = [...values].filter(term => !references.has(term))
+    const missingValues = [...references].filter(term => !values.has(term))
+    const differences = [...missingReferences, ...missingValues]
+
+    for (const value of differences) {
+      context.violation(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')],
+        value: context.focusNode.node([value])
+      })
+    }
+
+    if (differences.length === 0) {
+      context.debug(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')]
+      })
+    }
+  }
+Line 51: const references = new TermSet(context.focusNode.out([equals]).terms)
+Line 53: const missingReferences = [...values].filter(term => !references.has(term))
+Line 54: const missingValues = [...references].filter(term => !values.has(term))
+Line 55: const differences = [...missingReferences, ...missingValues]
+Line 57: for (const value of differences) {
+      context.violation(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')],
+        value: context.focusNode.node([value])
+      })
+    }
+Line 58: context.violation(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')],
+        value: context.focusNode.node([value])
+      })
+Line 60: _tmp_29.message = [context.factory.literal('Must have same values as {$equals}')]
+Line 61: _tmp_29.value = context.focusNode.node([value])
+Line 65: {
+      context.debug(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')]
+      })
+    }
+Line 66: context.debug(ns.sh.EqualsConstraintComponent, {
+        args: { equals },
+        message: [context.factory.literal('Must have same values as {$equals}')]
+      })
+Line 68: _tmp_35.message = [context.factory.literal('Must have same values as {$equals}')]
+Line 74: {
+  const lessThan = shape.ptr.out([ns.sh.lessThan]).term
+
+  return {
+    property: validateLessThanProperty(lessThan)
+  }
+}
+Line 75: const lessThan = shape.ptr.out([ns.sh.lessThan]).term
+Line 78: validateLessThanProperty(lessThan)
+Line 83: {
+    const references = context.focusNode.out([lessThan]).terms
+
+    for (const value of context.values) {
+      for (const reference of references) {
+        const c = compareTerms(value.term, reference)
+
+        if (c === null || c >= 0) {
+          context.violation(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+        } else {
+          context.debug(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+        }
+      }
+    }
+  }
+Line 84: const references = context.focusNode.out([lessThan]).terms
+Line 86: _iterator_1.next()
+Line 87: _iterator_2.next()
+Line 88: compareTerms(value.term, reference)
+Line 90: {
+          context.violation(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+        }
+Line 91: context.violation(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+Line 93: _tmp_44.message = [context.factory.literal('Value is not less than value of {$lessThan}')]
+Line 96: {
+          context.debug(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+        }
+Line 97: context.debug(ns.sh.LessThanConstraintComponent, {
+            args: { lessThan },
+            message: [context.factory.literal('Value is not less than value of {$lessThan}')],
+            value
+          })
+Line 99: _tmp_48.message = [context.factory.literal('Value is not less than value of {$lessThan}')]
+Line 108: {
+  const lessThanOrEquals = shape.ptr.out([ns.sh.lessThanOrEquals]).term
+
+  return {
+    property: validateLessThanOrEqualsProperty(lessThanOrEquals)
+  }
+}
+Line 109: const lessThanOrEquals = shape.ptr.out([ns.sh.lessThanOrEquals]).term
+Line 112: validateLessThanOrEqualsProperty(lessThanOrEquals)
+Line 117: {
+    const references = context.focusNode.out([lessThanOrEquals]).terms
+
+    for (const value of context.values) {
+      for (const reference of references) {
+        const c = compareTerms(value.term, reference)
+
+        if (c === null || c > 0) {
+          context.violation(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+        } else {
+          context.debug(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+        }
+      }
+    }
+  }
+Line 118: const references = context.focusNode.out([lessThanOrEquals]).terms
+Line 120: _iterator_3.next()
+Line 121: _iterator_4.next()
+Line 122: compareTerms(value.term, reference)
+Line 124: {
+          context.violation(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+        }
+Line 125: context.violation(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+Line 127: _tmp_57.message = [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')]
+Line 130: {
+          context.debug(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+        }
+Line 131: context.debug(ns.sh.LessThanOrEqualsConstraintComponent, {
+            args: { lessThanOrEquals },
+            message: [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')],
+            value
+          })
+Line 133: _tmp_61.message = [context.factory.literal('Value is not less than or equal to value of {$lessThanOrEquals}')]
+
+// File: lib/validations/range.js
+// ======================================================================
+Line 1: var compareTerms = require("../compareTerms.js")
+Line 2: var ns = require("../namespaces.js")
+Line 4: {
+  const maxExclusive = shape.ptr.out([ns.sh.maxExclusive]).term
+
+  return {
+    generic: validateMaxExclusive(maxExclusive)
+  }
+}
+Line 5: const maxExclusive = shape.ptr.out([ns.sh.maxExclusive]).term
+Line 8: validateMaxExclusive(maxExclusive)
+Line 13: {
+    const comparison = compareTerms(context.valueOrNode.term, maxExclusive)
+
+    context.test(comparison !== null && comparison < 0, ns.sh.MaxExclusiveConstraintComponent, {
+      args: { maxExclusive },
+      message: [context.factory.literal('Value is not less than {$maxExclusive}')],
+      value: context.valueOrNode
+    })
+  }
+Line 14: compareTerms(context.valueOrNode.term, maxExclusive)
+Line 16: context.test(comparison !== null && comparison < 0, ns.sh.MaxExclusiveConstraintComponent, {
+      args: { maxExclusive },
+      message: [context.factory.literal('Value is not less than {$maxExclusive}')],
+      value: context.valueOrNode
+    })
+Line 18: _tmp_3.message = [context.factory.literal('Value is not less than {$maxExclusive}')]
+Line 24: {
+  const maxInclusive = shape.ptr.out([ns.sh.maxInclusive]).term
+
+  return {
+    generic: validateMaxInclusive(maxInclusive)
+  }
+}
+Line 25: const maxInclusive = shape.ptr.out([ns.sh.maxInclusive]).term
+Line 28: validateMaxInclusive(maxInclusive)
+Line 33: {
+    const comparison = compareTerms(context.valueOrNode.term, maxInclusive)
+
+    context.test(comparison !== null && comparison <= 0, ns.sh.MaxInclusiveConstraintComponent, {
+      args: { maxInclusive },
+      message: [context.factory.literal('Value is not less than or equal to {$maxInclusive}')],
+      value: context.valueOrNode
+    })
+  }
+Line 34: compareTerms(context.valueOrNode.term, maxInclusive)
+Line 36: context.test(comparison !== null && comparison <= 0, ns.sh.MaxInclusiveConstraintComponent, {
+      args: { maxInclusive },
+      message: [context.factory.literal('Value is not less than or equal to {$maxInclusive}')],
+      value: context.valueOrNode
+    })
+Line 38: _tmp_10.message = [context.factory.literal('Value is not less than or equal to {$maxInclusive}')]
+Line 44: {
+  const minExclusive = shape.ptr.out([ns.sh.minExclusive]).term
+
+  return {
+    generic: validateMinExclusive(minExclusive)
+  }
+}
+Line 45: const minExclusive = shape.ptr.out([ns.sh.minExclusive]).term
+Line 48: validateMinExclusive(minExclusive)
+Line 53: {
+    const comparison = compareTerms(context.valueOrNode.term, minExclusive)
+
+    context.test(comparison !== null && comparison > 0, ns.sh.MinExclusiveConstraintComponent, {
+      args: { minExclusive },
+      message: [context.factory.literal('Value is not greater than {$minExclusive}')],
+      value: context.valueOrNode
+    })
+  }
+Line 54: compareTerms(context.valueOrNode.term, minExclusive)
+Line 56: context.test(comparison !== null && comparison > 0, ns.sh.MinExclusiveConstraintComponent, {
+      args: { minExclusive },
+      message: [context.factory.literal('Value is not greater than {$minExclusive}')],
+      value: context.valueOrNode
+    })
+Line 58: _tmp_17.message = [context.factory.literal('Value is not greater than {$minExclusive}')]
+Line 64: {
+  const minInclusive = shape.ptr.out([ns.sh.minInclusive]).term
+
+  return {
+    generic: validateMinInclusive(minInclusive)
+  }
+}
+Line 65: const minInclusive = shape.ptr.out([ns.sh.minInclusive]).term
+Line 68: validateMinInclusive(minInclusive)
+Line 73: {
+    const comparison = compareTerms(context.valueOrNode.term, minInclusive)
+
+    context.test(comparison !== null && comparison >= 0, ns.sh.MinInclusiveConstraintComponent, {
+      args: { minInclusive },
+      message: [context.factory.literal('Value is not greater than or equal to {$minInclusive}')],
+      value: context.valueOrNode
+    })
+  }
+Line 74: compareTerms(context.valueOrNode.term, minInclusive)
+Line 76: context.test(comparison !== null && comparison >= 0, ns.sh.MinInclusiveConstraintComponent, {
+      args: { minInclusive },
+      message: [context.factory.literal('Value is not greater than or equal to {$minInclusive}')],
+      value: context.valueOrNode
+    })
+Line 78: _tmp_24.message = [context.factory.literal('Value is not greater than or equal to {$minInclusive}')]
+
+// File: lib/validations/shape.js
+// ======================================================================
+Line 1: var fromRdf = require("rdf-literal").fromRdf
+Line 2: var filter = require("../async.js").filter
+Line 3: var ns = require("../namespaces.js")
+Line 5: {
+  const node = [...shape.ptr.out([ns.sh.node])].map(ptr => shape.validator.shape(ptr))
+
+  return {
+    generic: validateNode(node)
+  }
+}
+Line 6: const node = [...shape.ptr.out([ns.sh.node])].map(ptr => shape.validator.shape(ptr))
+Line 9: validateNode(node)
+Line 15: for (const shape of node) {
+      const nodeContext = await shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+
+      context.test(nodeContext.report.conforms, ns.sh.NodeConstraintComponent, {
+        args: { node: shape.ptr.term },
+        message: [context.factory.literal('Value does not have shape {$node}')],
+        results: nodeContext.report.results,
+        value: context.valueOrNode
+      })
+    }
+Line 16: shape.validate(context.create({ child: true, focusNode: context.valueOrNode }))
+Line 18: context.test(nodeContext.report.conforms, ns.sh.NodeConstraintComponent, {
+        args: { node: shape.ptr.term },
+        message: [context.factory.literal('Value does not have shape {$node}')],
+        results: nodeContext.report.results,
+        value: context.valueOrNode
+      })
+Line 20: _tmp_7.message = [context.factory.literal('Value does not have shape {$node}')]
+Line 28: {
+  const property = [...shape.ptr.out([ns.sh.property])].map(ptr => shape.validator.shape(ptr))
+
+  return {
+    generic: validateProperty(property)
+  }
+}
+Line 29: const property = [...shape.ptr.out([ns.sh.property])].map(ptr => shape.validator.shape(ptr))
+Line 32: validateProperty(property)
+Line 40: _iterator_1.next()
+Line 41: shape.validate(propertyContext)
+Line 46: {
+  const valueShape = shape.validator.shape(shape.ptr.out([ns.sh.qualifiedValueShape]))
+
+  const valueShapesDisjointTerm = shape.ptr.out([ns.sh.qualifiedValueShapesDisjoint]).term
+  const valueShapesDisjoint = valueShapesDisjointTerm ? fromRdf(valueShapesDisjointTerm) : false
+
+  const maxCountTerm = shape.ptr.out([ns.sh.qualifiedMaxCount]).term
+  const maxCount = maxCountTerm ? parseInt(maxCountTerm.value) : null
+
+  const minCountTerm = shape.ptr.out([ns.sh.qualifiedMinCount]).term
+  const minCount = minCountTerm ? parseInt(minCountTerm.value) : null
+
+  return {
+    property: validateQualifiedShapeProperty(valueShape, valueShapesDisjoint, maxCount, minCount)
+  }
+}
+Line 47: const valueShape = shape.validator.shape(shape.ptr.out([ns.sh.qualifiedValueShape]))
+Line 49: const valueShapesDisjointTerm = shape.ptr.out([ns.sh.qualifiedValueShapesDisjoint]).term
+Line 52: const maxCountTerm = shape.ptr.out([ns.sh.qualifiedMaxCount]).term
+Line 53: parseInt(maxCountTerm.value)
+Line 55: const minCountTerm = shape.ptr.out([ns.sh.qualifiedMinCount]).term
+Line 56: parseInt(minCountTerm.value)
+Line 64: {
+    const resultsDeep = []
+    let siblingShapes = []
+
+    if (valueShapesDisjoint) {
+      siblingShapes = new Set(
+        context.shape.ptr
+          .in([ns.sh.property])
+          .out([ns.sh.property])
+          .out([ns.sh.qualifiedValueShape])
+          .filter(ptr => !ptr.term.equals(valueShape.ptr.term))
+          .map(ptr => context.shape.validator.shape(ptr))
+      )
+    }
+
+    const count = (await filter(context.values, async value => {
+      const valueShapeReport = (await valueShape.validate(context.create({ child: true, focusNode: value }))).report
+
+      resultsDeep.push(valueShapeReport.results)
+
+      if (!valueShapeReport.conforms) {
+        return false
+      }
+
+      if (siblingShapes.length === 0) {
+        return true
+      }
+
+      if (context.options.debug || context.options.details) {
+        // all shapes are processed if debug info or details are requested
+        const siblingReports = await map([...siblingShapes], async siblingShape => {
+          re...
+Line 65: const resultsDeep = []
+Line 66: let siblingShapes = []
+Line 71: _tmp_34.push(ns.sh.property)
+Line 72: _tmp_35.push(ns.sh.property)
+Line 73: _tmp_36.push(ns.sh.qualifiedValueShape)
+Line 80: valueShape.validate(context.create({ child: true, focusNode: value }))
+Line 82: resultsDeep.push(valueShapeReport.results)
+Line 94: _tmp_40.push(...siblingShapes)
+Line 95: siblingShape.validate(context.create({ child: true, focusNode: value }))
+Line 98: resultsDeep.push(siblingReports.flatMap(report => report.results))
+Line 103: _tmp_42.push(...siblingShapes)
+Line 104: siblingShape.validate(context.create({ child: true, focusNode: value }))
+Line 109: {
+      context.test(count <= maxCount, ns.sh.QualifiedMaxCountConstraintComponent, {
+        args: {
+          qualifiedMaxCount: maxCount,
+          qualifiedValueShape: valueShape.ptr.term,
+          qualifiedValueShapesDisjoint: valueShapesDisjoint
+        },
+        message: [context.factory.literal('More than {$qualifiedMaxCount} values have shape {$qualifiedValueShape}')],
+        results: resultsDeep.flat()
+      })
+    }
+Line 110: context.test(count <= maxCount, ns.sh.QualifiedMaxCountConstraintComponent, {
+        args: {
+          qualifiedMaxCount: maxCount,
+          qualifiedValueShape: valueShape.ptr.term,
+          qualifiedValueShapesDisjoint: valueShapesDisjoint
+        },
+        message: [context.factory.literal('More than {$qualifiedMaxCount} values have shape {$qualifiedValueShape}')],
+        results: resultsDeep.flat()
+      })
+Line 116: _tmp_44.message = [context.factory.literal('More than {$qualifiedMaxCount} values have shape {$qualifiedValueShape}')]
+Line 117: resultsDeep.flat()
+Line 121: {
+      context.test(count >= minCount, ns.sh.QualifiedMinCountConstraintComponent, {
+        args: {
+          qualifiedMinCount: minCount,
+          qualifiedValueShape: valueShape.ptr.term,
+          qualifiedValueShapesDisjoint: valueShapesDisjoint
+        },
+        message: [context.factory.literal('Less than {$qualifiedMinCount} values have shape {$qualifiedValueShape}')],
+        results: resultsDeep.flat()
+      })
+    }
+Line 122: context.test(count >= minCount, ns.sh.QualifiedMinCountConstraintComponent, {
+        args: {
+          qualifiedMinCount: minCount,
+          qualifiedValueShape: valueShape.ptr.term,
+          qualifiedValueShapesDisjoint: valueShapesDisjoint
+        },
+        message: [context.factory.literal('Less than {$qualifiedMinCount} values have shape {$qualifiedValueShape}')],
+        results: resultsDeep.flat()
+      })
+Line 128: _tmp_48.message = [context.factory.literal('Less than {$qualifiedMinCount} values have shape {$qualifiedValueShape}')]
+Line 129: resultsDeep.flat()
+
+// File: lib/validations/sparql.js
+// ======================================================================
+Line 1: var ns = require("../namespaces.js")
+Line 2: var parsePath = require("../parsePath.js")
+Line 3: var bindingsToObject = require("../sparql.js").bindingsToObject
+Line 5: {
+  for (const imports of ptr.out([ns.owl.imports])) {
+    stringifyPrefixes(imports, prefixes)
+  }
+
+  for (const declare of ptr.out([ns.sh.declare])) {
+    const prefix = declare.out([ns.sh.prefix]).value
+    const namespace = declare.out([ns.sh.namespace]).value
+
+    prefixes.push(`PREFIX ${prefix}: <${namespace}>`)
+  }
+
+  return prefixes
+}
+Line 6: for (const imports of ptr.out([ns.owl.imports])) {
+    stringifyPrefixes(imports, prefixes)
+  }
+Line 10: for (const declare of ptr.out([ns.sh.declare])) {
+    const prefix = declare.out([ns.sh.prefix]).value
+    const namespace = declare.out([ns.sh.namespace]).value
+
+    prefixes.push(`PREFIX ${prefix}: <${namespace}>`)
+  }
+Line 11: const prefix = declare.out([ns.sh.prefix]).value
+Line 12: const namespace = declare.out([ns.sh.namespace]).value
+Line 14: prefixes.push(`PREFIX ${prefix}: <${namespace}>`)
+Line 20: {
+  const select = shape.sparql.out([ns.sh.select]).value
+  const prefixes = stringifyPrefixes(shape.sparql.out([ns.sh.prefixes]))
+  const sparqlPath = stringifyPath(shape.path)
+  const message = shape.sparql.out([ns.sh.message]).terms
+
+  const query = [...prefixes, select]
+    .filter(Boolean)
+    .join('\n')
+    .split('$PATH')
+    .join(sparqlPath)
+
+  return {
+    generic: validateSparql({ message, query, source: shape.sparql.terms })
+  }
+}
+Line 21: const select = shape.sparql.out([ns.sh.select]).value
+Line 22: const prefixes = stringifyPrefixes(shape.sparql.out([ns.sh.prefixes]))
+Line 24: const message = shape.sparql.out([ns.sh.message]).terms
+Line 26: [...prefixes, select]
+    .filter(Boolean)
+    .join('\n')
+    .split('$PATH')
+    .join(sparqlPath)
+Line 38: {
+    const dataset = context.focusNode.dataset
+    const factory = context.factory
+    const bindings = [[factory.variable('this'), context.focusNode.term]]
+    const rows = await select({ bindings, dataset, factory, query })
+
+    for (const row of rows) {
+      const args = bindingsToObject(row)
+      const path = row.has('path') && parsePath(context.focusNode.node([row.get('path')]))
+      const value = context.focusNode.node([row.get('value') || context.focusNode.term])
+
+      context.violation(ns.sh.SPARQLConstraintComponent, { args, message, path, source, value })
+    }
+
+    if (rows.length === 0) {
+      context.debug(ns.sh.SPARQLConstraintComponent, { source })
+    }
+  }
+Line 41: const bindings = [[factory.variable('this'), context.focusNode.term]]
+Line 44: for (const row of rows) {
+      const args = bindingsToObject(row)
+      const path = row.has('path') && parsePath(context.focusNode.node([row.get('path')]))
+      const value = context.focusNode.node([row.get('value') || context.focusNode.term])
+
+      context.violation(ns.sh.SPARQLConstraintComponent, { args, message, path, source, value })
+    }
+Line 45: bindingsToObject(row)
+Line 46: const path = row.has('path') && parsePath(context.focusNode.node([row.get('path')]))
+Line 47: const value = context.focusNode.node([row.get('value') || context.focusNode.term])
+
+// File: lib/validations/string.js
+// ======================================================================
+Line 1: var ns = require("../namespaces.js")
+Line 11: {
+  const languageIn = [...new Set([...shape.ptr.out([ns.sh.languageIn]).list()].map(item => item.value))]
+
+  return {
+    generic: validateLanguageIn(languageIn)
+  }
+}
+Line 12: const languageIn = [...new Set([...shape.ptr.out([ns.sh.languageIn]).list()].map(item => item.value))]
+Line 20: {
+    const result = languageIn.some(item => languageMatch(item, context.valueOrNode.term.language))
+
+    context.test(result, ns.sh.LanguageInConstraintComponent, {
+      args: { languageIn: languageIn.join(', ') },
+      message: [context.factory.literal('Language does not match any of {$languageIn}')],
+      value: context.valueOrNode
+    })
+  }
+Line 21: languageIn.some(item => languageMatch(item, context.valueOrNode.term.language))
+Line 23: context.test(result, ns.sh.LanguageInConstraintComponent, {
+      args: { languageIn: languageIn.join(', ') },
+      message: [context.factory.literal('Language does not match any of {$languageIn}')],
+      value: context.valueOrNode
+    })
+Line 24: languageIn.join(', ')
+Line 25: _tmp_8.message = [context.factory.literal('Language does not match any of {$languageIn}')]
+Line 31: {
+  const maxLength = parseInt(shape.ptr.out([ns.sh.maxLength]).value)
+
+  return {
+    generic: validateMaxLength(maxLength)
+  }
+}
+Line 32: const maxLength = parseInt(shape.ptr.out([ns.sh.maxLength]).value)
+Line 40: {
+    const result = context.valueOrNode.term.termType !== 'BlankNode' && context.valueOrNode.value.length <= maxLength
+
+    context.test(result, ns.sh.MaxLengthConstraintComponent, {
+      args: { maxLength },
+      message: [context.factory.literal('Value has more than {$maxLength} characters')],
+      value: context.valueOrNode
+    })
+  }
+Line 43: context.test(result, ns.sh.MaxLengthConstraintComponent, {
+      args: { maxLength },
+      message: [context.factory.literal('Value has more than {$maxLength} characters')],
+      value: context.valueOrNode
+    })
+Line 45: _tmp_15.message = [context.factory.literal('Value has more than {$maxLength} characters')]
+Line 51: {
+  const minLength = parseInt(shape.ptr.out([ns.sh.minLength]).value)
+
+  return {
+    generic: validateMinLength(minLength)
+  }
+}
+Line 52: const minLength = parseInt(shape.ptr.out([ns.sh.minLength]).value)
+Line 60: {
+    const result = context.valueOrNode.term.termType !== 'BlankNode' && context.valueOrNode.value.length >= minLength
+
+    context.test(result, ns.sh.MinLengthConstraintComponent, {
+      args: { minLength },
+      message: [context.factory.literal('Value has less than {$minLength} characters')],
+      value: context.valueOrNode
+    })
+  }
+Line 63: context.test(result, ns.sh.MinLengthConstraintComponent, {
+      args: { minLength },
+      message: [context.factory.literal('Value has less than {$minLength} characters')],
+      value: context.valueOrNode
+    })
+Line 65: _tmp_22.message = [context.factory.literal('Value has less than {$minLength} characters')]
+Line 71: {
+  const pattern = shape.ptr.out([ns.sh.pattern]).value
+  const flags = shape.ptr.out([ns.sh.flags]).value
+  const regex = new RegExp(pattern, flags)
+
+  return {
+    generic: validatePattern(pattern, flags, regex)
+  }
+}
+Line 72: const pattern = shape.ptr.out([ns.sh.pattern]).value
+Line 73: const flags = shape.ptr.out([ns.sh.flags]).value
+Line 82: {
+    context.test(regex.test(context.valueOrNode.term.value), ns.sh.PatternConstraintComponent, {
+      args: { flags, pattern },
+      message: [context.factory.literal('Value does not match pattern "{$pattern}"')],
+      value: context.valueOrNode
+    })
+  }
+Line 83: context.test(regex.test(context.valueOrNode.term.value), ns.sh.PatternConstraintComponent, {
+      args: { flags, pattern },
+      message: [context.factory.literal('Value does not match pattern "{$pattern}"')],
+      value: context.valueOrNode
+    })
+Line 85: _tmp_32.message = [context.factory.literal('Value does not match pattern "{$pattern}"')]
+Line 91: {
+  const term = shape.ptr.out([ns.sh.uniqueLang]).term
+  const uniqueLang = term.value === 'true' && ns.xsd.boolean.equals(term.datatype)
+
+  if (!uniqueLang) {
+    return null
+  }
+
+  return {
+    property: validateUniqueLangProperty()
+  }
+}
+Line 92: const term = shape.ptr.out([ns.sh.uniqueLang]).term
+Line 105: {
+    const result = Object.entries(context.values.terms.reduce((result, term) => {
+      if (term.language) {
+        result[term.language] = (result[term.language] || 0) + 1
+      }
+
+      return result
+    }, {}))
+
+    const invalid = result.filter(([, count]) => count > 1)
+
+    for (const [lang] of invalid) {
+      context.violation(ns.sh.UniqueLangConstraintComponent, {
+        args: { lang },
+        message: [context.factory.literal('Language "{?lang}" used more than once')]
+      })
+    }
+
+    if (invalid.length === 0) {
+      context.debug(ns.sh.UniqueLangConstraintComponent)
+    }
+  }
+Line 107: {
+        result[term.language] = (result[term.language] || 0) + 1
+      }
+Line 108: result[term.language] = (result[term.language] || 0) + 1
+Line 114: const invalid = result.filter(([, count]) => count > 1)
+Line 116: for (const [lang] of invalid) {
+      context.violation(ns.sh.UniqueLangConstraintComponent, {
+        args: { lang },
+        message: [context.factory.literal('Language "{?lang}" used more than once')]
+      })
+    }
+Line 117: context.violation(ns.sh.UniqueLangConstraintComponent, {
+        args: { lang },
+        message: [context.factory.literal('Language "{?lang}" used more than once')]
+      })
+Line 119: _tmp_42.message = [context.factory.literal('Language "{?lang}" used more than once')]
+
+// File: lib/validations/traversal.js
+// ======================================================================
+Line 1: var ns = require("../namespaces.js")
+Line 10: {
+    context.trace(ns.shn.TraversalConstraintComponent, {
+      args: {},
+      message: [context.factory.literal('Traversal')],
+      value: context.valueOrNode
+    })
+  }
+Line 11: context.trace(ns.shn.TraversalConstraintComponent, {
+      args: {},
+      message: [context.factory.literal('Traversal')],
+      value: context.valueOrNode
+    })
+Line 13: _tmp_1.message = [context.factory.literal('Traversal')]
+
+// File: lib/validations/type.js
+// ======================================================================
+Line 1: var TermMap = require("@rdfjs/term-map")
+Line 2: var TermSet = require("@rdfjs/term-set")
+Line 3: var XsdValidation = require("rdf-validation").XsdValidation
+Line 4: var ns = require("../namespaces.js")
+Line 5: var resolveClasses = require("../resolveClasses.js")
+Line 7: new TermMap([
+  [ns.sh.BlankNode, new Set(['BlankNode'])],
+  [ns.sh.BlankNodeOrIRI, new Set(['BlankNode', 'NamedNode'])],
+  [ns.sh.BlankNodeOrLiteral, new Set(['BlankNode', 'Literal'])],
+  [ns.sh.IRI, new Set(['NamedNode'])],
+  [ns.sh.IRIOrLiteral, new Set(['NamedNode', 'Literal'])],
+  [ns.sh.Literal, new Set(['Literal'])]
+])
+Line 8: _tmp_26.push([ns.sh.BlankNode, new Set(['BlankNode'])])
+Line 9: _tmp_26.push([ns.sh.BlankNodeOrIRI, new Set(['BlankNode', 'NamedNode'])])
+Line 10: _tmp_26.push([ns.sh.BlankNodeOrLiteral, new Set(['BlankNode', 'Literal'])])
+Line 11: _tmp_26.push([ns.sh.IRI, new Set(['NamedNode'])])
+Line 12: _tmp_26.push([ns.sh.IRIOrLiteral, new Set(['NamedNode', 'Literal'])])
+Line 13: _tmp_26.push([ns.sh.Literal, new Set(['Literal'])])
+Line 16: {
+  const classes = shape.ptr.out([ns.sh.class]).map(ptr => resolveClasses(ptr))
+
+  return {
+    generic: validateClass(classes)
+  }
+}
+Line 17: const classes = shape.ptr.out([ns.sh.class]).map(ptr => resolveClasses(ptr))
+Line 25: {
+    const types = new TermSet(context.valueOrNode.out([ns.rdf.type]).terms)
+
+    for (const classSet of classes) {
+      const result = [...types].some(type => classSet.has(type))
+
+      context.test(result, ns.sh.ClassConstraintComponent, { value: context.valueOrNode })
+    }
+  }
+Line 26: const types = new TermSet(context.valueOrNode.out([ns.rdf.type]).terms)
+Line 28: for (const classSet of classes) {
+      const result = [...types].some(type => classSet.has(type))
+
+      context.test(result, ns.sh.ClassConstraintComponent, { value: context.valueOrNode })
+    }
+Line 29: const result = [...types].some(type => classSet.has(type))
+Line 31: context.test(result, ns.sh.ClassConstraintComponent, { value: context.valueOrNode })
+Line 36: {
+  const datatype = shape.ptr.out([ns.sh.datatype]).term
+  const validation = new XsdValidation()
+
+  return {
+    generic: validateDatatype(datatype, validation)
+  }
+}
+Line 37: const datatype = shape.ptr.out([ns.sh.datatype]).term
+Line 41: validateDatatype(datatype, validation)
+Line 46: {
+    const result = datatype.equals(context.valueOrNode.term.datatype) &&
+      validation.validateSimple(context.valueOrNode.term)
+
+    context.test(result, ns.sh.DatatypeConstraintComponent, {
+      args: { datatype },
+      message: [context.factory.literal('Value does not have datatype {$datatype}')],
+      value: context.valueOrNode
+    })
+  }
+Line 50: context.test(result, ns.sh.DatatypeConstraintComponent, {
+      args: { datatype },
+      message: [context.factory.literal('Value does not have datatype {$datatype}')],
+      value: context.valueOrNode
+    })
+Line 52: _tmp_14.message = [context.factory.literal('Value does not have datatype {$datatype}')]
+Line 58: {
+  const nodeKind = shape.ptr.out([ns.sh.nodeKind]).term
+  const termTypes = toTermType.get(nodeKind)
+
+  return {
+    generic: validateNodeKind(nodeKind, termTypes)
+  }
+}
+Line 59: const nodeKind = shape.ptr.out([ns.sh.nodeKind]).term
+Line 63: validateNodeKind(nodeKind, termTypes)
+Line 68: {
+    context.test(termTypes.has(context.valueOrNode.term.termType), ns.sh.NodeKindConstraintComponent, {
+      args: { nodeKind },
+      message: [context.factory.literal('Value does not have node kind {$nodeKind}')],
+      value: context.valueOrNode
+    })
+  }
+Line 69: context.test(termTypes.has(context.valueOrNode.term.termType), ns.sh.NodeKindConstraintComponent, {
+      args: { nodeKind },
+      message: [context.factory.literal('Value does not have node kind {$nodeKind}')],
+      value: context.valueOrNode
+    })
+Line 71: _tmp_21.message = [context.factory.literal('Value does not have node kind {$nodeKind}')]
+
+// File: sparql.js
+// ======================================================================
+Line 1: var ns = require("./lib/namespaces.js")
+Line 2: var compileSparql = require("./lib/validations/sparql.js").compileSparql
+Line 4: new Map([
+  [ns.sh.sparql, compileSparql]
+])
+Line 5: _tmp_1.push([ns.sh.sparql, compileSparql])

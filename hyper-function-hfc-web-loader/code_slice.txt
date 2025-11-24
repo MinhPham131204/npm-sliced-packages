@@ -1,0 +1,357 @@
+// File: src/dom-ready.ts
+// ======================================================================
+Line 5: window.addEventListener("load", () => resolve())
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var IVue = require("vue")
+Line 2: var requireVue = require("./require-vue")
+Line 3: var domReady = require("./dom-ready")
+Line 4: var loadScript = require("./load-script")
+Line 5: var loadStyleLink = require("./load-style-link")
+Line 6: var registerShareModule = require("./wfm").registerShareModule
+Line 7: var strToJsVar = require("./str-to-js-var")
+Line 10: window.$HFC_CDN_URL = window.$HFC_CDN_URL || "https://cdn.jsdelivr.net/npm"
+Line 13: {
+  let mainTemplate: HTMLTemplateElement;
+  let mainComponent: IVue.Component;
+
+  let components: IVue.Component[] = [];
+  const templates =
+    document.querySelectorAll<HTMLTemplateElement>("template[hfv]");
+
+  if (!templates.length) {
+    return;
+  } else if (templates.length === 1) {
+    mainTemplate = templates[0];
+    mainComponent = templateToComponent(mainTemplate as HTMLTemplateElement);
+  } else {
+    templates.forEach((template) => {
+      const component = templateToComponent(template as HTMLTemplateElement);
+      if (template.hasAttribute("main")) {
+        if (mainComponent) {
+          console.warn("[hfv] detect more than one main component");
+        }
+
+        mainTemplate = template;
+        mainComponent = component;
+        return;
+      }
+
+      components.push(component);
+      template.parentNode?.removeChild(template);
+    });
+  }
+
+  if (!mainTemplate! || !mainComponent!) {
+    console.warn("[hfv] main template not found");
+    return;
+  }
+
+  let container;...
+Line 17: let components: IVue.Component[] = []
+Line 18: const templates =
+    document.querySelectorAll<HTMLTemplateElement>("template[hfv]")
+Line 19: document.querySelectorAll<HTMLTemplateElement>("template[hfv]")
+Line 23: {
+    mainTemplate = templates[0];
+    mainComponent = templateToComponent(mainTemplate as HTMLTemplateElement);
+  }
+Line 24: mainTemplate = templates[0]
+Line 29: template.hasAttribute("main")
+Line 30: {
+          console.warn("[hfv] detect more than one main component");
+        }
+Line 31: console.warn("[hfv] detect more than one main component")
+Line 39: components.push(component)
+Line 44: {
+    console.warn("[hfv] main template not found");
+    return;
+  }
+Line 45: console.warn("[hfv] main template not found")
+Line 50: mainTemplate.getAttribute("container")
+Line 60: container.setAttribute("hfv", "")
+Line 64: {
+    topComponents[item.name!] = item;
+  }
+Line 65: topComponents[item.name!] = item
+Line 69: topComponents["hook"] = Vue.defineComponent({
+    emits: ["mounted", "unmounted"],
+    setup({}, { slots, emit }) {
+      Vue.onMounted(() => emit("mounted"));
+      Vue.onUnmounted(() => emit("unmounted"));
+      return () => slots.default && slots.default();
+    },
+  })
+Line 70: _tmp_17.emits = ["mounted", "unmounted"]
+Line 72: emit("mounted")
+Line 73: emit("unmounted")
+Line 80: {
+    app.component(name, topComponents[name]);
+  }
+Line 81: app.component(name, topComponents[name])
+Line 88: Vue.defineAsyncComponent({
+      loader() {
+        const target = "@hyper.fun/" + name + "@" + version;
+
+        let cdnUrl = window.$HFC_CDN_URL;
+        const rewrite = (window as any)[`$HFC_CDN_REWRITE_${target}`];
+        if (rewrite) cdnUrl = rewrite;
+        const componentUrl = `${cdnUrl}/${target}/wfm/entry.js`;
+
+        return loadScript(componentUrl)
+          .then(() => {
+            loadStyleLink(`${cdnUrl}/${target}/hfc.css`);
+            return loadWfm("@hyper.fun/" + name);
+          })
+          .then((comp: any) => {
+            return hfcToVue(comp.default, true);
+          })
+          .catch((err) => {
+            console.error(err);
+            console.warn(`[hfv] faild to load component: ${name} ${version} `);
+            return Vue.defineComponent({});
+          });
+      },
+    })
+Line 89: {
+        const target = "@hyper.fun/" + name + "@" + version;
+
+        let cdnUrl = window.$HFC_CDN_URL;
+        const rewrite = (window as any)[`$HFC_CDN_REWRITE_${target}`];
+        if (rewrite) cdnUrl = rewrite;
+        const componentUrl = `${cdnUrl}/${target}/wfm/entry.js`;
+
+        return loadScript(componentUrl)
+          .then(() => {
+            loadStyleLink(`${cdnUrl}/${target}/hfc.css`);
+            return loadWfm("@hyper.fun/" + name);
+          })
+          .then((comp: any) => {
+            return hfcToVue(comp.default, true);
+          })
+          .catch((err) => {
+            console.error(err);
+            console.warn(`[hfv] faild to load component: ${name} ${version} `);
+            return Vue.defineComponent({});
+          });
+      }
+Line 93: const rewrite = (window as any)[`$HFC_CDN_REWRITE_${target}`]
+Line 97: loadScript(componentUrl)
+          .then(() => {
+            loadStyleLink(`${cdnUrl}/${target}/hfc.css`);
+            return loadWfm("@hyper.fun/" + name);
+          })
+          .then((comp: any) => {
+            return hfcToVue(comp.default, true);
+          })
+Line 103: hfcToVue(comp.default, true)
+Line 105: {
+            console.error(err);
+            console.warn(`[hfv] faild to load component: ${name} ${version} `);
+            return Vue.defineComponent({});
+          }
+Line 107: console.warn(`[hfv] faild to load component: ${name} ${version} `)
+Line 114: {
+    const templateHtml = t.innerHTML;
+    let data: any;
+    const dataJsonStr = t.getAttribute("data-json");
+    if (dataJsonStr) {
+      try {
+        data = JSON.parse(decodeURI(dataJsonStr));
+      } catch (error) {
+        console.warn("[hfv] fail to pares data-json");
+        console.error(error);
+      }
+    }
+
+    if (!data) {
+      const dataStr = t.getAttribute(":data");
+      if (dataStr) data = strToJsVar(dataStr);
+    }
+
+    data = data || {};
+
+    const methods: Record<string, any> = {};
+    const methodStr = t.getAttribute(":methods");
+    if (methodStr) {
+      const methodArr = strToJsVar(methodStr);
+      if (Array.isArray(methodArr)) {
+        methodArr.forEach((method) => {
+          if (window[method]) methods[method] = window[method];
+        });
+      }
+    }
+
+    let components: Record<string, any> = {};
+
+    const hfcTagNameRe = /<(\w+-[\w-]+)\s+v([\w\.-]+)=/g;
+    let _tr;
+    while ((_tr = hfcTagNameRe.exec(templateHtml))) {
+      const [_, name, version...
+Line 117: t.getAttribute("data-json")
+Line 120: data = JSON.parse(decodeURI(dataJsonStr))
+Line 121: catch (error) {
+        console.warn("[hfv] fail to pares data-json");
+        console.error(error);
+      }
+Line 122: console.warn("[hfv] fail to pares data-json")
+Line 128: t.getAttribute(":data")
+Line 135: t.getAttribute(":methods")
+Line 147: const hfcTagNameRe = /<(\w+-[\w-]+)\s+v([\w\.-]+)=/g
+Line 149: {
+      const [_, name, version] = _tr;
+      components[name] = buildAsyncVueHfc(name, version);
+    }
+Line 150: const [_, name, version] = _tr
+Line 151: components[name] = buildAsyncVueHfc(name, version)
+Line 154: const componentStr = t.getAttribute("imports")
+Line 156: componentStr
+        .trim()
+Line 159: {
+          let alias, name, version;
+          const arr = item.trim().split(" ");
+          if (arr.length === 2) {
+            [name, version] = arr;
+          } else if (arr.length === 3) {
+            [alias, name, version] = arr;
+          }
+
+          if (!name || !version || version[0] !== "v") return;
+          components[alias || name] = buildAsyncVueHfc(name, version.slice(1));
+        }
+Line 161: item.trim()
+Line 162: {
+            [name, version] = arr;
+          }
+Line 163: [name, version] = arr
+Line 164: {
+            [alias, name, version] = arr;
+          }
+Line 165: [alias, name, version] = arr
+Line 169: components[alias || name] = buildAsyncVueHfc(name, version.slice(1))
+Line 173: Vue.defineComponent({
+      name: t.getAttribute("name") || "",
+      data: () => data,
+      methods,
+      components,
+      render: Vue.compile(templateHtml, {
+        runtimeGlobalName: "$HFC_VUE",
+      }),
+    })
+Line 174: t.getAttribute("name")
+Line 178: _tmp_14.render = Vue.compile(templateHtml, {
+        runtimeGlobalName: "$HFC_VUE",
+      })
+Line 185: (_tmp_21 = Promise.all([
+  requireVue(),
+  import(/* webpackMode: "eager" */ "@hyper-function/hfc-to-vue/dist/to-vue"),
+  domReady,
+  initSharing(),
+])
+  .then(([Vue, hfcToVue]) => {
+    registerShareModule("vue", window.$HFC_VUE.version, window.$HFC_VUE);
+    setup(Vue, hfcToVue.default(Vue));
+  }))
+Line 186: _tmp_23.push(requireVue())
+Line 187: _tmp_23.push(import(/* webpackMode: "eager" */ "@hyper-function/hfc-to-vue/dist/to-vue"))
+Line 188: _tmp_23.push(domReady)
+Line 189: _tmp_23.push(initSharing())
+Line 195: {
+    console.warn("[hfv] faild to init");
+    console.error(err);
+  }
+Line 196: console.warn("[hfv] faild to init")
+
+// File: src/load-script.ts
+// ======================================================================
+Line 2: {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = src;
+
+    script.onload = () => {
+      script.onerror = script.onload = null;
+      resolve(null);
+    };
+
+    script.onerror = () => {
+      script.onerror = script.onload = null;
+      reject(new Error(`Failed to load ${src}`));
+    };
+
+    const node = document.head || document.getElementsByTagName("head")[0];
+    node.appendChild(script);
+  }
+Line 17: const node = document.head || document.getElementsByTagName("head")[0]
+Line 18: node.appendChild(script)
+
+// File: src/load-style-link.ts
+// ======================================================================
+Line 2: {
+    const link = document.createElement("link");
+    link.type = "text/css";
+    link.rel = "stylesheet";
+
+    link.href = src;
+
+    link.onload = () => {
+      link.onerror = link.onload = null;
+      resolve(null);
+    };
+
+    link.onerror = () => {
+      link.onerror = link.onload = null;
+      reject(new Error(`Failed to load ${src}`));
+    };
+
+    const node = document.head || document.getElementsByTagName("head")[0];
+    node.appendChild(link);
+  }
+Line 19: const node = document.head || document.getElementsByTagName("head")[0]
+Line 20: node.appendChild(link)
+
+// File: src/require-vue.ts
+// ======================================================================
+Line 1: var loadScript = require("./load-script")
+Line 2: var Vue = require("vue")
+Line 23: loadScript(
+      window.$HFC_CDN_URL + "/@hyper-function/vue@3.2.6/dist/vue.js"
+    ).then(() => {
+      resolve(window.$HFC_VUE);
+    })
+
+// File: src/str-to-js-var.ts
+// ======================================================================
+Line 4: obj = new Function(`$data`, `with ($data) { return (${str}) }`)({})
+
+// File: src/wfm.ts
+// ======================================================================
+Line 6: {
+  const container = window.$HFC_WFM_CONTAINERS[name];
+
+  const init = container.init(__webpack_share_scopes__.default);
+  return (init && init.then ? init : Promise.resolve())
+    .then(() => container.get("./hfc"))
+    .then((factory: any) => factory());
+}
+Line 7: const container = window.$HFC_WFM_CONTAINERS[name]
+Line 9: container.init(__webpack_share_scopes__.default)
+Line 10: (init && init.then ? init : Promise.resolve())
+    .then(() => container.get("./hfc"))
+    .then((factory: any) => factory())
+Line 19: {
+  const versions = (__webpack_share_scopes__.default[name] =
+    __webpack_share_scopes__.default[name] || {});
+  const activeVersion = versions[version];
+  if (!activeVersion || !activeVersion.loaded)
+    versions[version] = {
+      get: () => Promise.resolve(() => instance),
+      from: "hfc",
+      eager: false,
+    };
+}
+Line 20: const versions = (__webpack_share_scopes__.default[name] =
+    __webpack_share_scopes__.default[name] || {})
+Line 21: __webpack_share_scopes__.default[name] || {}
+Line 22: const activeVersion = versions[version]

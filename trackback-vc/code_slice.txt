@@ -1,0 +1,350 @@
+// File: src/constants/index.ts
+// ======================================================================
+Line 4: const CREDIENTIAL_CONTEXT = 'https://www.w3.org/2018/credentials/v1'
+
+// File: src/credential/check.ts
+// ======================================================================
+Line 1: var CREDIENTIAL_CONTEXT = require("../constants").CREDIENTIAL_CONTEXT
+Line 2: var isNonEmptyArray = require("../utils").isNonEmptyArray
+Line 4: {
+
+  if (!credential) {
+    throw new Error('credential required');
+  }
+
+  if (typeof credential === 'string') {
+    const [encodedHeader, encodedPayload] = credential.split('.');
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString());
+    if (!header.alg) {
+      throw new Error('alg parameter is required in JWT header');
+    }
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    );
+    credential = payload.vc;
+  }
+
+  if (!credential['@context'] || !isNonEmptyArray(credential['@context'])) {
+    throw new Error('Credentials must have a "@context" property.');
+  }
+
+  const context = credential['@context'][0];
+
+  if (context !== CREDIENTIAL_CONTEXT) {
+    throw new Error(
+      'Credentials first item is a URI with the value https://www.w3.org/2018/credentials/v1'
+    );
+  }
+
+  if (!credential['type'] || !isNonEmptyArray(credential['type'])) {
+    throw new Error('Credentials must have "type".');
+  }
+
+  if (!credential['ty...
+Line 10: {
+    const [encodedHeader, encodedPayload] = credential.split('.');
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString());
+    if (!header.alg) {
+      throw new Error('alg parameter is required in JWT header');
+    }
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    );
+    credential = payload.vc;
+  }
+Line 11: const [encodedHeader, encodedPayload] = credential.split('.')
+Line 12: const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString())
+Line 16: const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    )
+Line 17: Buffer.from(encodedPayload, 'base64').toString()
+Line 26: const context = credential['@context'][0]
+Line 38: credential['type'].includes('VerifiableCredential')
+
+// File: src/credential/credentialBuilder.ts
+// ======================================================================
+Line 1: var moment = require("moment")
+Line 3: var VERIFIABLE_CREDENTIALS = require("../constants").VERIFIABLE_CREDENTIALS
+Line 4: var CredentialSubject = require("../types").CredentialSubject
+Line 5: var check = require("./check").check
+Line 8: _tmp_0.push(CREDIENTIAL_CONTEXT)
+Line 21: {
+    this._context = [...this._context, ...context];
+    return this;
+  }
+Line 22: this._context = [...this._context, ...context]
+Line 69: {
+    const type = Array.from(this._type);
+    if (!type.includes(VERIFIABLE_CREDENTIALS)) {
+      type.push(VERIFIABLE_CREDENTIALS);
+    }
+
+    const cred = {
+      '@context': [...this._context],
+      id: this._id,
+      type: type,
+      credentialSubject: this._credentialSubject,
+      issuer: this._issuer,
+      issuanceDate: this._issuanceDate,
+      expirationDate: this._expirationDate,
+      credentialStatus: this._status,
+    };
+
+    // remove null values
+    const cleanedCredentials = Object.fromEntries(
+      Object.entries(cred).filter(([_, v]) => v != null)
+    );
+
+    console.log(cleanedCredentials);
+    check(cleanedCredentials);
+
+    return cleanedCredentials;
+  }
+Line 70: Array.from(this._type)
+Line 71: type.includes(VERIFIABLE_CREDENTIALS)
+Line 72: type.push(VERIFIABLE_CREDENTIALS)
+Line 75: const cred = {
+      '@context': [...this._context],
+      id: this._id,
+      type: type,
+      credentialSubject: this._credentialSubject,
+      issuer: this._issuer,
+      issuanceDate: this._issuanceDate,
+      expirationDate: this._expirationDate,
+      credentialStatus: this._status,
+    }
+Line 76: _tmp_6.@context = [...this._context]
+Line 87: const cleanedCredentials = Object.fromEntries(
+      Object.entries(cred).filter(([_, v]) => v != null)
+    )
+Line 88: Object.entries(cred).filter(([_, v]) => v != null)
+
+// File: src/credential/index.ts
+// ======================================================================
+Line 1: var _vc = require("./vc")
+Line 2: var _credentialBuilder = require("./credentialBuilder")
+
+// File: src/credential/vc.ts
+// ======================================================================
+Line 1: var moment = require("moment")
+Line 2: var IKeyPair = require("@trackback/key").IKeyPair
+Line 4: var W3Credential = require("./../types/VerifiableCredential").W3Credential
+Line 5: var check = require("./check").check
+Line 32: {
+    const { keyPair } = options;
+
+    if (!keyPair) {
+      throw new TypeError(' keyPair required');
+    }
+
+    // run common credential checks
+    const { credential } = options;
+    if (!credential) {
+      throw new TypeError('"credential" parameter is required for issuing.');
+    }
+
+    const issuer =
+      typeof credential.issuer === 'string'
+        ? credential.issuer
+        : credential?.issuer?.id;
+    if (!issuer || typeof issuer === 'undefined') {
+      throw new Error('credential issuer required');
+    }
+
+    let sub = Array.isArray(credential.credentialSubject)
+      ? credential.credentialSubject[0].id
+      : credential.credentialSubject.id;
+    check(credential);
+
+    const privateKeyJwk = keyPair.getPrivateKey();
+
+    if (!privateKeyJwk) {
+      throw new TypeError('Private key required for issuing');
+    }
+    const header = {
+      typ: 'JWT',
+      alg: privateKeyJwk.alg,
+      kid: keyPair.getId(),
+    };
+
+    const payload = {
+      sub: sub,
+      jti: su...
+Line 53: let sub = Array.isArray(credential.credentialSubject)
+      ? credential.credentialSubject[0].id
+      : credential.credentialSubject.id
+Line 54: credential.credentialSubject[0].id
+Line 73: moment(credential.issuanceDate).unix()
+Line 79: keyPair.signer().sign(payload, { header })
+Line 85: {
+    const { keyPair } = options;
+
+    if (!keyPair) {
+      throw new TypeError(' keyPair required');
+    }
+
+    const publicKeyJwk = keyPair.getPublicKey();
+
+    if (!publicKeyJwk) {
+      throw new TypeError('public key required for verifing');
+    }
+
+    const [encodedHeader, encodedPayload] = jwt.split('.');
+
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString());
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    );
+
+    if (!header.alg) {
+      throw new Error('alg is required in JWT header');
+    }
+    const credential = payload.vc;
+    check(credential);
+
+    return keyPair
+      .verifier()
+      .verify({ data: options.credential, signature: jwt });
+  }
+Line 92: keyPair.getPublicKey()
+Line 98: const [encodedHeader, encodedPayload] = jwt.split('.')
+Line 100: const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString())
+Line 101: const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    )
+Line 102: Buffer.from(encodedPayload, 'base64').toString()
+Line 111: keyPair
+      .verifier()
+
+// File: src/encoding/Encoding.ts
+// ======================================================================
+Line 1: var u8a = require("uint8arrays")
+Line 5: Buffer.from(buffer).toString('base64')
+Line 9: Buffer.from(st, 'base64').toString('utf8')
+Line 13: u8a.toString(key, 'base58btc')
+Line 22: {
+    if (!encoding) {
+      throw new Error('encoding required');
+    }
+    const buffer = new Uint8Array(2 + publicKey.length);
+    buffer[0] = 0xec;
+    buffer[1] = 0x01;
+    buffer.set(publicKey, 2);
+
+    if (encoding === 'base58btc') {
+      return `z${u8a.toString(publicKey, 'base58btc')}`;
+    }
+    if (encoding === 'base64url') {
+      return `u${u8a.toString(publicKey, 'base64url')}`;
+    }
+
+    throw new Error('Encoding not supported: ' + encoding);
+  }
+Line 27: buffer[0] = 0xec
+Line 28: buffer[1] = 0x01
+Line 32: u8a.toString(publicKey, 'base58btc')
+Line 35: u8a.toString(publicKey, 'base64url')
+Line 42: u8a.toString(publicKey, 'base64url')
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _presentation = require("./presentation")
+Line 2: var _credential = require("./credential")
+
+// File: src/presentation/check.ts
+// ======================================================================
+Line 1: var isNonEmptyArray = require("../utils").isNonEmptyArray
+Line 2: var check = require("../credential/check").check
+Line 8: {
+    const [encodedHeader, encodedPayload] = presentation.split('.');
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString());
+    if (!header.alg) {
+      throw new Error('alg parameter is required in JWT header');
+    }
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    );
+    presentation = payload.vp;
+  }
+Line 9: const [encodedHeader, encodedPayload] = presentation.split('.')
+Line 10: const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString())
+Line 14: const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    )
+Line 15: Buffer.from(encodedPayload, 'base64').toString()
+Line 28: {
+    const credentials = Array.isArray(presentation.verifiableCredential)
+      ? presentation.verifiableCredential
+      : [presentation.verifiableCredential];
+
+    credentials.map((verifiedCredential: any) => check(verifiedCredential));
+  }
+Line 29: const credentials = Array.isArray(presentation.verifiableCredential)
+      ? presentation.verifiableCredential
+      : [presentation.verifiableCredential]
+Line 31: _tmp_7.push(presentation.verifiableCredential)
+
+// File: src/presentation/index.ts
+// ======================================================================
+Line 1: var moment = require("moment")
+Line 2: var IKeyPair = require("@trackback/key").IKeyPair
+Line 3: var checkPresentation = require("./check").checkPresentation
+Line 82: this.validate(presentation)
+Line 97: moment().unix()
+Line 104: keyPair.signer().sign(payload, { header })
+Line 117: {
+    const { keyPair } = options;
+
+    if (!keyPair) {
+      throw new TypeError(' keyPair required');
+    }
+
+    const publicKeyJwk = keyPair.getPublicKey();
+
+    if (!publicKeyJwk) {
+      throw new TypeError('public key required for verifing');
+    }
+
+    const [encodedHeader, encodedPayload] = jwt.split('.');
+
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString());
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    );
+
+    if (!header.alg) {
+      throw new Error('alg is required in JWT header');
+    }
+    this.validate(payload.vp);
+
+    return keyPair
+      .verifier()
+      .verify({ data: options.presentation, signature: jwt });
+  }
+Line 124: keyPair.getPublicKey()
+Line 130: const [encodedHeader, encodedPayload] = jwt.split('.')
+Line 132: const header = JSON.parse(Buffer.from(encodedHeader, 'base64').toString())
+Line 133: const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64').toString()
+    )
+Line 134: Buffer.from(encodedPayload, 'base64').toString()
+Line 140: this.validate(payload.vp)
+Line 142: keyPair
+      .verifier()
+
+// File: src/types/VerifiableCredential.ts
+// ======================================================================
+Line 1: var Issuer = require("./Issuer").Issuer
+
+// File: src/types/index.ts
+// ======================================================================
+Line 1: var _VerifiableCredential = require("./VerifiableCredential")
+Line 3: var _Issuer = require("./Issuer")
+
+// File: src/utils/index.ts
+// ======================================================================
+Line 1: var moment = require("moment")
+Line 5: {
+    u8a[i] = buffer[i];
+  }
+Line 6: u8a[i] = buffer[i]

@@ -1,0 +1,107 @@
+// File: src/dom-utils.ts
+// ======================================================================
+Line 1: var JSDOM = require("jsdom").JSDOM
+Line 2: var normalize = require("path").normalize
+Line 13: exports.createPrefetchLinkElement = createPrefetchLinkElement
+Line 15: link.rel = "prefetch"
+Line 27: {
+  const existingLinks: string[] = [];
+
+  dom.window.document
+    .querySelectorAll<HTMLScriptElement>("script")
+    .forEach((s) => {
+      if (!s.src) {
+        return;
+      }
+      existingLinks.push(s.src);
+    });
+
+  dom.window.document
+    .querySelectorAll<HTMLLinkElement>("link")
+    .forEach((l) => existingLinks.push(normalize(l.href)));
+
+  return existingLinks;
+}
+Line 28: const existingLinks: string[] = []
+Line 30: dom.window.document
+    .querySelectorAll<HTMLScriptElement>("script")
+Line 36: existingLinks.push(s.src)
+Line 39: dom.window.document
+    .querySelectorAll<HTMLLinkElement>("link")
+Line 41: existingLinks.push(normalize(l.href))
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var defaultOptions = require("./options").defaultOptions
+Line 2: var createFilter = require("@rollup/pluginutils").createFilter
+Line 3: var ResolvedConfig = require("vite").ResolvedConfig
+Line 4: var createModulePreloadLinkElement = require("./dom-utils").createModulePreloadLinkElement
+Line 12: var prettier = require("prettier")
+Line 13: var resolve = require("url").resolve
+Line 14: var resolvePath = require("path").resolve
+Line 15: var fsAsync = require("fs").promises
+Line 17: createFilter(["**/*-*.js"])
+Line 18: createFilter(["**/*-*.css"])
+Line 22: {
+  let viteConfig: ResolvedConfig;
+  const mergedOptions = { ...defaultOptions, ...options };
+  let additionalModules: string[] = [];
+  let additionalStylesheets: string[] = [];
+  return {
+    name: "vite:vite-plugin-preload",
+    enforce: "post",
+    apply: "build",
+    configResolved(config) {
+      viteConfig = config;
+    },
+    async writeBundle({ dir }) {
+      if (!dir || !mergedOptions.generatePreloadManifestJsonPath) {
+        return;
+      }
+      const preloadJsonPath = resolvePath(
+        dir,
+        mergedOptions.generatePreloadManifestJsonPath
+      );
+      const parentDir = dirname(preloadJsonPath);
+      if (!fs.existsSync(parentDir)) {
+        await fsAsync.mkdir(parentDir);
+      }
+      const manifestJson = fs.existsSync(preloadJsonPath)
+        ? JSON.parse(fs.readFileSync(preloadJsonPath, "utf8"))
+        : {};
+      manifestJson.preloadModules = additionalModules;
+      manifestJson.preloadStylesheets = additionalStylesheets;
+      await fsAsync.writeFile(
+...
+Line 25: let additionalModules: string[] = []
+Line 26: let additionalStylesheets: string[] = []
+Line 46: const manifestJson = fs.existsSync(preloadJsonPath)
+        ? JSON.parse(fs.readFileSync(preloadJsonPath, "utf8"))
+        : {}
+Line 47: fs.readFileSync(preloadJsonPath, "utf8")
+Line 65: getExistingLinks(dom)
+Line 67: _iterator_0.next()
+Line 70: existingLinks.includes(normalize(path))
+Line 79: jsFilter(bundle.fileName)
+Line 81: additionalModules.push(path)
+Line 89: additionalStylesheets.push(path)
+Line 93: additionalModules.sort((a, z) =>
+          a.localeCompare(z)
+        )
+Line 97: additionalStylesheets.sort((a, z) =>
+          a.localeCompare(z)
+        )
+Line 102: _iterator_1.next()
+Line 110: _iterator_2.next()
+Line 118: _iterator_3.next()
+Line 119: const element = createPrefetchLinkElement(dom, additionalModule)
+Line 123: _iterator_4.next()
+Line 124: const element = createPrefetchLinkElement(
+              dom,
+              additionalStylesheet
+            )
+
+// File: src/options.ts
+// ======================================================================
+Line 1: var PrettierOptions = require("prettier").Options
+Line 2: var OutputAsset = require("rollup").OutputAsset

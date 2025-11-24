@@ -1,0 +1,284 @@
+// File: bin/linaria.js
+// ======================================================================
+Line 5: module.exports = require('../lib/linaria')
+
+// File: esm/linaria.js
+// ======================================================================
+Line 6: var fs = require("fs")
+Line 7: var path = require("path")
+Line 8: var glob = require("glob")
+Line 9: var mkdirp = require("mkdirp")
+Line 10: var normalize = require("normalize-path")
+Line 11: var yargs = require("yargs")
+Line 12: var TransformCacheCollection = require("@linaria/babel-preset").TransformCacheCollection
+Line 13: var asyncResolveFallback = require("@linaria/utils").asyncResolveFallback
+Line 14: _tmp_13.push("commonjs")
+Line 15: (_tmp_15 = yargs.usage('Usage: $0 [options] <files ...>').option('config', {
+  alias: 'c',
+  type: 'string',
+  description: 'Path to a config file',
+  requiresArg: true,
+  coerce: path.resolve
+}).option('out-dir', {
+  alias: 'o',
+  type: 'string',
+  description: 'Output directory for the extracted CSS files',
+  demandOption: true,
+  requiresArg: true,
+  coerce: path.resolve
+}).option('source-maps', {
+  alias: 's',
+  type: 'boolean',
+  description: 'Generate source maps for the CSS files',
+  default: false
+}).option('parallel', {
+  alias: 'p',
+  type: 'boolean',
+  description: 'Run extraction in parallel',
+  default: false
+}).option('source-root', {
+  alias: 'r',
+  type: 'string',
+  description: 'Directory containing the source JS files',
+  demandOption: true,
+  requiresArg: true,
+  coerce: path.resolve
+}).option('insert-css-requires', {
+  alias: 'i',
+  type: 'string',
+  description: 'Directory containing JS files to insert require statements for the CSS files',
+  requiresArg: true,
+  coerce: p...)
+Line 48: _tmp_33.description = "Directory containing JS files to insert require statements for the CSS files"
+Line 58: _tmp_35.description = "Specifies a type of used imports"
+Line 71: path.relative(sourceRoot, path.dirname(filename))
+Line 72: path.basename(filename)
+Line 73: path.join(outDir, outputFolder, outputBasename)
+Line 75: {
+  const {
+    emitter,
+    onDone
+  } = createFileReporter();
+  const resolvedFiles = files.reduce((acc, pattern) => [...acc, ...glob.sync(pattern.toString(), {
+    absolute: true,
+    ignore: options.ignore
+  })], []);
+  const cache = new TransformCacheCollection();
+  const modifiedFiles = [];
+  const tasks = [];
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const filename of resolvedFiles) {
+    if (fs.lstatSync(filename).isDirectory()) {
+      return;
+    }
+    const outputFilename = resolveOutputFilename(filename, options.outDir, options.sourceRoot);
+    const transformServices = {
+      options: {
+        filename,
+        outputFilename,
+        pluginOptions: {
+          configFile: options.configFile
+        },
+        root: options.sourceRoot
+      },
+      cache,
+      eventEmitter: emitter
+    };
+    tasks.push(() => transform(transformServices, fs.readFileSync(filename).toString(), asyncResolveFallback).then(({
+      code,
+      cssText,
+      sourceMap,
+ ...
+Line 80: _tmp_2.push(...glob.sync(pattern.toString(), {
+    absolute: true,
+    ignore: options.ignore
+  }))
+Line 85: const modifiedFiles = []
+Line 86: const tasks = []
+Line 89: _iterator_0.next()
+Line 90: (_tmp_5 = fs.lstatSync(filename))
+Line 106: transform(transformServices, fs.readFileSync(filename).toString(), asyncResolveFallback).then(({
+      code,
+      cssText,
+      sourceMap,
+      cssSourceMapText
+    }) => {
+      if (!cssText) {
+        return false;
+      }
+      mkdirp.sync(path.dirname(outputFilename));
+      const cssContent = options.sourceMaps && sourceMap ? `${cssText}\n/*# sourceMappingURL=${outputFilename}.map */` : cssText;
+      fs.writeFileSync(outputFilename, cssContent);
+      if (options.sourceMaps && sourceMap && typeof cssSourceMapText !== 'undefined') {
+        fs.writeFileSync(`${outputFilename}.map`, cssSourceMapText);
+      }
+      if (options.sourceRoot && options.insertCssRequires) {
+        const inputFilename = path.resolve(options.insertCssRequires, path.relative(options.sourceRoot, filename));
+        const relativePath = normalize(path.relative(path.dirname(inputFilename), outputFilename));
+        const pathForImport = relativePath.startsWith('.') ? relativePath : `./${relativePath}`;...
+Line 115: mkdirp.sync(path.dirname(outputFilename))
+Line 122: path.relative(options.sourceRoot, filename)
+Line 123: path.relative(path.dirname(inputFilename), outputFilename)
+Line 125: const statement = options.modules === 'commonjs' ? `\nrequire('${pathForImport}');` : `\nimport "${pathForImport}";`
+Line 127: const inputContent = options.transform ? code : fs.readFileSync(normalizedInputFilename, 'utf-8')
+Line 128: inputContent.trim().endsWith(statement)
+Line 129: modifiedFiles.push({
+            name: normalizedInputFilename,
+            content: `${inputContent}\n${statement}\n`
+          })
+Line 139: task()
+Line 143: _iterator_1.next()
+Line 145: task()
+Line 164: processFiles(argv._, {
+  configFile: argv.config,
+  ignore: argv.ignore,
+  insertCssRequires: argv['insert-css-requires'],
+  modules: argv.modules,
+  parallel: argv.parallel,
+  outDir: argv['out-dir'],
+  sourceMaps: argv['source-maps'],
+  sourceRoot: argv['source-root'],
+  transform: argv.transform
+})
+Line 167: _tmp_37.insertCssRequires = argv["insert-css-requires"]
+Line 170: _tmp_37.outDir = argv["out-dir"]
+Line 171: _tmp_37.sourceMaps = argv["source-maps"]
+Line 172: _tmp_37.sourceRoot = argv["source-root"]
+
+// File: lib/linaria.js
+// ======================================================================
+Line 3: var _fs = _interopRequireDefault(require("fs"))
+Line 4: var _path = _interopRequireDefault(require("path"))
+Line 5: var _glob = _interopRequireDefault(require("glob"))
+Line 6: var _mkdirp = _interopRequireDefault(require("mkdirp"))
+Line 7: var _normalizePath = _interopRequireDefault(require("normalize-path"))
+Line 8: var _yargs = _interopRequireDefault(require("yargs"))
+Line 9: var _babelPreset = require("@linaria/babel-preset")
+Line 10: var _utils = require("@linaria/utils")
+Line 17: _tmp_32.push("commonjs")
+Line 18: (_tmp_40 = _yargs.default.usage('Usage: $0 [options] <files ...>').option('config', {
+  alias: 'c',
+  type: 'string',
+  description: 'Path to a config file',
+  requiresArg: true,
+  coerce: _path.default.resolve
+}).option('out-dir', {
+  alias: 'o',
+  type: 'string',
+  description: 'Output directory for the extracted CSS files',
+  demandOption: true,
+  requiresArg: true,
+  coerce: _path.default.resolve
+}).option('source-maps', {
+  alias: 's',
+  type: 'boolean',
+  description: 'Generate source maps for the CSS files',
+  default: false
+}).option('parallel', {
+  alias: 'p',
+  type: 'boolean',
+  description: 'Run extraction in parallel',
+  default: false
+}).option('source-root', {
+  alias: 'r',
+  type: 'string',
+  description: 'Directory containing the source JS files',
+  demandOption: true,
+  requiresArg: true,
+  coerce: _path.default.resolve
+}).option('insert-css-requires', {
+  alias: 'i',
+  type: 'string',
+  description: 'Directory containing JS files to insert require statements for the CSS file...)
+Line 51: _tmp_53.description = "Directory containing JS files to insert require statements for the CSS files"
+Line 61: _tmp_55.description = "Specifies a type of used imports"
+Line 74: _path.default.relative(sourceRoot, _path.default.dirname(filename))
+Line 75: _path.default.basename(filename)
+Line 76: _path.default.join(outDir, outputFolder, outputBasename)
+Line 78: {
+  var _options$sourceRoot;
+  const {
+    emitter,
+    onDone
+  } = (0, _utils.createFileReporter)();
+  const resolvedFiles = files.reduce((acc, pattern) => [...acc, ..._glob.default.sync(pattern.toString(), {
+    absolute: true,
+    ignore: options.ignore
+  })], []);
+  const cache = new _babelPreset.TransformCacheCollection();
+  const modifiedFiles = [];
+  const tasks = [];
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const filename of resolvedFiles) {
+    if (_fs.default.lstatSync(filename).isDirectory()) {
+      return;
+    }
+    const outputFilename = resolveOutputFilename(filename, options.outDir, options.sourceRoot);
+    const transformServices = {
+      options: {
+        filename,
+        outputFilename,
+        pluginOptions: {
+          configFile: options.configFile
+        },
+        root: options.sourceRoot
+      },
+      cache,
+      eventEmitter: emitter
+    };
+    tasks.push(() => (0, _babelPreset.transform)(transformServices, _fs.default.readFileSync(...
+Line 84: _tmp_8.push(..._glob.default.sync(pattern.toString(), {
+    absolute: true,
+    ignore: options.ignore
+  }))
+Line 89: const modifiedFiles = []
+Line 90: const tasks = []
+Line 93: _iterator_0.next()
+Line 110: (0, _babelPreset.transform)(transformServices, _fs.default.readFileSync(filename).toString(), _utils.asyncResolveFallback).then(({
+      code,
+      cssText,
+      sourceMap,
+      cssSourceMapText
+    }) => {
+      if (!cssText) {
+        return false;
+      }
+      _mkdirp.default.sync(_path.default.dirname(outputFilename));
+      const cssContent = options.sourceMaps && sourceMap ? `${cssText}\n/*# sourceMappingURL=${outputFilename}.map */` : cssText;
+      _fs.default.writeFileSync(outputFilename, cssContent);
+      if (options.sourceMaps && sourceMap && typeof cssSourceMapText !== 'undefined') {
+        _fs.default.writeFileSync(`${outputFilename}.map`, cssSourceMapText);
+      }
+      if (options.sourceRoot && options.insertCssRequires) {
+        const inputFilename = _path.default.resolve(options.insertCssRequires, _path.default.relative(options.sourceRoot, filename));
+        const relativePath = (0, _normalizePath.default)(_path.default.relative(_path.default.dirname(inputF...
+Line 119: _mkdirp.default.sync(_path.default.dirname(outputFilename))
+Line 126: _path.default.relative(options.sourceRoot, filename)
+Line 127: _path.default.relative(_path.default.dirname(inputFilename), outputFilename)
+Line 129: const statement = options.modules === 'commonjs' ? `\nrequire('${pathForImport}');` : `\nimport "${pathForImport}";`
+Line 131: _fs.default.readFileSync(normalizedInputFilename, 'utf-8')
+Line 132: inputContent.trim().endsWith(statement)
+Line 133: modifiedFiles.push({
+            name: normalizedInputFilename,
+            content: `${inputContent}\n${statement}\n`
+          })
+Line 143: task()
+Line 147: _iterator_1.next()
+Line 149: task()
+Line 168: processFiles(argv._, {
+  configFile: argv.config,
+  ignore: argv.ignore,
+  insertCssRequires: argv['insert-css-requires'],
+  modules: argv.modules,
+  parallel: argv.parallel,
+  outDir: argv['out-dir'],
+  sourceMaps: argv['source-maps'],
+  sourceRoot: argv['source-root'],
+  transform: argv.transform
+})
+Line 171: _tmp_57.insertCssRequires = argv["insert-css-requires"]
+Line 174: _tmp_57.outDir = argv["out-dir"]
+Line 175: _tmp_57.sourceMaps = argv["source-maps"]
+Line 176: _tmp_57.sourceRoot = argv["source-root"]

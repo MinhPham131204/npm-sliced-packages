@@ -1,0 +1,2179 @@
+// File: src/auth/auth-issue.ts
+// ======================================================================
+Line 1: url = url === void 0 ? "https://auth.streamingfast.io/v1/auth/issue" : url
+Line 2: const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: apiKey }),
+  })
+Line 12: response.json()
+Line 25: authorization.includes("server_")
+
+// File: src/auth/create-auth-interceptor.ts
+// ======================================================================
+Line 1: var Interceptor = require("@connectrpc/connect").Interceptor
+Line 9: next(req)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var _create-auth-interceptor.js = require("./auth/create-auth-interceptor.js")
+Line 2: var _create-registry.js = require("./utils/create-registry.js")
+Line 3: var _create-request.js = require("./utils/create-request.js")
+Line 7: var _create-substream.js = require("./utils/create-substream.js")
+Line 8: var _get-module.js = require("./utils/get-module.js")
+Line 9: var _get-modules.js = require("./utils/get-modules.js")
+Line 15: var _get-output-type.js = require("./utils/get-output-type.js")
+Line 16: var _get-proto-type.js = require("./utils/get-proto-type.js")
+Line 17: var _get-proto-type-name.js = require("./utils/get-proto-type-name.js")
+Line 18: var _is-map-module.js = require("./utils/is-map-module.js")
+Line 19: var _is-store-module.js = require("./utils/is-store-module.js")
+Line 20: var _stream-blocks.js = require("./utils/stream-blocks.js")
+Line 21: var _unpack-map-output.js = require("./utils/unpack-map-output.js")
+Line 22: var _is-empty-message.js = require("./utils/is-empty-message.js")
+Line 23: var _merge-progress-ranges.js = require("./utils/merge-progress-ranges.js")
+Line 28: var _fetch-substream.js = require("./utils/fetch-substream.js")
+Line 29: var _store-mode-name.js = require("./utils/store-mode-name.js")
+Line 30: var _to-hex.js = require("./utils/to-hex.js")
+Line 31: var _create-hash.js = require("./utils/create-hash.js")
+Line 32: var _auth-issue.js = require("./auth/auth-issue.js")
+Line 33: var _create-module-graph.js = require("./manifest/graph/create-module-graph.js")
+Line 37: var _create-module-hash.js = require("./manifest/signature/create-module-hash.js")
+Line 41: var _apply-params.js = require("./manifest/params/apply-params.js")
+Line 42: var _validate-package.js = require("./manifest/validation/validate-package.js")
+Line 47: var _validate-modules.js = require("./manifest/validation/validate-modules.js")
+Line 48: var _validate-package-and-modules.js = require("./manifest/validation/validate-package-and-modules.js")
+Line 49: var _calculate-head-block-time-drift.js = require("./utils/calculate-head-block-time-drift.js")
+Line 50: var _generate-mermaid-graph.js = require("./utils/generate-mermaid-graph.js")
+
+// File: src/manifest/graph/assert-acyclic.ts
+// ======================================================================
+Line 1: var Module = require("../../proto.js").Module
+Line 4: for (const [node, adjacents] of nodes) {
+    const visited = new Set<Module>([node]);
+    const stack = new Set<Module>([node]);
+
+    for (const adjacent of adjacents) {
+      if (isCyclic(nodes, adjacent, visited, stack)) {
+        const path = Array.from(stack).map((node) => node.name);
+        throw new Error(`Cyclic dependency ${path.join(" -> ")}`);
+      }
+    }
+  }
+Line 5: const visited = new Set<Module>([node])
+Line 6: const stack = new Set<Module>([node])
+Line 8: _iterator_2.next()
+Line 9: isCyclic(nodes, adjacent, visited, stack)
+Line 10: Array.from(stack)
+Line 11: path.join(" -> ")
+Line 34: _iterator_0.next()
+Line 35: isCyclic(nodes, adjacent, visited, stack)
+
+// File: src/manifest/graph/create-module-graph.ts
+// ======================================================================
+Line 1: var Module = require("../../proto.js").Module
+Line 2: var getModuleOrThrow = require("../../utils/get-module.js").getModuleOrThrow
+Line 3: var assertAcyclic = require("./assert-acyclic.js").assertAcyclic
+Line 4: var shortestPaths = require("./shortest-paths.js").shortestPaths
+Line 5: var topologicalSort = require("./topological-sort.js").topologicalSort
+Line 32: getModuleOrThrow(this.modules, nameOrModule)
+Line 67: _iterator_0.next()
+Line 68: _iterator_1.next()
+Line 80: Array.from(this.shortesPaths(nameOrModule))
+Line 88: Array.from(this.shortesPaths(nameOrModule))
+Line 96: getModuleOrThrow(this.modules, nameOrModule)
+Line 99: _iterator_2.next()
+Line 100: this.shortesPaths(current)
+Line 106: Array.from(children)
+Line 110: Array.from(this.topologicalSort())
+Line 118: getModuleOrThrow(this.modules, nameOrModule)
+Line 139: _iterator_3.next()
+Line 148: _iterator_4.next()
+Line 153: getModuleOrThrow(modules, module.blockFilter.module)
+Line 157: _iterator_5.next()
+Line 159: getModuleOrThrow(modules, input.input.value.moduleName)
+
+// File: src/manifest/graph/shortest-paths.ts
+// ======================================================================
+Line 1: var Module = require("../../proto/sf/substreams/v1/modules_pb.js").Module
+Line 3: {
+  const distances = new Map<Module, number>(Array.from(nodes.keys()).map((node) => [node, -1]));
+  distances.set(node, 0);
+
+  const array = Array.from(stack);
+  while (array.length > 0) {
+    // biome-ignore lint/style/noNonNullAssertion: guarenteed at this point.
+    const current = array.pop()!;
+    const a = distances.get(current) ?? -1;
+
+    if (a === -1) {
+      continue;
+    }
+
+    const adjacents = nodes.get(current);
+    if (adjacents === undefined) {
+      throw new Error(`Module ${current.name} not found in graph`);
+    }
+
+    for (const incoming of adjacents.values()) {
+      const b = distances.get(incoming) ?? -1;
+
+      if (b === -1 || b > a + 1) {
+        distances.set(incoming, a + 1);
+      }
+    }
+  }
+
+  return distances;
+}
+Line 4: const distances = new Map<Module, number>(Array.from(nodes.keys()).map((node) => [node, -1]))
+Line 7: Array.from(stack)
+Line 22: _iterator_0.next()
+
+// File: src/manifest/graph/topological-sort.ts
+// ======================================================================
+Line 1: var Module = require("../../proto.js").Module
+Line 20: _iterator_0.next()
+
+// File: src/manifest/params/apply-params.ts
+// ======================================================================
+Line 1: var Module = require("../../proto.js").Module
+Line 2: var getModuleOrThrow = require("../../utils/get-module.js").getModuleOrThrow
+Line 5: for (const param of params) {
+    const index = param.indexOf("=");
+    if (index <= 0) {
+      throw new Error(`Invalid param ${param}. Must be in the form of "module=value" or "imported:module=value"`);
+    }
+
+    const module = param.slice(0, index);
+    const value = param.slice(index + 1);
+
+    const match = getModuleOrThrow(modules, module);
+    const [input] = match.inputs;
+    if (input === undefined) {
+      throw new Error(`Missing required params input definition for module ${module}`);
+    }
+
+    if (input.input.case !== "params") {
+      throw new Error(`First input definition of module ${module} is not a params input`);
+    }
+
+    // Assign the parameter value to the input.
+    input.input.value.value = value;
+  }
+Line 14: getModuleOrThrow(modules, module)
+Line 15: const [input] = match.inputs
+
+// File: src/manifest/signature/create-module-hash.ts
+// ======================================================================
+Line 1: var Module_Input = require("../../proto.js").Module_Input
+Line 2: var createHash = require("../../utils/create-hash.js").createHash
+Line 3: var getModuleOrThrow = require("../../utils/get-module.js").getModuleOrThrow
+Line 4: var toHex = require("../../utils/to-hex.js").toHex
+Line 5: var createModuleGraph = require("../graph/create-module-graph.js").createModuleGraph
+Line 17: graph = graph === void 0 ? createModuleGraph(modules.modules ?? []) : graph
+Line 18: {
+  return toHex(await createModuleHash(modules, moduleOrName, graph));
+}
+Line 19: createModuleHash(modules, moduleOrName, graph)
+Line 32: graph = graph === void 0 ? createModuleGraph(modules.modules ?? []) : graph
+Line 33: {
+  const module = typeof moduleOrName === "string" ? getModuleOrThrow(modules.modules, moduleOrName) : moduleOrName;
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+
+  chunks.push(encoder.encode("initial_block"));
+  chunks.push(encodeInitialBlock(module));
+
+  chunks.push(encoder.encode("kind"));
+  chunks.push(encoder.encode(moduleKind(module)));
+
+  chunks.push(encoder.encode("binary"));
+  const binary = modules.binaries[module.binaryIndex];
+  if (binary !== undefined) {
+    chunks.push(encoder.encode(binary.type));
+    chunks.push(binary.content);
+  }
+
+  chunks.push(encoder.encode("inputs"));
+  for (const input of module.inputs) {
+    chunks.push(encoder.encode(inputType(input)));
+    chunks.push(encoder.encode(inputValue(input)));
+  }
+
+  chunks.push(encoder.encode("ancestors"));
+  for (const ancestor of graph.ancestorsOf(module)) {
+    chunks.push(await createModuleHash(modules, ancestor, graph));
+  }
+
+  chunks.push(encoder.encode("entrypoint"));
+  chunks.p...
+Line 34: getModuleOrThrow(modules.modules, moduleOrName)
+Line 36: const chunks: Uint8Array[] = []
+Line 38: chunks.push(encoder.encode("initial_block"))
+Line 39: chunks.push(encodeInitialBlock(module))
+Line 41: chunks.push(encoder.encode("kind"))
+Line 42: chunks.push(encoder.encode(moduleKind(module)))
+Line 44: chunks.push(encoder.encode("binary"))
+Line 45: const binary = modules.binaries[module.binaryIndex]
+Line 47: chunks.push(encoder.encode(binary.type))
+Line 48: chunks.push(binary.content)
+Line 51: chunks.push(encoder.encode("inputs"))
+Line 52: _iterator_0.next()
+Line 53: chunks.push(encoder.encode(inputType(input)))
+Line 54: chunks.push(encoder.encode(inputValue(input)))
+Line 57: chunks.push(encoder.encode("ancestors"))
+Line 58: _iterator_1.next()
+Line 59: chunks.push(await createModuleHash(modules, ancestor, graph))
+Line 62: chunks.push(encoder.encode("entrypoint"))
+Line 63: chunks.push(encoder.encode(module.binaryEntrypoint))
+Line 69: _iterator_2.next()
+Line 79: new DataView(array.buffer).setBigUint64(0, module.initialBlock, true)
+
+// File: src/manifest/validation/validate-modules.ts
+// ======================================================================
+Line 1: var Module_Input_Store_Mode = require("../../proto.js").Module_Input_Store_Mode
+Line 2: var isMapModule = require("../../utils/is-map-module.js").isMapModule
+Line 3: var isStoreModule = require("../../utils/is-store-module.js").isStoreModule
+Line 4: var storeModeName = require("../../utils/store-mode-name.js").storeModeName
+Line 5: var nameRegExp = require("./validate-package.js").nameRegExp
+Line 21: _iterator_0.next()
+Line 22: _iterator_1.next()
+Line 23: nameRegExp.test(segment)
+Line 24: nameRegExp.toString()
+Line 32: _iterator_2.next()
+Line 41: {
+        const seek = input.input.value.moduleName;
+        const target = modules.modules.find((inner) => inner.name === seek);
+
+        if (target === undefined) {
+          throw new Error(`Module "${mod.name}": input ${index}: map input named "${seek}" not found`);
+        }
+
+        if (!isMapModule(target)) {
+          throw new Error(`Module "${mod.name}": input ${index}: referenced module "${seek}" not of 'map' kind`);
+        }
+      }
+Line 43: const target = modules.modules.find((inner) => inner.name === seek)
+Line 52: {
+        const seek = input.input.value.moduleName;
+        const target = modules.modules.find((inner) => inner.name === seek);
+
+        if (target === undefined) {
+          throw new Error(`Module "${mod.name}": input ${index}: store input named "${seek}" not found`);
+        }
+
+        if (!isStoreModule(target)) {
+          throw new Error(`Module "${mod.name}": input ${index}: referenced module "${seek}" not of 'store' kind`);
+        }
+
+        switch (input.input.value.mode) {
+          case Module_Input_Store_Mode.GET:
+          case Module_Input_Store_Mode.DELTAS:
+            break;
+
+          default: {
+            const mode = storeModeName(input.input.value.mode);
+            throw new Error(`Module "${mod.name}": input ${index}: unknown store mode value ${mode}`);
+          }
+        }
+      }
+Line 54: const target = modules.modules.find((inner) => inner.name === seek)
+
+// File: src/manifest/validation/validate-package-and-modules.ts
+// ======================================================================
+Line 1: var Package = require("../../proto.js").Package
+Line 2: var validateModules = require("./validate-modules.js").validateModules
+Line 3: var ValidatePackageOptions = require("./validate-package.js").ValidatePackageOptions
+
+// File: src/manifest/validation/validate-package.ts
+// ======================================================================
+Line 1: var Module_Input = require("../../proto.js").Module_Input
+Line 2: var isMapModule = require("../../utils/is-map-module.js").isMapModule
+Line 3: var isStoreModule = require("../../utils/is-store-module.js").isStoreModule
+Line 4: var storeModeName = require("../../utils/store-mode-name.js").storeModeName
+Line 41: _iterator_0.next()
+Line 42: nameRegExp.test(spkg.name)
+Line 46: semverRegExp.test(spkg.version)
+Line 51: for (const mod of pkg.modules.modules) {
+    if (isMapModule(mod)) {
+      const outputType = mod.kind.value.outputType;
+
+      if (!skipModuleOutputTypeValidation) {
+        if (!outputType.startsWith("proto:")) {
+          throw new Error(`Module "${mod.name}": output type "${outputType}" is not a proto message`);
+        }
+      }
+    } else if (isStoreModule(mod)) {
+      const valueType = mod.kind.value.valueType;
+
+      if (!skipModuleOutputTypeValidation) {
+        if (valueType.startsWith("proto:")) {
+          // Any store with a proto type is considered valid.
+        } else if (!storeValidTypes.includes(valueType)) {
+          throw new Error(`Module "${mod.name}": invalid value type "${valueType}"`);
+        }
+      }
+    }
+
+    const seen: string[] = [];
+    for (const input of mod.inputs) {
+      const current = duplicateStringInput(input);
+      if (seen.includes(current)) {
+        throw new Error(`Module "${mod.name}": duplicate input "${current}"`);
+      }
+
+      ...
+Line 66: storeValidTypes.includes(valueType)
+Line 72: const seen: string[] = []
+Line 73: _iterator_2.next()
+Line 74: duplicateStringInput(input)
+Line 75: seen.includes(current)
+Line 79: seen.push(current)
+Line 84: pkg.modules.modules.some((mod) => mod.name === pkg.sinkModule)
+Line 111: _tmp_16.push("bigdecimal")
+
+// File: src/proto.ts
+// ======================================================================
+Line 1: var _service_connect.js = require("./proto/sf/substreams/rpc/v2/service_connect.js")
+Line 2: var _service_pb.js = require("./proto/sf/substreams/rpc/v2/service_pb.js")
+Line 3: var _clock_pb.js = require("./proto/sf/substreams/v1/clock_pb.js")
+Line 4: var _modules_pb.js = require("./proto/sf/substreams/v1/modules_pb.js")
+Line 5: var _package_pb.js = require("./proto/sf/substreams/v1/package_pb.js")
+Line 6: var _options_pb.js = require("./proto/sf/substreams/options_pb.js")
+
+// File: src/proto/sf/substreams/index/v1/keys_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var Message = require("@bufbuild/protobuf").Message
+Line 16: keys: string[] = [];
+Line 18: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 25: proto3.util.newFieldList(() => [
+    { no: 1, name: "keys", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ])
+Line 26: _tmp_9.push({ no: 1, name: "keys", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 34: new Keys().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/intern/v2/deltas_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 8: var StoreDeltas = require("../../v1/deltas_pb.js").StoreDeltas
+Line 39: logs: string[] = [];
+Line 51: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 58: proto3.util.newFieldList(() => [
+    { no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "map_output", kind: "message", T: Any, oneof: "data" },
+    { no: 3, name: "store_deltas", kind: "message", T: StoreDeltas, oneof: "data" },
+    { no: 4, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 5, name: "debug_logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "cached", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 59: _tmp_10.push({ no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 60: _tmp_10.push({ no: 2, name: "map_output", kind: "message", T: Any, oneof: "data" })
+Line 61: _tmp_10.push({ no: 3, name: "store_deltas", kind: "message", T: StoreDeltas, oneof: "data" })
+Line 62: _tmp_10.push({ no: 4, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 63: _tmp_10.push({ no: 5, name: "debug_logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 64: _tmp_10.push({ no: 6, name: "cached", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 72: new ModuleOutput().fromJson(jsonValue, options)
+Line 91: operations: Operation[] = [];
+Line 93: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 100: proto3.util.newFieldList(() => [
+    { no: 1, name: "operations", kind: "message", T: Operation, repeated: true },
+  ])
+Line 101: _tmp_26.push({ no: 1, name: "operations", kind: "message", T: Operation, repeated: true })
+Line 109: new Operations().fromJson(jsonValue, options)
+Line 152: proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "enum", T: proto3.getEnumType(Operation_Type) },
+    { no: 2, name: "ord", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ])
+Line 153: _tmp_38.push({ no: 1, name: "type", kind: "enum", T: proto3.getEnumType(Operation_Type) })
+Line 154: _tmp_38.push({ no: 2, name: "ord", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 155: _tmp_38.push({ no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 156: _tmp_38.push({ no: 4, name: "value", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 164: new Operation().fromJson(jsonValue, options)
+Line 292: _tmp_44.push({ no: 0, name: "SET" })
+Line 293: _tmp_44.push({ no: 1, name: "SET_BYTES" })
+Line 294: _tmp_44.push({ no: 2, name: "SET_IF_NOT_EXISTS" })
+Line 295: _tmp_44.push({ no: 3, name: "SET_BYTES_IF_NOT_EXISTS" })
+Line 296: _tmp_44.push({ no: 4, name: "APPEND" })
+Line 297: _tmp_44.push({ no: 5, name: "DELETE_PREFIX" })
+Line 298: _tmp_44.push({ no: 6, name: "SET_MAX_BIG_INT" })
+Line 299: _tmp_44.push({ no: 7, name: "SET_MAX_INT64" })
+Line 300: _tmp_44.push({ no: 8, name: "SET_MAX_FLOAT64" })
+Line 301: _tmp_44.push({ no: 9, name: "SET_MAX_BIG_DECIMAL" })
+Line 302: _tmp_44.push({ no: 10, name: "SET_MIN_BIG_INT" })
+Line 303: _tmp_44.push({ no: 11, name: "SET_MIN_INT64" })
+Line 304: _tmp_44.push({ no: 12, name: "SET_MIN_FLOAT64" })
+Line 305: _tmp_44.push({ no: 13, name: "SET_MIN_BIG_DECIMAL" })
+Line 306: _tmp_44.push({ no: 14, name: "SUM_BIG_INT" })
+Line 307: _tmp_44.push({ no: 15, name: "SUM_INT64" })
+Line 308: _tmp_44.push({ no: 16, name: "SUM_FLOAT64" })
+Line 309: _tmp_44.push({ no: 17, name: "SUM_BIG_DECIMAL" })
+Line 310: _tmp_44.push({ no: 18, name: "SET_SUM_INT64" })
+Line 311: _tmp_44.push({ no: 19, name: "SET_SUM_FLOAT64" })
+Line 312: _tmp_44.push({ no: 20, name: "SET_SUM_BIG_INT" })
+Line 313: _tmp_44.push({ no: 21, name: "SET_SUM_BIG_DECIMAL" })
+
+// File: src/proto/sf/substreams/intern/v2/service_connect.ts
+// ======================================================================
+Line 6: var ProcessRangeResponse = require("./service_pb.js").ProcessRangeResponse
+Line 7: var MethodKind = require("@bufbuild/protobuf").MethodKind
+
+// File: src/proto/sf/substreams/intern/v2/service_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 8: var Modules = require("../../v1/modules_pb.js").Modules
+Line 28: _tmp_1.push({ no: 0, name: "WASM_MODULE_TYPE_UNSPECIFIED" })
+Line 29: _tmp_1.push({ no: 1, name: "WASM_MODULE_TYPE_RPC_CALL" })
+Line 76: wasmExtensionConfigs: { [key: string]: string } = {};
+Line 120: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 127: proto3.util.newFieldList(() => [
+    { no: 2, name: "stop_block_num", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "output_module", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "modules", kind: "message", T: Modules },
+    { no: 5, name: "stage", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 6, name: "metering_config", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "first_streamable_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 9, name: "wasm_extension_configs", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 10, name: "merged_blocks_store", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 11, name: "state_store", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 12, name: "state_store_default_tag", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 13, name: "segment_size", kind: "scalar", T: 4 /* ScalarTy...
+Line 128: _tmp_14.push({ no: 2, name: "stop_block_num", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 129: _tmp_14.push({ no: 3, name: "output_module", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 130: _tmp_14.push({ no: 4, name: "modules", kind: "message", T: Modules })
+Line 131: _tmp_14.push({ no: 5, name: "stage", kind: "scalar", T: 13 /* ScalarType.UINT32 */ })
+Line 132: _tmp_14.push({ no: 6, name: "metering_config", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 133: _tmp_14.push({ no: 7, name: "first_streamable_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 134: _tmp_14.push({ no: 9, name: "wasm_extension_configs", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 135: _tmp_14.push({ no: 10, name: "merged_blocks_store", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 136: _tmp_14.push({ no: 11, name: "state_store", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 137: _tmp_14.push({ no: 12, name: "state_store_default_tag", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 138: _tmp_14.push({ no: 13, name: "segment_size", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 139: _tmp_14.push({ no: 14, name: "block_type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 140: _tmp_14.push({ no: 15, name: "segment_number", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 148: new ProcessRangeRequest().fromJson(jsonValue, options)
+Line 194: proto3.util.newFieldList(() => [
+    { no: 4, name: "failed", kind: "message", T: Failed, oneof: "type" },
+    { no: 5, name: "completed", kind: "message", T: Completed, oneof: "type" },
+    { no: 6, name: "update", kind: "message", T: Update, oneof: "type" },
+  ])
+Line 195: _tmp_39.push({ no: 4, name: "failed", kind: "message", T: Failed, oneof: "type" })
+Line 196: _tmp_39.push({ no: 5, name: "completed", kind: "message", T: Completed, oneof: "type" })
+Line 197: _tmp_39.push({ no: 6, name: "update", kind: "message", T: Update, oneof: "type" })
+Line 205: new ProcessRangeResponse().fromJson(jsonValue, options)
+Line 244: modulesStats: ModuleStats[] = [];
+Line 246: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 253: proto3.util.newFieldList(() => [
+    { no: 1, name: "duration_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "processed_blocks", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "total_bytes_read", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "total_bytes_written", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "modules_stats", kind: "message", T: ModuleStats, repeated: true },
+  ])
+Line 254: _tmp_52.push({ no: 1, name: "duration_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 255: _tmp_52.push({ no: 2, name: "processed_blocks", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 256: _tmp_52.push({ no: 3, name: "total_bytes_read", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 257: _tmp_52.push({ no: 4, name: "total_bytes_written", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 258: _tmp_52.push({ no: 5, name: "modules_stats", kind: "message", T: ModuleStats, repeated: true })
+Line 266: new Update().fromJson(jsonValue, options)
+Line 305: externalCallMetrics: ExternalCallMetric[] = [];
+Line 324: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 331: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "processing_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "store_operation_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "store_read_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "external_call_metrics", kind: "message", T: ExternalCallMetric, repeated: true },
+    { no: 10, name: "store_write_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 11, name: "store_deleteprefix_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 12, name: "store_size_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 332: _tmp_67.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 333: _tmp_67.push({ no: 2, name: "processing_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 334: _tmp_67.push({ no: 3, name: "store_operation_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 335: _tmp_67.push({ no: 4, name: "store_read_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 336: _tmp_67.push({ no: 5, name: "external_call_metrics", kind: "message", T: ExternalCallMetric, repeated: true })
+Line 337: _tmp_67.push({ no: 10, name: "store_write_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 338: _tmp_67.push({ no: 11, name: "store_deleteprefix_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 339: _tmp_67.push({ no: 12, name: "store_size_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 347: new ModuleStats().fromJson(jsonValue, options)
+Line 385: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 386: _tmp_85.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 387: _tmp_85.push({ no: 2, name: "count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 388: _tmp_85.push({ no: 3, name: "time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 396: new ExternalCallMetric().fromJson(jsonValue, options)
+Line 415: allProcessedRanges: BlockRange[] = [];
+Line 431: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 438: proto3.util.newFieldList(() => [
+    { no: 1, name: "all_processed_ranges", kind: "message", T: BlockRange, repeated: true },
+    { no: 2, name: "trace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 439: _tmp_98.push({ no: 1, name: "all_processed_ranges", kind: "message", T: BlockRange, repeated: true })
+Line 440: _tmp_98.push({ no: 2, name: "trace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 448: new Completed().fromJson(jsonValue, options)
+Line 472: logs: string[] = [];
+Line 482: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 489: proto3.util.newFieldList(() => [
+    { no: 1, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 490: _tmp_110.push({ no: 1, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 491: _tmp_110.push({ no: 2, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 492: _tmp_110.push({ no: 3, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 500: new Failed().fromJson(jsonValue, options)
+Line 533: proto3.util.newFieldList(() => [
+    { no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "end_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 534: _tmp_123.push({ no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 535: _tmp_123.push({ no: 3, name: "end_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 543: new BlockRange().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/options_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var FieldOptions$1 = require("@bufbuild/protobuf").FieldOptions
+Line 36: proto3.util.newFieldList(() => [
+    { no: 1, name: "load_from_file", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "zip_from_folder", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 37: _tmp_9.push({ no: 1, name: "load_from_file", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 38: _tmp_9.push({ no: 2, name: "zip_from_folder", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 46: new FieldOptions().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/rpc/v2/service_connect.ts
+// ======================================================================
+Line 6: var Response = require("./service_pb.js").Response
+Line 7: var MethodKind = require("@bufbuild/protobuf").MethodKind
+
+// File: src/proto/sf/substreams/rpc/v2/service_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 8: var Modules = require("../../v1/modules_pb.js").Modules
+Line 9: var BlockRef = require("../../v1/clock_pb.js").BlockRef
+Line 78: debugInitialStoreSnapshotForModules: string[] = [];
+Line 85: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 92: proto3.util.newFieldList(() => [
+    { no: 1, name: "start_block_num", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "start_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "stop_block_num", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "final_blocks_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "production_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "output_module", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "modules", kind: "message", T: Modules },
+    { no: 10, name: "debug_initial_store_snapshot_for_modules", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 11, name: "noop_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 93: _tmp_9.push({ no: 1, name: "start_block_num", kind: "scalar", T: 3 /* ScalarType.INT64 */ })
+Line 94: _tmp_9.push({ no: 2, name: "start_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 95: _tmp_9.push({ no: 3, name: "stop_block_num", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 96: _tmp_9.push({ no: 4, name: "final_blocks_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 97: _tmp_9.push({ no: 5, name: "production_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 98: _tmp_9.push({ no: 6, name: "output_module", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 99: _tmp_9.push({ no: 7, name: "modules", kind: "message", T: Modules })
+Line 100: _tmp_9.push({ no: 10, name: "debug_initial_store_snapshot_for_modules", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 101: _tmp_9.push({ no: 11, name: "noop_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 109: new Request().fromJson(jsonValue, options)
+Line 187: proto3.util.newFieldList(() => [
+    { no: 1, name: "session", kind: "message", T: SessionInit, oneof: "message" },
+    { no: 2, name: "progress", kind: "message", T: ModulesProgress, oneof: "message" },
+    { no: 3, name: "block_scoped_data", kind: "message", T: BlockScopedData, oneof: "message" },
+    { no: 4, name: "block_undo_signal", kind: "message", T: BlockUndoSignal, oneof: "message" },
+    { no: 5, name: "fatal_error", kind: "message", T: Error, oneof: "message" },
+    { no: 10, name: "debug_snapshot_data", kind: "message", T: InitialSnapshotData, oneof: "message" },
+    { no: 11, name: "debug_snapshot_complete", kind: "message", T: InitialSnapshotComplete, oneof: "message" },
+  ])
+Line 188: _tmp_29.push({ no: 1, name: "session", kind: "message", T: SessionInit, oneof: "message" })
+Line 189: _tmp_29.push({ no: 2, name: "progress", kind: "message", T: ModulesProgress, oneof: "message" })
+Line 190: _tmp_29.push({ no: 3, name: "block_scoped_data", kind: "message", T: BlockScopedData, oneof: "message" })
+Line 191: _tmp_29.push({ no: 4, name: "block_undo_signal", kind: "message", T: BlockUndoSignal, oneof: "message" })
+Line 192: _tmp_29.push({ no: 5, name: "fatal_error", kind: "message", T: Error, oneof: "message" })
+Line 193: _tmp_29.push({ no: 10, name: "debug_snapshot_data", kind: "message", T: InitialSnapshotData, oneof: "message" })
+Line 194: _tmp_29.push({ no: 11, name: "debug_snapshot_complete", kind: "message", T: InitialSnapshotComplete, oneof: "message" })
+Line 202: new Response().fromJson(jsonValue, options)
+Line 239: proto3.util.newFieldList(() => [
+    { no: 1, name: "last_valid_block", kind: "message", T: BlockRef },
+    { no: 2, name: "last_valid_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 240: _tmp_46.push({ no: 1, name: "last_valid_block", kind: "message", T: BlockRef })
+Line 241: _tmp_46.push({ no: 2, name: "last_valid_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 249: new BlockUndoSignal().fromJson(jsonValue, options)
+Line 290: debugMapOutputs: MapModuleOutput[] = [];
+Line 295: debugStoreOutputs: StoreModuleOutput[] = [];
+Line 297: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 304: proto3.util.newFieldList(() => [
+    { no: 1, name: "output", kind: "message", T: MapModuleOutput },
+    { no: 2, name: "clock", kind: "message", T: Clock },
+    { no: 3, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "final_block_height", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 10, name: "debug_map_outputs", kind: "message", T: MapModuleOutput, repeated: true },
+    { no: 11, name: "debug_store_outputs", kind: "message", T: StoreModuleOutput, repeated: true },
+  ])
+Line 305: _tmp_58.push({ no: 1, name: "output", kind: "message", T: MapModuleOutput })
+Line 306: _tmp_58.push({ no: 2, name: "clock", kind: "message", T: Clock })
+Line 307: _tmp_58.push({ no: 3, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 308: _tmp_58.push({ no: 4, name: "final_block_height", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 309: _tmp_58.push({ no: 10, name: "debug_map_outputs", kind: "message", T: MapModuleOutput, repeated: true })
+Line 310: _tmp_58.push({ no: 11, name: "debug_store_outputs", kind: "message", T: StoreModuleOutput, repeated: true })
+Line 318: new BlockScopedData().fromJson(jsonValue, options)
+Line 361: proto3.util.newFieldList(() => [
+    { no: 1, name: "trace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "resolved_start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "linear_handoff_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "max_parallel_workers", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 362: _tmp_74.push({ no: 1, name: "trace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 363: _tmp_74.push({ no: 2, name: "resolved_start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 364: _tmp_74.push({ no: 3, name: "linear_handoff_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 365: _tmp_74.push({ no: 4, name: "max_parallel_workers", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 373: new SessionInit().fromJson(jsonValue, options)
+Line 401: proto3.util.newFieldList(() => [
+    { no: 1, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 402: _tmp_88.push({ no: 1, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 410: new InitialSnapshotComplete().fromJson(jsonValue, options)
+Line 434: deltas: StoreDelta[] = [];
+Line 446: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 453: proto3.util.newFieldList(() => [
+    { no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "deltas", kind: "message", T: StoreDelta, repeated: true },
+    { no: 4, name: "sent_keys", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "total_keys", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 454: _tmp_99.push({ no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 455: _tmp_99.push({ no: 2, name: "deltas", kind: "message", T: StoreDelta, repeated: true })
+Line 456: _tmp_99.push({ no: 4, name: "sent_keys", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 457: _tmp_99.push({ no: 3, name: "total_keys", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 465: new InitialSnapshotData().fromJson(jsonValue, options)
+Line 505: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "map_output", kind: "message", T: Any },
+    { no: 10, name: "debug_info", kind: "message", T: OutputDebugInfo },
+  ])
+Line 506: _tmp_113.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 507: _tmp_113.push({ no: 2, name: "map_output", kind: "message", T: Any })
+Line 508: _tmp_113.push({ no: 10, name: "debug_info", kind: "message", T: OutputDebugInfo })
+Line 516: new MapModuleOutput().fromJson(jsonValue, options)
+Line 545: debugStoreDeltas: StoreDelta[] = [];
+Line 552: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 559: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "debug_store_deltas", kind: "message", T: StoreDelta, repeated: true },
+    { no: 10, name: "debug_info", kind: "message", T: OutputDebugInfo },
+  ])
+Line 560: _tmp_126.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 561: _tmp_126.push({ no: 2, name: "debug_store_deltas", kind: "message", T: StoreDelta, repeated: true })
+Line 562: _tmp_126.push({ no: 10, name: "debug_info", kind: "message", T: OutputDebugInfo })
+Line 570: new StoreModuleOutput().fromJson(jsonValue, options)
+Line 589: logs: string[] = [];
+Line 604: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 611: proto3.util.newFieldList(() => [
+    { no: 1, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "cached", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 612: _tmp_139.push({ no: 1, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 613: _tmp_139.push({ no: 2, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 614: _tmp_139.push({ no: 3, name: "cached", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 622: new OutputDebugInfo().fromJson(jsonValue, options)
+Line 645: runningJobs: Job[] = [];
+Line 652: modulesStats: ModuleStats[] = [];
+Line 659: stages: Stage[] = [];
+Line 666: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 673: proto3.util.newFieldList(() => [
+    { no: 2, name: "running_jobs", kind: "message", T: Job, repeated: true },
+    { no: 3, name: "modules_stats", kind: "message", T: ModuleStats, repeated: true },
+    { no: 4, name: "stages", kind: "message", T: Stage, repeated: true },
+    { no: 5, name: "processed_bytes", kind: "message", T: ProcessedBytes },
+  ])
+Line 674: _tmp_152.push({ no: 2, name: "running_jobs", kind: "message", T: Job, repeated: true })
+Line 675: _tmp_152.push({ no: 3, name: "modules_stats", kind: "message", T: ModuleStats, repeated: true })
+Line 676: _tmp_152.push({ no: 4, name: "stages", kind: "message", T: Stage, repeated: true })
+Line 677: _tmp_152.push({ no: 5, name: "processed_bytes", kind: "message", T: ProcessedBytes })
+Line 685: new ModulesProgress().fromJson(jsonValue, options)
+Line 718: proto3.util.newFieldList(() => [
+    { no: 1, name: "total_bytes_read", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "total_bytes_written", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 719: _tmp_166.push({ no: 1, name: "total_bytes_read", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 720: _tmp_166.push({ no: 2, name: "total_bytes_written", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 728: new ProcessedBytes().fromJson(jsonValue, options)
+Line 757: logs: string[] = [];
+Line 767: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 774: proto3.util.newFieldList(() => [
+    { no: 1, name: "module", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 775: _tmp_178.push({ no: 1, name: "module", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 776: _tmp_178.push({ no: 2, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 777: _tmp_178.push({ no: 3, name: "logs", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 778: _tmp_178.push({ no: 4, name: "logs_truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 786: new Error().fromJson(jsonValue, options)
+Line 834: proto3.util.newFieldList(() => [
+    { no: 1, name: "stage", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "stop_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "processed_blocks", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "duration_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 835: _tmp_192.push({ no: 1, name: "stage", kind: "scalar", T: 13 /* ScalarType.UINT32 */ })
+Line 836: _tmp_192.push({ no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 837: _tmp_192.push({ no: 3, name: "stop_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 838: _tmp_192.push({ no: 4, name: "processed_blocks", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 839: _tmp_192.push({ no: 5, name: "duration_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 847: new Job().fromJson(jsonValue, options)
+Line 866: modules: string[] = [];
+Line 871: completedRanges: BlockRange[] = [];
+Line 873: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 880: proto3.util.newFieldList(() => [
+    { no: 1, name: "modules", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "completed_ranges", kind: "message", T: BlockRange, repeated: true },
+  ])
+Line 881: _tmp_207.push({ no: 1, name: "modules", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true })
+Line 882: _tmp_207.push({ no: 2, name: "completed_ranges", kind: "message", T: BlockRange, repeated: true })
+Line 890: new Stage().fromJson(jsonValue, options)
+Line 935: externalCallMetrics: ExternalCallMetric[] = [];
+Line 994: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 1001: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "total_processed_block_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "total_processing_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "external_call_metrics", kind: "message", T: ExternalCallMetric, repeated: true },
+    { no: 5, name: "total_store_operation_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 6, name: "total_store_read_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 10, name: "total_store_write_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 11, name: "total_store_deleteprefix_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 12, name: "store_size_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 13, name: "total_store_merging_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 14, nam...
+Line 1002: _tmp_219.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 1003: _tmp_219.push({ no: 2, name: "total_processed_block_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1004: _tmp_219.push({ no: 3, name: "total_processing_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1005: _tmp_219.push({ no: 4, name: "external_call_metrics", kind: "message", T: ExternalCallMetric, repeated: true })
+Line 1006: _tmp_219.push({ no: 5, name: "total_store_operation_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1007: _tmp_219.push({ no: 6, name: "total_store_read_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1008: _tmp_219.push({ no: 10, name: "total_store_write_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1009: _tmp_219.push({ no: 11, name: "total_store_deleteprefix_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1010: _tmp_219.push({ no: 12, name: "store_size_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1011: _tmp_219.push({ no: 13, name: "total_store_merging_time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1012: _tmp_219.push({ no: 14, name: "store_currently_merging", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 1013: _tmp_219.push({ no: 15, name: "highest_contiguous_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1021: new ModuleStats().fromJson(jsonValue, options)
+Line 1059: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 1060: _tmp_241.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 1061: _tmp_241.push({ no: 2, name: "count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1062: _tmp_241.push({ no: 3, name: "time_ms", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1070: new ExternalCallMetric().fromJson(jsonValue, options)
+Line 1118: proto3.util.newFieldList(() => [
+    { no: 1, name: "operation", kind: "enum", T: proto3.getEnumType(StoreDelta_Operation) },
+    { no: 2, name: "ordinal", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "old_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 5, name: "new_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ])
+Line 1119: _tmp_256.push({ no: 1, name: "operation", kind: "enum", T: proto3.getEnumType(StoreDelta_Operation) })
+Line 1120: _tmp_256.push({ no: 2, name: "ordinal", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1121: _tmp_256.push({ no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 1122: _tmp_256.push({ no: 4, name: "old_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 1123: _tmp_256.push({ no: 5, name: "new_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 1131: new StoreDelta().fromJson(jsonValue, options)
+Line 1169: _tmp_263.push({ no: 0, name: "UNSET" })
+Line 1170: _tmp_263.push({ no: 1, name: "CREATE" })
+Line 1171: _tmp_263.push({ no: 2, name: "UPDATE" })
+Line 1172: _tmp_263.push({ no: 3, name: "DELETE" })
+Line 1196: proto3.util.newFieldList(() => [
+    { no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "end_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 1197: _tmp_277.push({ no: 2, name: "start_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1198: _tmp_277.push({ no: 3, name: "end_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 1206: new BlockRange().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/sink/service/v1/service_connect.ts
+// ======================================================================
+Line 6: var DeployResponse = require("./service_pb.js").DeployResponse
+Line 7: var MethodKind = require("@bufbuild/protobuf").MethodKind
+
+// File: src/proto/sf/substreams/sink/service/v1/service_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 8: var Package = require("../../../v1/package_pb.js").Package
+Line 66: _tmp_1.push({ no: 0, name: "UNKNOWN" })
+Line 67: _tmp_1.push({ no: 1, name: "RUNNING" })
+Line 68: _tmp_1.push({ no: 2, name: "FAILING" })
+Line 69: _tmp_1.push({ no: 3, name: "PAUSED" })
+Line 70: _tmp_1.push({ no: 4, name: "STOPPED" })
+Line 71: _tmp_1.push({ no: 5, name: "STARTING" })
+Line 72: _tmp_1.push({ no: 6, name: "PAUSING" })
+Line 73: _tmp_1.push({ no: 7, name: "STOPPING" })
+Line 74: _tmp_1.push({ no: 8, name: "REMOVING" })
+Line 75: _tmp_1.push({ no: 9, name: "RESUMING" })
+Line 95: parameters: Parameter[] = [];
+Line 97: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 104: proto3.util.newFieldList(() => [
+    { no: 1, name: "substreams_package", kind: "message", T: Package },
+    { no: 2, name: "development_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "parameters", kind: "message", T: Parameter, repeated: true },
+  ])
+Line 105: _tmp_21.push({ no: 1, name: "substreams_package", kind: "message", T: Package })
+Line 106: _tmp_21.push({ no: 2, name: "development_mode", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 107: _tmp_21.push({ no: 3, name: "parameters", kind: "message", T: Parameter, repeated: true })
+Line 115: new DeployRequest().fromJson(jsonValue, options)
+Line 148: proto3.util.newFieldList(() => [
+    { no: 1, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "value", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 149: _tmp_34.push({ no: 1, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 150: _tmp_34.push({ no: 2, name: "value", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 158: new Parameter().fromJson(jsonValue, options)
+Line 189: services: { [key: string]: string } = {};
+Line 201: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 208: proto3.util.newFieldList(() => [
+    { no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 4, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 209: _tmp_47.push({ no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 210: _tmp_47.push({ no: 2, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 211: _tmp_47.push({ no: 3, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 212: _tmp_47.push({ no: 4, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 213: _tmp_47.push({ no: 5, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 221: new DeployResponse().fromJson(jsonValue, options)
+Line 259: proto3.util.newFieldList(() => [
+    { no: 1, name: "substreams_package", kind: "message", T: Package },
+    { no: 2, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "reset", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ])
+Line 260: _tmp_63.push({ no: 1, name: "substreams_package", kind: "message", T: Package })
+Line 261: _tmp_63.push({ no: 2, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 262: _tmp_63.push({ no: 3, name: "reset", kind: "scalar", T: 8 /* ScalarType.BOOL */ })
+Line 270: new UpdateRequest().fromJson(jsonValue, options)
+Line 294: services: { [key: string]: string } = {};
+Line 306: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 313: proto3.util.newFieldList(() => [
+    { no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 314: _tmp_77.push({ no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 315: _tmp_77.push({ no: 2, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 316: _tmp_77.push({ no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 317: _tmp_77.push({ no: 4, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 325: new UpdateResponse().fromJson(jsonValue, options)
+Line 353: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 354: _tmp_92.push({ no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 362: new InfoRequest().fromJson(jsonValue, options)
+Line 386: services: { [key: string]: string } = {};
+Line 408: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 415: proto3.util.newFieldList(() => [
+    { no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "package_info", kind: "message", T: PackageInfo },
+    { no: 5, name: "progress", kind: "message", T: SinkProgress },
+    { no: 6, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 416: _tmp_104.push({ no: 1, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 417: _tmp_104.push({ no: 2, name: "services", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 418: _tmp_104.push({ no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 419: _tmp_104.push({ no: 4, name: "package_info", kind: "message", T: PackageInfo })
+Line 420: _tmp_104.push({ no: 5, name: "progress", kind: "message", T: SinkProgress })
+Line 421: _tmp_104.push({ no: 6, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 429: new InfoResponse().fromJson(jsonValue, options)
+Line 457: proto3.util.newFieldList(() => [
+    { no: 1, name: "last_processed_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 458: _tmp_121.push({ no: 1, name: "last_processed_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 466: new SinkProgress().fromJson(jsonValue, options)
+Line 509: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "version", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "output_module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "output_module_hash", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 510: _tmp_132.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 511: _tmp_132.push({ no: 2, name: "version", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 512: _tmp_132.push({ no: 3, name: "output_module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 513: _tmp_132.push({ no: 4, name: "output_module_hash", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 521: new PackageInfo().fromJson(jsonValue, options)
+Line 544: proto3.util.newFieldList(() => [
+  ])
+Line 552: new ListRequest().fromJson(jsonValue, options)
+Line 571: deployments: DeploymentWithStatus[] = [];
+Line 573: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 580: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployments", kind: "message", T: DeploymentWithStatus, repeated: true },
+  ])
+Line 581: _tmp_155.push({ no: 1, name: "deployments", kind: "message", T: DeploymentWithStatus, repeated: true })
+Line 589: new ListResponse().fromJson(jsonValue, options)
+Line 642: proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "package_info", kind: "message", T: PackageInfo },
+    { no: 5, name: "progress", kind: "message", T: SinkProgress },
+    { no: 6, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 643: _tmp_166.push({ no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 644: _tmp_166.push({ no: 2, name: "status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 645: _tmp_166.push({ no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 646: _tmp_166.push({ no: 4, name: "package_info", kind: "message", T: PackageInfo })
+Line 647: _tmp_166.push({ no: 5, name: "progress", kind: "message", T: SinkProgress })
+Line 648: _tmp_166.push({ no: 6, name: "motd", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 656: new DeploymentWithStatus().fromJson(jsonValue, options)
+Line 684: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 685: _tmp_182.push({ no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 693: new RemoveRequest().fromJson(jsonValue, options)
+Line 721: proto3.util.newFieldList(() => [
+    { no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+  ])
+Line 722: _tmp_193.push({ no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 730: new RemoveResponse().fromJson(jsonValue, options)
+Line 758: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 759: _tmp_204.push({ no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 767: new PauseRequest().fromJson(jsonValue, options)
+Line 800: proto3.util.newFieldList(() => [
+    { no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+  ])
+Line 801: _tmp_215.push({ no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 802: _tmp_215.push({ no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 810: new PauseResponse().fromJson(jsonValue, options)
+Line 838: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 839: _tmp_227.push({ no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 847: new StopRequest().fromJson(jsonValue, options)
+Line 880: proto3.util.newFieldList(() => [
+    { no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+  ])
+Line 881: _tmp_238.push({ no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 882: _tmp_238.push({ no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 890: new StopResponse().fromJson(jsonValue, options)
+Line 918: proto3.util.newFieldList(() => [
+    { no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 919: _tmp_250.push({ no: 1, name: "deployment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 927: new ResumeRequest().fromJson(jsonValue, options)
+Line 960: proto3.util.newFieldList(() => [
+    { no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+    { no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) },
+  ])
+Line 961: _tmp_261.push({ no: 1, name: "previous_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 962: _tmp_261.push({ no: 2, name: "new_status", kind: "enum", T: proto3.getEnumType(DeploymentStatus) })
+Line 970: new ResumeResponse().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/v1/clock_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 37: proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "number", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "timestamp", kind: "message", T: Timestamp },
+  ])
+Line 38: _tmp_9.push({ no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 39: _tmp_9.push({ no: 2, name: "number", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 40: _tmp_9.push({ no: 3, name: "timestamp", kind: "message", T: Timestamp })
+Line 48: new Clock().fromJson(jsonValue, options)
+Line 83: proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "number", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ])
+Line 84: _tmp_22.push({ no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 85: _tmp_22.push({ no: 2, name: "number", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 93: new BlockRef().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/v1/deltas_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 16: storeDeltas: StoreDelta[] = [];
+Line 18: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 25: proto3.util.newFieldList(() => [
+    { no: 1, name: "store_deltas", kind: "message", T: StoreDelta, repeated: true },
+  ])
+Line 26: _tmp_9.push({ no: 1, name: "store_deltas", kind: "message", T: StoreDelta, repeated: true })
+Line 34: new StoreDeltas().fromJson(jsonValue, options)
+Line 82: proto3.util.newFieldList(() => [
+    { no: 1, name: "operation", kind: "enum", T: proto3.getEnumType(StoreDelta_Operation) },
+    { no: 2, name: "ordinal", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "old_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 5, name: "new_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ])
+Line 83: _tmp_22.push({ no: 1, name: "operation", kind: "enum", T: proto3.getEnumType(StoreDelta_Operation) })
+Line 84: _tmp_22.push({ no: 2, name: "ordinal", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 85: _tmp_22.push({ no: 3, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 86: _tmp_22.push({ no: 4, name: "old_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 87: _tmp_22.push({ no: 5, name: "new_value", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 95: new StoreDelta().fromJson(jsonValue, options)
+Line 133: _tmp_29.push({ no: 0, name: "UNSET" })
+Line 134: _tmp_29.push({ no: 1, name: "CREATE" })
+Line 135: _tmp_29.push({ no: 2, name: "UPDATE" })
+Line 136: _tmp_29.push({ no: 3, name: "DELETE" })
+
+// File: src/proto/sf/substreams/v1/modules_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var protoInt64 = require("@bufbuild/protobuf").protoInt64
+Line 16: modules: Module[] = [];
+Line 21: binaries: Binary[] = [];
+Line 23: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 30: proto3.util.newFieldList(() => [
+    { no: 1, name: "modules", kind: "message", T: Module, repeated: true },
+    { no: 2, name: "binaries", kind: "message", T: Binary, repeated: true },
+  ])
+Line 31: _tmp_9.push({ no: 1, name: "modules", kind: "message", T: Module, repeated: true })
+Line 32: _tmp_9.push({ no: 2, name: "binaries", kind: "message", T: Binary, repeated: true })
+Line 40: new Modules().fromJson(jsonValue, options)
+Line 75: proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "content", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ])
+Line 76: _tmp_22.push({ no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 77: _tmp_22.push({ no: 2, name: "content", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 85: new Binary().fromJson(jsonValue, options)
+Line 142: inputs: Module_Input[] = [];
+Line 159: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 166: proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind_map", kind: "message", T: Module_KindMap, oneof: "kind" },
+    { no: 3, name: "kind_store", kind: "message", T: Module_KindStore, oneof: "kind" },
+    { no: 10, name: "kind_block_index", kind: "message", T: Module_KindBlockIndex, oneof: "kind" },
+    { no: 4, name: "binary_index", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 5, name: "binary_entrypoint", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "inputs", kind: "message", T: Module_Input, repeated: true },
+    { no: 7, name: "output", kind: "message", T: Module_Output },
+    { no: 8, name: "initial_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 9, name: "block_filter", kind: "message", T: Module_BlockFilter },
+  ])
+Line 167: _tmp_35.push({ no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 168: _tmp_35.push({ no: 2, name: "kind_map", kind: "message", T: Module_KindMap, oneof: "kind" })
+Line 169: _tmp_35.push({ no: 3, name: "kind_store", kind: "message", T: Module_KindStore, oneof: "kind" })
+Line 170: _tmp_35.push({ no: 10, name: "kind_block_index", kind: "message", T: Module_KindBlockIndex, oneof: "kind" })
+Line 171: _tmp_35.push({ no: 4, name: "binary_index", kind: "scalar", T: 13 /* ScalarType.UINT32 */ })
+Line 172: _tmp_35.push({ no: 5, name: "binary_entrypoint", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 173: _tmp_35.push({ no: 6, name: "inputs", kind: "message", T: Module_Input, repeated: true })
+Line 174: _tmp_35.push({ no: 7, name: "output", kind: "message", T: Module_Output })
+Line 175: _tmp_35.push({ no: 8, name: "initial_block", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 176: _tmp_35.push({ no: 9, name: "block_filter", kind: "message", T: Module_BlockFilter })
+Line 184: new Module().fromJson(jsonValue, options)
+Line 231: proto3.util.newFieldList(() => [
+    { no: 1, name: "module", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "query_string", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "query" },
+    { no: 3, name: "query_from_params", kind: "message", T: Module_QueryFromParams, oneof: "query" },
+  ])
+Line 232: _tmp_56.push({ no: 1, name: "module", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 233: _tmp_56.push({ no: 2, name: "query_string", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "query" })
+Line 234: _tmp_56.push({ no: 3, name: "query_from_params", kind: "message", T: Module_QueryFromParams, oneof: "query" })
+Line 242: new Module_BlockFilter().fromJson(jsonValue, options)
+Line 265: proto3.util.newFieldList(() => [
+  ])
+Line 273: new Module_QueryFromParams().fromJson(jsonValue, options)
+Line 301: proto3.util.newFieldList(() => [
+    { no: 1, name: "output_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 302: _tmp_78.push({ no: 1, name: "output_type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 310: new Module_KindMap().fromJson(jsonValue, options)
+Line 352: proto3.util.newFieldList(() => [
+    { no: 1, name: "update_policy", kind: "enum", T: proto3.getEnumType(Module_KindStore_UpdatePolicy) },
+    { no: 2, name: "value_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 353: _tmp_89.push({ no: 1, name: "update_policy", kind: "enum", T: proto3.getEnumType(Module_KindStore_UpdatePolicy) })
+Line 354: _tmp_89.push({ no: 2, name: "value_type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 362: new Module_KindStore().fromJson(jsonValue, options)
+Line 434: _tmp_93.push({ no: 0, name: "UPDATE_POLICY_UNSET" })
+Line 435: _tmp_93.push({ no: 1, name: "UPDATE_POLICY_SET" })
+Line 436: _tmp_93.push({ no: 2, name: "UPDATE_POLICY_SET_IF_NOT_EXISTS" })
+Line 437: _tmp_93.push({ no: 3, name: "UPDATE_POLICY_ADD" })
+Line 438: _tmp_93.push({ no: 4, name: "UPDATE_POLICY_MIN" })
+Line 439: _tmp_93.push({ no: 5, name: "UPDATE_POLICY_MAX" })
+Line 440: _tmp_93.push({ no: 6, name: "UPDATE_POLICY_APPEND" })
+Line 441: _tmp_93.push({ no: 7, name: "UPDATE_POLICY_SET_SUM" })
+Line 460: proto3.util.newFieldList(() => [
+    { no: 1, name: "output_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 461: _tmp_111.push({ no: 1, name: "output_type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 469: new Module_KindBlockIndex().fromJson(jsonValue, options)
+Line 521: proto3.util.newFieldList(() => [
+    { no: 1, name: "source", kind: "message", T: Module_Input_Source, oneof: "input" },
+    { no: 2, name: "map", kind: "message", T: Module_Input_Map, oneof: "input" },
+    { no: 3, name: "store", kind: "message", T: Module_Input_Store, oneof: "input" },
+    { no: 4, name: "params", kind: "message", T: Module_Input_Params, oneof: "input" },
+  ])
+Line 522: _tmp_123.push({ no: 1, name: "source", kind: "message", T: Module_Input_Source, oneof: "input" })
+Line 523: _tmp_123.push({ no: 2, name: "map", kind: "message", T: Module_Input_Map, oneof: "input" })
+Line 524: _tmp_123.push({ no: 3, name: "store", kind: "message", T: Module_Input_Store, oneof: "input" })
+Line 525: _tmp_123.push({ no: 4, name: "params", kind: "message", T: Module_Input_Params, oneof: "input" })
+Line 533: new Module_Input().fromJson(jsonValue, options)
+Line 563: proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 564: _tmp_137.push({ no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 572: new Module_Input_Source().fromJson(jsonValue, options)
+Line 602: proto3.util.newFieldList(() => [
+    { no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 603: _tmp_148.push({ no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 611: new Module_Input_Map().fromJson(jsonValue, options)
+Line 644: proto3.util.newFieldList(() => [
+    { no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "mode", kind: "enum", T: proto3.getEnumType(Module_Input_Store_Mode) },
+  ])
+Line 645: _tmp_159.push({ no: 1, name: "module_name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 646: _tmp_159.push({ no: 2, name: "mode", kind: "enum", T: proto3.getEnumType(Module_Input_Store_Mode) })
+Line 654: new Module_Input_Store().fromJson(jsonValue, options)
+Line 687: _tmp_163.push({ no: 0, name: "UNSET" })
+Line 688: _tmp_163.push({ no: 1, name: "GET" })
+Line 689: _tmp_163.push({ no: 2, name: "DELTAS" })
+Line 708: proto3.util.newFieldList(() => [
+    { no: 1, name: "value", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 709: _tmp_176.push({ no: 1, name: "value", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 717: new Module_Input_Params().fromJson(jsonValue, options)
+Line 745: proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 746: _tmp_187.push({ no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 754: new Module_Output().fromJson(jsonValue, options)
+
+// File: src/proto/sf/substreams/v1/package_pb.ts
+// ======================================================================
+Line 6: var BinaryReadOptions = require("@bufbuild/protobuf").BinaryReadOptions
+Line 7: var FileDescriptorProto = require("@bufbuild/protobuf").FileDescriptorProto
+Line 8: var Modules = require("./modules_pb.js").Modules
+Line 20: protoFiles: FileDescriptorProto[] = [];
+Line 35: moduleMeta: ModuleMetadata[] = [];
+Line 40: packageMeta: PackageMetadata[] = [];
+Line 69: networks: { [key: string]: NetworkParams } = {};
+Line 74: blockFilters: { [key: string]: string } = {};
+Line 76: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 83: proto3.util.newFieldList(() => [
+    { no: 1, name: "proto_files", kind: "message", T: FileDescriptorProto, repeated: true },
+    { no: 5, name: "version", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 6, name: "modules", kind: "message", T: Modules },
+    { no: 7, name: "module_meta", kind: "message", T: ModuleMetadata, repeated: true },
+    { no: 8, name: "package_meta", kind: "message", T: PackageMetadata, repeated: true },
+    { no: 9, name: "network", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "sink_config", kind: "message", T: Any },
+    { no: 11, name: "sink_module", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 12, name: "image", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 13, name: "networks", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "message", T: NetworkParams} },
+    { no: 14, name: "block_filters", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+  ])
+Line 84: _tmp_12.push({ no: 1, name: "proto_files", kind: "message", T: FileDescriptorProto, repeated: true })
+Line 85: _tmp_12.push({ no: 5, name: "version", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 86: _tmp_12.push({ no: 6, name: "modules", kind: "message", T: Modules })
+Line 87: _tmp_12.push({ no: 7, name: "module_meta", kind: "message", T: ModuleMetadata, repeated: true })
+Line 88: _tmp_12.push({ no: 8, name: "package_meta", kind: "message", T: PackageMetadata, repeated: true })
+Line 89: _tmp_12.push({ no: 9, name: "network", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 90: _tmp_12.push({ no: 10, name: "sink_config", kind: "message", T: Any })
+Line 91: _tmp_12.push({ no: 11, name: "sink_module", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 92: _tmp_12.push({ no: 12, name: "image", kind: "scalar", T: 12 /* ScalarType.BYTES */ })
+Line 93: _tmp_12.push({ no: 13, name: "networks", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "message", T: NetworkParams} })
+Line 94: _tmp_12.push({ no: 14, name: "block_filters", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 102: new Package().fromJson(jsonValue, options)
+Line 121: initialBlocks: { [key: string]: bigint } = {};
+Line 126: params: { [key: string]: string } = {};
+Line 128: {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+Line 135: proto3.util.newFieldList(() => [
+    { no: 1, name: "initialBlocks", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 4 /* ScalarType.UINT64 */} },
+    { no: 2, name: "params", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+  ])
+Line 136: _tmp_37.push({ no: 1, name: "initialBlocks", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 4 /* ScalarType.UINT64 */} })
+Line 137: _tmp_37.push({ no: 2, name: "params", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} })
+Line 145: new NetworkParams().fromJson(jsonValue, options)
+Line 188: proto3.util.newFieldList(() => [
+    { no: 1, name: "version", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "doc", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 189: _tmp_51.push({ no: 1, name: "version", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 190: _tmp_51.push({ no: 2, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 191: _tmp_51.push({ no: 3, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 192: _tmp_51.push({ no: 4, name: "doc", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 200: new PackageMetadata().fromJson(jsonValue, options)
+Line 235: proto3.util.newFieldList(() => [
+    { no: 1, name: "package_index", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "doc", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ])
+Line 236: _tmp_65.push({ no: 1, name: "package_index", kind: "scalar", T: 4 /* ScalarType.UINT64 */ })
+Line 237: _tmp_65.push({ no: 2, name: "doc", kind: "scalar", T: 9 /* ScalarType.STRING */ })
+Line 245: new ModuleMetadata().fromJson(jsonValue, options)
+
+// File: src/testutils/index.ts
+// ======================================================================
+Line 1: var _create-substream-fixture.js = require("./packages/create-substream-fixture.js")
+Line 2: var _standard-test-module.js = require("./modules/standard-test-module.js")
+Line 3: var _simple-test-module.js = require("./modules/simple-test-module.js")
+
+// File: src/testutils/modules/simple-test-module.ts
+// ======================================================================
+Line 1: var Module = require("@substreams/core/proto").Module
+Line 4: _tmp_0.push(new Module({
+    name: "A",
+    initialBlock: 0n,
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+  }))
+Line 12: _tmp_0.push(new Module({
+    name: "B",
+    initialBlock: 0n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "A",
+          },
+        },
+      },
+    ],
+  }))
+Line 20: _tmp_9.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "A",
+          },
+        },
+      })
+Line 30: _tmp_0.push(new Module({
+    name: "C",
+    initialBlock: 0n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "A",
+          },
+        },
+      },
+    ],
+  }))
+Line 38: _tmp_17.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "A",
+          },
+        },
+      })
+Line 48: _tmp_0.push(new Module({
+    name: "D",
+    initialBlock: 0n,
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      },
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "C",
+          },
+        },
+      },
+    ],
+  }))
+Line 56: _tmp_25.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      })
+Line 64: _tmp_25.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "C",
+          },
+        },
+      })
+Line 74: _tmp_0.push(new Module({
+    name: "E",
+    initialBlock: 0n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      },
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      },
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "X",
+          },
+        },
+      },
+    ],
+  }))
+Line 82: _tmp_36.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      })
+Line 90: _tmp_36.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      })
+Line 98: _tmp_36.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "X",
+          },
+        },
+      })
+Line 108: _tmp_0.push(new Module({
+    name: "F",
+    initialBlock: 0n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      },
+    ],
+  }))
+Line 116: _tmp_50.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      })
+Line 126: _tmp_0.push(new Module({
+    name: "X",
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+  }))
+
+// File: src/testutils/modules/standard-test-module.ts
+// ======================================================================
+Line 1: var Module = require("@substreams/core/proto").Module
+Line 4: _tmp_0.push(new Module({
+    name: "As",
+    initialBlock: 0n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+  }))
+Line 12: _tmp_0.push(new Module({
+    name: "Am",
+    initialBlock: 0n,
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+  }))
+Line 20: _tmp_0.push(new Module({
+    name: "B",
+    initialBlock: 10n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "Am",
+          },
+        },
+      },
+    ],
+  }))
+Line 28: _tmp_13.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "Am",
+          },
+        },
+      })
+Line 38: _tmp_0.push(new Module({
+    name: "C",
+    initialBlock: 0n,
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "As",
+          },
+        },
+      },
+    ],
+  }))
+Line 46: _tmp_21.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "As",
+          },
+        },
+      })
+Line 56: _tmp_0.push(new Module({
+    name: "D",
+    initialBlock: 0n,
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      },
+    ],
+  }))
+Line 64: _tmp_29.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "B",
+          },
+        },
+      })
+Line 74: _tmp_0.push(new Module({
+    name: "E",
+    initialBlock: 5n,
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "C",
+          },
+        },
+      },
+    ],
+  }))
+Line 82: _tmp_37.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "C",
+          },
+        },
+      })
+Line 92: _tmp_0.push(new Module({
+    name: "F",
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "C",
+          },
+        },
+      },
+    ],
+  }))
+Line 99: _tmp_45.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "C",
+          },
+        },
+      })
+Line 109: _tmp_0.push(new Module({
+    name: "G",
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      },
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "E",
+          },
+        },
+      },
+    ],
+  }))
+Line 116: _tmp_53.push({
+        input: {
+          case: "map",
+          value: {
+            moduleName: "D",
+          },
+        },
+      })
+Line 124: _tmp_53.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "E",
+          },
+        },
+      })
+Line 134: _tmp_0.push(new Module({
+    name: "K",
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "G",
+          },
+        },
+      },
+    ],
+  }))
+Line 141: _tmp_64.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "G",
+          },
+        },
+      })
+Line 151: _tmp_0.push(new Module({
+    name: "H",
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+  }))
+Line 158: _tmp_0.push(new Module({
+    name: "SimpleStore",
+    kind: {
+      case: "kindStore",
+      value: {},
+    },
+  }))
+Line 165: _tmp_0.push(new Module({
+    name: "MapDependsOnStore",
+    kind: {
+      case: "kindMap",
+      value: {},
+    },
+    inputs: [
+      {
+        input: {
+          case: "store",
+          value: {
+            moduleName: "SimpleStore",
+          },
+        },
+      },
+    ],
+  }))
+Line 172: _tmp_80.push({
+        input: {
+          case: "store",
+          value: {
+            moduleName: "SimpleStore",
+          },
+        },
+      })
+
+// File: src/testutils/packages/create-substream-fixture.ts
+// ======================================================================
+Line 1: var fs = require("node:fs")
+Line 2: var url = require("node:url")
+Line 3: var createSubstream = require("@substreams/core").createSubstream
+Line 6: const handle = fs.readFileSync(url.fileURLToPath(new URL(`./${name}.spkg`, import.meta.url)))
+
+// File: src/utils/create-registry.ts
+// ======================================================================
+Line 1: var createRegistryFromDescriptors = require("@bufbuild/protobuf").createRegistryFromDescriptors
+Line 3: var FileDescriptorProto = require("@bufbuild/protobuf").FileDescriptorProto
+Line 4: var Package = require("../proto.js").Package
+Line 7: topoSort(substream.protoFiles)
+Line 12: {
+  const graph = new Map<string, Set<string>>();
+  const deps = new Map<string, Set<string>>();
+
+  // Build dependency graph
+  for (const file of protoFiles) {
+    if (!file.name) {
+      continue;
+    }
+    graph.set(file.name, new Set(file.dependency));
+    for (const dep of file.dependency) {
+      if (!deps.has(dep)) {
+        deps.set(dep, new Set());
+      }
+      deps.get(dep)?.add(file.name);
+    }
+  }
+
+  // Find initial nodes with no dependencies
+  const ordered: FileDescriptorProto[] = [];
+  const remaining = new Set(protoFiles);
+  const ready = new Set(protoFiles.filter((f) => f.dependency.length === 0));
+
+  while (ready.size > 0) {
+    // Take the first ready node
+    const current = ready.values().next().value;
+    ready.delete(current);
+    remaining.delete(current);
+    ordered.push(current);
+
+    // Check what nodes are now ready
+    if (deps.has(current.name)) {
+      const current_deps = deps.get(current.name);
+      if (!current_deps) {
+        throw new Error(`M...
+Line 17: _iterator_0.next()
+Line 22: _iterator_1.next()
+Line 31: const ordered: FileDescriptorProto[] = []
+Line 37: ready.values().next()
+Line 40: ordered.push(current)
+Line 48: for (const dependent of current_deps) {
+        const depNode = [...remaining].find((f) => f.name === dependent);
+        if (!depNode) {
+          continue;
+        }
+
+        const depGraph = graph.get(dependent);
+        if (!depGraph) {
+          throw new Error(`Missing graph for ${dependent}`);
+        }
+        depGraph.delete(current.name);
+
+        if (depGraph.size === 0) {
+          ready.add(depNode);
+        }
+      }
+Line 49: const depNode = [...remaining].find((f) => f.name === dependent)
+
+// File: src/utils/create-request.ts
+// ======================================================================
+Line 1: var createModuleGraph = require("../manifest/graph/create-module-graph.js").createModuleGraph
+Line 2: var Modules = require("../proto.js").Modules
+Line 3: var getModuleOrThrow = require("./get-module.js").getModuleOrThrow
+Line 66: resolveStartBlockNum(moduleGraph, resolvedOutputModule, startBlockNum)
+Line 69: new Request({
+    modules: requestModules,
+    startBlockNum: resolvedStartBlockNum,
+    stopBlockNum: resolvedStopBlockNum,
+    outputModule: resolvedOutputModule.name,
+    productionMode: productionMode ?? false,
+    finalBlocksOnly: finalBlocksOnly ?? false,
+    debugInitialStoreSnapshotForModules: debugInitialStoreSnapshotForModules ?? [],
+    ...(startCursor !== undefined ? { startCursor } : undefined),
+  })
+Line 76: _tmp_13.debugInitialStoreSnapshotForModules = debugInitialStoreSnapshotForModules ?? []
+Line 81: {
+  const requestModules = new Modules();
+  const requiredModules = [outputModule, ...moduleGraph.ancestorsOf(outputModule)];
+  for (const module of requiredModules) {
+    const moduleBinary = packageModules.binaries[module.binaryIndex];
+    if (moduleBinary === undefined) {
+      throw new Error(`Missing ${module.name} module binary at index ${module.binaryIndex}`);
+    }
+
+    let binaryIndex = requestModules.binaries.indexOf(moduleBinary);
+    if (binaryIndex === -1) {
+      binaryIndex = requestModules.binaries.push(moduleBinary) - 1;
+    }
+
+    requestModules.modules.push(new Module({ ...module, binaryIndex }));
+  }
+
+  return requestModules;
+}
+Line 83: const requiredModules = [outputModule, ...moduleGraph.ancestorsOf(outputModule)]
+Line 84: for (const module of requiredModules) {
+    const moduleBinary = packageModules.binaries[module.binaryIndex];
+    if (moduleBinary === undefined) {
+      throw new Error(`Missing ${module.name} module binary at index ${module.binaryIndex}`);
+    }
+
+    let binaryIndex = requestModules.binaries.indexOf(moduleBinary);
+    if (binaryIndex === -1) {
+      binaryIndex = requestModules.binaries.push(moduleBinary) - 1;
+    }
+
+    requestModules.modules.push(new Module({ ...module, binaryIndex }));
+  }
+Line 85: const moduleBinary = packageModules.binaries[module.binaryIndex]
+Line 92: requestModules.binaries.push(moduleBinary)
+Line 95: requestModules.modules.push(new Module({ ...module, binaryIndex }))
+Line 125: getModuleOrThrow(substreamPackage.modules?.modules ?? [], outputModule)
+
+// File: src/utils/create-substream.ts
+// ======================================================================
+Line 1: var Package = require("../proto.js").Package
+
+// File: src/utils/fetch-substream.ts
+// ======================================================================
+Line 1: var createSubstream = require("./create-substream.js").createSubstream
+Line 3: function fetchSubstream = async function fetchSubstream(...args: Parameters<typeof fetch>) {
+  const response = await fetch(...args);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch substream (code ${response.status}): ${response.statusText}`);
+  }
+
+  const blob = await response.blob();
+  const buffer = await blob.arrayBuffer();
+
+  return createSubstream(buffer);
+}
+Line 4: const response = await fetch(...args)
+Line 9: response.blob()
+
+// File: src/utils/generate-mermaid-graph.ts
+// ======================================================================
+Line 1: var Module_Input_Store_Mode = require("../proto.js").Module_Input_Store_Mode
+Line 3: {
+  const chunks: string[] = ["graph TD;"];
+
+  for (const module of modules ?? []) {
+    const moduleName = module.name;
+    const sanitizedModuleName = sanitizeName(moduleName);
+
+    switch (module.kind.case) {
+      case "kindMap": {
+        chunks.push(`  ${sanitizedModuleName}[map: ${moduleName}];`);
+        break;
+      }
+
+      case "kindStore": {
+        chunks.push(`  ${sanitizedModuleName}[store: ${moduleName}];`);
+        break;
+      }
+    }
+
+    for (const { input } of module.inputs) {
+      switch (input.case) {
+        case "source": {
+          const inputName = input.value.type;
+          const sanitizedInputName = sanitizeName(inputName);
+          chunks.push(`  ${sanitizedInputName}[source: ${inputName}] --> ${sanitizedModuleName};`);
+          break;
+        }
+
+        case "map": {
+          const mapName = input.value.moduleName;
+          const sanitizedMapName = sanitizeName(mapName);
+          chunks.push(`  ${sanitizedMapName} --> ${sanitizedModuleName};`);...
+Line 4: const chunks: string[] = ["graph TD;"]
+Line 6: for (const module of modules ?? []) {
+    const moduleName = module.name;
+    const sanitizedModuleName = sanitizeName(moduleName);
+
+    switch (module.kind.case) {
+      case "kindMap": {
+        chunks.push(`  ${sanitizedModuleName}[map: ${moduleName}];`);
+        break;
+      }
+
+      case "kindStore": {
+        chunks.push(`  ${sanitizedModuleName}[store: ${moduleName}];`);
+        break;
+      }
+    }
+
+    for (const { input } of module.inputs) {
+      switch (input.case) {
+        case "source": {
+          const inputName = input.value.type;
+          const sanitizedInputName = sanitizeName(inputName);
+          chunks.push(`  ${sanitizedInputName}[source: ${inputName}] --> ${sanitizedModuleName};`);
+          break;
+        }
+
+        case "map": {
+          const mapName = input.value.moduleName;
+          const sanitizedMapName = sanitizeName(mapName);
+          chunks.push(`  ${sanitizedMapName} --> ${sanitizedModuleName};`);
+          break;
+        }
+
+        case "stor...
+Line 8: sanitizeName(moduleName)
+Line 10: switch (module.kind.case) {
+      case "kindMap": {
+        chunks.push(`  ${sanitizedModuleName}[map: ${moduleName}];`);
+        break;
+      }
+
+      case "kindStore": {
+        chunks.push(`  ${sanitizedModuleName}[store: ${moduleName}];`);
+        break;
+      }
+    }
+Line 11: {
+        chunks.push(`  ${sanitizedModuleName}[map: ${moduleName}];`);
+        break;
+      }
+Line 12: chunks.push(`  ${sanitizedModuleName}[map: ${moduleName}];`)
+Line 16: {
+        chunks.push(`  ${sanitizedModuleName}[store: ${moduleName}];`);
+        break;
+      }
+Line 17: chunks.push(`  ${sanitizedModuleName}[store: ${moduleName}];`)
+Line 22: _iterator_1.next()
+Line 23: switch (input.case) {
+        case "source": {
+          const inputName = input.value.type;
+          const sanitizedInputName = sanitizeName(inputName);
+          chunks.push(`  ${sanitizedInputName}[source: ${inputName}] --> ${sanitizedModuleName};`);
+          break;
+        }
+
+        case "map": {
+          const mapName = input.value.moduleName;
+          const sanitizedMapName = sanitizeName(mapName);
+          chunks.push(`  ${sanitizedMapName} --> ${sanitizedModuleName};`);
+          break;
+        }
+
+        case "store": {
+          const storeName = input.value.moduleName;
+          const sanitizedStoreName = sanitizeName(storeName);
+          if (input.value.mode === Module_Input_Store_Mode.DELTAS) {
+            chunks.push(`  ${sanitizedStoreName} -- deltas --> ${sanitizedModuleName};`);
+          } else {
+            chunks.push(`  ${sanitizedStoreName} --> ${sanitizedModuleName};`);
+          }
+          break;
+        }
+
+        case "params": {
+          chunks.pu...
+Line 24: {
+          const inputName = input.value.type;
+          const sanitizedInputName = sanitizeName(inputName);
+          chunks.push(`  ${sanitizedInputName}[source: ${inputName}] --> ${sanitizedModuleName};`);
+          break;
+        }
+Line 26: sanitizeName(inputName)
+Line 27: chunks.push(`  ${sanitizedInputName}[source: ${inputName}] --> ${sanitizedModuleName};`)
+Line 33: sanitizeName(mapName)
+Line 34: chunks.push(`  ${sanitizedMapName} --> ${sanitizedModuleName};`)
+Line 40: sanitizeName(storeName)
+Line 42: chunks.push(`  ${sanitizedStoreName} -- deltas --> ${sanitizedModuleName};`)
+Line 44: chunks.push(`  ${sanitizedStoreName} --> ${sanitizedModuleName};`)
+Line 49: {
+          chunks.push(`  ${sanitizedModuleName}:params[params] --> ${sanitizedModuleName};`);
+          break;
+        }
+Line 50: chunks.push(`  ${sanitizedModuleName}:params[params] --> ${sanitizedModuleName};`)
+Line 57: chunks.join("\n")
+Line 62: name.endsWith("_end")
+
+// File: src/utils/get-module.ts
+// ======================================================================
+Line 1: var Module = require("../proto.js").Module
+Line 4: modules.find((value) => value.name === name)
+
+// File: src/utils/get-modules.ts
+// ======================================================================
+Line 1: var Package = require("../proto.js").Package
+Line 2: var isMapModule = require("./is-map-module.js").isMapModule
+Line 3: var isStoreModule = require("./is-store-module.js").isStoreModule
+Line 16: {
+  const modules = substream.modules?.modules ?? [];
+  if (kind === "both") {
+    return modules.filter((module) => isMapModule(module) || isStoreModule(module)) as GetModulesReturnType<TKind>;
+  }
+
+  if (kind === "map") {
+    return modules.filter((module) => isMapModule(module)) as GetModulesReturnType<TKind>;
+  }
+
+  if (kind === "store") {
+    return modules.filter((module) => isStoreModule(module)) as GetModulesReturnType<TKind>;
+  }
+
+  throw new Error(`Invalid module kind ${kind}`);
+}
+Line 17: const modules = substream.modules?.modules ?? []
+
+// File: src/utils/get-output-type.ts
+// ======================================================================
+Line 1: var IMessageTypeRegistry = require("@bufbuild/protobuf").IMessageTypeRegistry
+Line 2: var Module = require("../proto.js").Module
+Line 3: var getProtoType = require("./get-proto-type.js").getProtoType
+Line 4: var isMapModule = require("./is-map-module.js").isMapModule
+Line 11: getProtoType(module.kind.value.outputType, registry)
+
+// File: src/utils/get-proto-type.ts
+// ======================================================================
+Line 1: var IMessageTypeRegistry = require("@bufbuild/protobuf").IMessageTypeRegistry
+Line 2: var getProtoTypeName = require("./get-proto-type-name.js").getProtoTypeName
+Line 5: getProtoTypeName(typeName)
+Line 18: getProtoType(typeName, registry)
+
+// File: src/utils/is-empty-message.ts
+// ======================================================================
+Line 1: var AnyMessage = require("@bufbuild/protobuf").AnyMessage
+Line 5: message.getType().fields.list()
+Line 9: message.toBinary()
+
+// File: src/utils/is-map-module.ts
+// ======================================================================
+Line 1: var Module = require("../proto.js").Module
+
+// File: src/utils/is-store-module.ts
+// ======================================================================
+Line 1: var Module = require("../proto.js").Module
+
+// File: src/utils/merge-progress-ranges.ts
+// ======================================================================
+Line 10: ranges.slice().sort(([a], [b]) => {
+    return a === b ? 0 : a < b ? -1 : 1;
+  })
+Line 23: {
+  let [previous] = ranges;
+  if (previous === undefined) {
+    return [];
+  }
+
+  // Ensure we are not modifying the original array.
+  previous = [previous[0], previous[1]];
+  const result = [previous];
+
+  for (const next of ranges) {
+    if (next[0] > previous[1] + BigInt(1)) {
+      previous = [next[0], next[1]];
+      result.push(previous);
+      continue;
+    }
+
+    if (next[1] > previous[1]) {
+      previous[1] = next[1];
+    }
+  }
+
+  return result;
+}
+Line 24: let [previous] = ranges
+Line 30: previous = [previous[0], previous[1]]
+Line 31: const result = [previous]
+Line 33: _iterator_0.next()
+Line 34: {
+      previous = [next[0], next[1]];
+      result.push(previous);
+      continue;
+    }
+Line 35: previous = [next[0], next[1]]
+Line 36: result.push(previous)
+Line 40: {
+      previous[1] = next[1];
+    }
+Line 41: previous[1] = next[1]
+
+// File: src/utils/store-mode-name.ts
+// ======================================================================
+Line 1: var proto3 = require("@bufbuild/protobuf").proto3
+Line 2: var Module_Input_Store_Mode = require("../proto.js").Module_Input_Store_Mode
+Line 7: mode.toString()
+
+// File: src/utils/stream-blocks.ts
+// ======================================================================
+Line 1: var createPromiseClient = require("@connectrpc/connect").createPromiseClient
+Line 2: var Response = require("../proto.js").Response
+
+// File: src/utils/to-hex.ts
+// ======================================================================
+Line 2: Array.from(array, (value) => value.toString(16).padStart(2, "0")).join("")
+
+// File: src/utils/unpack-map-output.ts
+// ======================================================================
+Line 1: var IMessageTypeRegistry = require("@bufbuild/protobuf").IMessageTypeRegistry
+Line 2: var Response = require("../proto.js").Response

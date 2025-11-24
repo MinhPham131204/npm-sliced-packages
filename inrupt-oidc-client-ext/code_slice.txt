@@ -1,0 +1,205 @@
+// File: src/cleanup/cleanup.ts
+// ======================================================================
+Line 22: var WebStorageStateStore = require("@inrupt/oidc-client").WebStorageStateStore
+Line 23: var removeOpenIdParams = require("@inrupt/solid-client-authn-core").removeOpenIdParams
+Line 39: redirectUrl.includes(`${cleanedUrl.origin}/`)
+Line 54: {
+  const client = new OidcClient({
+    // TODO: We should look at the various interfaces being used for storage,
+    //  i.e. between oidc-client-js (WebStorageStoreState), localStorage
+    //  (which has an interface Storage), and our own proprietary interface
+    //  IStorage - i.e. we should really just be using the browser Web Storage
+    //  API, e.g. "stateStore: window.localStorage,".
+    // We are instantiating a new instance here, so the only value we need to
+    // explicitly provide is the response mode (default otherwise will look
+    // for a hash '#' fragment!).
+    // eslint-disable-next-line camelcase
+    response_mode: "query",
+  });
+  await client.clearStaleState(new WebStorageStateStore({}));
+  const myStorage = window.localStorage;
+  const itemsToRemove = [];
+  for (let i = 0; i <= myStorage.length; i += 1) {
+    const key = myStorage.key(i);
+    if (
+      key &&
+      (key.match(/^oidc\..+$/) ||
+        key.match(/^solidClientAuthenticationUser:.+$/))
+    ) {
+...
+Line 69: const itemsToRemove = []
+Line 77: itemsToRemove.push(key)
+
+// File: src/dcr/clientRegistrar.ts
+// ======================================================================
+Line 27: var IClientRegistrarOptions = require("@inrupt/solid-client-authn-core").IClientRegistrarOptions
+Line 32: var PREFERRED_SIGNING_ALG = require("@inrupt/solid-client-authn-core").PREFERRED_SIGNING_ALG
+Line 46: new Error(
+      `Dynamic client registration failed: the provided redirect uri [${options.redirectUrl?.toString()}] is invalid - ${
+        responseBody.error_description ?? ""
+      }`,
+    )
+Line 47: <operator>.formatString("Dynamic client registration failed: the provided redirect uri [", options.redirectUrl?.toString(), "] is invalid - ", responseBody.error_description ?? "", "")
+Line 74: Array.isArray((body as Record<string, string[]>).redirect_uris) &&
+    (body as Record<string, string[]>).redirect_uris.every(
+      (uri) => typeof uri === "string",
+    )
+Line 75: (body as Record<string, string[]>).redirect_uris.every(
+      (uri) => typeof uri === "string",
+    )
+Line 93: options.redirectUrl &&
+    hasRedirectUri(responseBody) &&
+    responseBody.redirect_uris[0] !== options.redirectUrl.toString()
+Line 95: responseBody.redirect_uris[0] !== options.redirectUrl.toString()
+Line 101: _tmp_7.push(options.redirectUrl.toString())
+Line 111: {
+  if (!issuerConfig.registrationEndpoint) {
+    throw new Error(
+      "Dynamic Registration could not be completed because the issuer has no registration endpoint.",
+    );
+  }
+  if (!Array.isArray(issuerConfig.idTokenSigningAlgValuesSupported)) {
+    throw new Error(
+      "The OIDC issuer discovery profile is missing the 'id_token_signing_alg_values_supported' value, which is mandatory.",
+    );
+  }
+
+  const signingAlg = determineSigningAlg(
+    issuerConfig.idTokenSigningAlgValuesSupported,
+    PREFERRED_SIGNING_ALG,
+  );
+
+  const config = {
+    /* eslint-disable camelcase */
+    client_name: options.clientName,
+    application_type: "web",
+    redirect_uris: [options.redirectUrl?.toString()],
+    subject_type: "public",
+    token_endpoint_auth_method: "client_secret_basic",
+    id_token_signed_response_alg: signingAlg,
+    grant_types: ["authorization_code", "refresh_token"],
+    /* eslint-enable camelcase */
+  };
+
+  const headers: Record<string, string> = {
+    "Content-Type...
+Line 128: const config = {
+    /* eslint-disable camelcase */
+    client_name: options.clientName,
+    application_type: "web",
+    redirect_uris: [options.redirectUrl?.toString()],
+    subject_type: "public",
+    token_endpoint_auth_method: "client_secret_basic",
+    id_token_signed_response_alg: signingAlg,
+    grant_types: ["authorization_code", "refresh_token"],
+    /* eslint-enable camelcase */
+  }
+Line 132: _tmp_11.redirect_uris = [options.redirectUrl?.toString()]
+Line 136: _tmp_11.grant_types = ["authorization_code", "refresh_token"]
+Line 144: const registerResponse = await fetch(
+    issuerConfig.registrationEndpoint.toString(),
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(config),
+    },
+  )
+Line 145: issuerConfig.registrationEndpoint.toString()
+Line 154: registerResponse.json()
+Line 155: validateRegistrationResponse(responseBody, options)
+Line 165: processErrorResponse(await registerResponse.json(), options)
+Line 170: registerResponse.text()
+
+// File: src/dpop/tokenExchange.ts
+// ======================================================================
+Line 22: var TokenEndpointResponse = require("@inrupt/solid-client-authn-core").TokenEndpointResponse
+Line 28: var getWebidFromTokenPayload = require("@inrupt/solid-client-authn-core").getWebidFromTokenPayload
+Line 116: issuer.grantTypesSupported.includes(data.grantType)
+Line 118: new Error(
+      `The issuer [${issuer.issuer}] does not support the [${data.grantType}] grant`,
+    )
+Line 119: <operator>.formatString("The issuer [", issuer.issuer, "] does not support the [", data.grantType, "] grant")
+Line 123: new Error(
+      `This issuer [${issuer.issuer}] does not have a token endpoint`,
+    )
+Line 124: <operator>.formatString("This issuer [", issuer.issuer, "] does not have a token endpoint")
+Line 137: hasError(tokenResponse)
+Line 153: {
+    throw new InvalidResponseError(["access_token"]);
+  }
+Line 154: throw new InvalidResponseError(["access_token"]);
+Line 157: {
+    throw new InvalidResponseError(["id_token"]);
+  }
+Line 158: throw new InvalidResponseError(["id_token"]);
+Line 161: {
+    throw new InvalidResponseError(["token_type"]);
+  }
+Line 162: throw new InvalidResponseError(["token_type"]);
+Line 165: {
+    throw new InvalidResponseError(["expires_in"]);
+  }
+Line 166: throw new InvalidResponseError(["expires_in"]);
+Line 180: new Error(
+      `Invalid token endpoint response: requested a [Bearer] token, but got a 'token_type' value of [${tokenResponse.token_type}].`,
+    )
+Line 181: <operator>.formatString("Invalid token endpoint response: requested a [Bearer] token, but got a 'token_type' value of [", tokenResponse.token_type, "].")
+Line 200: createDpopHeader(
+      issuer.tokenEndpoint,
+      "POST",
+      dpopKey,
+    )
+Line 211: btoa(
+      `${client.clientId}:${client.clientSecret}`,
+    )
+Line 226: const tokenRequestInit: RequestInit & {
+    headers: Record<string, string>;
+  } = {
+    method: "POST",
+    headers,
+    body: new URLSearchParams(requestBody).toString(),
+  }
+Line 231: _tmp_16.body = new URLSearchParams(requestBody).toString()
+Line 234: const rawTokenResponse = await fetch(issuer.tokenEndpoint, tokenRequestInit)
+Line 236: rawTokenResponse.json()
+Line 243: getWebidFromTokenPayload(
+    tokenResponse.id_token,
+    issuer.jwksUri,
+    issuer.issuer,
+    client.clientId,
+  )
+
+// File: src/index.ts
+// ======================================================================
+Line 22: var _oidc-client = require("@inrupt/oidc-client")
+Line 44: var _clientRegistrar = require("./dcr/clientRegistrar")
+Line 45: var _tokenExchange = require("./dpop/tokenExchange")
+Line 50: var _refreshGrant = require("./refresh/refreshGrant")
+Line 51: var _cleanup = require("./cleanup/cleanup")
+
+// File: src/refresh/refreshGrant.ts
+// ======================================================================
+Line 22: var TokenEndpointResponse = require("@inrupt/solid-client-authn-core").TokenEndpointResponse
+Line 28: var getWebidFromTokenPayload = require("@inrupt/solid-client-authn-core").getWebidFromTokenPayload
+Line 34: var validateTokenEndpointResponse = require("../dpop/tokenExchange").validateTokenEndpointResponse
+Line 81: createDpopHeader(issuer.tokenEndpoint, "POST", dpopKey)
+Line 90: btoa(
+        `${client.clientId}:${client.clientSecret}`,
+      )
+Line 101: const rawResponse = await fetch(issuer.tokenEndpoint, {
+    method: "POST",
+    body: new URLSearchParams(requestBody).toString(),
+    headers: {
+      ...dpopHeader,
+      ...authHeader,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+  })
+Line 103: _tmp_7.body = new URLSearchParams(requestBody).toString()
+Line 112: rawResponse.json()
+Line 123: getWebidFromTokenPayload(
+    validatedResponse.id_token,
+    issuer.jwksUri,
+    issuer.issuer,
+    client.clientId,
+  )

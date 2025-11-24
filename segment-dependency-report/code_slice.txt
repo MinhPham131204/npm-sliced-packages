@@ -1,0 +1,462 @@
+// File: lib/ast-runner.js
+// ======================================================================
+Line 2: const recast = require('recast')
+Line 7: {
+  const exportNames = []
+
+  for (const specifier of specifiers) {
+    const exportName = specifier.local.name
+
+    if (types.ImportDefaultSpecifier.check(specifier)) {
+      exportNames.push(exportName)
+    } else {
+      // Only non-default specifiers have `imported`
+      exportNames.push(
+        specifier.imported ? specifier.imported.name : exportName
+      )
+    }
+  }
+
+  return exportNames
+}
+Line 8: const exportNames = []
+Line 10: _iterator_0.next()
+Line 14: exportNames.push(exportName)
+Line 17: exportNames.push(
+        specifier.imported ? specifier.imported.name : exportName
+      )
+Line 26: {
+  const parser =
+    parserName === 'typescript'
+      ? require('./typescript-tsx-parser') // Custom parse to set `isTSX: true` and provide `jsx` plugin
+      : require(`recast/parsers/${parserName || 'babel'}`)
+
+  const ast = recast.parse(contents, { isTSX: true, parser })
+  const packages = []
+  let exportNames = []
+
+  // Loop over all the import statements
+  visit(ast, {
+    visitImportDeclaration(path) {
+      const specifiers = path.node.specifiers
+      const packageName = path.node.source.value
+      this.traverse(path)
+
+      const results = getExportNames(specifiers)
+
+      exportNames = exportNames.concat(results)
+
+      const packageObject = {
+        name: packageName,
+        exportNames: results
+      }
+
+      packages.push(packageObject)
+    }
+  })
+
+  return {
+    packages,
+    exportNames
+  }
+}
+Line 27: const parser =
+    parserName === 'typescript'
+      ? require('./typescript-tsx-parser') // Custom parse to set `isTSX: true` and provide `jsx` plugin
+      : require(`recast/parsers/${parserName || 'babel'}`)
+Line 33: const packages = []
+Line 34: let exportNames = []
+Line 41: this.traverse(path)
+Line 52: packages.push(packageObject)
+
+// File: lib/cli.js
+// ======================================================================
+Line 3: const meow = require('meow')
+Line 4: const ora = require('ora')
+Line 5: const chalk = require('chalk')
+Line 6: const DependencyReport = require('./dependency-report')
+Line 11: meow(
+  {
+    help: `
+Usage
+  $ dependency-report '<glob>'
+
+Options
+  <glob>         Glob of files you want to report on (node_modules is automatically ignored).
+  --packages     The packages to return a usage report for. Is a glob.
+  --parser       The parser you want to use: \`typescript\` or \`babel\` (default)
+  --exports      The export to return a report for.
+  --version      Prints the version.
+  --help         Prints this message.
+
+Examples
+  $ dependency-report '**/*.js'
+  `.trim()
+  },
+  {
+    flags: {
+      packages: {
+        type: 'string',
+        alias: 'p'
+      },
+      exports: {
+        type: 'string',
+        alias: 'e'
+      }
+    }
+  }
+)
+Line 13: `
+Usage
+  $ dependency-report '<glob>'
+
+Options
+  <glob>         Glob of files you want to report on (node_modules is automatically ignored).
+  --packages     The packages to return a usage report for. Is a glob.
+  --parser       The parser you want to use: \`typescript\` or \`babel\` (default)
+  --exports      The export to return a report for.
+  --version      Prints the version.
+  --help         Prints this message.
+
+Examples
+  $ dependency-report '**/*.js'
+  `.trim()
+Line 47: {
+  const inputPackages = cli.flags.packages ? cli.flags.packages.split(',') : []
+  const inputExports = cli.flags.exports ? cli.flags.exports.split(',') : []
+  const parser = cli.flags.parser
+
+  // A glob is required
+  if (cli.input.length === 0) {
+    cli.showHelp()
+    return
+  }
+
+  if (inputPackages.length > 0 && inputExports.length > 0) {
+    spinner = ora().start(
+      `Search for packages: ${inputPackages}. With exports: ${inputExports}`
+    )
+  } else if (inputPackages.length > 0) {
+    spinner = ora().start(`Search for packages: ${inputPackages}`)
+  } else if (inputExports.length > 0) {
+    spinner = ora().start(`Search for exports: ${inputExports}`)
+  } else {
+    spinner = ora().start(`Create report for ${cli.input}.`)
+  }
+
+  let report
+  try {
+    report = new DependencyReport({
+      files: cli.input,
+      parser
+    })
+
+    await report.run()
+  } catch (err) {
+    console.error(err)
+    spinner.fail(err)
+    process.exitCode = 2
+    return
+  }
+
+  spinner.stop()
+
+  if...
+Line 48: const inputPackages = cli.flags.packages ? cli.flags.packages.split(',') : []
+Line 49: const inputExports = cli.flags.exports ? cli.flags.exports.split(',') : []
+Line 54: cli.showHelp()
+Line 71: {
+    report = new DependencyReport({
+      files: cli.input,
+      parser
+    })
+
+    await report.run()
+  }
+Line 77: await report.run()
+Line 80: spinner.fail(err)
+Line 85: spinner.stop()
+Line 92: pack.exportReport(inputExports)
+Line 103: report.getByExportNames(inputExports)
+Line 110: main()
+Line 113: spinner.fail()
+
+// File: lib/dependency-report.js
+// ======================================================================
+Line 2: const path = require('path')
+Line 3: const globby = require('globby')
+Line 4: const fs = require('fs-extra')
+Line 5: const pLimit = require('p-limit')
+Line 6: const minimatch = require('minimatch')
+Line 7: const arrify = require('arrify')
+Line 8: const astRunner = require('./ast-runner')
+Line 9: const Package = require('./package')
+Line 14: {
+  if (!options) {
+    throw new Error('No options object being passed to DependencyReport.')
+  }
+
+  if (!Object.hasOwnProperty.call(options, 'files')) {
+    throw new Error('No files being passed to DependencyReport.')
+  }
+
+  this.files = options.files
+  this.parser = options.parser || 'babel'
+  this.exportNames = []
+  this.excludeGlob = options.excludeGlob
+    ? `!${options.excludeGlob}`
+    : '!**/node_modules/**'
+}
+Line 19: Object.hasOwnProperty.call(options, 'files')
+Line 25: this.exportNames = []
+Line 34: {
+  const filepaths = await globby([...this.files, this.excludeGlob])
+  const packages = {}
+  const exportNames = {}
+
+  if (filepaths.length === 0) {
+    throw new Error('No matching files found.')
+  }
+
+  const files = await Promise.all(
+    filepaths
+      .map(filepath =>
+        limit(async () => {
+          // Limit concurrency
+          const contents = await fs.readFile(filepath, { encoding: 'utf-8' })
+
+          let result
+          try {
+            result = astRunner(contents, this.parser)
+          } catch (err) {
+            console.error(`AST Runner failed on filepath: ${filepath}: ${err}`)
+            return null
+          }
+
+          result.packages.forEach(packageObject => {
+            /**
+             * If the packageObject.name is a path, join it to the filepath.
+             */
+            const packageKey =
+              packageObject.name.indexOf('./') > -1
+                ? path.join(filepath, packageObject.name)
+                : packageObject.name
+
+         ...
+Line 35: const filepaths = await globby([...this.files, this.excludeGlob])
+Line 43: const files = await Promise.all(
+    filepaths
+      .map(filepath =>
+        limit(async () => {
+          // Limit concurrency
+          const contents = await fs.readFile(filepath, { encoding: 'utf-8' })
+
+          let result
+          try {
+            result = astRunner(contents, this.parser)
+          } catch (err) {
+            console.error(`AST Runner failed on filepath: ${filepath}: ${err}`)
+            return null
+          }
+
+          result.packages.forEach(packageObject => {
+            /**
+             * If the packageObject.name is a path, join it to the filepath.
+             */
+            const packageKey =
+              packageObject.name.indexOf('./') > -1
+                ? path.join(filepath, packageObject.name)
+                : packageObject.name
+
+            if (!packages[packageKey]) {
+              packages[packageKey] = new Package(packageKey)
+            }
+            packages[packageKey].addExports(packageObject.exportNames, filepath)
+
+            packages[p...
+Line 44: (_tmp_7 = filepaths
+      .map(filepath =>
+        limit(async () => {
+          // Limit concurrency
+          const contents = await fs.readFile(filepath, { encoding: 'utf-8' })
+
+          let result
+          try {
+            result = astRunner(contents, this.parser)
+          } catch (err) {
+            console.error(`AST Runner failed on filepath: ${filepath}: ${err}`)
+            return null
+          }
+
+          result.packages.forEach(packageObject => {
+            /**
+             * If the packageObject.name is a path, join it to the filepath.
+             */
+            const packageKey =
+              packageObject.name.indexOf('./') > -1
+                ? path.join(filepath, packageObject.name)
+                : packageObject.name
+
+            if (!packages[packageKey]) {
+              packages[packageKey] = new Package(packageKey)
+            }
+            packages[packageKey].addExports(packageObject.exportNames, filepath)
+
+            packages[packageKey].addFilepath(filepath...)
+Line 48: const contents = await fs.readFile(filepath, { encoding: 'utf-8' })
+Line 58: {
+            /**
+             * If the packageObject.name is a path, join it to the filepath.
+             */
+            const packageKey =
+              packageObject.name.indexOf('./') > -1
+                ? path.join(filepath, packageObject.name)
+                : packageObject.name
+
+            if (!packages[packageKey]) {
+              packages[packageKey] = new Package(packageKey)
+            }
+            packages[packageKey].addExports(packageObject.exportNames, filepath)
+
+            packages[packageKey].addFilepath(filepath)
+
+            // By export
+            packageObject.exportNames.forEach(exportName => {
+              if (!exportNames[exportName]) {
+                exportNames[exportName] = {
+                  packages: {}
+                }
+              }
+
+              if (!exportNames[exportName].packages[packageKey]) {
+                exportNames[exportName].packages[packageKey] = {
+                  usage: 0,
+                  filepaths: []
+                }
+...
+Line 64: path.join(filepath, packageObject.name)
+Line 67: {
+              packages[packageKey] = new Package(packageKey)
+            }
+Line 68: packages[packageKey] = new Package(packageKey)
+Line 70: packages[packageKey].addExports(packageObject.exportNames, filepath)
+Line 72: packages[packageKey].addFilepath(filepath)
+Line 75: {
+              if (!exportNames[exportName]) {
+                exportNames[exportName] = {
+                  packages: {}
+                }
+              }
+
+              if (!exportNames[exportName].packages[packageKey]) {
+                exportNames[exportName].packages[packageKey] = {
+                  usage: 0,
+                  filepaths: []
+                }
+              }
+
+              ++exportNames[exportName].packages[packageKey].usage
+              exportNames[exportName].packages[packageKey].filepaths.push(
+                filepath
+              )
+            }
+Line 76: {
+                exportNames[exportName] = {
+                  packages: {}
+                }
+              }
+Line 77: exportNames[exportName] = {
+                  packages: {}
+                }
+Line 82: {
+                exportNames[exportName].packages[packageKey] = {
+                  usage: 0,
+                  filepaths: []
+                }
+              }
+Line 83: exportNames[exportName].packages[packageKey] = {
+                  usage: 0,
+                  filepaths: []
+                }
+Line 89: ++exportNames[exportName].packages[packageKey].usage
+Line 90: exportNames[exportName].packages[packageKey].filepaths.push(
+                filepath
+              )
+Line 115: Object.keys(this.packages)
+Line 131: {
+    packages[key] = this.packages[key].toPlainObject()
+  }
+Line 132: packages[key] = this.packages[key].toPlainObject()
+Line 147: Object.keys(this.exportNames)
+Line 156: {
+        name: exportName,
+        ...this.exportNames[exportName]
+      }
+Line 158: ...this.exportNames[exportName]
+
+// File: lib/package.js
+// ======================================================================
+Line 1: const arrify = require('arrify')
+Line 3: {
+  this.name = name
+  this.filepaths = []
+  this.exportNames = []
+  this.filepathsForExports = {}
+}
+Line 5: this.filepaths = []
+Line 6: this.exportNames = []
+Line 13: {
+    if (!this.filepathsForExports[name]) {
+      this.filepathsForExports[name] = []
+    }
+
+    this.filepathsForExports[name].push(filepath)
+  }
+Line 14: {
+      this.filepathsForExports[name] = []
+    }
+Line 15: this.filepathsForExports[name] = []
+Line 18: this.filepathsForExports[name].push(filepath)
+Line 23: this.filepaths.push(filepath)
+Line 29: {
+    if (!usage[exportName]) {
+      usage[exportName] = 0
+    }
+
+    usage[exportName]++
+  }
+Line 30: {
+      usage[exportName] = 0
+    }
+Line 31: usage[exportName] = 0
+Line 34: usage[exportName]++
+Line 41: Object.keys(usage)
+    .sort((a, b) => {
+      return usage[b] - usage[a]
+    })
+Line 46: {
+        name,
+        usage: usage[name]
+      }
+Line 48: _tmp_8.usage = usage[name]
+Line 72: this.exportsUsage()
+Line 77: {
+    const filepathsForExports = this.filepathsForExports[exportName] || []
+    return {
+      name: exportName,
+      files: filepathsForExports.length,
+      filepaths: filepathsForExports
+    }
+  }
+Line 78: const filepathsForExports = this.filepathsForExports[exportName] || []
+
+// File: lib/typescript-tsx-parser.js
+// ======================================================================
+Line 1: const getBabelOptions = require('recast/parsers/_babel_options').default
+Line 2: _tmp_3 = require('recast/parsers/babel')
+Line 4: {
+  const babelOptions = getBabelOptions(options)
+  babelOptions.plugins.push(['typescript', { isTSX: true }], 'jsx')
+  return parser.parse(source, babelOptions)
+}
+Line 6: babelOptions.plugins.push(['typescript', { isTSX: true }], 'jsx')

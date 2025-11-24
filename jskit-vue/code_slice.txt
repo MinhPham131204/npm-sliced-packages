@@ -1,0 +1,3581 @@
+// File: bin/jskit-batch.js
+// ======================================================================
+Line 14: var program = require("commander").program
+Line 15: var cleanUp = require("../utils.js").cleanUp
+Line 16: var readFileSync = require("fs").readFileSync
+Line 17: var fileURLToPath = require("url").fileURLToPath
+Line 18: var dirname = require("path").dirname
+Line 19: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 20: var fs = require("fs-extra")
+Line 22: const __filename = fileURLToPath(import.meta.url)
+Line 24: const jskitPackageJson = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
+Line 26: main()
+Line 43: answers = JSON.parse(options.answers)
+Line 46: process.exit(1)
+Line 50: readFileSync(options.answersFile, 'utf8')
+Line 51: answers = JSON.parse(content)
+Line 54: process.exit(1)
+Line 64: join(__dirname, '..')
+Line 70: process.exit(1)
+Line 74: const config = {
+          scaffoldDir,
+          dstDir,
+          dstScaffoldizerDir: path.join(dstDir, 'scaffoldizer'),
+          dstScaffoldizerInstalledDir: path.join(dstDir, 'scaffoldizer', 'installedModules'),
+          userInput: {},
+          vars: {},
+          scaffoldUtils: await import('../utils.js'),
+          scaffoldizerUtils: await import('scaffoldizer/lib/utils.js')
+        }
+Line 77: path.join(dstDir, 'scaffoldizer')
+Line 78: path.join(dstDir, 'scaffoldizer', 'installedModules')
+Line 81: _tmp_6.scaffoldUtils = await import('../utils.js')
+Line 82: _tmp_6.scaffoldizerUtils = await import('scaffoldizer/lib/utils.js')
+Line 95: process.exit(1)
+Line 105: process.exit(1)
+Line 115: const batchConfig = JSON.parse(readFileSync(configFile, 'utf8'))
+Line 119: process.exit(1)
+Line 122: join(__dirname, '..')
+Line 125: const config = {
+          scaffoldDir,
+          dstDir,
+          dstScaffoldizerDir: path.join(dstDir, 'scaffoldizer'),
+          dstScaffoldizerInstalledDir: path.join(dstDir, 'scaffoldizer', 'installedModules'),
+          userInput: {},
+          vars: {},
+          scaffoldUtils: await import('../utils.js'),
+          scaffoldizerUtils: await import('scaffoldizer/lib/utils.js')
+        }
+Line 128: path.join(dstDir, 'scaffoldizer')
+Line 129: path.join(dstDir, 'scaffoldizer', 'installedModules')
+Line 132: _tmp_12.scaffoldUtils = await import('../utils.js')
+Line 133: _tmp_12.scaffoldizerUtils = await import('scaffoldizer/lib/utils.js')
+Line 139: _iterator_0.next()
+Line 152: process.exit(1)
+Line 166: process.exit(1)
+
+// File: bin/jskit.js
+// ======================================================================
+Line 2: var program = require("commander").program
+Line 3: var cleanUp = require("../utils.js").cleanUp
+Line 4: var readFileSync = require("fs").readFileSync
+Line 5: var fileURLToPath = require("url").fileURLToPath
+Line 6: var dirname = require("path").dirname
+Line 7: var add = require("scaffoldizer/commands/add.js").add
+Line 8: var run = require("scaffoldizer/commands/run.js").run
+Line 10: const __filename = fileURLToPath(import.meta.url)
+Line 12: const jskitPackageJson = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
+Line 16: main()
+Line 18: {
+  //
+  // Set the version depending on package.json
+  program.version(jskitPackageJson.version)
+
+  // The main command: add
+  program.option('-v, --verbose', 'verbosity that can be increased', increaseVerbosity, 0)
+  //
+  //
+
+  program.command('add [modules...]')
+    .description('Add js-kit modules to the project in the current directory. If no module is specified, a user interface will launch.')
+    .action(async (modules) => {
+      await add(join(__dirname, '..'), process.cwd(), modules)
+      await cleanUp()
+    })
+
+  program.command('run [script]')
+    .description('Run a js-kit script on the project on the current directory. If no script is specified, a user interface will launch.')
+    .action(async (script) => {
+      await run(join(__dirname, '..'), process.cwd(), script)
+      await cleanUp()
+    })
+
+  await program.parseAsync(process.argv)
+}
+Line 28: program.command('add [modules...]')
+    .description('Add js-kit modules to the project in the current directory. If no module is specified, a user interface will launch.')
+    .action(async (modules) => {
+      await add(join(__dirname, '..'), process.cwd(), modules)
+      await cleanUp()
+    })
+Line 31: join(__dirname, '..')
+Line 35: program.command('run [script]')
+    .description('Run a js-kit script on the project on the current directory. If no script is specified, a user interface will launch.')
+    .action(async (script) => {
+      await run(join(__dirname, '..'), process.cwd(), script)
+      await cleanUp()
+    })
+Line 37: {
+      await run(join(__dirname, '..'), process.cwd(), script)
+      await cleanUp()
+    }
+Line 38: await run(join(__dirname, '..'), process.cwd(), script)
+
+// File: code.js
+// ======================================================================
+Line 1: var execSync = require("child_process").execSync
+Line 2: var path = require("path")
+Line 3: var utils = require("./utils.js")
+Line 5: {
+  const allNodeModules = installedModules.reduce(
+    (accumulator, currentValue) => {
+      const list = currentValue.moduleJson5Values['installs-dependencies']
+      if (!list || !list.length) return accumulator
+      accumulator = [...accumulator, ...list]
+      return accumulator
+    },
+    []
+  )
+
+  const missingNodeModules = []
+  for (const nodeModule of allNodeModules) {
+    if (!utils.exists(path.join(config.dstDir, nodeModule))) missingNodeModules.push(nodeModule)
+  }
+
+  if (missingNodeModules.length) {
+    console.log('The following node modules are missing. Will run npm install:', missingNodeModules.join(', '))
+    execSync('npm install', { stdio: 'inherit', shell: true })
+  }
+
+  const authVars = config.vars?.clientServerAuth
+
+  if (authVars?.usersTablePending) {
+    const created = await utils.ensureUsersTable(config)
+    if (!created) {
+      console.warn('Users table creation skipped: jskit-auth-server dependency was not installed successfully.')
+    }
+  }
+  if (auth...
+Line 7: {
+      const list = currentValue.moduleJson5Values['installs-dependencies']
+      if (!list || !list.length) return accumulator
+      accumulator = [...accumulator, ...list]
+      return accumulator
+    }
+Line 8: const list = currentValue.moduleJson5Values['installs-dependencies']
+Line 10: accumulator = [...accumulator, ...list]
+Line 16: const missingNodeModules = []
+Line 17: _iterator_0.next()
+Line 18: path.join(config.dstDir, nodeModule)
+Line 21: {
+    console.log('The following node modules are missing. Will run npm install:', missingNodeModules.join(', '))
+    execSync('npm install', { stdio: 'inherit', shell: true })
+  }
+Line 22: missingNodeModules.join(', ')
+Line 23: execSync('npm install', { stdio: 'inherit', shell: true })
+Line 29: utils.ensureUsersTable(config)
+Line 31: console.warn('Users table creation skipped: jskit-auth-server dependency was not installed successfully.')
+Line 35: utils.ensureRevokedTokensTable(config)
+Line 37: console.warn('Revoked tokens table creation skipped: jskit-auth-server dependency was not installed successfully.')
+
+// File: eslint.config.js
+// ======================================================================
+Line 1: var neostandard = require("neostandard")
+Line 3: export default [
+  ...neostandard({
+    ignores: [
+      'node_modules/**',
+      'modules/**/distr/**',
+      'modules/**/fragments/**'
+    ]
+  }),
+  {
+    files: ['modules/**'],
+    rules: {
+      'no-unused-vars': 'off',
+      'no-undef': 'off',
+      'no-unexpected-multiline': 'off',
+      'no-case-declarations': 'off',
+      'valid-typeof': 'off',
+      eqeqeq: 'off'
+    }
+  }
+]
+Line 4: _tmp_0.push(...neostandard({
+    ignores: [
+      'node_modules/**',
+      'modules/**/distr/**',
+      'modules/**/fragments/**'
+    ]
+  }))
+Line 6: _tmp_2.push("node_modules/**")
+Line 7: _tmp_2.push("modules/**/distr/**")
+Line 8: _tmp_2.push("modules/**/fragments/**")
+Line 11: _tmp_0.push({
+    files: ['modules/**'],
+    rules: {
+      'no-unused-vars': 'off',
+      'no-undef': 'off',
+      'no-unexpected-multiline': 'off',
+      'no-case-declarations': 'off',
+      'valid-typeof': 'off',
+      eqeqeq: 'off'
+    }
+  })
+Line 12: _tmp_3.files = ['modules/**']
+
+// File: modules/client-add-container/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+
+// File: modules/client-add-container/distr/container.vue
+// ======================================================================
+Line 2: var createRouter = require("@/lib/innerRouter.js").createRouter
+Line 5: createRouter({
+  defaultRoute: '<%=vars.newElementInfo.defaultRoute%>',
+  routes: [
+  ]
+})
+
+// File: modules/client-add-crud/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var pluralize = require("pluralize")
+Line 4: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 9: utils.elementNameWithoutSuffix(config, answers)
+Line 25: {
+  const answers = {}
+  // Check that there are available resources
+  const availableResources = await utils.getFiles(config, info => info.resourceName)
+  if (!availableResources.length) {
+    console.error('No API resources available, cannot add CRUD element...')
+    throw new Error('No API resources available, cannot add CRUD element')
+  }
+
+  // Pick the type of CRUD element
+  const crudChoices = [
+    {
+      name: 'edit',
+      description: 'A record-editing page',
+      value: 'edit'
+    },
+
+    {
+      name: 'list',
+      description: 'A record-listing page',
+      value: 'list'
+    },
+
+    {
+      name: 'add',
+      description: 'A record-adding page',
+      value: 'add'
+    },
+
+    {
+      name: 'view',
+      description: 'A record-viewing page',
+      value: 'view'
+    }
+  ]
+  answers.crudType = await utils.prompt({
+    type: 'select',
+    message: 'What type of page is it?',
+    choices: crudChoices
+  })
+
+  // CRUD elements only support page and inner-page typologies (not...
+Line 28: utils.getFiles(config, info => info.resourceName)
+Line 36: _tmp_3.push({
+      name: 'edit',
+      description: 'A record-editing page',
+      value: 'edit'
+    })
+Line 42: _tmp_3.push({
+      name: 'list',
+      description: 'A record-listing page',
+      value: 'list'
+    })
+Line 48: _tmp_3.push({
+      name: 'add',
+      description: 'A record-adding page',
+      value: 'add'
+    })
+Line 54: _tmp_3.push({
+      name: 'view',
+      description: 'A record-viewing page',
+      value: 'view'
+    })
+Line 68: _tmp_9.push({
+      name: 'Page (routed by the browser)',
+      description: 'A page',
+      value: 'page'
+    })
+Line 73: _tmp_9.push({
+      name: 'Inner page',
+      description: 'An inner page (must live in a container, will use in-container inner routing)',
+      value: 'inner-page'
+    })
+Line 90: utils.checkCrudElementName(config, answers, en)
+Line 103: utils.askParentSelectionAndGenerateUrl(
+    resourceInfo,
+    answers.elementTypology
+  )
+Line 146: utils.getContainerElements(config)
+Line 174: Object.keys(resourceInfo.schema.structure)
+Line 184: const { pickerModes, searchFields } = await utils.askIdPickerModesForFields(
+    config,
+    resourceInfo,
+    answers.fields || []
+  )
+Line 187: answers.fields || []
+Line 197: utils.askFilterByForAmbiguousRelationships(
+      resourceInfo,
+      belongsToFields,
+      answers.crudType  // Pass crudType for context-specific hint
+    )
+Line 207: _tmp_30.push({ name: 'edit', description: 'Click on an element will edit', value: 'edit' })
+Line 208: _tmp_30.push({ name: 'view', description: 'Click on an element will view', value: 'view' })
+Line 209: _tmp_30.push({ name: 'none', description: 'No action on click', value: 'none' })
+Line 243: {
+  //
+  const crudType = answers.crudType
+  const elementName = answers.elementName
+  const dynamicImport = answers.dynamicImport
+  const url = answers.url
+  const elementTypology = answers.elementTypology
+
+  const title = answers.title
+  const inMenu = answers.inMenu
+  const fields = answers.fields || []
+  const pickerModes = answers.pickerModes || {}
+  const searchFields = answers.searchFields || {}
+
+  // Extract the new configuration options with defaults
+  const listTo = answers.listTo || 'none'
+  const listToAdd = answers.listToAdd !== undefined ? answers.listToAdd : true
+  const editToBack = answers.editToBack || 1
+  const viewToEdit = answers.viewToEdit !== undefined ? answers.viewToEdit : false
+  const filterByField = answers.filterByField || null
+
+  let resourceInfo = null
+  if (answers.resourceFile) {
+    try {
+      resourceInfo = await utils.loadFileAndInfo(config, answers.resourceFile)
+      if (!resourceInfo) {
+        throw new Error(`Failed to load resource module f...
+Line 253: const fields = answers.fields || []
+Line 333: {
+    const crudType = config.vars.newElementInfo.crudType
+    const newElementFile = config.vars.newElementInfo.newElementFile
+    const resourceFile = answers.resourceFile
+
+    const fields = config.vars.newElementInfo.fields
+
+    const injectionInfo = {
+      resourceFile,
+      destinationElementFiles: [newElementFile],
+      fields,
+      pickerModes: config.vars.newElementInfo.pickerModes,
+      searchFields: config.vars.newElementInfo.searchFields
+    }
+
+    await installModule('client-inject-fields', config, injectionInfo)
+  }
+Line 340: const injectionInfo = {
+      resourceFile,
+      destinationElementFiles: [newElementFile],
+      fields,
+      pickerModes: config.vars.newElementInfo.pickerModes,
+      searchFields: config.vars.newElementInfo.searchFields
+    }
+Line 342: _tmp_45.destinationElementFiles = [newElementFile]
+
+// File: modules/client-add-cruds/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 4: var pluralize = require("pluralize")
+Line 10: {
+  const answers = {}
+
+  const elementTypologies = [
+    {
+      name: 'Pages',
+      description: 'A set of main pages (routed by the browser)',
+      value: 'page'
+    },
+
+    {
+      name: 'Inner pages',
+      description: 'A set of inner pages (must live in a container, will use in-container inner routing)',
+      value: 'inner-page'
+    },
+  ]
+
+  answers.elementTypology = await utils.prompt({
+    type: 'select',
+    message: 'What type of pages will this CRUD be?',
+    choices: elementTypologies
+  })
+
+  if (answers.elementTypology == 'inner-page') {
+    answers.containerElementName = await utils.prompt({
+      type: 'text',
+      message: 'Container element name, starting with a capital letter and ending with "Container"',
+      initial: '',
+      validate: (en) => utils.checkContainerElementName(config, answers, en)
+    })
+  }
+
+  answers.elementName = await utils.prompt({
+    type: 'text',
+    message: 'Elements base name, CamelCase, NOT followed by Edit, List, View nor Add',...
+Line 14: _tmp_4.push({
+      name: 'Pages',
+      description: 'A set of main pages (routed by the browser)',
+      value: 'page'
+    })
+Line 20: _tmp_4.push({
+      name: 'Inner pages',
+      description: 'A set of inner pages (must live in a container, will use in-container inner routing)',
+      value: 'inner-page'
+    })
+Line 46: utils.checkElementNameForCruds(config, en)
+Line 50: utils.getFiles(config, info => info.resourceName)
+Line 65: _tmp_14.push({
+      name: 'list',
+      description: 'A record-listing page',
+      value: 'list',
+      selected: true
+    })
+Line 72: _tmp_14.push({
+      name: 'edit',
+      description: 'A record-editing page',
+      value: 'edit',
+      selected: true
+    })
+Line 79: _tmp_14.push({
+      name: 'add',
+      description: 'A record-adding page',
+      value: 'add',
+      selected: true
+    })
+Line 86: _tmp_14.push({
+      name: 'view',
+      description: 'A record-viewing page',
+      value: 'view',
+      selected: true
+    })
+Line 95: _iterator_0.next()
+Line 119: utils.askParentSelectionAndGenerateUrl(
+    resourceInfo,
+    answers.elementTypology
+  )
+Line 137: utils.askFilterByForAmbiguousRelationships(
+      resourceInfo,
+      belongsToFields
+    )
+Line 143: Object.keys(resourceInfo.schema.structure)
+Line 144: urlParams.includes(fieldName)
+Line 188: for (const crudType of answers.crudTypes) {
+    const crudTypeCap = cap(crudType)
+
+    answers[`url${crudTypeCap}`] = await utils.prompt({
+      type: 'text',
+      message: `Page URL for ${crudTypeCap} page: ${prefixToAll}:`,
+      initial: defaultUrl(crudType, answers.elementName),
+      validate: (value) => {
+        return utils.elementUrlValidator(value)
+      }
+    })
+    answers[`url${crudTypeCap}`] = prefixToAll + answers[`url${crudTypeCap}`]
+  }
+Line 191: answers[`url${crudTypeCap}`] = await utils.prompt({
+      type: 'text',
+      message: `Page URL for ${crudTypeCap} page: ${prefixToAll}:`,
+      initial: defaultUrl(crudType, answers.elementName),
+      validate: (value) => {
+        return utils.elementUrlValidator(value)
+      }
+    })
+Line 199: answers[`url${crudTypeCap}`] = prefixToAll + answers[`url${crudTypeCap}`]
+Line 232: utils.getElementsForCrudContainers(config)
+Line 256: const { pickerModes, searchFields } = await utils.askIdPickerModesForFields(
+    config,
+    resourceInfo,
+    answers.fields || []
+  )
+Line 259: answers.fields || []
+Line 310: pluralize.singular(commonTitle)
+
+// File: modules/client-add-element/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 11: _tmp_1.push({
+      name: 'Page (routed by the browser)',
+      description: 'A page',
+      value: 'page'
+    })
+Line 16: _tmp_1.push({
+      name: 'Inner page',
+      description: 'An inner page (must live in a container, will use in-container inner routing)',
+      value: 'inner-page'
+    })
+Line 21: _tmp_1.push({
+      name: 'Element',
+      description: 'A straight element',
+      value: 'element'
+    })
+Line 39: utils.checkElementName(config, en)
+Line 120: utils.getContainerElements(config)
+
+// File: modules/client-auth-config/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var fs = require("fs")
+Line 3: var utils = require("../../utils.js")
+Line 4: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 5: var executeManipulations = require("scaffoldizer/lib/utils.js").executeManipulations
+Line 7: value.trim()
+Line 10: sanitize(value)
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map(utils.cap)
+    .join('')
+Line 17: {
+  const answers = {}
+
+  const sectionKeyAnswer = await utils.prompt({
+    type: 'text',
+    message: 'Settings section key (kebab-case)',
+    initial: 'user-settings',
+    validate: (input) => {
+      const value = sanitize(input).toLowerCase()
+      if (!value) return 'Section key is required'
+      if (!/^[a-z0-9-]+$/.test(value)) return 'Use lowercase letters, numbers, and hyphens only'
+      return true
+    },
+  })
+
+  answers.sectionKey = sanitize(sectionKeyAnswer).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '')
+
+  const defaultHeading = answers.sectionKey
+    .split('-')
+    .filter(Boolean)
+    .map(utils.cap)
+    .join(' ')
+
+  answers.sectionHeading = await utils.prompt({
+    type: 'text',
+    message: 'Section heading',
+    initial: defaultHeading || 'User Settings',
+  })
+
+  const defaultElementName = toPascalCase(answers.sectionKey || 'UserSettings')
+  answers.elementName = await utils.prompt({
+    type: 'text',
+    message: 'Base el...
+Line 20: const sectionKeyAnswer = await utils.prompt({
+    type: 'text',
+    message: 'Settings section key (kebab-case)',
+    initial: 'user-settings',
+    validate: (input) => {
+      const value = sanitize(input).toLowerCase()
+      if (!value) return 'Section key is required'
+      if (!/^[a-z0-9-]+$/.test(value)) return 'Use lowercase letters, numbers, and hyphens only'
+      return true
+    },
+  })
+Line 25: sanitize(input)
+Line 27: /^[a-z0-9-]+$/.test(value)
+Line 32: answers.sectionKey = sanitize(sectionKeyAnswer).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '')
+Line 34: answers.sectionKey
+    .split('-')
+    .filter(Boolean)
+    .map(utils.cap)
+    .join(' ')
+Line 46: toPascalCase(answers.sectionKey || 'UserSettings')
+Line 51: utils.checkElementNameForCruds(config, en)
+Line 54: utils.getFiles(config, (info) => info.resourceName)
+Line 69: Object.keys(schemaFields)
+Line 106: {
+  const vars = config.vars.clientAuthConfig
+
+  await installModule('client-add-cruds', config, {
+    elementTypology: 'inner-page',
+    containerElementName: vars.containerName,
+    elementName: vars.elementName,
+    resourceFile: vars.resourceFile,
+    fields: vars.fields,
+    crudTypes: ['edit'],
+    urlEdit: vars.routeTemplate,
+    urlAdd: '',
+    urlList: '',
+    urlView: '',
+    dynamicImport: false,
+    destinationElementForContainerFile: 'src/pages/SettingsPage.vue',
+    innerPageWithoutBar: true,
+    filterByField: null,
+    containerDefaultRoute: vars.routeTemplate,
+    inMenuList: false,
+  })
+
+  const containerPath = `src/containers/${vars.containerName}.vue`
+  const containerAbs = path.join(config.dstDir, containerPath)
+  if (!fs.existsSync(containerAbs)) {
+    throw new Error(`Expected container not found: ${containerPath}`)
+  }
+
+  await executeManipulations(config, {
+    text: {
+      [containerPath]: [
+        {
+          op: 'insert',
+          anchorPoint: ".....im...
+Line 109: await installModule('client-add-cruds', config, {
+    elementTypology: 'inner-page',
+    containerElementName: vars.containerName,
+    elementName: vars.elementName,
+    resourceFile: vars.resourceFile,
+    fields: vars.fields,
+    crudTypes: ['edit'],
+    urlEdit: vars.routeTemplate,
+    urlAdd: '',
+    urlList: '',
+    urlView: '',
+    dynamicImport: false,
+    destinationElementForContainerFile: 'src/pages/SettingsPage.vue',
+    innerPageWithoutBar: true,
+    filterByField: null,
+    containerDefaultRoute: vars.routeTemplate,
+    inMenuList: false,
+  })
+Line 115: _tmp_29.crudTypes = ['edit']
+Line 129: path.join(config.dstDir, containerPath)
+Line 134: executeManipulations(config, {
+    text: {
+      [containerPath]: [
+        {
+          op: 'insert',
+          anchorPoint: ".....import { createRouter, RouterView } from '@/lib/innerRouter.js'\n***.....",
+          insertBelow: true,
+          value: "import AuthClient from 'jskit-auth-client'\nimport { syncRouteWhenReady } from '@/lib/crudUtils.js'\n",
+        },
+        {
+          op: 'insert',
+          anchorPoint: '.....***</script>.....',
+          insertBelow: false,
+          valueFromFile: 'syncSnippet.container.js',
+        },
+      ],
+    },
+  })
+Line 135: _tmp_32.text = {
+      [containerPath]: [
+        {
+          op: 'insert',
+          anchorPoint: ".....import { createRouter, RouterView } from '@/lib/innerRouter.js'\n***.....",
+          insertBelow: true,
+          value: "import AuthClient from 'jskit-auth-client'\nimport { syncRouteWhenReady } from '@/lib/crudUtils.js'\n",
+        },
+        {
+          op: 'insert',
+          anchorPoint: '.....***</script>.....',
+          insertBelow: false,
+          valueFromFile: 'syncSnippet.container.js',
+        },
+      ],
+    }
+Line 136: _tmp_33.containerPath = [
+        {
+          op: 'insert',
+          anchorPoint: ".....import { createRouter, RouterView } from '@/lib/innerRouter.js'\n***.....",
+          insertBelow: true,
+          value: "import AuthClient from 'jskit-auth-client'\nimport { syncRouteWhenReady } from '@/lib/crudUtils.js'\n",
+        },
+        {
+          op: 'insert',
+          anchorPoint: '.....***</script>.....',
+          insertBelow: false,
+          valueFromFile: 'syncSnippet.container.js',
+        },
+      ]
+Line 137: _tmp_34.push({
+          op: 'insert',
+          anchorPoint: ".....import { createRouter, RouterView } from '@/lib/innerRouter.js'\n***.....",
+          insertBelow: true,
+          value: "import AuthClient from 'jskit-auth-client'\nimport { syncRouteWhenReady } from '@/lib/crudUtils.js'\n",
+        })
+Line 139: _tmp_35.anchorPoint = ".....import { createRouter, RouterView } from '@/lib/innerRouter.js'
+***....."
+Line 141: _tmp_35.value = "import AuthClient from 'jskit-auth-client'
+import { syncRouteWhenReady } from '@/lib/crudUtils.js'
+"
+Line 143: _tmp_34.push({
+          op: 'insert',
+          anchorPoint: '.....***</script>.....',
+          insertBelow: false,
+          valueFromFile: 'syncSnippet.container.js',
+        })
+
+// File: modules/client-auth-config/fragments/imports.container.js
+// ======================================================================
+Line 1: var syncRouteWhenReady = require("@/lib/crudUtils.js").syncRouteWhenReady
+
+// File: modules/client-base/code.js
+// ======================================================================
+Line 1: var execSync = require("child_process").execSync
+Line 2: var utils = require("../../utils.js")
+Line 3: var fs = require("fs")
+Line 4: var path = require("path")
+Line 5: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 21: utils.publicUrlPrefixValidator(config)
+Line 28: {
+  const appName = config.userInput['client-base'].appName
+  console.log('Running `npm create vue@latest`...`')
+
+  // Create the app
+  // TODO: make config.dstDir the current directory
+  // Unused tags:
+  // * --cypress --nightwatch --playwright (end-to-end)
+  // * --vitest
+  // NOTE: --test or --with-test automatically means --vitest --cypress, which says something about defaults to follow.
+  // Maybe ask users  which one. Or maybe not, since we might generate tests too?
+  execSync(`npm create vue@latest ${appName} --  --router --pinia --eslint --eslint-with-prettier --force`, { stdout: null, shell: true })
+  moveFolderSync(`${appName}`, '.')
+
+  fs.rmdirSync(appName)
+
+  // fs.renameSync(`./src/pages/HomeView.vue`, './src/pages/HomePage.vue`')
+
+  // App.vue will be replaced, base.css will be irrelevant,
+  // the counter store is a sample store, replaced with the actual
+  // ones (app and user store)
+  fs.unlinkSync(path.join(config.dstDir, 'src/App.vue'))
+  fs.unlinkSync(path.join(...
+Line 29: const appName = config.userInput['client-base'].appName
+Line 39: execSync(`npm create vue@latest ${appName} --  --router --pinia --eslint --eslint-with-prettier --force`, { stdout: null, shell: true })
+Line 49: path.join(config.dstDir, 'src/App.vue')
+Line 50: path.join(config.dstDir, 'src/assets/base.css')
+Line 51: path.join(config.dstDir, 'src/stores/counter.js')
+Line 54: path.join(config.dstDir, 'src/components')
+Line 55: path.join(componentsDir, 'icons')
+Line 56: path.join(config.dstDir, 'src/views')
+Line 67: (_tmp_0 = fs.readdirSync(from))
+Line 68: path.join(from, element)
+Line 69: path.join(to, element)
+Line 71: (_tmp_1 = fs.lstatSync(f))
+Line 81: (_tmp_2 = fs.readdirSync(folder))
+Line 82: path.join(folder, file)
+Line 83: (_tmp_3 = fs.lstatSync(fileWithFullPath))
+Line 89: {
+  config.vars.appName = config.userInput['client-base'].appName
+
+  config.vars.publicUrlResourcePrefix = config.userInput['client-base'].publicUrlPrefix
+}
+Line 90: config.vars.appName = config.userInput['client-base'].appName
+Line 92: config.vars.publicUrlResourcePrefix = config.userInput['client-base'].publicUrlPrefix
+
+// File: modules/client-base/distr/src/App.vue
+// ======================================================================
+Line 2: var RouterView = require("vue-router").RouterView
+Line 3: var reactive = require("vue").reactive
+Line 4: var useBackButton = require("@/lib/useBackButton.js").useBackButton
+Line 5: var useServerInfoStore = require("@/stores/serverInfo.js").useServerInfoStore
+Line 6: var useClientInfoStore = require("@/stores/clientInfo.js").useClientInfoStore
+Line 7: var axios = require("axios")
+Line 8: var onMounted = require("vue").onMounted
+Line 33: const response = await axios.get('/routes/serverInfo', {  
+      params: { } 
+    })
+
+// File: modules/client-base/distr/src/AppDrawer.vue
+// ======================================================================
+Line 9: var AppDrawerItem = require("@/layouts/AppDrawerItem.vue")
+
+// File: modules/client-base/distr/src/layouts/InnerPageLayout.vue
+// ======================================================================
+Line 19: var computed = require("vue").computed
+Line 20: var useRoute = require("@/lib/innerRouter.js").useRoute
+Line 23: useRoute()
+Line 25: computed(() => route.matched?.meta?.title || '')
+
+// File: modules/client-base/distr/src/layouts/PageLayout.vue
+// ======================================================================
+Line 30: var AppDrawer = require("@/AppDrawer.vue")
+Line 31: var computed = require("vue").computed
+Line 32: var useRoute = require("vue-router").useRoute
+Line 35: useRoute()
+Line 37: computed(() => route.meta.title || 'My App')
+
+// File: modules/client-base/distr/src/lib/Trie.js
+// ======================================================================
+Line 25: _iterator_0.next()
+Line 50: _iterator_1.next()
+Line 59: _iterator_2.next()
+Line 60: {
+            current = child
+            params[current.paramName] = segment
+            matched = true
+            break
+          }
+Line 62: params[current.paramName] = segment
+
+// File: modules/client-base/distr/src/lib/components/InnerRouterLink.vue
+// ======================================================================
+Line 2: var useRouter = require("@/lib/innerRouter.js").useRouter
+Line 5: useRoute()
+Line 12: router.push(props.to)
+
+// File: modules/client-base/distr/src/lib/components/InnerRouterView.vue
+// ======================================================================
+Line 11: var computed = require("vue").computed
+Line 12: var useRoute = require("@/lib/innerRouter.js").useRoute
+Line 13: var NotFoundError = require("./NotFoundError.vue")
+Line 15: useRoute()
+Line 16: const showRouteBadge = computed(() => import.meta.env.DEV === true)
+
+// File: modules/client-base/distr/src/lib/components/LoadError.vue
+// ======================================================================
+Line 18: var computed = require("vue").computed
+Line 27: _tmp_2.push("retry")
+Line 29: computed(() => {
+  if (!props.error) return 'Something went wrong. Please try again.'
+  
+  const status = props.error?.response?.status
+  if (status === 500) return 'Server error. Please try again in a moment.'
+  if (status === 403) return 'Access denied. Please check your permissions.'
+  if (status >= 400 && status < 500) return 'Request failed. Please try again.'
+  if (status >= 500) return 'Server error. Please try again later.'
+  
+  return props.error.message || 'Network error. Please check your connection and try again.'
+})
+
+// File: modules/client-base/distr/src/lib/components/crudl/allFormFields.js
+// ======================================================================
+Line 2: var _FormFieldString.vue = require("@/lib/components/crudl/formFields/FormFieldString.vue")
+Line 3: var _FormFieldBoolean.vue = require("@/lib/components/crudl/formFields/FormFieldBoolean.vue")
+Line 4: var _FormFieldNumber.vue = require("@/lib/components/crudl/formFields/FormFieldNumber.vue")
+Line 5: var _FormFieldDefault.vue = require("@/lib/components/crudl/formFields/FormFieldDefault.vue")
+Line 6: var _FormFieldId.vue = require("@/lib/components/crudl/formFields/FormFieldId.vue")
+
+// File: modules/client-base/distr/src/lib/components/crudl/allListFields.js
+// ======================================================================
+Line 2: var _ListFieldString.vue = require("@/lib/components/crudl/listFields/ListFieldString.vue")
+Line 3: var _ListFieldBoolean.vue = require("@/lib/components/crudl/listFields/ListFieldBoolean.vue")
+Line 4: var _ListFieldNumber.vue = require("@/lib/components/crudl/listFields/ListFieldNumber.vue")
+Line 5: var _ListFieldDefault.vue = require("@/lib/components/crudl/listFields/ListFieldDefault.vue")
+Line 6: var _ListFieldId.vue = require("@/lib/components/crudl/listFields/ListFieldId.vue")
+
+// File: modules/client-base/distr/src/lib/components/crudl/allShowFields.js
+// ======================================================================
+Line 2: var _ShowFieldString.vue = require("@/lib/components/crudl/showFields/ShowFieldString.vue")
+Line 3: var _ShowFieldBoolean.vue = require("@/lib/components/crudl/showFields/ShowFieldBoolean.vue")
+Line 4: var _ShowFieldNumber.vue = require("@/lib/components/crudl/showFields/ShowFieldNumber.vue")
+Line 5: var _ShowFieldDefault.vue = require("@/lib/components/crudl/showFields/ShowFieldDefault.vue")
+Line 6: var _ShowFieldId.vue = require("@/lib/components/crudl/showFields/ShowFieldId.vue")
+
+// File: modules/client-base/distr/src/lib/components/crudl/formFields/FormFieldDefault.vue
+// ======================================================================
+Line 2: var computed = require("vue").computed
+Line 6: const props = defineProps({
+  name: {
+    type: String,
+    required: true
+  },
+  label: {
+    type: String,
+    default: ''
+  },
+  record: {
+    type: Object,
+    default: () => ({})
+  },
+  resource: {
+    type: Object,
+    default: null
+  },
+  helper: {
+    type: String,
+    default: 'No specialised field registered for this attribute. Using plain text input.'
+  }
+})
+Line 7: _tmp_0.name = {
+    type: String,
+    required: true
+  }
+Line 29: computed(() => props.label || props.name)
+
+// File: modules/client-base/distr/src/lib/components/crudl/listFields/ListFieldId.vue
+// ======================================================================
+Line 2: var onMounted = require("vue").onMounted
+Line 4: const props = defineProps({
+  name: String,
+  record: Object,
+  value: [String, Number, Object],
+  resource: Object
+})
+Line 7: _tmp_0.value = [String, Number, Object]
+Line 11: computed(() => {
+  const n = props.name || ''
+  const as = props?.resource?.schema?.[n]?.as
+  return as || null
+})
+Line 13: const as = props?.resource?.schema?.[n]?.as
+Line 17: computed(() => {
+  const row = props.record || {}
+  const relName = alias.value
+  if (relName && Object.prototype.hasOwnProperty.call(row, relName)) {
+    const rel = row[relName]
+    if (rel && typeof rel === 'object') {
+      return String(rel.label ?? rel.id ?? '')
+    }
+    return String(rel ?? '')
+  }
+  return props.value != null ? String(props.value) : ''
+})
+Line 20: {
+    const rel = row[relName]
+    if (rel && typeof rel === 'object') {
+      return String(rel.label ?? rel.id ?? '')
+    }
+    return String(rel ?? '')
+  }
+Line 21: const rel = row[relName]
+Line 37: Object.keys(props.record)
+
+// File: modules/client-base/distr/src/lib/components/crudl/showFields/ShowFieldId.vue
+// ======================================================================
+Line 2: var onMounted = require("vue").onMounted
+Line 4: const props = defineProps({
+  name: String,
+  label: String,
+  record: Object,
+  value: [String, Number, Object],
+  resource: Object // optional; when present, can derive alias from schema
+})
+Line 8: _tmp_0.value = [String, Number, Object]
+Line 13: computed(() => {
+  const n = props.name || ''
+  const as = props?.resource?.schema?.[n]?.as
+  return as || null
+})
+Line 15: const as = props?.resource?.schema?.[n]?.as
+Line 19: computed(() => {
+  const rec = props.record || {}
+  const relName = alias.value
+  if (relName && rec.hasOwnProperty(relName)) {
+    const rel = rec[relName]
+    if (rel && typeof rel === 'object') {
+      // Prefer label on included relationship; fallback to id
+      return String(rel.label ?? rel.id ?? '')
+    }
+    // Primitive id
+    return String(rel ?? '')
+  }
+  // Fallback to the raw value (may be id or empty)
+  return props.value != null ? String(props.value) : ''
+})
+Line 22: {
+    const rel = rec[relName]
+    if (rel && typeof rel === 'object') {
+      // Prefer label on included relationship; fallback to id
+      return String(rel.label ?? rel.id ?? '')
+    }
+    // Primitive id
+    return String(rel ?? '')
+  }
+Line 23: const rel = rec[relName]
+Line 36: {
+    const relName = alias.value
+    const rec = props.record || {}
+    const recHas = relName ? Object.prototype.hasOwnProperty.call(rec, relName) : false
+    // eslint-disable-next-line no-console
+    console.debug('[ShowFieldId]', {
+      field: props.name,
+      alias: relName,
+      hasRecord: !!props.record,
+      recordKeys: props.record ? Object.keys(rec) : [],
+      recordAliasType: recHas ? typeof rec[relName] : 'missing',
+      recordAliasSample: recHas ? rec[relName] : undefined,
+      valueType: typeof props.value,
+      valueSample: props.value
+    })
+  }
+Line 39: Object.prototype.hasOwnProperty.call(rec, relName)
+Line 41: console.debug('[ShowFieldId]', {
+      field: props.name,
+      alias: relName,
+      hasRecord: !!props.record,
+      recordKeys: props.record ? Object.keys(rec) : [],
+      recordAliasType: recHas ? typeof rec[relName] : 'missing',
+      recordAliasSample: recHas ? rec[relName] : undefined,
+      valueType: typeof props.value,
+      valueSample: props.value
+    })
+Line 45: Object.keys(rec)
+Line 46: _tmp_5.recordAliasType = recHas ? typeof rec[relName] : "missing"
+Line 47: _tmp_5.recordAliasSample = recHas ? rec[relName] : undefined
+
+// File: modules/client-base/distr/src/lib/components/crudl/showFields/ShowFieldString.vue
+// ======================================================================
+Line 2: var computed = require("vue").computed
+
+// File: modules/client-base/distr/src/lib/crudUtils.js
+// ======================================================================
+Line 1: var globalConstants = require("./globalConstants.js")
+Line 2: var onMounted = require("vue").onMounted
+Line 3: var useServerInfoStore = require("@/stores/serverInfo").useServerInfoStore
+Line 5: var useDataLoader = require("../lib/dataLoader.js").useDataLoader
+Line 6: var useQueryClient = require("@tanstack/vue-query").useQueryClient
+Line 8: var allShowFields = require("@/lib/components/crudl/allShowFields.js")
+Line 9: var allFormFields = require("@/lib/components/crudl/allFormFields.js")
+Line 10: var allListFields = require("@/lib/components/crudl/allListFields.js")
+Line 24: {
+  const searchSchema = getResource(resource).searchSchema
+  const globalSearchField =
+    Object.keys(searchSchema).find(
+      (key) =>
+        searchSchema[key].hasOwnProperty('globalSearch') &&
+        searchSchema[key].globalSearch
+    ) || null
+  return globalSearchField
+}
+Line 26: const globalSearchField =
+    Object.keys(searchSchema).find(
+      (key) =>
+        searchSchema[key].hasOwnProperty('globalSearch') &&
+        searchSchema[key].globalSearch
+    ) || null
+Line 27: Object.keys(searchSchema).find(
+      (key) =>
+        searchSchema[key].hasOwnProperty('globalSearch') &&
+        searchSchema[key].globalSearch
+    ) || null
+Line 29: searchSchema[key].hasOwnProperty('globalSearch') &&
+        searchSchema[key].globalSearch
+Line 30: searchSchema[key].globalSearch
+Line 46: router.push(path)
+Line 54: Object.keys(attr)
+Line 55: Object.keys(target)
+Line 65: Object.keys(attrs)
+Line 72: _iterator_3.next()
+Line 75: {
+          const aliasValue = model[alias]
+          model[fieldName] =
+            (aliasValue && typeof aliasValue === 'object')
+              ? aliasValue.id
+              : aliasValue
+        }
+Line 76: const aliasValue = model[alias]
+Line 77: model[fieldName] =
+            (aliasValue && typeof aliasValue === 'object')
+              ? aliasValue.id
+              : aliasValue
+Line 89: {
+  if (updateMethod === 'put' && record && typeof record === 'object') {
+    return { ...record, ...extras }
+  }
+
+  const items = formRef?.value?.items ?? []
+  const base = items.reduce((acc, item) => {
+    const fieldName = item?.vm?.props?.name ?? item?.id
+    if (fieldName && model && fieldName in model) {
+      acc[fieldName] = model[fieldName]
+    }
+    return acc
+  }, {})
+
+  return { ...base, ...extras }
+}
+Line 94: const items = formRef?.value?.items ?? []
+Line 97: {
+      acc[fieldName] = model[fieldName]
+    }
+Line 98: acc[fieldName] = model[fieldName]
+Line 136: {
+            const replacement = replacements[key]
+            return replacement !== undefined && replacement !== null
+              ? String(replacement)
+              : match
+          }
+Line 137: const replacement = replacements[key]
+Line 158: allFormFields['FormField' + cap(resource.resourceName) + cap(fieldName)] ||
+    allFormFields['FormField' + cap(resource.schema[fieldName].type)] ||
+    allFormFields['FormFieldDefault']
+Line 159: allFormFields['FormField' + cap(resource.schema[fieldName].type)]
+Line 160: allFormFields["FormFieldDefault"]
+Line 166: allShowFields['ShowField' + cap(resource.resourceName) + cap(fieldName)] ||
+    allShowFields['ShowField' + cap(resource.schema[fieldName].type)] ||
+    allShowFields['ShowFieldDefault']
+Line 167: allShowFields['ShowField' + cap(resource.schema[fieldName].type)]
+Line 168: allShowFields["ShowFieldDefault"]
+Line 174: allListFields['ListField' + cap(resource.resourceName) + cap(fieldName)] ||
+    allListFields['ListField' + cap(resource.schema[fieldName].type)] ||
+    allListFields['ListFieldDefault']
+Line 175: allListFields['ListField' + cap(resource.schema[fieldName].type)]
+Line 176: allListFields["ListFieldDefault"]
+Line 185: for (const [tagName, tagValue] of Object.entries(metaTags)) {
+    const existingMetaTag =
+      head.querySelector(`meta[name="${tagName}"]`) || document.createElement('meta')
+    existingMetaTag.name = tagName
+    existingMetaTag.content = tagValue
+    head.appendChild(existingMetaTag)
+  }
+Line 186: const existingMetaTag =
+      head.querySelector(`meta[name="${tagName}"]`) || document.createElement('meta')
+Line 187: head.querySelector(`meta[name="${tagName}"]`) || document.createElement('meta')
+Line 190: head.appendChild(existingMetaTag)
+Line 199: {
+    const metaTag = head.querySelector(`meta[name="${tagName}"]`)
+    if (metaTag) {
+      head.removeChild(metaTag)
+    }
+  }
+Line 200: const metaTag = head.querySelector(`meta[name="${tagName}"]`)
+Line 209: const defaultUseQueryOptions = {
+  staleTime: 0,
+  refetchOnMount: true,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  refetchInterval: false,
+  retry: (failureCount, error) => {
+    // Don't retry on 404 errors
+    if (error?.response?.status === 404) {
+      return false
+    }
+    // Default retry behavior for other errors (max 3 retries)
+    return failureCount < 3
+  }
+}
+Line 238: searchParam = JSON.parse(atob(searchParam))
+Line 254: btoa(JSON.stringify(v))
+Line 256: btoa('{}')
+Line 265: {
+      const fullSearchParam = getQueryString(searchParamKey, true) || {}
+      fullSearchParam[namespace] = value
+      console.log(fullSearchParam)
+      url.searchParams.set(searchParamKey, safeStringify(fullSearchParam))
+    }
+Line 267: fullSearchParam[namespace] = value
+Line 275: url.toString()
+Line 316: {
+  // STEP 1: EXPLICIT FILTERBY (Highest Priority)
+  // When filterBy is provided, it takes precedence over all auto-detection.
+  // This allows handling ambiguous relationships where multiple fields
+  // belong to the same parent resource (e.g., manager_id vs mentor_id).
+  if (filterBy) {
+    const field = schema[filterBy]
+    if (!field) {
+      console.warn(`filterBy field "${filterBy}" not found in schema for resource "${resourceName}"`)
+      return false
+    }
+
+    // Check if filterBy field is a regular belongsTo relationship
+    if (field.belongsTo) {
+      if (field.belongsTo === parentResource) {
+        // Success: filterBy field matches the parent resource
+        // Use relationship name (as) if available, otherwise use field name
+        const filterFieldName = field.as || filterBy
+        targetObject[filterFieldName] = parentId
+        return true
+      } else {
+        // Error: filterBy field belongs to a different resource
+        console.warn(
+          `filterB...
+Line 321: {
+    const field = schema[filterBy]
+    if (!field) {
+      console.warn(`filterBy field "${filterBy}" not found in schema for resource "${resourceName}"`)
+      return false
+    }
+
+    // Check if filterBy field is a regular belongsTo relationship
+    if (field.belongsTo) {
+      if (field.belongsTo === parentResource) {
+        // Success: filterBy field matches the parent resource
+        // Use relationship name (as) if available, otherwise use field name
+        const filterFieldName = field.as || filterBy
+        targetObject[filterFieldName] = parentId
+        return true
+      } else {
+        // Error: filterBy field belongs to a different resource
+        console.warn(
+          `filterBy field "${filterBy}" belongs to "${field.belongsTo}", not "${parentResource}"`
+        )
+        return false
+      }
+    }
+
+    // Check if filterBy field is a polymorphic relationship
+    // Polymorphic relationships use separate type and id fields to support
+    // relationships to mul...
+Line 322: const field = schema[filterBy]
+Line 324: console.warn(`filterBy field "${filterBy}" not found in schema for resource "${resourceName}"`)
+Line 330: {
+        // Success: filterBy field matches the parent resource
+        // Use relationship name (as) if available, otherwise use field name
+        const filterFieldName = field.as || filterBy
+        targetObject[filterFieldName] = parentId
+        return true
+      }
+Line 334: targetObject[filterFieldName] = parentId
+Line 338: console.warn(
+          `filterBy field "${filterBy}" belongs to "${field.belongsTo}", not "${parentResource}"`
+        )
+Line 350: types.includes(parentResource)
+Line 353: {
+          targetObject[typeField] = parentResource
+        }
+Line 354: targetObject[typeField] = parentResource
+Line 356: {
+          targetObject[idField] = parentId
+        }
+Line 357: targetObject[idField] = parentId
+Line 362: console.warn(
+          `filterBy field "${filterBy}" is polymorphic but doesn't include "${parentResource}" in its types`
+        )
+Line 370: console.warn(`filterBy field "${filterBy}" has no relationship configuration`)
+Line 377: const matchingFields = []
+Line 378: for (const fieldName in schema) {
+    const field = schema[fieldName]
+    if (field.belongsTo === parentResource) {
+      matchingFields.push(fieldName)
+    }
+  }
+Line 379: const field = schema[fieldName]
+Line 381: matchingFields.push(fieldName)
+Line 385: {
+    // Success: exactly one field matches - use it automatically
+    const fieldName = matchingFields[0]
+    const field = schema[fieldName]
+    // Use relationship name (as) if available, otherwise use field name
+    const filterFieldName = field.as || fieldName
+    targetObject[filterFieldName] = parentId
+    return true
+  }
+Line 387: const fieldName = matchingFields[0]
+Line 388: const field = schema[fieldName]
+Line 391: targetObject[filterFieldName] = parentId
+Line 395: {
+    // Error: multiple fields match - ambiguous relationship
+    // User must specify filterBy to disambiguate
+    console.warn(
+      `Ambiguous parent relationship: Resource "${resourceName}" has multiple fields ` +
+      `belonging to "${parentResource}": ${matchingFields.join(', ')}. ` +
+      `Add config: { filterBy: '${matchingFields[0]}' } to specify which field to use.`
+    )
+    return false
+  }
+Line 398: console.warn(
+      `Ambiguous parent relationship: Resource "${resourceName}" has multiple fields ` +
+      `belonging to "${parentResource}": ${matchingFields.join(', ')}. ` +
+      `Add config: { filterBy: '${matchingFields[0]}' } to specify which field to use.`
+    )
+Line 399: `Ambiguous parent relationship: Resource "${resourceName}" has multiple fields ` +
+      `belonging to "${parentResource}": ${matchingFields.join(', ')}. ` +
+      `Add config: { filterBy: '${matchingFields[0]}' } to specify which field to use.`
+Line 400: matchingFields.join(', ')
+Line 401: <operator>.formatString("Add config: { filterBy: '", matchingFields[0], "' } to specify which field to use.")
+Line 410: for (const fieldName in schema) {
+    const field = schema[fieldName]
+    if (field.belongsToPolymorphic) {
+      const { types, typeField, idField } = field.belongsToPolymorphic
+      // Check if this polymorphic field supports the parent resource type
+      if (types && types.includes(parentResource)) {
+        // Success: found a polymorphic field that supports the parent resource
+        // Set both type and id fields as specified in the schema
+        if (typeField && schema[typeField]) {
+          targetObject[typeField] = parentResource
+        }
+        if (idField && schema[idField]) {
+          targetObject[idField] = parentId
+        }
+        return true
+      }
+    }
+  }
+Line 411: const field = schema[fieldName]
+Line 415: types.includes(parentResource)
+Line 418: {
+          targetObject[typeField] = parentResource
+        }
+Line 419: targetObject[typeField] = parentResource
+Line 421: {
+          targetObject[idField] = parentId
+        }
+Line 422: targetObject[idField] = parentId
+Line 442: {
+  const route = config.route
+
+  let hangingDebouncedRefetch = false
+  const api = useDataLoader(config.resourceName, config)
+  // Inject view context if this list is nested within a parent view
+  const viewContext = inject('viewContext', null)
+
+  const routeParams = computed(() => route.params)
+
+  /**
+   * Computed property that automatically builds filters from two sources:
+   * 1. Route parameters that match schema fields (e.g., /projects/:project_id/keywords)
+   * 2. View context from parent components (for inner routes)
+   *
+   * This enables automatic filtering without explicit configuration in most cases.
+   */
+  const autoFilters = computed(() => {
+    const filters = {}
+
+    // SOURCE 1: Route parameters
+    // Check each route param against the resource schema and relationships
+    for (const paramName in route.params) {
+      // Skip the 'id' param as it's typically for the resource itself, not filtering
+      if (paramName !== 'id' && api.resource && api.resource.schema...
+Line 450: computed(() => route.params)
+Line 459: computed(() => {
+    const filters = {}
+
+    // SOURCE 1: Route parameters
+    // Check each route param against the resource schema and relationships
+    for (const paramName in route.params) {
+      // Skip the 'id' param as it's typically for the resource itself, not filtering
+      if (paramName !== 'id' && api.resource && api.resource.schema) {
+        // First check for exact field name match
+        if (api.resource.schema[paramName]) {
+          filters[paramName] = route.params[paramName]
+        } else {
+          // Check if this parameter matches a relationship "as" name
+          let found = false
+          for (const fieldName in api.resource.schema) {
+            const field = api.resource.schema[fieldName]
+            if (field.belongsTo && field.as === paramName) {
+              // Found a relationship that matches the route parameter
+              filters[field.as] = route.params[paramName]
+              found = true
+              break
+            }
+          }
+  ...
+Line 464: _iterator_5.next()
+Line 468: {
+          filters[paramName] = route.params[paramName]
+        }
+Line 469: filters[paramName] = route.params[paramName]
+Line 473: for (const fieldName in api.resource.schema) {
+            const field = api.resource.schema[fieldName]
+            if (field.belongsTo && field.as === paramName) {
+              // Found a relationship that matches the route parameter
+              filters[field.as] = route.params[paramName]
+              found = true
+              break
+            }
+          }
+Line 474: const field = api.resource.schema[fieldName]
+Line 475: {
+              // Found a relationship that matches the route parameter
+              filters[field.as] = route.params[paramName]
+              found = true
+              break
+            }
+Line 477: filters[field.as] = route.params[paramName]
+Line 505: const { isLoading, isFetching, isError, data, error, refetch } = useQuery({
+    queryKey: [config.resourceName, autoFilters.value],
+    queryFn: async () => {
+      // Merge auto filters with user filters (auto filters take precedence)
+      const userFilters = getQueryString('filters', true, config.pagePath) || {}
+
+      // Include only explicit relationship aliases from schema ('as')
+      const includeRels = Object.entries(api.resource?.schema || {})
+        .filter(([_, def]) => def?.type === 'id' && !!def?.as)
+        .map(([_, def]) => def.as)
+
+      const queryOptions = {
+        filters: { ...userFilters, ...autoFilters.value },
+        sorts: getQueryString('sorts', true, config.pagePath),
+        include: includeRels
+      }
+      const data = await api.getQuery(queryOptions)
+      return data
+    },
+    // Use the computed property to declaratively enable/disable the query.
+    enabled: true,
+    ...defaultUseQueryOptions
+  })
+Line 506: _tmp_32.queryKey = [config.resourceName, autoFilters.value]
+Line 521: api.getQuery(queryOptions)
+Line 531: const list = computed(() => data.value?.data || [])
+Line 550: computed(() => {
+    return isError.value && error.value?.response?.status !== 404
+  })
+Line 555: computed(() => {
+    return isError.value && error.value?.response?.status === 404
+  })
+Line 566: _tmp_41.refetch = refetch
+Line 567: _tmp_41.debouncedRefetch = debouncedRefetch
+Line 576: computed(() => route.params)
+Line 592: {
+  const route = config.route
+
+  const api = useDataLoader(config.resourceName, config)
+  // Inject view context for auto-populating foreign keys
+  const viewContext = inject('viewContext', null)
+  const routeParams = computed(() => route.params)
+
+  const { isLoading, isFetching, isError, data, error, refetch } = useQuery({
+    queryKey: [config.resourceName, route.params.id],
+    queryFn: async () => {
+      // For edit/view, fetch the record. For add, return empty
+      if (config.crudType === 'add') {
+        return {}
+      }
+      // Include only explicit relationship aliases from schema ('as') so ShowFieldId can display labels
+      const includeRels = Object.entries(api.resource?.schema || {})
+        .filter(([_, def]) => def?.type === 'id' && !!def?.as)
+        .map(([_, def]) => def.as)
+
+      const data = await api.get(route.params.id, { include: includeRels })
+      return data
+    },
+    // 3. Use the computed property to declaratively enable/disable the query.
+    ena...
+Line 598: computed(() => route.params)
+Line 600: const { isLoading, isFetching, isError, data, error, refetch } = useQuery({
+    queryKey: [config.resourceName, route.params.id],
+    queryFn: async () => {
+      // For edit/view, fetch the record. For add, return empty
+      if (config.crudType === 'add') {
+        return {}
+      }
+      // Include only explicit relationship aliases from schema ('as') so ShowFieldId can display labels
+      const includeRels = Object.entries(api.resource?.schema || {})
+        .filter(([_, def]) => def?.type === 'id' && !!def?.as)
+        .map(([_, def]) => def.as)
+
+      const data = await api.get(route.params.id, { include: includeRels })
+      return data
+    },
+    // 3. Use the computed property to declaratively enable/disable the query.
+    enabled: true,
+    ...defaultUseQueryOptions
+  })
+Line 601: _tmp_43.queryKey = [config.resourceName, route.params.id]
+Line 620: const record = computed(() => {
+    // For add mode, start with empty record
+    if (config.crudType === 'add') {
+      return {}
+    }
+    // For edit/view mode, use the fetched data
+    // Handle both new structure (with data wrapper) and legacy direct access
+    return data.value?.data || data.value || {}
+  })
+Line 638: api.post(record)
+Line 648: console.warn(`Unknown updateMethod "${updateMethod}", defaulting to PATCH.`)
+Line 651: {
+      queryClient.setQueryData([config.resourceName, record.id], record)
+
+      config.crudType === 'add'
+        ? queryClient.setQueryData([config.resourceName], (data) =>
+          data && data.list?.data ? [...data.list.data, record] : [record]
+        )
+        : queryClient.setQueryData([config.resourceName], (data) =>
+          data && data.list
+            ? {
+                ...data,
+                list: data.list.data.map((entry) => (entry.id === record.id ? record : entry)),
+              }
+            : data
+        )
+
+      if (typeof config.afterSave === 'function') {
+        config.afterSave()
+      }
+    }
+Line 652: queryClient.setQueryData([config.resourceName, record.id], record)
+Line 655: queryClient.setQueryData([config.resourceName], (data) =>
+          data && data.list?.data ? [...data.list.data, record] : [record]
+        )
+Line 656: _tmp_56.push(...data.list.data)
+Line 658: queryClient.setQueryData([config.resourceName], (data) =>
+          data && data.list
+            ? {
+                ...data,
+                list: data.list.data.map((entry) => (entry.id === record.id ? record : entry)),
+              }
+            : data
+        )
+Line 676: snackbarQueue.value.push({
+        text: errorMessage,
+        color: 'error',
+        timeout: 5000
+      })
+Line 685: foreignIdsValues()
+Line 706: _iterator_7.next()
+Line 709: {
+          res[paramName] = route.params[paramName]
+        }
+Line 710: res[paramName] = route.params[paramName]
+Line 713: for (const fieldName in api.resource.schema) {
+            const field = api.resource.schema[fieldName]
+            if (field.belongsTo && field.as === paramName) {
+              // Found a relationship that matches the route parameter
+              // Use relationship name for data writing too
+              res[paramName] = route.params[paramName]
+              break
+            }
+          }
+Line 714: const field = api.resource.schema[fieldName]
+Line 715: {
+              // Found a relationship that matches the route parameter
+              // Use relationship name for data writing too
+              res[paramName] = route.params[paramName]
+              break
+            }
+Line 718: res[paramName] = route.params[paramName]
+Line 742: computed(() => {
+    return isError.value && error.value?.response?.status === 404
+  })
+Line 746: computed(() => {
+    return isError.value && error.value?.response?.status !== 404
+  })
+Line 758: _tmp_65.refetch = refetch
+Line 771: {
+  const fieldDef = computed(() => resource?.schema?.[fieldName] || {})
+  const alias = computed(() => fieldDef.value?.as || null)
+  const relatedName = computed(() => fieldDef.value?.belongsTo || null)
+  const nullable = computed(() => fieldDef.value?.nullable === true)
+
+  const relatedResource = computed(() => relatedName.value ? getResource(relatedName.value) : null)
+  const idProperty = computed(() => relatedResource.value?.idProperty || 'id')
+
+  const effectiveSearchField = computed(() => {
+    if (!relatedName.value) return null
+    return searchField || getResourceGlobalSearchField(relatedName.value) || null
+  })
+
+  const api = computed(() => relatedName.value ? useDataLoader(relatedName.value) : null)
+
+  const items = ref([])
+  const loading = ref(false)
+  const search = ref('')
+
+  const buildQueryOptions = (term = null) => {
+    const filters = {}
+    if (picker === 'autocomplete' && term && effectiveSearchField.value) {
+      filters[effectiveSearchField.value] = term
+   ...
+Line 772: const fieldDef = computed(() => resource?.schema?.[fieldName] || {})
+Line 773: computed(() => fieldDef.value?.as || null)
+Line 774: computed(() => fieldDef.value?.belongsTo || null)
+Line 775: computed(() => fieldDef.value?.nullable === true)
+Line 777: computed(() => relatedName.value ? getResource(relatedName.value) : null)
+Line 778: computed(() => relatedResource.value?.idProperty || 'id')
+Line 780: computed(() => {
+    if (!relatedName.value) return null
+    return searchField || getResourceGlobalSearchField(relatedName.value) || null
+  })
+Line 782: getResourceGlobalSearchField(relatedName.value)
+Line 785: computed(() => relatedName.value ? useDataLoader(relatedName.value) : null)
+Line 787: const items = ref([])
+Line 793: {
+      filters[effectiveSearchField.value] = term
+    }
+Line 794: filters[effectiveSearchField.value] = term
+Line 796: {
+      filters,
+      fields: ['label', ...(includeFields || [])]
+    }
+Line 798: _tmp_73.fields = ['label', ...(includeFields || [])]
+Line 802: {
+    const list = Array.isArray(records)
+      ? records
+      : (records?.list?.data || records?.data || [])
+    return Array.isArray(list)
+      ? list.map(entry => ({
+          title: String(entry.label ?? entry[idProperty.value] ?? ''),
+          value: entry[idProperty.value],
+          raw: entry
+        }))
+      : []
+  }
+Line 803: const list = Array.isArray(records)
+      ? records
+      : (records?.list?.data || records?.data || [])
+Line 805: records?.list?.data || records?.data || []
+Line 807: {
+          title: String(entry.label ?? entry[idProperty.value] ?? ''),
+          value: entry[idProperty.value],
+          raw: entry
+        }
+Line 808: _tmp_75.title = String(entry.label ?? entry[idProperty.value] ?? '')
+Line 809: _tmp_75.value = entry[idProperty.value]
+Line 815: function fetchOptions = async function fetchOptions (term = null) {
+    if (!api.value) return
+    loading.value = true
+    try {
+      const res = await api.value.getQuery(buildQueryOptions(term))
+      items.value = mapToItems(res)
+    } finally {
+      loading.value = false
+    }
+  }
+Line 819: api.value.getQuery(buildQueryOptions(term))
+Line 829: {
+        record[alias.value] = id
+      }
+Line 830: record[alias.value] = id
+Line 837: items.value.some(it => it.value === id)
+Line 842: {
+        items.value = [
+          {
+            title: String(entry.label ?? entry[idProperty.value] ?? ''),
+            value: entry[idProperty.value],
+            raw: entry
+          },
+          ...items.value
+        ]
+      }
+Line 843: items.value = [
+          {
+            title: String(entry.label ?? entry[idProperty.value] ?? ''),
+            value: entry[idProperty.value],
+            raw: entry
+          },
+          ...items.value
+        ]
+Line 844: _tmp_69.push({
+            title: String(entry.label ?? entry[idProperty.value] ?? ''),
+            value: entry[idProperty.value],
+            raw: entry
+          })
+Line 845: _tmp_70.title = String(entry.label ?? entry[idProperty.value] ?? '')
+Line 846: _tmp_70.value = entry[idProperty.value]
+Line 849: _tmp_69.push(...items.value)
+Line 864: _tmp_76.fetchOptions = fetchOptions
+
+// File: modules/client-base/distr/src/lib/dataLoader.js
+// ======================================================================
+Line 1: var axios = require("axios")
+Line 2: var getResource = require("@/lib/crudUtils.js").getResource
+Line 3: var useServerInfoStore = require("@/stores/serverInfo").useServerInfoStore
+Line 4: var flattenJsonApiResponse = require("@/lib/jsonApiTransform.js").flattenJsonApiResponse
+Line 24: buildJsonApiDocument(data, resource.resourceName, relationshipMaps)
+Line 39: Object.keys(obj)
+Line 49: queryOptions.include.join(',')
+Line 54: {
+      const list = Array.isArray(queryOptions.fields)
+        ? queryOptions.fields
+        : String(queryOptions.fields).split(',')
+      params[`fields[${resourceName}]`] = list.join(',')
+    }
+Line 58: params[`fields[${resourceName}]`] = list.join(',')
+Line 68: Object.keys(queryOptions)
+Line 69: makeAxiosRequest('get', id)
+Line 83: makeAxiosRequest('patch', id, data)
+Line 84: makeAxiosRequest('put', id, data)
+Line 85: makeAxiosRequest('post', null, data)
+Line 86: makeAxiosRequest('delete', id)
+Line 93: for (const searchTerm in queryOptions.filters) {
+          params[`filter[${searchTerm}]`] = queryOptions.filters[searchTerm]
+        }
+Line 94: params[`filter[${searchTerm}]`] = queryOptions.filters[searchTerm]
+Line 100: Object.entries(queryOptions.sorts)
+          .map(([key, value]) => `${value === -1 ? '-' : ''}${key}`)
+          .join(',')
+
+// File: modules/client-base/distr/src/lib/innerRouter.js
+// ======================================================================
+Line 1: var reactive = require("vue").reactive
+Line 2: var RouterView = require("@/lib/components/InnerRouterView.vue")
+Line 3: var RouterLink = require("@/lib/components/InnerRouterLink.vue")
+Line 4: var Trie = require("./Trie.js")
+Line 11: reactive({ params: {} })
+Line 18: {
+      function workoutPath (path, newPath) {
+        if (newPath.startsWith('/')) {
+          // If newPath is an absolute path
+          return newPath
+        } else if (path.endsWith('/')) {
+          // If path ends with '/'
+          return path + newPath
+        } else {
+          // Remove the last segment from path and concatenate newPath
+          return path.split('/').slice(0, -1).join('/') + '/' + newPath
+        }
+      }
+
+      // Work out new path with light, simple normalisation
+      path = workoutPath(router.route.path, path)
+
+      const match = router.trie.match(path)
+
+      // Figure out the values for the history entry
+      // If a node isn't found, it will redirect to the default route (if provided)
+      // or it will clear the route and matched values
+      if (match.node) {
+        router.route.path = path
+        router.route.params = match.params
+        router.route.matched = markRaw(match.node.getHandler('data')())
+      } else {
+        if (router.c...
+Line 23: path.endsWith('/')
+Line 28: path.split('/').slice(0, -1).join('/')
+Line 72: router.history[router.position] = entry
+Line 75: {
+      if (router.history === null) return
+      const newPosition = router.position + index
+      if (newPosition < 0 || newPosition >= router.history.length) return
+
+      const entry = router.history[newPosition]
+
+      const route = router.route
+      route.path = entry.path
+      // --- FIX IS HERE ---
+      // Replace the params object instead of merging it.
+      // This ensures old params are correctly removed.
+      route.params = entry.params
+      route.matched = entry.matched
+
+      // Internal values
+      router.position = newPosition
+    }
+Line 80: const entry = router.history[newPosition]
+Line 105: {
+    const route = router.config.routes[i]
+    router.trie.define(route.path).handle('data', () => route)
+  }
+Line 106: const route = router.config.routes[i]
+Line 110: router.push(router.config.defaultRoute)
+
+// File: modules/client-base/distr/src/lib/jsonApiTransform.js
+// ======================================================================
+Line 22: _iterator_1.next()
+Line 28: {
+    if (!resource) return null
+
+    const resourceType = resource.type
+    const relMaps = relationshipMaps[resourceType] || {}
+
+    // Start with id and attributes
+    const result = {
+      id: resource.id,
+      ...(resource.attributes || {})
+    }
+
+    // Process relationships
+    if (resource.relationships) {
+      for (const [relName, relData] of Object.entries(resource.relationships)) {
+        const relConfig = relMaps[relName] || {}
+
+        if (!relData.data) {
+          result[relName] = null
+          continue
+        }
+
+        if (Array.isArray(relData.data)) {
+          // hasMany or manyToMany
+          result[relName] = relData.data.map(item => {
+            const included = includedMap.get(`${item.type}:${item.id}`)
+            return included ? transformResource(included) : { id: item.id }
+          })
+        } else {
+          // belongsTo or polymorphic
+          const included = includedMap.get(`${relData.data.type}:${relData.data.id}`)
+
+          if (relCon...
+Line 32: const relMaps = relationshipMaps[resourceType] || {}
+Line 42: {
+        const relConfig = relMaps[relName] || {}
+
+        if (!relData.data) {
+          result[relName] = null
+          continue
+        }
+
+        if (Array.isArray(relData.data)) {
+          // hasMany or manyToMany
+          result[relName] = relData.data.map(item => {
+            const included = includedMap.get(`${item.type}:${item.id}`)
+            return included ? transformResource(included) : { id: item.id }
+          })
+        } else {
+          // belongsTo or polymorphic
+          const included = includedMap.get(`${relData.data.type}:${relData.data.id}`)
+
+          if (relConfig.type === 'belongsToPolymorphic') {
+            // Preserve type for polymorphic
+            result[relName] = included
+              ? { ...transformResource(included), _type: relData.data.type }
+              : { id: relData.data.id, _type: relData.data.type }
+          } else {
+            // Regular belongsTo - just the ID for forms, full object if included
+            if (included) {
+  ...
+Line 43: const relConfig = relMaps[relName] || {}
+Line 45: {
+          result[relName] = null
+          continue
+        }
+Line 46: result[relName] = null
+Line 50: {
+          // hasMany or manyToMany
+          result[relName] = relData.data.map(item => {
+            const included = includedMap.get(`${item.type}:${item.id}`)
+            return included ? transformResource(included) : { id: item.id }
+          })
+        }
+Line 52: result[relName] = relData.data.map(item => {
+            const included = includedMap.get(`${item.type}:${item.id}`)
+            return included ? transformResource(included) : { id: item.id }
+          })
+Line 60: {
+            // Preserve type for polymorphic
+            result[relName] = included
+              ? { ...transformResource(included), _type: relData.data.type }
+              : { id: relData.data.id, _type: relData.data.type }
+          }
+Line 62: result[relName] = included
+              ? { ...transformResource(included), _type: relData.data.type }
+              : { id: relData.data.id, _type: relData.data.type }
+Line 67: {
+              result[relName] = transformResource(included)
+            }
+Line 68: result[relName] = transformResource(included)
+Line 69: {
+              // If not included, just store the ID for form compatibility
+              result[relName] = relData.data.id
+            }
+Line 71: result[relName] = relData.data.id
+Line 105: {
+  const relMaps = relationshipMaps[resourceType] || {}
+
+  const attributes = {}
+  const relationships = {}
+
+  // Separate fields into attributes and relationships
+  for (const [key, value] of Object.entries(flatData)) {
+    if (key === 'id') continue
+
+    const relConfig = relMaps[key]
+    if (relConfig) {
+      // This is a relationship
+      if (value === null || value === undefined) {
+        relationships[key] = { data: null }
+      } else if (relConfig.type === 'belongsTo') {
+        relationships[key] = {
+          data: { type: relConfig.resource, id: String(value) }
+        }
+      } else if (relConfig.type === 'belongsToPolymorphic') {
+        relationships[key] = {
+          data: value ? { type: value._type, id: String(value.id) } : null
+        }
+      } else if (relConfig.type === 'hasMany' || relConfig.type === 'manyToMany') {
+        relationships[key] = {
+          data: Array.isArray(value)
+            ? value.map(id => ({ type: relConfig.resource, id: String(id) ...
+Line 106: const relMaps = relationshipMaps[resourceType] || {}
+Line 112: for (const [key, value] of Object.entries(flatData)) {
+    if (key === 'id') continue
+
+    const relConfig = relMaps[key]
+    if (relConfig) {
+      // This is a relationship
+      if (value === null || value === undefined) {
+        relationships[key] = { data: null }
+      } else if (relConfig.type === 'belongsTo') {
+        relationships[key] = {
+          data: { type: relConfig.resource, id: String(value) }
+        }
+      } else if (relConfig.type === 'belongsToPolymorphic') {
+        relationships[key] = {
+          data: value ? { type: value._type, id: String(value.id) } : null
+        }
+      } else if (relConfig.type === 'hasMany' || relConfig.type === 'manyToMany') {
+        relationships[key] = {
+          data: Array.isArray(value)
+            ? value.map(id => ({ type: relConfig.resource, id: String(id) }))
+            : []
+        }
+      }
+    } else {
+      // Regular attribute
+      attributes[key] = value
+    }
+  }
+Line 115: const relConfig = relMaps[key]
+Line 118: {
+        relationships[key] = { data: null }
+      }
+Line 119: relationships[key] = { data: null }
+Line 120: {
+        relationships[key] = {
+          data: { type: relConfig.resource, id: String(value) }
+        }
+      }
+Line 121: relationships[key] = {
+          data: { type: relConfig.resource, id: String(value) }
+        }
+Line 124: {
+        relationships[key] = {
+          data: value ? { type: value._type, id: String(value.id) } : null
+        }
+      }
+Line 125: relationships[key] = {
+          data: value ? { type: value._type, id: String(value.id) } : null
+        }
+Line 128: {
+        relationships[key] = {
+          data: Array.isArray(value)
+            ? value.map(id => ({ type: relConfig.resource, id: String(id) }))
+            : []
+        }
+      }
+Line 129: relationships[key] = {
+          data: Array.isArray(value)
+            ? value.map(id => ({ type: relConfig.resource, id: String(id) }))
+            : []
+        }
+Line 135: {
+      // Regular attribute
+      attributes[key] = value
+    }
+Line 137: attributes[key] = value
+Line 145: Object.keys(attributes)
+Line 146: Object.keys(relationships)
+Line 160: data && (
+    (data.data && data.data.type) ||
+    (data.data && Array.isArray(data.data) && data.data[0]?.type)
+  )
+Line 161: (data.data && data.data.type) ||
+    (data.data && Array.isArray(data.data) && data.data[0]?.type)
+Line 162: data.data && Array.isArray(data.data) && data.data[0]?.type
+
+// File: modules/client-base/distr/src/lib/useBackButton.js
+// ======================================================================
+Line 1: var computed = require("vue").computed
+Line 2: var useRouter = require("vue-router").useRouter
+Line 11: {
+      // console.log("THE SAME?", stack === window.stack)
+
+      const last = stack.value[stack.value.length - 1]
+      const isReplace = from.fullPath === to.fullPath
+      const isBack = last && last.fullPath === to.fullPath
+
+      if (isBack) {
+        stack.value.pop()
+      } else if (!isReplace && from.name && from.fullPath !== to.fullPath) {
+        stack.value.push(from)
+      } else {
+        // Navigation ignored (possibly replace)
+      }
+
+      next()
+    }
+Line 14: const last = stack.value[stack.value.length - 1]
+Line 21: stack.value.push(from)
+Line 26: next()
+Line 30: computed(() => stack.value.length > 0)
+Line 35: router.back()
+
+// File: modules/client-base/distr/src/lib/useBackButtonInner.js
+// ======================================================================
+Line 1: var computed = require("vue").computed
+Line 2: var useRouter = require("@/lib/innerRouter.js").useRouter
+Line 7: computed(() => router.position > 0)
+
+// File: modules/client-base/distr/src/stores/appState.js
+// ======================================================================
+Line 1: var computed = require("vue").computed
+Line 2: var defineStore = require("pinia").defineStore
+
+// File: modules/client-base/distr/src/stores/clientInfo.js
+// ======================================================================
+Line 1: var computed = require("vue").computed
+Line 2: var defineStore = require("pinia").defineStore
+
+// File: modules/client-base/distr/src/stores/serverInfo.js
+// ======================================================================
+Line 1: var computed = require("vue").computed
+Line 2: var defineStore = require("pinia").defineStore
+Line 9: computed(() => serverInfo.value.resources)
+Line 10: computed(() => serverInfo.value.relationshipMaps)
+
+// File: modules/client-base/fragments/extraImports.js
+// ======================================================================
+Line 1: var VueQueryPlugin = require("@tanstack/vue-query").VueQueryPlugin
+Line 2: var globalConstants = require("./lib/globalConstants")
+Line 5: var vuetify/styles = require("vuetify/styles")
+Line 6: var createVuetify = require("vuetify").createVuetify
+Line 7: var components = require("vuetify/components")
+Line 8: var directives = require("vuetify/directives")
+Line 9: var @mdi/font/css/materialdesignicons.css = require("@mdi/font/css/materialdesignicons.css")
+
+// File: modules/client-inject-element/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var fs = require("fs")
+Line 4: var pluralize = require("pluralize")
+Line 12: utils.getPlainNotContainedElements(config)
+
+// File: modules/client-inject-fields/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var fs = require("fs")
+Line 4: var pluralize = require("pluralize")
+Line 5: var executeManipulations = require("scaffoldizer/lib/utils.js").executeManipulations
+Line 12: utils.getFiles(config, info => info.resourceName)
+Line 27: Object.keys(resourceInfo.schema.structure)
+Line 74: _iterator_0.next()
+Line 91: for (const field of fields) {
+        config.vars.injectionInfo.name = field
+        // If this is an ID field, include picker/searchField
+        const fdef = resourceInfo.schema.structure[field]
+        if (fdef && fdef.type === 'id') {
+          config.vars.injectionInfo.pickerMode = pickerModes[field] || null
+          config.vars.injectionInfo.searchField = searchFields[field] || null
+        } else {
+          config.vars.injectionInfo.pickerMode = null
+          config.vars.injectionInfo.searchField = null
+        }
+
+        // Manipulation of the two "error" files
+        await executeManipulations(config, {
+          text: {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-form>.....',
+                valueFromFile: 'formElement.vue'
+              },
+            ]
+          }
+        })
+      }
+Line 94: const fdef = resourceInfo.schema.structure[field]
+Line 95: {
+          config.vars.injectionInfo.pickerMode = pickerModes[field] || null
+          config.vars.injectionInfo.searchField = searchFields[field] || null
+        }
+Line 96: config.vars.injectionInfo.pickerMode = pickerModes[field] || null
+Line 97: config.vars.injectionInfo.searchField = searchFields[field] || null
+Line 104: executeManipulations(config, {
+          text: {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-form>.....',
+                valueFromFile: 'formElement.vue'
+              },
+            ]
+          }
+        })
+Line 107: _tmp_17.push({
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-form>.....',
+                valueFromFile: 'formElement.vue'
+              })
+Line 119: _iterator_2.next()
+Line 125: executeManipulations(config, {
+          text: {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-record>.....',
+                valueFromFile: 'viewElement.vue'
+              },
+            ]
+          }
+        })
+Line 128: _tmp_21.push({
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-record>.....',
+                valueFromFile: 'viewElement.vue'
+              })
+Line 140: for (const field of fields) {
+        config.vars.injectionInfo.name = field
+        config.vars.injectionInfo.headerName = cap(field)
+
+        // Manipulation of the two "error" files
+        await executeManipulations(config, {
+          text: {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....const headers = [...]***.....',
+                valueFromFile: 'listElementHeader.vue',
+                // newlineAfter: true
+              },
+
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-data-table>.....',
+                valueFromFile: 'listElement.vue'
+              },
+            ]
+          }
+        })
+      }
+Line 145: await executeManipulations(config, {
+          text: {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....const headers = [...]***.....',
+                valueFromFile: 'listElementHeader.vue',
+                // newlineAfter: true
+              },
+
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-data-table>.....',
+                valueFromFile: 'listElement.vue'
+              },
+            ]
+          }
+        })
+Line 146: _tmp_23.text = {
+            [destinationElementFile]: [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....const headers = [...]***.....',
+                valueFromFile: 'listElementHeader.vue',
+                // newlineAfter: true
+              },
+
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-data-table>.....',
+                valueFromFile: 'listElement.vue'
+              },
+            ]
+          }
+Line 147: _tmp_24.destinationElementFile = [
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....const headers = [...]***.....',
+                valueFromFile: 'listElementHeader.vue',
+                // newlineAfter: true
+              },
+
+              {
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-data-table>.....',
+                valueFromFile: 'listElement.vue'
+              },
+            ]
+Line 148: _tmp_25.push({
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....const headers = [...]***.....',
+                valueFromFile: 'listElementHeader.vue',
+                // newlineAfter: true
+              })
+Line 151: _tmp_26.anchorPoint = ".....const headers = [...]***....."
+Line 156: _tmp_25.push({
+                op: 'insert',
+                insertBelow: false,
+                anchorPoint: '.....***</v-data-table>.....',
+                valueFromFile: 'listElement.vue'
+              })
+
+// File: modules/client-inject-inner-page/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var fs = require("fs")
+Line 4: var pluralize = require("pluralize")
+Line 34: utils.getContainerElements(config, answers.elementToBePlacedFile)
+
+// File: modules/client-inject-page/code.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var utils = require("../../utils.js")
+Line 3: var fs = require("fs")
+Line 4: var pluralize = require("pluralize")
+Line 35: elementNameWithoutSuffix(config, answers)
+
+// File: modules/client-server-auth/code.js
+// ======================================================================
+Line 1: var utils = require("../../utils.js")
+Line 2: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 3: var executeManipulations = require("scaffoldizer/lib/utils.js").executeManipulations
+Line 9: _tmp_1.push({ name: 'Supabase', value: 'supabase', selected: true })
+Line 10: _tmp_1.push({ name: 'Google', value: 'google' })
+Line 25: selectedProviders.includes('supabase')
+Line 26: selectedProviders.includes('google')
+Line 30: {
+    answers.defaultAuthProvider = selectedProviders[0]
+  }
+Line 31: answers.defaultAuthProvider = selectedProviders[0]
+Line 32: {
+    answers.defaultAuthProvider = await utils.prompt({
+      type: 'select',
+      message: 'Default authentication provider',
+      choices: selectedProviders.map(value => ({ name: utils.cap(value), value })),
+      initial: selectedProviders[0]
+    })
+  }
+Line 33: answers.defaultAuthProvider = await utils.prompt({
+      type: 'select',
+      message: 'Default authentication provider',
+      choices: selectedProviders.map(value => ({ name: utils.cap(value), value })),
+      initial: selectedProviders[0]
+    })
+Line 37: _tmp_7.initial = selectedProviders[0]
+Line 45: _tmp_9.initial = "https://your-project.supabase.co"
+Line 82: _tmp_16.push({ name: 'sessionStorage', value: 'sessionStorage' })
+Line 83: _tmp_16.push({ name: 'localStorage', value: 'localStorage' })
+Line 91: _tmp_19.initial = "http://localhost:5173/auth/callback"
+Line 143: _tmp_26.push({ name: 'Auto (recommended)', value: 'auto' })
+Line 144: _tmp_26.push({ name: 'true', value: 'true' })
+Line 145: _tmp_26.push({ name: 'false', value: 'false' })
+Line 155: _tmp_31.push({ name: 'Use default (Lax)', value: '' })
+Line 156: _tmp_31.push({ name: 'Strict', value: 'Strict' })
+Line 157: _tmp_31.push({ name: 'Lax', value: 'Lax' })
+Line 158: _tmp_31.push({ name: 'None', value: 'None' })
+Line 174: _tmp_38.push({ name: 'Always (default)', value: 'always' })
+Line 175: _tmp_38.push({ name: 'Only on user creation', value: 'create-only' })
+Line 176: _tmp_38.push({ name: 'Never sync names', value: 'never' })
+Line 191: (value || '').trim()
+Line 192: sanitize(value)
+Line 199: sanitize(answers.authCookieSameSite)
+Line 200: sanitize(answers.authRevocationCleanupInterval)
+Line 201: sanitize(answers.allowedOrigins)
+Line 206: sanitize(answers.supabaseUrl)
+Line 207: sanitize(answers.supabaseAnonKey)
+Line 208: sanitize(answers.supabaseJwtSecret)
+Line 213: sanitize(answers.supabaseRedirectUrl)
+Line 216: sanitize(answers.googleClientId)
+Line 217: sanitize(answers.googleSessionSecret)
+Line 240: executeManipulations(config, {
+    text: {
+      'src/pages/SettingsPage.vue': [
+        {
+          op: 'insert',
+          insertBelow: false,
+          anchorPoint: '.....***</v-card>.....',
+          value: '<LinkOrLogin />'
+        },
+        {
+          op: 'insert',
+          insertBelow: true,
+          anchorPoint: '.....<script setup>***.....',
+          value: "import LinkOrLogin from '../components/LinkOrLogin.vue'\n",
+        },
+      ],
+
+    }
+  })
+Line 241: _tmp_47.text = {
+      'src/pages/SettingsPage.vue': [
+        {
+          op: 'insert',
+          insertBelow: false,
+          anchorPoint: '.....***</v-card>.....',
+          value: '<LinkOrLogin />'
+        },
+        {
+          op: 'insert',
+          insertBelow: true,
+          anchorPoint: '.....<script setup>***.....',
+          value: "import LinkOrLogin from '../components/LinkOrLogin.vue'\n",
+        },
+      ],
+
+    }
+Line 242: _tmp_48.src/pages/SettingsPage.vue = [
+        {
+          op: 'insert',
+          insertBelow: false,
+          anchorPoint: '.....***</v-card>.....',
+          value: '<LinkOrLogin />'
+        },
+        {
+          op: 'insert',
+          insertBelow: true,
+          anchorPoint: '.....<script setup>***.....',
+          value: "import LinkOrLogin from '../components/LinkOrLogin.vue'\n",
+        },
+      ]
+Line 243: _tmp_49.push({
+          op: 'insert',
+          insertBelow: false,
+          anchorPoint: '.....***</v-card>.....',
+          value: '<LinkOrLogin />'
+        })
+Line 249: _tmp_49.push({
+          op: 'insert',
+          insertBelow: true,
+          anchorPoint: '.....<script setup>***.....',
+          value: "import LinkOrLogin from '../components/LinkOrLogin.vue'\n",
+        })
+Line 253: _tmp_51.value = "import LinkOrLogin from '../components/LinkOrLogin.vue'
+"
+Line 259: utils.ensureUsersTable(config)
+Line 260: utils.ensureRevokedTokensTable(config)
+
+// File: modules/client-server-auth/distr/server/api/users.js
+// ======================================================================
+Line 3: export default {
+  schema: {
+    // Auto-increment integer ID as primary key
+    id: { type: 'integer', primaryKey: true, autoIncrement: true },
+    email: { type: 'string', nullable: true, unique: true, search: true },
+
+    // Common profile fields
+    name: { type: 'string', nullable: true, search: true },
+    avatar_url: { type: 'string', nullable: true },
+
+    // Timestamps
+    created_at: { type: 'date', default: 'now' },
+    updated_at: { type: 'date', default: 'now' }
+
+    // Provider-specific fields will be added via schema:enrich hooks:
+    // - supabase_id field from SupabaseAuthPlugin
+
+  },
+
+  auth: {
+    query: ['authenticated'],   // List users requires authentication
+    get: ['authenticated'],     // View profile requires authentication
+    post: ['public'],          // Allow user creation for sync endpoints
+    patch: ['owns'],           // Users can only edit their own profile
+    delete: ['owns']           // Users can only delete their own account
+  },
+  ownership...
+Line 22: _tmp_0.auth = {
+    query: ['authenticated'],   // List users requires authentication
+    get: ['authenticated'],     // View profile requires authentication
+    post: ['public'],          // Allow user creation for sync endpoints
+    patch: ['owns'],           // Users can only edit their own profile
+    delete: ['owns']           // Users can only delete their own account
+  }
+Line 23: _tmp_8.query = ['authenticated']
+Line 24: _tmp_8.get = ['authenticated']
+Line 25: _tmp_8.post = ['public']
+Line 26: _tmp_8.patch = ['owns']
+Line 27: _tmp_8.delete = ['owns']
+
+// File: modules/client-server-auth/distr/src/components/LinkOrLogin.vue
+// ======================================================================
+Line 27: var AuthClient = require("jskit-auth-client")
+
+// File: modules/client-server-auth/distr/src/pages/AuthCallbackPage.vue
+// ======================================================================
+Line 17: var onBeforeUnmount = require("vue").onBeforeUnmount
+Line 18: var useRouter = require("vue-router").useRouter
+Line 19: var AuthClient = require("jskit-auth-client")
+Line 27: useRoute()
+Line 41: {
+  processSupabaseCallback().catch(() => {})
+
+  if (userStore.isAuthenticated) {
+    navigateToTarget()
+    return
+  }
+
+  stopWatch = watch(() => userStore.isAuthenticated, (isAuthenticated) => {
+    if (!isAuthenticated) return
+    stopWatch?.()
+    clearTimeout(fallbackTimer)
+    navigateToTarget()
+  })
+
+  fallbackTimer = setTimeout(() => {
+    stopWatch?.()
+    router.replace({ name: 'login', query: { redirect: redirectTarget } })
+  }, 5000)
+}
+Line 45: navigateToTarget()
+Line 52: clearTimeout(fallbackTimer)
+Line 53: navigateToTarget()
+Line 56: fallbackTimer = setTimeout(() => {
+    stopWatch?.()
+    router.replace({ name: 'login', query: { redirect: redirectTarget } })
+  }, 5000)
+Line 64: clearTimeout(fallbackTimer)
+Line 72: const params = new URLSearchParams(hash)
+Line 84: userStore.fetchProfile()
+Line 93: userStore.fetchProfile()
+Line 100: history.replaceState({}, document.title, window.location.pathname + window.location.search)
+
+// File: modules/client-server-auth/distr/src/pages/LoginPage.vue
+// ======================================================================
+Line 33: var ref = require("vue").ref
+Line 34: var useRouter = require("vue-router").useRouter
+Line 35: var AuthClient = require("jskit-auth-client")
+Line 55: router.push('/')
+
+// File: modules/client-server-auth/fragments/mainAuthConfigure.js
+// ======================================================================
+Line 1: const rawTokenStoragePreference = import.meta.env.VITE_SUPABASE_TOKEN_STORAGE
+Line 3: rawTokenStoragePreference.trim()
+Line 8: _tmp_0.defaultProvider = import.meta.env.VITE_DEFAULT_AUTH_PROVIDER
+Line 10: _tmp_0.allowAnonymous = import.meta.env.VITE_ALLOW_ANONYMOUS
+Line 11: _tmp_0.autoStartAnonymous = import.meta.env.VITE_AUTO_START_ANONYMOUS
+Line 12: _tmp_0.supabase = {
+    url: import.meta.env.VITE_SUPABASE_URL,
+    anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+    oauthProviders: import.meta.env.VITE_SUPABASE_OAUTH_PROVIDERS,
+    oauthOnly: import.meta.env.VITE_SUPABASE_OAUTH_ONLY,
+    magicLink: import.meta.env.VITE_SUPABASE_MAGIC_LINK,
+    redirectUrl: import.meta.env.VITE_SUPABASE_REDIRECT_URL
+  }
+Line 13: _tmp_1.url = import.meta.env.VITE_SUPABASE_URL
+Line 14: _tmp_1.anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+Line 15: _tmp_1.oauthProviders = import.meta.env.VITE_SUPABASE_OAUTH_PROVIDERS
+Line 16: _tmp_1.oauthOnly = import.meta.env.VITE_SUPABASE_OAUTH_ONLY
+Line 17: _tmp_1.magicLink = import.meta.env.VITE_SUPABASE_MAGIC_LINK
+Line 18: _tmp_1.redirectUrl = import.meta.env.VITE_SUPABASE_REDIRECT_URL
+Line 20: _tmp_0.google = {
+    clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID
+  }
+Line 21: _tmp_2.clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+Line 23: _tmp_0.errorHandling = {
+    enableDetailedLogging: import.meta.env.DEV
+  }
+Line 24: _tmp_3.enableDetailedLogging = import.meta.env.DEV
+Line 29: _tmp_0.debug = {
+    enabled: import.meta.env.DEV
+  }
+Line 30: _tmp_5.enabled = import.meta.env.DEV
+
+// File: modules/client-server-auth/fragments/routerBeforeEach.js
+// ======================================================================
+Line 6: const requiresFullAuth = to.meta.requiresFullAuth === true
+Line 7: const isAnonymousAllowed = authConfig.allowAnonymous &&
+    (!requiresFullAuth || isPublicRoute)
+Line 11: next({
+      name: 'login',
+      query: { redirect: to.fullPath, upgrade: true }
+    })
+Line 18: next({
+      name: 'login',
+      query: { redirect: to.fullPath }
+    })
+Line 28: next({
+        name: 'login',
+        query: { redirect: to.fullPath }
+      })
+Line 36: next({ name: 'home' })
+Line 39: next()
+
+// File: modules/client-server-auth/fragments/serverAuthImports.js
+// ======================================================================
+Line 1: var SupabaseAuthPlugin = require("jskit-auth-server").SupabaseAuthPlugin
+
+// File: modules/client-server-auth/fragments/serverAuthPlugins.js
+// ======================================================================
+Line 11: console.warn('Google auth not configured; skipping GoogleAuthPlugin installation')
+Line 21: console.warn('Supabase auth not configured; skipping SupabaseAuthPlugin installation')
+Line 37: await api.use(AccessPlugin, {
+  ownership: {
+    enabled: true,
+    field: 'user_id',
+    userResource: 'users',
+    filterByOwner: true,
+    requireOwnership: true,
+    excludeResources: ['users']
+  }
+})
+Line 38: _tmp_5.ownership = {
+    enabled: true,
+    field: 'user_id',
+    userResource: 'users',
+    filterByOwner: true,
+    requireOwnership: true,
+    excludeResources: ['users']
+  }
+Line 44: _tmp_6.excludeResources = ['users']
+
+// File: modules/client-server-auth/fragments/varsAuthConfig.js
+// ======================================================================
+Line 12: origin.trim()
+Line 25: Number.isFinite(parsedCleanupInterval)
+Line 29: (process.env.AUTH_NAME_SYNC_MODE || 'always').toLowerCase().trim()
+Line 30: _tmp_6.push("create-only")
+Line 33: process.exit(1)
+Line 42: process.exit(1)
+Line 49: process.exit(1)
+Line 54: process.exit(1)
+
+// File: modules/server-api-resource-field/code.js
+// ======================================================================
+Line 1: var utils = require("../../utils.js")
+Line 2: var installModule = require("scaffoldizer/commands/add.js").installModule
+Line 44: {
+    answers.fieldsDestinationElementFiles = []
+  }
+Line 45: answers.fieldsDestinationElementFiles = []
+Line 66: utils.formatSchemaFieldsAsText(fields, 0)
+Line 82: Object.keys(answers.fields)
+
+// File: modules/server-api-resource/code.js
+// ======================================================================
+Line 1: var utils = require("../../utils.js")
+Line 45: {
+    // Use existing getResourceFields function - now returns fields with correct property names
+    answers.fields = await utils.getResourceFields(config, maybePositionField(answers.positionField))
+
+    // Get fields that have search enabled for sortable selection
+    const searchableFields = Object.keys(answers.fields).filter(f => answers.fields[f].search).map(e => { return { name: e, value: e } })
+    if (searchableFields.length) {
+      answers.sortableFields = await utils.prompt({
+        type: 'multiselect',
+        message: 'Which fields are sortable?',
+        choices: searchableFields
+      })
+    } else {
+      answers.sortableFields = []
+    }
+  }
+Line 50: const searchableFields = Object.keys(answers.fields).filter(f => answers.fields[f].search).map(e => { return { name: e, value: e } })
+Line 57: {
+      answers.sortableFields = []
+    }
+Line 58: answers.sortableFields = []
+Line 71: {
+  const newApiResourceInfo = { ...answers }
+
+  // Add position field if positioning is enabled
+  if (answers.positioning && answers.positionField) {
+    if (!newApiResourceInfo.fields) newApiResourceInfo.fields = {}
+    newApiResourceInfo.fields[answers.positionField] = {
+      type: 'number',
+      indexed: true
+    }
+  }
+
+  // Format fields as text for template (like the old system)
+  newApiResourceInfo.asText = {
+    fields: utils.formatSchemaFieldsAsText(newApiResourceInfo.fields || {}),
+    sortableFields: utils.nativeVar(newApiResourceInfo.sortableFields || [])
+  }
+
+  config.vars.newApiResourceInfo = newApiResourceInfo
+}
+Line 75: {
+    if (!newApiResourceInfo.fields) newApiResourceInfo.fields = {}
+    newApiResourceInfo.fields[answers.positionField] = {
+      type: 'number',
+      indexed: true
+    }
+  }
+Line 77: newApiResourceInfo.fields[answers.positionField] = {
+      type: 'number',
+      indexed: true
+    }
+Line 84: newApiResourceInfo.asText = {
+    fields: utils.formatSchemaFieldsAsText(newApiResourceInfo.fields || {}),
+    sortableFields: utils.nativeVar(newApiResourceInfo.sortableFields || [])
+  }
+Line 85: utils.formatSchemaFieldsAsText(newApiResourceInfo.fields || {})
+Line 86: _tmp_17.sortableFields = utils.nativeVar(newApiResourceInfo.sortableFields || [])
+Line 97: utils.bustApiResourceCache()
+
+// File: modules/server-api-resources/code.js
+// ======================================================================
+Line 1: var utils = require("../../utils.js")
+Line 11: _tmp_2.push({ name: 'MySQL/MariaDB', value: 'mysql2' })
+Line 12: _tmp_2.push({ name: 'PostgreSQL', value: 'pg' })
+Line 13: _tmp_2.push({ name: 'SQLite (better-sqlite3)', value: 'better-sqlite3' })
+Line 14: _tmp_2.push({ name: 'Microsoft SQL Server', value: 'mssql' })
+Line 15: _tmp_2.push({ name: 'Oracle', value: 'oracledb' })
+Line 27: {
+    // Standard connection parameters for other databases
+    answers.dbHost = await utils.prompt({
+      type: 'text',
+      message: 'Database host',
+      initial: 'localhost'
+    })
+
+    const defaultPorts = {
+      pg: '5432',
+      mysql2: '3306',
+      mssql: '1433',
+      oracledb: '1521'
+    }
+
+    answers.dbPort = await utils.prompt({
+      type: 'text',
+      message: 'Database port',
+      initial: defaultPorts[answers.dbClient] || '3306'
+    })
+
+    answers.dbDatabase = await utils.prompt({
+      type: 'text',
+      message: 'Database name',
+      initial: 'jskit'
+    })
+
+    answers.dbUser = await utils.prompt({
+      type: 'text',
+      message: 'Database user',
+      initial: answers.dbClient === 'pg' ? 'postgres' : 'root'
+    })
+
+    answers.dbPassword = await utils.prompt({
+      type: 'password',
+      message: 'Database password',
+      initial: ''
+    })
+  }
+Line 42: answers.dbPort = await utils.prompt({
+      type: 'text',
+      message: 'Database port',
+      initial: defaultPorts[answers.dbClient] || '3306'
+    })
+Line 45: _tmp_11.initial = defaultPorts[answers.dbClient] || '3306'
+Line 70: {
+  // Map database clients to their recommended versions
+  const dbClientVersions = {
+    mysql2: '^3.14.3',        // MySQL/MariaDB
+    pg: '^8.16.3',           // PostgreSQL
+    'better-sqlite3': '^12.2.0', // SQLite
+    mssql: '^11.0.1',         // Microsoft SQL Server
+    oracledb: '^6.9.0'        // Oracle
+  }
+
+  // Only set version if not already provided (allows programmatic override)
+  if (!answers.dbClientVersion) {
+    answers.dbClientVersion = dbClientVersions[answers.dbClient] || '^latest'
+  }
+
+  config.vars['server-api-resources'] = answers
+}
+Line 81: {
+    answers.dbClientVersion = dbClientVersions[answers.dbClient] || '^latest'
+  }
+Line 82: answers.dbClientVersion = dbClientVersions[answers.dbClient] || '^latest'
+Line 85: config.vars['server-api-resources'] = answers
+
+// File: modules/server-api-resources/distr/server/addApiPlugins.js
+// ======================================================================
+Line 1: var RestApiKnexPlugin = require("json-rest-api").RestApiKnexPlugin
+Line 7: var knexLib = require("knex")
+Line 8: var knexfile = require("./knexfile.js")
+Line 9: var LabelPlugin = require("json-rest-api").LabelPlugin
+Line 10: var vars = require("./vars.js")
+Line 20: {
+  const isProduction = process.env.NODE_ENV === 'production'
+
+  // Install REST API plugin
+  await api.use(RestApiPlugin, {
+    simplifiedTransport: false,
+    returnRecordTransport: 'full',
+    queryDefaultLimit: 25,
+    queryMaxLimit: 1000
+  })
+
+  // Install Label plugin (computed 'label' attribute for all resources)
+  await api.use(LabelPlugin, {
+    preferNameFields: ['name', 'title']
+  })
+
+  // Install Knex database plugin
+  await api.use(RestApiKnexPlugin, { knex })
+
+  // Install Express plugin
+  await api.use(ExpressPlugin, {
+    app,
+    mountPath: '/api'
+  })
+
+  // Install CORS plugin
+  await api.use(CorsPlugin, {
+    origin: isProduction
+      ? vars.config.allowedOrigins
+      : (origin) => !origin || origin.startsWith('http://localhost'),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Auth-Provider', 'X-Request-ID', 'X-Retry-Count'],
+    exposedHeader...
+Line 32: await api.use(LabelPlugin, {
+    preferNameFields: ['name', 'title']
+  })
+Line 33: _tmp_1.preferNameFields = ['name', 'title']
+Line 46: await api.use(CorsPlugin, {
+    origin: isProduction
+      ? vars.config.allowedOrigins
+      : (origin) => !origin || origin.startsWith('http://localhost'),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Auth-Provider', 'X-Request-ID', 'X-Retry-Count'],
+    exposedHeaders: ['X-Total-Count', 'X-Page-Count', 'Link', 'Location'],
+    maxAge: isProduction ? 86400 : 3600 // 24h in prod, 1h in dev
+  })
+Line 49: !origin || origin.startsWith('http://localhost')
+Line 51: _tmp_5.methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+Line 52: _tmp_5.allowedHeaders = ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Auth-Provider', 'X-Request-ID', 'X-Retry-Count']
+Line 53: _tmp_5.exposedHeaders = ['X-Total-Count', 'X-Page-Count', 'Link', 'Location']
+
+// File: modules/server-api-resources/distr/server/knexfile.js
+// ======================================================================
+Line 1: var dotenv/config = require("dotenv/config")
+
+// File: modules/server-api-resources/distr/server/lib/loadApiResource.js
+// ======================================================================
+Line 1: var basename = require("path").basename
+Line 11: const module = await import(modulePath)
+Line 15: console.warn(`Skipping ${basename(modulePath)} - no default export`)
+Line 20: basename(modulePath, '.js')
+
+// File: modules/server-api-resources/distr/server/lib/loadApiResources.js
+// ======================================================================
+Line 1: var Api = require("hooked-api").Api
+Line 2: var readdir = require("fs/promises").readdir
+Line 3: var join = require("path").join
+Line 4: var addApiPlugins = require("../addApiPlugins.js").addApiPlugins
+Line 5: var loadApiResource = require("./loadApiResource.js").loadApiResource
+Line 34: stat(apiPath)
+Line 39: _iterator_0.next()
+Line 40: file.endsWith('.js')
+Line 42: join(apiPath, file)
+
+// File: modules/server-api-resources/fragments/extraImports.js
+// ======================================================================
+Line 1: var loadApiResources = require("./lib/loadApiResources.js").loadApiResources
+Line 2: var dotenv/config = require("dotenv/config")
+Line 3: var dirname = require("path").dirname
+Line 4: var fileURLToPath = require("url").fileURLToPath
+
+// File: modules/server-api-resources/fragments/loadAllResourcesInApp.js
+// ======================================================================
+Line 1: const apiPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'api'
+)
+Line 6: loadApiResources(apiPath, app)
+
+// File: modules/server-api-resources/fragments/resourcesInServerInfo.js
+// ======================================================================
+Line 8: {
+    const resource = api.resources[resourceName]
+    const schemaInfo = resource.vars.schemaInfo
+    const maps = {}
+
+    // Process belongsTo relationships from schema
+    for (const [fieldName, fieldDef] of Object.entries(schemaInfo.schemaStructure || {})) {
+      if (fieldDef.belongsTo) {
+        const relName = fieldDef.as || fieldName
+        maps[relName] = {
+          type: 'belongsTo',
+          resource: fieldDef.belongsTo
+        }
+      }
+    }
+
+    // Process hasMany, manyToMany, and polymorphic from relationships
+    for (const [relName, relConfig] of Object.entries(schemaInfo.schemaRelationships || {})) {
+      if (relConfig.hasMany && relConfig.through) {
+        // Many-to-many
+        maps[relName] = {
+          type: 'manyToMany',
+          resource: relConfig.hasMany,
+          through: relConfig.through
+        }
+      } else if (relConfig.hasMany) {
+        // Regular hasMany
+        maps[relName] = {
+          type: 'hasMany',
+          resource: relConfig.ha...
+Line 9: const resource = api.resources[resourceName]
+Line 14: _iterator_1.next()
+Line 15: {
+        const relName = fieldDef.as || fieldName
+        maps[relName] = {
+          type: 'belongsTo',
+          resource: fieldDef.belongsTo
+        }
+      }
+Line 17: maps[relName] = {
+          type: 'belongsTo',
+          resource: fieldDef.belongsTo
+        }
+Line 25: _iterator_2.next()
+Line 26: {
+        // Many-to-many
+        maps[relName] = {
+          type: 'manyToMany',
+          resource: relConfig.hasMany,
+          through: relConfig.through
+        }
+      }
+Line 28: maps[relName] = {
+          type: 'manyToMany',
+          resource: relConfig.hasMany,
+          through: relConfig.through
+        }
+Line 33: {
+        // Regular hasMany
+        maps[relName] = {
+          type: 'hasMany',
+          resource: relConfig.hasMany
+        }
+      }
+Line 35: maps[relName] = {
+          type: 'hasMany',
+          resource: relConfig.hasMany
+        }
+Line 39: {
+        // Polymorphic
+        maps[relName] = {
+          type: 'belongsToPolymorphic',
+          types: relConfig.belongsToPolymorphic.types
+        }
+      }
+Line 41: maps[relName] = {
+          type: 'belongsToPolymorphic',
+          types: relConfig.belongsToPolymorphic.types
+        }
+Line 48: {
+      relationshipMaps[resourceName] = maps
+    }
+Line 49: relationshipMaps[resourceName] = maps
+Line 62: _tmp_10 = await import('json-rest-api')
+Line 63: getUrlPrefix({}, api, req)
+Line 66: for (const resourceName in api.resources) {
+    const resource = api.resources[resourceName]
+    const schemaInfo = resource.vars.schemaInfo
+
+    resources[resourceName] = {
+      resourceName,
+      publicURL: `${urlPrefix}/${resourceName}/:id`,
+
+      // Non-function properties only
+      tableName: schemaInfo?.tableName || resourceName,
+      idProperty: schemaInfo?.idProperty || 'id',
+      schema: schemaInfo?.schemaStructure || {},
+      searchSchema: schemaInfo?.searchSchemaStructure || {},
+      relationships: schemaInfo?.schemaRelationships || {},
+      computedFields: Object.keys(schemaInfo?.computed || {}),
+      fieldsWithGetters: schemaInfo?.sortedGetterFields || [],
+      fieldsWithSetters: schemaInfo?.sortedSetterFields || []
+    }
+  }
+Line 67: const resource = api.resources[resourceName]
+Line 70: resources[resourceName] = {
+      resourceName,
+      publicURL: `${urlPrefix}/${resourceName}/:id`,
+
+      // Non-function properties only
+      tableName: schemaInfo?.tableName || resourceName,
+      idProperty: schemaInfo?.idProperty || 'id',
+      schema: schemaInfo?.schemaStructure || {},
+      searchSchema: schemaInfo?.searchSchemaStructure || {},
+      relationships: schemaInfo?.schemaRelationships || {},
+      computedFields: Object.keys(schemaInfo?.computed || {}),
+      fieldsWithGetters: schemaInfo?.sortedGetterFields || [],
+      fieldsWithSetters: schemaInfo?.sortedSetterFields || []
+    }
+Line 80: Object.keys(schemaInfo?.computed || {})
+Line 81: _tmp_12.fieldsWithGetters = schemaInfo?.sortedGetterFields || []
+Line 82: _tmp_12.fieldsWithSetters = schemaInfo?.sortedSetterFields || []
+Line 88: generateRelationshipMaps(api)
+
+// File: modules/server-base/distr/server/app.js
+// ======================================================================
+Line 2: var express = require("express")
+Line 4: var errorPageRoute = require("./routes/errorPage.js")
+Line 5: var alwaysIndex = require("./routes/alwaysIndex.js")
+Line 6: var serverInfo = require("./routes/serverInfo.js").serverInfo
+
+// File: modules/server-base/distr/server/lib/asyncMiddleware.js
+// ======================================================================
+Line 6: next(e)
+
+// File: modules/server-base/distr/server/routes/alwaysIndex.js
+// ======================================================================
+Line 3: res.sendFile('index.html', { root }, err => err && next())
+Line 4: next()
+
+// File: modules/server-base/distr/server/routes/errorPage.js
+// ======================================================================
+Line 1: var vars = require("../vars.js")
+Line 18: {
+    // set locals, only providing error in development
+    res.send(`<h1>Error!</h1><pre>${res.locals.message}</pre>`)
+  }
+Line 20: res.send(`<h1>Error!</h1><pre>${res.locals.message}</pre>`)
+Line 22: res.json({ message: res.locals.message })
+
+// File: modules/server-base/distr/server/routes/serverInfo.js
+// ======================================================================
+Line 1: var vars = require("../vars.js")
+Line 5: serverInfoGetter(req)
+Line 6: res.json(info)
+
+// File: modules/server-base/distr/server/vars.js
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var __dirname = require("./lib/__dirname.js")
+Line 3: var dotenv/config = require("dotenv/config")
+
+// File: modules/server-base/distr/server/www.js
+// ======================================================================
+Line 3: var http = require("http")
+Line 4: var app = require("./app.js")
+Line 5: var vars = require("./vars.js")
+Line 10: http.createServer(app)
+Line 14: <operator>.formatString("🚀 Server running at http://localhost:", port, "")
+
+// File: scripts/db-create-table/code.js
+// ======================================================================
+Line 1: var utils = require("../../utils.js")
+Line 17: {
+  if (!answers.resourceName) {
+    throw new Error('No resource selected')
+  }
+
+  // Resolve the selected resource from the live API registry
+  const api = await utils.loadKnexAndApiResources(config, true)
+  const resource = api.resources?.[answers.resourceName]
+  if (!resource) {
+    throw new Error(`Resource '${answers.resourceName}' not found in API resources`)
+  }
+  config.vars.resourceInfo = {
+    resourceName: answers.resourceName,
+    resource,
+  }
+}
+Line 24: const resource = api.resources?.[answers.resourceName]
+
+// File: utils.js
+// ======================================================================
+Line 2: var scaffoldPromptFns = require("scaffoldizer/lib/utils.js").promptFns
+Line 3: var path = require("path")
+Line 4: var fs = require("fs")
+Line 5: var scaffoldizerInstallModule = require("scaffoldizer/commands/add.js").installModule
+Line 6: var scaffoldizerRunScript = require("scaffoldizer/commands/run.js").runScript
+Line 7: var pluralize = require("pluralize")
+Line 8: var config = require("process").config
+Line 28: (_tmp_1 = fs.readFileSync(path.join(config.dstDir, file)))
+Line 45: for (const fieldName of mand) {
+    const field = schemaStructure[fieldName]
+
+    // Determine the relationship name to use in the URL
+    // Priority: Use 'as' property if available (for belongsTo relationships)
+    // Fallback: Use the field name as-is
+    let relationshipName
+    if (field && field.belongsTo && field.as) {
+      // Schema defines a relationship alias - use it
+      relationshipName = field.as
+    } else {
+      // No alias defined - use field name directly
+      // DO NOT manipulate the field name (no _id stripping, etc.)
+      relationshipName = fieldName
+    }
+
+    // Pluralize the relationship name for the path segment
+    const pluralSegment = pluralize.plural(relationshipName)
+
+    // Build the URL pattern with the plural segment and relationship name
+    path += `/${pluralSegment}/:${relationshipName}`
+  }
+Line 46: const field = schemaStructure[fieldName]
+Line 72: {
+    const res = {}
+    // For resources, get the actual information. This is necessary since we only know
+    // the schema once it's fully compiled.
+    //
+    const pathMatch = path.match(/server\/api\/([^\/]+)\.js$/)
+    if (pathMatch) {
+      const api = await loadKnexAndApiResources(config)
+
+      res.resourceName = pathMatch[1]
+      const fullResource = api.resources[res.resourceName]
+
+      if (!fullResource) {
+        console.error('The resource does not seem to be part of the API object: ', res.resourceName)
+        throw new Error('The resource does not seem to be part of the API object: ' + res.resourceName)
+      }
+
+      // TODO: normalise to res.schema without .structure which is basically for back compatibility
+      res.schema = { structure: fullResource.vars.schemaInfo.schemaStructure }
+      res.idProperty = fullResource.vars.idProperty
+      res.storeName = res.resourceName // LEGACY, to be fixed
+      res.resource = fullResource
+    }
+
+    // Helper function t...
+Line 77: const pathMatch = path.match(/server\/api\/([^\/]+)\.js$/)
+Line 78: {
+      const api = await loadKnexAndApiResources(config)
+
+      res.resourceName = pathMatch[1]
+      const fullResource = api.resources[res.resourceName]
+
+      if (!fullResource) {
+        console.error('The resource does not seem to be part of the API object: ', res.resourceName)
+        throw new Error('The resource does not seem to be part of the API object: ' + res.resourceName)
+      }
+
+      // TODO: normalise to res.schema without .structure which is basically for back compatibility
+      res.schema = { structure: fullResource.vars.schemaInfo.schemaStructure }
+      res.idProperty = fullResource.vars.idProperty
+      res.storeName = res.resourceName // LEGACY, to be fixed
+      res.resource = fullResource
+    }
+Line 81: res.resourceName = pathMatch[1]
+Line 82: const fullResource = api.resources[res.resourceName]
+Line 99: {
+        res[key] = processor(match)
+      }
+Line 100: res[key] = processor(match)
+Line 106: {
+        res[key] = true
+      }
+Line 107: res[key] = true
+Line 112: const patterns = [
+      [/^[ \t]*window[ \t]*\.[ \t]*customElements[ \t]*\.[ \t]*define[ \t]*\(\'(.*?)\'.*$/m, 'definedElement'],
+      [/^[ \t]*static[ \t]+get[ \t]+table[ \t]*\([ \t]*\)[ \t]*\{.*?'(.*?)'.*$/m, 'resourceTable'],
+      [/^[ \t]*crudType[ \t]*:[ \t]*'([^']+)'[ \t]*,?[ \t]*$/m, 'crudType'],
+      [/^[ \t]*resourceName[ \t]*:[ \t]*'([^']+)'[ \t]*,?[ \t]*$/m, 'dataResourceName']
+    ]
+Line 113: _tmp_6.push([/^[ \t]*window[ \t]*\.[ \t]*customElements[ \t]*\.[ \t]*define[ \t]*\(\'(.*?)\'.*$/m, 'definedElement'])
+Line 114: _tmp_6.push([/^[ \t]*static[ \t]+get[ \t]+table[ \t]*\([ \t]*\)[ \t]*\{.*?'(.*?)'.*$/m, 'resourceTable'])
+Line 115: _tmp_6.push([/^[ \t]*crudType[ \t]*:[ \t]*'([^']+)'[ \t]*,?[ \t]*$/m, 'crudType'])
+Line 116: _tmp_6.push([/^[ \t]*resourceName[ \t]*:[ \t]*'([^']+)'[ \t]*,?[ \t]*$/m, 'dataResourceName'])
+Line 119: patterns.forEach(([pattern, key]) => extractValue(pattern, key))
+Line 122: const booleanPatterns = [
+      [/^[ \t]*createRouter.*$/m, 'isCreatingRouter'],
+      [/from '@\/lib\/innerRouter/m, 'isInnerPage'],
+      [/^[ \t]*render[ \t]+\(.*$/m, 'hasRender'],
+      [/^[ \t]*<ee-tabs[ >].*$/m, 'hasTabs'],
+      [/^[ \t]*<template[ >].*$/m, 'hasTemplate'],
+      [/^[ \t]*createRouter.*$/m, 'isContainer']
+    ]
+Line 123: _tmp_11.push([/^[ \t]*createRouter.*$/m, 'isCreatingRouter'])
+Line 124: _tmp_11.push([/from '@\/lib\/innerRouter/m, 'isInnerPage'])
+Line 125: _tmp_11.push([/^[ \t]*render[ \t]+\(.*$/m, 'hasRender'])
+Line 126: _tmp_11.push([/^[ \t]*<ee-tabs[ >].*$/m, 'hasTabs'])
+Line 127: _tmp_11.push([/^[ \t]*<template[ >].*$/m, 'hasTemplate'])
+Line 128: _tmp_11.push([/^[ \t]*createRouter.*$/m, 'isContainer'])
+Line 131: booleanPatterns.forEach(([pattern, key]) => setBooleanFlag(pattern, key))
+Line 138: config.scaffoldizerUtils
+    .getFiles(config, filter, makeGetFileInfo(config), ['.js', '.vue'])
+Line 139: _tmp_19.push(".vue")
+Line 143: _tmp_20.push("list")
+Line 148: getFiles(config, (info) => info.hasTemplate)
+Line 151: {
+      const matched = i.file.match(/\/([^/]+)\.vue$/)
+      if (!matched) return i
+      else return { ...i, elementName: matched[1] }
+    }
+Line 152: const matched = i.file.match(/\/([^/]+)\.vue$/)
+Line 164: crudTypes.includes(i.crudType)
+Line 187: mapElementsToChoices(elements, titleFormatter)
+Line 221: getFiles(config, (info) => info[name] === value)
+Line 246: en.endsWith(mandatoryPostfix)
+Line 253: checkElementName(config, en, 'Container')
+Line 258: checkElementName(config, en, mandatoryPostfix)
+Line 268: {
+  // First do all format checks
+  if (!en.match(/^[A-Z]/)) return 'Element must start with a capital letter'
+  if (!en.match(/^[A-Z][a-zA-Z0-9]*$/)) return 'Element name must be alphanumeric with no spaces'
+  if (en.match(/(Add|Edit|View|List)$/)) return 'Element name cannot end with Add, Edit, View, or List'
+
+  // Then check if ANY CRUD with this base name exists
+  const crudSuffixes = ['List', 'Add', 'Edit', 'View']
+  for (const suffix of crudSuffixes) {
+    const fullName = en + suffix
+    if (await elementExists(config, fullName)) {
+      return `Elements with base name "${en}" already exist (found ${fullName})`
+    }
+  }
+
+  return true
+}
+Line 275: const crudSuffixes = ['List', 'Add', 'Edit', 'View']
+Line 276: _iterator_1.next()
+Line 294: value.includes('//')
+Line 299: value.includes(`:${param}`)
+Line 301: missingParameters.join(', ')
+Line 348: _tmp_42.push({
+    name: 'GET -- one element (e.g. GET /resource/1)',
+    value: 'get',
+    selected: true
+  })
+Line 353: _tmp_42.push({
+    name: 'GET -- several elements (e.g. GET /resource)',
+    value: 'getQuery',
+    selected: true
+
+  })
+Line 359: _tmp_42.push({
+    name: 'PUT (e.g. PUT /resource/1)',
+    value: 'put',
+    selected: true
+
+  })
+Line 365: _tmp_42.push({
+    name: 'POST (e.g. POST /resource)',
+    value: 'post',
+    selected: true
+
+  })
+Line 371: _tmp_42.push({
+    name: 'DELETE (e.g. DELETE /resource/1)',
+    value: 'delete',
+    selected: false
+  })
+Line 396: v.map(o => nativeVar(o)).join(', ')
+Line 411: for (const k in fields) {
+    res += `${' '.repeat(indent)}${k}: { `
+    const props = []
+    for (const j in fields[k]) {
+      props.push(`${j}: ${nativeVar(fields[k][j])}`)
+    }
+    res += `${props.join(', ')} },\n`
+  }
+Line 413: const props = []
+Line 414: for (const j in fields[k]) {
+      props.push(`${j}: ${nativeVar(fields[k][j])}`)
+    }
+Line 415: props.push(`${j}: ${nativeVar(fields[k][j])}`)
+Line 417: props.join(', ')
+Line 434: Object.entries(schema).some(([fieldName, fieldDef]) => {
+    if (fieldName === primaryKey) return false
+    return fieldDef && fieldDef.type === 'id'
+  })
+Line 451: {
+  const hasForeignKeyFields = resourceHasForeignKeyCandidates(resourceInfo.schema.structure, resourceInfo.idProperty)
+
+  let hasParent
+  if (hasForeignKeyFields) {
+    const pageOrInnerElement = elementTypology === 'page' ? 'MAIN page' : 'INNER element'
+    hasParent = await prompt({
+      type: 'confirm',
+      message: `Is this ${pageOrInnerElement} nested into another ${pageOrInnerElement}, path-wise? (E.g. a keyword under /projects/:project)?`,
+      initial: false
+    })
+  }
+
+  // No parent: no belonging, nothing
+  if (!hasParent) {
+    return {
+      belongsToFields: [],
+      urlParams: [],
+      urlParamNames: [],
+      urlPrefix: ''
+    }
+  }
+
+  const str = resourceInfo.schema.structure
+  // Step 1: Identify all belongsTo relationships
+  const belongsToFields = Object.keys(str)
+    .filter(f => str[f].belongsTo && f !== resourceInfo.idProperty)
+    .map(f => ({
+      name: `${f} (→ ${str[f].belongsTo})`,
+      value: f
+    }))
+
+  // Step 2: Ask which ones to include in th...
+Line 476: Object.keys(str)
+Line 478: {
+      name: `${f} (→ ${str[f].belongsTo})`,
+      value: f
+    }
+Line 479: _tmp_60.name = <operator>.formatString("", f, " (→ ", str[f].belongsTo, ")")
+Line 484: let urlParams = []
+Line 510: {
+    const field = str[fieldName]
+    // Use the relationship name if defined, otherwise use field name
+    // Note: All fields here have belongsTo (we filtered for that in Step 1)
+    if (field && field.belongsTo && field.as) {
+      return field.as  // Use relationship name from schema
+    }
+    return fieldName   // Fallback to field name if no 'as' property
+  }
+Line 511: const field = str[fieldName]
+Line 546: _tmp_63.push(...new Set(belongsToFields.map(f => {
+    const field = str[f.value]
+    return field.belongsTo
+  })))
+Line 547: const field = str[f.value]
+Line 553: {
+      const field = str[f.value]
+      return field.belongsTo === resource
+    }
+Line 554: const field = str[f.value]
+Line 560: {
+    const ambiguousParent = ambiguousResources[0]
+    const choices = belongsToFields
+      .filter(f => {
+        const field = str[f.value]
+        return field.belongsTo === ambiguousParent
+      })
+      .map(f => ({
+        name: `${f.value} (filter ${resourceInfo.name || 'records'} by this field)`,
+        value: f.value
+      }))
+
+    // Vary hint based on crudType if provided
+    let hint = 'Example: manager_id vs mentor_id for employees'
+    if (crudType === 'list') {
+      hint = 'For filtering list records by parent relationship'
+    } else if (crudType === 'add') {
+      hint = 'For auto-populating foreign key in new records'
+    }
+
+    return await prompt({
+      type: 'select',
+      message: `Multiple fields point to ${ambiguousParent}. Which one to filter by?`,
+      choices,
+      hint
+    })
+  }
+Line 561: const ambiguousParent = ambiguousResources[0]
+Line 563: {
+        const field = str[f.value]
+        return field.belongsTo === ambiguousParent
+      }
+Line 564: const field = str[f.value]
+Line 595: path.join('src', 'pages', `${answers.elementName}.vue`)
+Line 598: path.join('src', 'elements', `${answers.elementName}.vue`)
+Line 601: {
+        newElementFile = path.join(answers.destinationElementFile.replace(/\.[^.]+$/, ''), `${answers.elementName}.vue`)
+      }
+Line 602: newElementFile = path.join(answers.destinationElementFile.replace(/\.[^.]+$/, ''), `${answers.elementName}.vue`)
+Line 604: path.join('src', 'elements', `${answers.elementName}.vue`)
+Line 651: _tmp_71.push({ name: 'Add a new field', value: 'add' })
+Line 652: _tmp_71.push({ name: 'Delete a new field just created', value: 'del' })
+Line 653: _tmp_71.push({ name: 'I changed my mind, cancel that', value: 'cancel' })
+Line 654: _tmp_71.push({ name: 'All done adding fields, go ahead with changes', value: 'quit' })
+Line 675: Object.keys(fields)
+Line 696: {
+      let newFieldName
+      const field = {}
+      let initial = null
+      let type
+      try {
+        type = await prompt({
+          type: 'select',
+          message: 'What kind of field is it',
+          choices: [
+            { name: 'Foreign ID key', value: 'id' },
+            { name: 'String (short text)', value: 'string' },
+            { name: 'Number', value: 'number' },
+            { name: 'Long text (not searchable)', value: 'text' },
+
+            { name: 'Blob', value: 'blob' },
+            { name: 'Boolean', value: 'boolean' },
+            { name: 'UTC timestamp', value: 'timestamp' },
+
+            { name: 'I changed my mind, cancel that', value: 'cancel' },
+          ]
+        })
+
+        // The following case will set, for each 'field' object:
+        // - type
+        // - canbeNull
+        // - nullOnEmpty
+        // - default
+        // For type 'number', it will potentially also set 'float', 'currency' and 'long' (which
+        // will create different types ...
+Line 706: _tmp_83.push({ name: 'Foreign ID key', value: 'id' })
+Line 707: _tmp_83.push({ name: 'String (short text)', value: 'string' })
+Line 708: _tmp_83.push({ name: 'Number', value: 'number' })
+Line 709: _tmp_83.push({ name: 'Long text (not searchable)', value: 'text' })
+Line 711: _tmp_83.push({ name: 'Blob', value: 'blob' })
+Line 712: _tmp_83.push({ name: 'Boolean', value: 'boolean' })
+Line 713: _tmp_83.push({ name: 'UTC timestamp', value: 'timestamp' })
+Line 715: _tmp_83.push({ name: 'I changed my mind, cancel that', value: 'cancel' })
+Line 728: switch (type) {
+          case 'cancel':
+            continue
+
+          case 'number':
+            newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+
+            type = await prompt({
+              type: 'select',
+              message: 'What kind of number?',
+              choices: [
+                { name: 'Integer number', value: 'integer' },
+                { name: 'Long integer number', value: 'long' },
+                { name: 'Float number', value: 'float' },
+                { name: 'Currency amount number', value: 'currency' },
+              ]
+            })
+
+            field.type = 'number'
+
+            // The cases 'float', 'currency' and 'long' are treated as
+            // "variations" to INT. A parameter is added to the schema,
+            // mainly to let the D...
+Line 733: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+Line 744: _tmp_94.push({ name: 'Integer number', value: 'integer' })
+Line 745: _tmp_94.push({ name: 'Long integer number', value: 'long' })
+Line 746: _tmp_94.push({ name: 'Float number', value: 'float' })
+Line 747: _tmp_94.push({ name: 'Currency amount number', value: 'currency' })
+Line 813: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v?.length ? 'required field' : true)
+            })
+Line 884: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+Line 917: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+Line 943: field.default = defaultIsNull
+              ? null
+              : await prompt({
+                type: 'select',
+                message: 'What is the default vaue for this boolean field?',
+                choices: [{ name: '0 (false)', value: 0 }, { name: '1 (true)', value: 1 }],
+                initial: 0
+              })
+Line 945: await prompt({
+                type: 'select',
+                message: 'What is the default vaue for this boolean field?',
+                choices: [{ name: '0 (false)', value: 0 }, { name: '1 (true)', value: 1 }],
+                initial: 0
+              })
+Line 948: _tmp_121.choices = [{ name: '0 (false)', value: 0 }, { name: '1 (true)', value: 1 }]
+Line 955: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+Line 980: pluralize.singular(epObject.resourceName)
+Line 981: field.as = await prompt({
+                type: 'text',
+                message: 'Relationship alias (as)?',
+                initial: defaultAs,
+                validate: (v) => !v.length ? 'required field' : true
+              })
+Line 992: newFieldName = await prompt({
+              type: 'text',
+              message: 'Field name',
+              initial,
+              validate: (v) => fields[v] || existingFields[v] ? 'Field already defined' : (!v.length ? 'required field' : true)
+            })
+Line 1069: fields[newFieldName] = field
+Line 1087: {
+  // const valueString = (key) => `.value="\${this.record['${key}']}"`
+  // const valueStringCheckbox = (key) => `.checked="\${this.record['${key}']}"`
+
+  const valueString = (key) => '${this.record.' + key + '}'
+
+  const res = []
+  for (const k in resource.fields) {
+    res.push(valueString(k))
+  }
+  return res.join('<br>\n')
+}
+Line 1093: const res = []
+Line 1094: _iterator_4.next()
+Line 1095: res.push(valueString(k))
+Line 1097: res.join('<br>\n')
+Line 1100: {
+  // const valueString = (key) => `.value="\${this.record['${key}']}"`
+  // const valueStringCheckbox = (key) => `.checked="\${this.record['${key}']}"`
+
+  const valueString = (key) => `.value="\${this.record.${key}}"`
+  const valueStringCheckbox = (key) => `.checked="\${this.record.${key}}"`
+
+  const res = []
+  for (const k in resource.fields) {
+    if (resource.positionField === k) continue // Skip position field
+    const field = resource.fields[k]
+    switch (field.type) {
+      case 'number':
+        if (field.float || field.currency) res.push(`<nn-input-number name="${k}" ${valueString(k)} step="0.01" ></nn-input-number>`)
+        else res.push(`<nn-input-number name="${k}" ${valueString(k)}></nn-input-number>`)
+        break
+
+      case 'string':
+        if (field.asText) res.push(`<nn-textarea name="${k}" ${valueString(k)}></nn-textarea>`)
+        else res.push(`<nn-input-text name="${k}" ${valueString(k)}></nn-input-text>`)
+        break
+
+      case 'boolean':
+        res....
+Line 1107: const res = []
+Line 1108: {
+    if (resource.positionField === k) continue // Skip position field
+    const field = resource.fields[k]
+    switch (field.type) {
+      case 'number':
+        if (field.float || field.currency) res.push(`<nn-input-number name="${k}" ${valueString(k)} step="0.01" ></nn-input-number>`)
+        else res.push(`<nn-input-number name="${k}" ${valueString(k)}></nn-input-number>`)
+        break
+
+      case 'string':
+        if (field.asText) res.push(`<nn-textarea name="${k}" ${valueString(k)}></nn-textarea>`)
+        else res.push(`<nn-input-text name="${k}" ${valueString(k)}></nn-input-text>`)
+        break
+
+      case 'boolean':
+        res.push(`<nn-checkbox name="${k}" ${valueStringCheckbox(k)}></nn-checkbox>`)
+        break
+
+      case 'blob':
+        res.push(`<nn-textarea name="${k}" ${valueString(k)}></nn-textarea>`)
+        break
+
+      case 'date':
+        res.push(`<nn-input-date name="${k}" ${valueString(k)}></nn-input-date>`)
+        break
+
+      case 'dateTime':
+        ...
+Line 1110: const field = resource.fields[k]
+Line 1113: res.push(`<nn-input-number name="${k}" ${valueString(k)} step="0.01" ></nn-input-number>`)
+Line 1114: res.push(`<nn-input-number name="${k}" ${valueString(k)}></nn-input-number>`)
+Line 1118: res.push(`<nn-textarea name="${k}" ${valueString(k)}></nn-textarea>`)
+Line 1119: res.push(`<nn-input-text name="${k}" ${valueString(k)}></nn-input-text>`)
+Line 1123: res.push(`<nn-checkbox name="${k}" ${valueStringCheckbox(k)}></nn-checkbox>`)
+Line 1127: res.push(`<nn-textarea name="${k}" ${valueString(k)}></nn-textarea>`)
+Line 1131: res.push(`<nn-input-date name="${k}" ${valueString(k)}></nn-input-date>`)
+Line 1135: res.push(`<nn-input-date-time-local name="${k}" ${valueString(k)}></nn-input-date-time-local>`)
+Line 1141: res.push(`<nn-input-text name="${k}" ${valueString(k)}></nn-input-text>`)
+Line 1144: res.join('\n')
+Line 1154: fs.statSync(filePath)
+Line 1162: const vars = (await import(path.resolve(path.join(config.dstDir, 'server', 'vars.js')))).default
+Line 1163: const makeDbConnection = (await import(path.resolve(path.join(config.dstDir, 'server', 'lib', 'makeDbConnection.js')))).default
+Line 1165: makeDbConnection(vars.config.db)
+Line 1170: path.join(config.dstDir, resourceFile)
+Line 1193: path.join(config.dstDir, 'server/lib/loadApiResources.js')
+Line 1194: const loadApiResources = (await import(`${loadApiResourcesFile}`)).loadApiResources
+Line 1196: loadApiResources(path.join(config.dstDir, 'server/api'), app, true)
+Line 1216: {
+  // Load all API resources (runtime + static)
+  const choices = await allApiResources(config)
+
+  // Try to find by exact resourceName (value.resourceName)
+  let selected = choices.find(c => c?.value?.resourceName === resourceName)
+
+  // Fallback: match by display name '/name'
+  if (!selected) {
+    const display = `/${resourceName}`
+    selected = choices.find(c => c?.name === display)
+  }
+
+  if (!selected) {
+    throw new Error(`createDbTable: resource '${resourceName}' not found among API resources`)
+  }
+
+  // Always pass the selected resource name to the script; the script resolves it via registry
+  const params = { resourceName: selected.value.resourceName }
+
+  await runScript('db-create-table', config, params)
+}
+Line 1221: let selected = choices.find(c => c?.value?.resourceName === resourceName)
+Line 1224: {
+    const display = `/${resourceName}`
+    selected = choices.find(c => c?.name === display)
+  }
+Line 1226: selected = choices.find(c => c?.name === display)
+Line 1243: path.join(config.dstDir, 'server', 'node_modules', 'jskit-auth-server')
+Line 1260: path.join(config.dstDir, 'server', 'node_modules', 'jskit-auth-server')
+Line 1287: {
+  const pickerModes = {}
+  const searchFields = {}
+
+  if (!resourceInfo?.schema?.structure || !Array.isArray(selectedFields) || selectedFields.length === 0) {
+    return { pickerModes, searchFields }
+  }
+
+  const idFields = selectedFields.filter(f => resourceInfo.schema.structure[f]?.type === 'id')
+  if (!idFields.length) return { pickerModes, searchFields }
+
+  const api = await loadKnexAndApiResources(config)
+
+  for (const fieldName of idFields) {
+    const fdef = resourceInfo.schema.structure[fieldName]
+    const related = api.resources?.[fdef.belongsTo]
+    const relatedSearch = related?.vars?.schemaInfo?.searchSchemaStructure || {}
+    const searchable = Object.keys(relatedSearch)
+
+    if (!searchable.length) {
+      pickerModes[fieldName] = 'select'
+      continue
+    }
+
+    const mode = await prompt({
+      type: 'select',
+      message: `Picker for ${fieldName} (-> ${fdef.belongsTo})?`,
+      choices: [
+        { name: 'Select (no search)', value: 'select' },
+        { name...
+Line 1295: const idFields = selectedFields.filter(f => resourceInfo.schema.structure[f]?.type === 'id')
+Line 1300: for (const fieldName of idFields) {
+    const fdef = resourceInfo.schema.structure[fieldName]
+    const related = api.resources?.[fdef.belongsTo]
+    const relatedSearch = related?.vars?.schemaInfo?.searchSchemaStructure || {}
+    const searchable = Object.keys(relatedSearch)
+
+    if (!searchable.length) {
+      pickerModes[fieldName] = 'select'
+      continue
+    }
+
+    const mode = await prompt({
+      type: 'select',
+      message: `Picker for ${fieldName} (-> ${fdef.belongsTo})?`,
+      choices: [
+        { name: 'Select (no search)', value: 'select' },
+        { name: 'Autocomplete (remote search)', value: 'autocomplete' }
+      ]
+    })
+    pickerModes[fieldName] = mode
+
+    if (mode === 'autocomplete') {
+      const chosenSearch = await prompt({
+        type: 'select',
+        message: `Autocomplete search field for ${fdef.belongsTo}?`,
+        choices: searchable.map(n => ({ name: n, value: n }))
+      })
+      searchFields[fieldName] = chosenSearch
+    }
+  }
+Line 1301: const fdef = resourceInfo.schema.structure[fieldName]
+Line 1302: const related = api.resources?.[fdef.belongsTo]
+Line 1304: Object.keys(relatedSearch)
+Line 1306: {
+      pickerModes[fieldName] = 'select'
+      continue
+    }
+Line 1307: pickerModes[fieldName] = 'select'
+Line 1315: _tmp_145.push({ name: 'Select (no search)', value: 'select' })
+Line 1316: _tmp_145.push({ name: 'Autocomplete (remote search)', value: 'autocomplete' })
+Line 1319: pickerModes[fieldName] = mode
+Line 1321: {
+      const chosenSearch = await prompt({
+        type: 'select',
+        message: `Autocomplete search field for ${fdef.belongsTo}?`,
+        choices: searchable.map(n => ({ name: n, value: n }))
+      })
+      searchFields[fieldName] = chosenSearch
+    }
+Line 1327: searchFields[fieldName] = chosenSearch

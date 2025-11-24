@@ -1,0 +1,736 @@
+// File: gulpfile.js
+// ======================================================================
+Line 2: var gulp = require('gulp')
+Line 3: var util = require('util')
+Line 4: var exec = util.promisify(require('child_process').exec)
+Line 5: var minimist = require('minimist')
+Line 6: var fs = require('fs')
+Line 9: var args = minimist(process.argv.slice(2), {
+  string: ['env', 'newversion', 'tagmessage'],
+  alias: { v: 'newversion', m: 'tagmessage' },
+  default: {
+    env: process.env.NODE_ENV || 'production',
+    newversion: 'patch',
+    tagmessage: ''
+  }
+})
+Line 10: _tmp_1.string = ['env', 'newversion', 'tagmessage']
+Line 22: var pkg = JSON.parse(fs.readFileSync('./package.json'))
+Line 29: gulp.task('bump-version', function bumpVersion() {
+  console.log('Bumping version number.');
+  return exec('npm --no-git-tag-version version ' + args.newversion);
+})
+Line 31: exec('npm --no-git-tag-version version ' + args.newversion)
+Line 35: gulp.task('release', gulp.series('bump-version', function release() {
+  var version = getVersion();
+  var branch = 'master';
+  var cmd = 'git checkout ' + branch + ' && npm run build';
+
+  console.log('Running build process in master branch.');
+  return exec(cmd).then(function() {
+    console.log('Adding all changes and performing final commit.');
+    return exec('git add -A && git commit --allow-empty -m "Build ' + version + '"');
+  }).then(function () {
+    console.log('Tagging with provided tag message.');
+    return exec('git tag -a ' + version + ' -m "' + version + ' ' + args.tagmessage + '"');
+  }).then(function () {
+    console.log('Getting repo root location.');
+    return exec('git rev-parse --show-toplevel');
+  }).then(function (res) {
+    console.log('Pushing release to stable branch.');
+    var repoRoot = res.stdout.trim('\n');
+    return exec('git push --follow-tags ' + repoRoot + ' master:stable')
+  });
+}))
+Line 41: exec(cmd).then(function() {
+    console.log('Adding all changes and performing final commit.');
+    return exec('git add -A && git commit --allow-empty -m "Build ' + version + '"');
+  }).then(function () {
+    console.log('Tagging with provided tag message.');
+    return exec('git tag -a ' + version + ' -m "' + version + ' ' + args.tagmessage + '"');
+  }).then(function () {
+    console.log('Getting repo root location.');
+    return exec('git rev-parse --show-toplevel');
+  }).then(function (res) {
+    console.log('Pushing release to stable branch.');
+    var repoRoot = res.stdout.trim('\n');
+    return exec('git push --follow-tags ' + repoRoot + ' master:stable')
+  })
+Line 43: exec('git add -A && git commit --allow-empty -m "Build ' + version + '"')
+Line 46: exec('git tag -a ' + version + ' -m "' + version + ' ' + args.tagmessage + '"')
+Line 49: exec('git rev-parse --show-toplevel')
+Line 52: res.stdout.trim('\n')
+Line 53: exec('git push --follow-tags ' + repoRoot + ' master:stable')
+Line 57: gulp.task('publish-gh', function publishGH() {
+  return exec('git push origin master stable');
+})
+Line 58: exec('git push origin master stable')
+
+// File: src/index.js
+// ======================================================================
+Line 1: var Worker = require("./worker.js")
+Line 2: var ./plugin/jspdf-plugin.js = require("./plugin/jspdf-plugin.js")
+Line 3: var ./plugin/pagebreaks.js = require("./plugin/pagebreaks.js")
+Line 4: var ./plugin/hyperlinks.js = require("./plugin/hyperlinks.js")
+Line 20: worker.from(src).save()
+
+// File: src/plugin/hyperlinks.js
+// ======================================================================
+Line 1: var Worker = require("../worker.js")
+Line 2: var unitConvert = require("../utils.js").unitConvert
+Line 14: orig.toContainer.call(this).then(function toContainer_hyperlink() {
+    // Retrieve hyperlink info if the option is enabled.
+    if (this.opt.enableLinks) {
+      // Find all anchor tags and get the container's bounds for reference.
+      var container = this.prop.container;
+      var links = container.querySelectorAll('a');
+      var containerRect = unitConvert(container.getBoundingClientRect(), this.prop.pageSize.k);
+      linkInfo = [];
+
+      // Loop through each anchor tag.
+      Array.prototype.forEach.call(links, function(link) {
+        // Treat each client rect as a separate link (for text-wrapping).
+        var clientRects = link.getClientRects();
+        for (var i=0; i<clientRects.length; i++) {
+          var clientRect = unitConvert(clientRects[i], this.prop.pageSize.k);
+          clientRect.left -= containerRect.left;
+          clientRect.top -= containerRect.top;
+
+          var page = Math.floor(clientRect.top / this.prop.pageSize.inner.height) + 1;
+          var top ...
+Line 16: {
+      // Find all anchor tags and get the container's bounds for reference.
+      var container = this.prop.container;
+      var links = container.querySelectorAll('a');
+      var containerRect = unitConvert(container.getBoundingClientRect(), this.prop.pageSize.k);
+      linkInfo = [];
+
+      // Loop through each anchor tag.
+      Array.prototype.forEach.call(links, function(link) {
+        // Treat each client rect as a separate link (for text-wrapping).
+        var clientRects = link.getClientRects();
+        for (var i=0; i<clientRects.length; i++) {
+          var clientRect = unitConvert(clientRects[i], this.prop.pageSize.k);
+          clientRect.left -= containerRect.left;
+          clientRect.top -= containerRect.top;
+
+          var page = Math.floor(clientRect.top / this.prop.pageSize.inner.height) + 1;
+          var top = this.opt.margin[0] + clientRect.top % this.prop.pageSize.inner.height;
+          var left = this.opt.margin[1] + clientRect.left;
+
+          linkInfo.pus...
+Line 19: container.querySelectorAll('a')
+Line 21: linkInfo = []
+Line 24: Array.prototype.forEach.call(links, function(link) {
+        // Treat each client rect as a separate link (for text-wrapping).
+        var clientRects = link.getClientRects();
+        for (var i=0; i<clientRects.length; i++) {
+          var clientRect = unitConvert(clientRects[i], this.prop.pageSize.k);
+          clientRect.left -= containerRect.left;
+          clientRect.top -= containerRect.top;
+
+          var page = Math.floor(clientRect.top / this.prop.pageSize.inner.height) + 1;
+          var top = this.opt.margin[0] + clientRect.top % this.prop.pageSize.inner.height;
+          var left = this.opt.margin[1] + clientRect.left;
+
+          linkInfo.push({ page, top, left, clientRect, link });
+        }
+      }, this)
+Line 27: {
+          var clientRect = unitConvert(clientRects[i], this.prop.pageSize.k);
+          clientRect.left -= containerRect.left;
+          clientRect.top -= containerRect.top;
+
+          var page = Math.floor(clientRect.top / this.prop.pageSize.inner.height) + 1;
+          var top = this.opt.margin[0] + clientRect.top % this.prop.pageSize.inner.height;
+          var left = this.opt.margin[1] + clientRect.left;
+
+          linkInfo.push({ page, top, left, clientRect, link });
+        }
+Line 28: var clientRect = unitConvert(clientRects[i], this.prop.pageSize.k)
+Line 33: var top = this.opt.margin[0] + clientRect.top % this.prop.pageSize.inner.height
+Line 34: var left = this.opt.margin[1] + clientRect.left
+Line 36: linkInfo.push({ page, top, left, clientRect, link })
+Line 44: orig.toPdf.call(this).then(function toPdf_hyperlink() {
+    // Add hyperlinks if the option is enabled.
+    if (this.opt.enableLinks) {
+      // Attach each anchor tag based on info from toContainer().
+      linkInfo.forEach(function(l) {
+        this.prop.pdf.setPage(l.page);
+        this.prop.pdf.link(l.left, l.top, l.clientRect.width, l.clientRect.height,
+                           { url: l.link.href });
+      }, this);
+
+      // Reset the active page of the PDF to the final page.
+      var nPages = this.prop.pdf.internal.getNumberOfPages();
+      this.prop.pdf.setPage(nPages);
+    }
+  })
+Line 50: this.prop.pdf.link(l.left, l.top, l.clientRect.width, l.clientRect.height,
+                           { url: l.link.href })
+Line 55: this.prop.pdf.internal.getNumberOfPages()
+
+// File: src/plugin/jspdf-plugin.js
+// ======================================================================
+Line 2: var jsPDF = require("jspdf")
+Line 5: {
+  // Decode options object
+  if (typeof orientation === 'object') {
+    var options = orientation;
+    orientation = options.orientation;
+    unit = options.unit || unit;
+    format = options.format || format;
+  }
+
+  // Default options
+  unit        = unit || 'mm';
+  format      = format || 'a4';
+  orientation = ('' + (orientation || 'P')).toLowerCase();
+  var format_as_string = ('' + format).toLowerCase();
+
+  // Size in pt of various paper formats
+  var pageFormats = {
+    'a0'  : [2383.94, 3370.39], 'a1'  : [1683.78, 2383.94],
+    'a2'  : [1190.55, 1683.78], 'a3'  : [ 841.89, 1190.55],
+    'a4'  : [ 595.28,  841.89], 'a5'  : [ 419.53,  595.28],
+    'a6'  : [ 297.64,  419.53], 'a7'  : [ 209.76,  297.64],
+    'a8'  : [ 147.40,  209.76], 'a9'  : [ 104.88,  147.40],
+    'a10' : [  73.70,  104.88], 'b0'  : [2834.65, 4008.19],
+    'b1'  : [2004.09, 2834.65], 'b2'  : [1417.32, 2004.09],
+    'b3'  : [1000.63, 1417.32], 'b4'  : [ 708.66, 1000.63],
+    'b5'  : [ 498.90,  708.66], 'b6'  : ...
+Line 21: var pageFormats = {
+    'a0'  : [2383.94, 3370.39], 'a1'  : [1683.78, 2383.94],
+    'a2'  : [1190.55, 1683.78], 'a3'  : [ 841.89, 1190.55],
+    'a4'  : [ 595.28,  841.89], 'a5'  : [ 419.53,  595.28],
+    'a6'  : [ 297.64,  419.53], 'a7'  : [ 209.76,  297.64],
+    'a8'  : [ 147.40,  209.76], 'a9'  : [ 104.88,  147.40],
+    'a10' : [  73.70,  104.88], 'b0'  : [2834.65, 4008.19],
+    'b1'  : [2004.09, 2834.65], 'b2'  : [1417.32, 2004.09],
+    'b3'  : [1000.63, 1417.32], 'b4'  : [ 708.66, 1000.63],
+    'b5'  : [ 498.90,  708.66], 'b6'  : [ 354.33,  498.90],
+    'b7'  : [ 249.45,  354.33], 'b8'  : [ 175.75,  249.45],
+    'b9'  : [ 124.72,  175.75], 'b10' : [  87.87,  124.72],
+    'c0'  : [2599.37, 3676.54], 'c1'  : [1836.85, 2599.37],
+    'c2'  : [1298.27, 1836.85], 'c3'  : [ 918.43, 1298.27],
+    'c4'  : [ 649.13,  918.43], 'c5'  : [ 459.21,  649.13],
+    'c6'  : [ 323.15,  459.21], 'c7'  : [ 229.61,  323.15],
+    'c8'  : [ 161.57,  229.61], 'c9'  : [ 113.39,  161.57],
+    'c10' : [  79.37,...
+Line 22: _tmp_2.a0 = [2383.94, 3370.39]
+Line 23: _tmp_2.a2 = [1190.55, 1683.78]
+Line 24: _tmp_2.a4 = [ 595.28,  841.89]
+Line 25: _tmp_2.a6 = [ 297.64,  419.53]
+Line 26: _tmp_2.a8 = [ 147.40,  209.76]
+Line 27: _tmp_2.a10 = [  73.70,  104.88]
+Line 28: _tmp_2.b1 = [2004.09, 2834.65]
+Line 29: _tmp_2.b3 = [1000.63, 1417.32]
+Line 30: _tmp_2.b5 = [ 498.90,  708.66]
+Line 31: _tmp_2.b7 = [ 249.45,  354.33]
+Line 32: _tmp_2.b10 = [  87.87,  124.72]
+Line 33: _tmp_2.c0 = [2599.37, 3676.54]
+Line 34: _tmp_2.c2 = [1298.27, 1836.85]
+Line 35: _tmp_2.c4 = [ 649.13,  918.43]
+Line 36: _tmp_2.c6 = [ 323.15,  459.21]
+Line 37: _tmp_2.c8 = [ 161.57,  229.61]
+Line 38: _tmp_2.c10 = [  79.37,  113.39]
+Line 39: _tmp_2.letter = [612,   792]
+Line 40: _tmp_2.government-letter = [576,   756]
+Line 41: _tmp_2.legal = [612,  1008]
+Line 42: _tmp_2.junior-legal = [576,   360]
+Line 43: _tmp_2.ledger = [1224,  792]
+Line 44: _tmp_2.tabloid = [792,  1224]
+Line 45: _tmp_2.credit-card = [153,   243]
+Line 63: {
+    var pageHeight = pageFormats[format_as_string][1] / k;
+    var pageWidth = pageFormats[format_as_string][0] / k;
+  }
+Line 64: var pageHeight = pageFormats[format_as_string][1] / k
+Line 65: var pageWidth = pageFormats[format_as_string][0] / k
+Line 67: {
+      var pageHeight = format[1];
+      var pageWidth = format[0];
+    }
+Line 68: var pageHeight = format[1]
+Line 69: var pageWidth = format[0]
+
+// File: src/plugin/pagebreaks.js
+// ======================================================================
+Line 1: var Worker = require("../worker.js")
+Line 2: var createElement = require("../utils.js").createElement
+Line 32: Worker.template.opt.pagebreak = {
+  mode: ['css', 'legacy'],
+  before: [],
+  after: [],
+  avoid: []
+}
+Line 33: _tmp_1.mode = ['css', 'legacy']
+Line 40: {
+    // Setup root element and inner page height.
+    var root = this.prop.container;
+    var pxPageHeight = this.prop.pageSize.inner.px.height;
+
+    // Check all requested modes.
+    var modeSrc = [].concat(this.opt.pagebreak.mode);
+    var mode = {
+      avoidAll:   modeSrc.indexOf('avoid-all') !== -1,
+      css:        modeSrc.indexOf('css') !== -1,
+      legacy:     modeSrc.indexOf('legacy') !== -1
+    };
+
+    // Get arrays of all explicitly requested elements.
+    var select = {};
+    var self = this;
+    ['before', 'after', 'avoid'].forEach(function(key) {
+      var all = mode.avoidAll && key === 'avoid';
+      select[key] = all ? [] : [].concat(self.opt.pagebreak[key] || []);
+      if (select[key].length > 0) {
+        select[key] = Array.prototype.slice.call(
+          root.querySelectorAll(select[key].join(', ')));
+      }
+    });
+
+    // Get all legacy page-break elements.
+    var legacyEls = root.querySelectorAll('.html2pdf__page-break');
+    legacyEls = Array.prototype....
+Line 46: var modeSrc = [].concat(this.opt.pagebreak.mode)
+Line 56: ['before', 'after', 'avoid'].forEach(function(key) {
+      var all = mode.avoidAll && key === 'avoid';
+      select[key] = all ? [] : [].concat(self.opt.pagebreak[key] || []);
+      if (select[key].length > 0) {
+        select[key] = Array.prototype.slice.call(
+          root.querySelectorAll(select[key].join(', ')));
+      }
+    })
+Line 58: select[key] = all ? [] : [].concat(self.opt.pagebreak[key] || [])
+Line 59: {
+        select[key] = Array.prototype.slice.call(
+          root.querySelectorAll(select[key].join(', ')));
+      }
+Line 60: select[key] = Array.prototype.slice.call(
+          root.querySelectorAll(select[key].join(', ')))
+Line 61: root.querySelectorAll(select[key].join(', '))
+Line 66: root.querySelectorAll('.html2pdf__page-break')
+Line 67: Array.prototype.slice.call(legacyEls)
+Line 70: root.querySelectorAll('*')
+Line 71: Array.prototype.forEach.call(els, function pagebreak_loop(el) {
+      // Setup pagebreak rules based on legacy and avoidAll modes.
+      var rules = {
+        before: false,
+        after:  mode.legacy && legacyEls.indexOf(el) !== -1,
+        avoid:  mode.avoidAll
+      };
+
+      // Add rules for css mode.
+      if (mode.css) {
+        // TODO: Check if this is valid with iFrames.
+        var style = window.getComputedStyle(el);
+        // TODO: Handle 'left' and 'right' correctly.
+        // TODO: Add support for 'avoid' on breakBefore/After.
+        var breakOpt = ['always', 'page', 'left', 'right'];
+        var avoidOpt = ['avoid', 'avoid-page'];
+        rules = {
+          before: rules.before || breakOpt.indexOf(style.breakBefore || style.pageBreakBefore) !== -1,
+          after:  rules.after || breakOpt.indexOf(style.breakAfter || style.pageBreakAfter) !== -1,
+          avoid:  rules.avoid || avoidOpt.indexOf(style.breakInside || style.pageBreakInside) !== -1
+        };
+      ...
+Line 80: {
+        // TODO: Check if this is valid with iFrames.
+        var style = window.getComputedStyle(el);
+        // TODO: Handle 'left' and 'right' correctly.
+        // TODO: Add support for 'avoid' on breakBefore/After.
+        var breakOpt = ['always', 'page', 'left', 'right'];
+        var avoidOpt = ['avoid', 'avoid-page'];
+        rules = {
+          before: rules.before || breakOpt.indexOf(style.breakBefore || style.pageBreakBefore) !== -1,
+          after:  rules.after || breakOpt.indexOf(style.breakAfter || style.pageBreakAfter) !== -1,
+          avoid:  rules.avoid || avoidOpt.indexOf(style.breakInside || style.pageBreakInside) !== -1
+        };
+      }
+Line 82: window.getComputedStyle(el)
+Line 85: var breakOpt = ['always', 'page', 'left', 'right']
+Line 86: var avoidOpt = ['avoid', 'avoid-page']
+Line 95: {
+        rules[key] = rules[key] || select[key].indexOf(el) !== -1;
+      }
+Line 96: rules[key] = rules[key] || select[key].indexOf(el) !== -1
+Line 116: {
+        var pad = createElement('div', {style: {
+          display: 'block',
+          height: pxPageHeight - (clientRect.top % pxPageHeight) + 'px'
+        }});
+        el.parentNode.insertBefore(pad, el);
+      }
+Line 121: el.parentNode.insertBefore(pad, el)
+Line 125: {
+        var pad = createElement('div', {style: {
+          display: 'block',
+          height: pxPageHeight - (clientRect.bottom % pxPageHeight) + 'px'
+        }});
+        el.parentNode.insertBefore(pad, el.nextSibling);
+      }
+Line 130: el.parentNode.insertBefore(pad, el.nextSibling)
+
+// File: src/utils.js
+// ======================================================================
+Line 20: el.getElementsByTagName('script')
+Line 21: {
+      scripts[i].parentNode.removeChild(scripts[i]);
+    }
+Line 22: scripts[i].parentNode.removeChild(scripts[i])
+Line 25: for (var key in opt.style) {
+    el.style[key] = opt.style[key];
+  }
+Line 26: el.style[key] = opt.style[key]
+Line 36: {
+      clone.appendChild(cloneNode(child, javascriptEnabled));
+    }
+Line 37: clone.appendChild(cloneNode(child, javascriptEnabled))
+Line 52: clone.addEventListener('load', function() {
+      clone.scrollTop = node.scrollTop;
+      clone.scrollLeft = node.scrollLeft;
+    }, true)
+Line 68: for (var key in obj) {
+      newObj[key] = obj[key] * 72 / 96 / k;
+    }
+Line 69: newObj[key] = obj[key] * 72 / 96 / k
+
+// File: src/worker.js
+// ======================================================================
+Line 1: var jsPDF = require("jspdf")
+Line 2: var html2canvas = require("html2canvas")
+Line 3: var createElement = require("./utils.js").createElement
+Line 4: var es6promise = require("es6-promise")
+Line 9: {
+  // Create the root parent for the proto chain, and the starting Worker.
+  var root = Object.assign(Worker.convert(Promise.resolve()),
+                           JSON.parse(JSON.stringify(Worker.template)));
+  var self = Worker.convert(Promise.resolve(), root);
+
+  // Set progress, optional settings, and return.
+  self = self.setProgress(1, Worker, 1, [Worker]);
+  self = self.set(opt);
+  return self;
+}
+Line 11: var root = Object.assign(Worker.convert(Promise.resolve()),
+                           JSON.parse(JSON.stringify(Worker.template)))
+Line 16: self = self.setProgress(1, Worker, 1, [Worker])
+Line 32: Worker.template = {
+  prop: {
+    src: null,
+    container: null,
+    overlay: null,
+    canvas: null,
+    img: null,
+    pdf: null,
+    pageSize: null
+  },
+  progress: {
+    val: 0,
+    state: null,
+    n: 0,
+    stack: []
+  },
+  opt: {
+    filename: 'file.pdf',
+    margin: [0,0,0,0],
+    image: { type: 'jpeg', quality: 0.95 },
+    enableLinks: true,
+    html2canvas: {},
+    jsPDF: {}
+  }
+}
+Line 48: _tmp_1.opt = {
+    filename: 'file.pdf',
+    margin: [0,0,0,0],
+    image: { type: 'jpeg', quality: 0.95 },
+    enableLinks: true,
+    html2canvas: {},
+    jsPDF: {}
+  }
+Line 50: _tmp_4.margin = [0,0,0,0]
+Line 69: this.then(function from_main() {
+    type = type || getType(src);
+    switch (type) {
+      case 'string':  return this.set({ src: createElement('div', {innerHTML: src}) });
+      case 'element': return this.set({ src: src });
+      case 'canvas':  return this.set({ canvas: src });
+      case 'img':     return this.set({ img: src });
+      default:        return this.error('Unknown source type.');
+    }
+  })
+Line 87: this.toCanvas()
+Line 100: _tmp_14.push(checkSrc)
+Line 101: _tmp_14.push(checkPageSize)
+Line 104: {
+    // Define the CSS styles for the container and its overlay parent.
+    var overlayCSS = {
+      position: 'fixed', overflow: 'hidden', zIndex: 1000,
+      left: 0, right: 0, bottom: 0, top: 0,
+      backgroundColor: 'rgba(0,0,0,0.8)'
+    };
+    var containerCSS = {
+      position: 'absolute', width: this.prop.pageSize.inner.width + this.prop.pageSize.unit,
+      left: 0, right: 0, top: 0, height: 'auto', margin: 'auto',
+      backgroundColor: 'white'
+    };
+
+    // Set the overlay to hidden (could be changed in the future to provide a print preview).
+    overlayCSS.opacity = 0;
+
+    // Create and attach the elements.
+    var source = cloneNode(this.prop.src, this.opt.html2canvas.javascriptEnabled);
+    this.prop.overlay = createElement('div',   { className: 'html2pdf__overlay', style: overlayCSS });
+    this.prop.container = createElement('div', { className: 'html2pdf__container', style: containerCSS });
+    this.prop.container.appendChild(source);
+    this.prop.overlay.append...
+Line 124: this.prop.container.appendChild(source)
+Line 125: this.prop.overlay.appendChild(this.prop.container)
+Line 126: document.body.appendChild(this.prop.overlay)
+Line 133: document.body.contains(this.prop.container)
+Line 138: this.thenList(prereqs).then(function toCanvas_main() {
+    // Handle old-fashioned 'onrendered' argument.
+    var options = Object.assign({}, this.opt.html2canvas);
+    delete options.onrendered;
+
+    return html2canvas(this.prop.container, options);
+  }).then(function toCanvas_post(canvas) {
+    // Handle old-fashioned 'onrendered' argument.
+    var onRendered = this.opt.html2canvas.onrendered || function () {};
+    onRendered(canvas);
+
+    this.prop.canvas = canvas;
+    document.body.removeChild(this.prop.overlay);
+  })
+Line 157: _tmp_29.push(checkCanvas)
+Line 161: this.thenList(prereqs).then(function toImg_main() {
+    var imgData = this.prop.canvas.toDataURL('image/' + this.opt.image.type, this.opt.image.quality);
+    this.prop.img = document.createElement('img');
+    this.prop.img.src = imgData;
+  })
+Line 171: _tmp_32.push(checkCanvas)
+Line 175: this.thenList(prereqs).then(function toPdf_main() {
+    // Create local copies of frequently used properties.
+    var canvas = this.prop.canvas;
+    var opt = this.opt;
+
+    // Calculate the number of pages.
+    var pxFullHeight = canvas.height;
+    var pxPageHeight = Math.floor(canvas.width * this.prop.pageSize.inner.ratio);
+    var nPages = Math.ceil(pxFullHeight / pxPageHeight);
+
+    // Define pageHeight separately so it can be trimmed on the final page.
+    var pageHeight = this.prop.pageSize.inner.height;
+
+    // Create a one-page canvas to split up the full image.
+    var pageCanvas = document.createElement('canvas');
+    var pageCtx = pageCanvas.getContext('2d');
+    pageCanvas.width = canvas.width;
+    pageCanvas.height = pxPageHeight;
+
+    // Initialize the PDF.
+    this.prop.pdf = this.prop.pdf || new jsPDF(opt.jsPDF);
+
+    for (var page=0; page<nPages; page++) {
+      // Trim the final page to reduce file size.
+      if (page === nPages-1 && pxFullHeight % pxPageHeight !=...
+Line 183: Math.ceil(pxFullHeight / pxPageHeight)
+Line 197: {
+      // Trim the final page to reduce file size.
+      if (page === nPages-1 && pxFullHeight % pxPageHeight !== 0) {
+        pageCanvas.height = pxFullHeight % pxPageHeight;
+        pageHeight = pageCanvas.height * this.prop.pageSize.inner.width / pageCanvas.width;
+      }
+
+      // Display the page.
+      var w = pageCanvas.width;
+      var h = pageCanvas.height;
+      pageCtx.fillStyle = 'white';
+      pageCtx.fillRect(0, 0, w, h);
+      pageCtx.drawImage(canvas, 0, page*pxPageHeight, w, h, 0, 0, w, h);
+
+      // Add the page to the PDF.
+      if (page)  this.prop.pdf.addPage();
+      var imgData = pageCanvas.toDataURL('image/' + opt.image.type, opt.image.quality);
+      this.prop.pdf.addImage(imgData, opt.image.type, opt.margin[1], opt.margin[0],
+                        this.prop.pageSize.inner.width, pageHeight);
+    }
+Line 208: pageCtx.fillRect(0, 0, w, h)
+Line 214: this.prop.pdf.addImage(imgData, opt.image.type, opt.margin[1], opt.margin[0],
+                        this.prop.pageSize.inner.width, pageHeight)
+Line 236: _tmp_37.push(checkPdf)
+Line 240: this.thenList(prereqs).then(function outputPdf_main() {
+    /* Currently implemented output types:
+     *    https://rawgit.com/MrRio/jsPDF/master/docs/jspdf.js.html#line992
+     *  save(options), arraybuffer, blob, bloburi/bloburl,
+     *  datauristring/dataurlstring, dataurlnewwindow, datauri/dataurl
+     */
+    return this.prop.pdf.output(type, options);
+  })
+Line 253: _tmp_40.push(checkImg)
+Line 257: this.thenList(prereqs).then(function outputImg_main() {
+    switch (type) {
+      case undefined:
+      case 'img':
+        return this.prop.img;
+      case 'datauristring':
+      case 'dataurlstring':
+        return this.prop.img.src;
+      case 'datauri':
+      case 'dataurl':
+        return document.location.href = this.prop.img.src;
+      default:
+        throw 'Image output type "' + type + '" is not supported.';
+    }
+  })
+Line 277: _tmp_42.push(checkPdf)
+Line 281: this.thenList(prereqs).set(
+    filename ? { filename: filename } : null
+  ).then(function save_main() {
+    this.prop.pdf.save(this.opt.filename);
+  })
+Line 284: this.prop.pdf.save(this.opt.filename)
+Line 299: Object.keys(opt || {})
+Line 306: this.setMargin.bind(this, opt.margin)
+Line 310: this.setPageSize.bind(this, opt.pageSize)
+Line 319: this.then(function set_main() {
+    return this.thenList(fns);
+  })
+Line 320: this.thenList(fns)
+Line 325: this.then(function get_main() {
+    // Fetch the requested property, either as a predefined prop or in opt.
+    var val = (key in Worker.template.prop) ? this.prop[key] : this.opt[key];
+    return cbk ? cbk(val) : val;
+  })
+Line 327: var val = (key in Worker.template.prop) ? this.prop[key] : this.opt[key]
+Line 333: this.then(function setMargin_main() {
+    // Parse the margin property: [top, left, bottom, right].
+    switch (objType(margin)) {
+      case 'number':
+        margin = [margin, margin, margin, margin];
+      case 'array':
+        if (margin.length === 2) {
+          margin = [margin[0], margin[1], margin[0], margin[1]];
+        }
+        if (margin.length === 4) {
+          break;
+        }
+      default:
+        return this.error('Invalid margin array.');
+    }
+
+    // Set the margin property, then update pageSize.
+    this.opt.margin = margin;
+  }).then(this.setPageSize)
+Line 335: switch (objType(margin)) {
+      case 'number':
+        margin = [margin, margin, margin, margin];
+      case 'array':
+        if (margin.length === 2) {
+          margin = [margin[0], margin[1], margin[0], margin[1]];
+        }
+        if (margin.length === 4) {
+          break;
+        }
+      default:
+        return this.error('Invalid margin array.');
+    }
+Line 337: margin = [margin, margin, margin, margin]
+Line 339: {
+          margin = [margin[0], margin[1], margin[0], margin[1]];
+        }
+Line 340: margin = [margin[0], margin[1], margin[0], margin[1]]
+Line 355: this.then(function setPageSize_main() {
+    // Retrieve page-size based on jsPDF settings, if not explicitly provided.
+    pageSize = pageSize || jsPDF.getPageSize(this.opt.jsPDF);
+
+    // Add 'inner' field if not present.
+    if (!pageSize.hasOwnProperty('inner')) {
+      pageSize.inner = {
+        width:  pageSize.width - this.opt.margin[1] - this.opt.margin[3],
+        height: pageSize.height - this.opt.margin[0] - this.opt.margin[2]
+      };
+      pageSize.inner.px = {
+        width:  toPx(pageSize.inner.width, pageSize.k),
+        height: toPx(pageSize.inner.height, pageSize.k)
+      };
+      pageSize.inner.ratio = pageSize.inner.height / pageSize.inner.width;
+    }
+
+    // Attach pageSize to this.
+    this.prop.pageSize = pageSize;
+  })
+Line 360: {
+      pageSize.inner = {
+        width:  pageSize.width - this.opt.margin[1] - this.opt.margin[3],
+        height: pageSize.height - this.opt.margin[0] - this.opt.margin[2]
+      };
+      pageSize.inner.px = {
+        width:  toPx(pageSize.inner.width, pageSize.k),
+        height: toPx(pageSize.inner.height, pageSize.k)
+      };
+      pageSize.inner.ratio = pageSize.inner.height / pageSize.inner.width;
+    }
+Line 361: pageSize.inner = {
+        width:  pageSize.width - this.opt.margin[1] - this.opt.margin[3],
+        height: pageSize.height - this.opt.margin[0] - this.opt.margin[2]
+      }
+Line 362: _tmp_54.width = pageSize.width - this.opt.margin[1] - this.opt.margin[3]
+Line 363: _tmp_54.height = pageSize.height - this.opt.margin[0] - this.opt.margin[2]
+Line 366: toPx(pageSize.inner.width, pageSize.k)
+Line 367: toPx(pageSize.inner.height, pageSize.k)
+Line 405: this.thenCore(onFulfilled, onRejected, function then_main(onFulfilled, onRejected) {
+    // Update progress while queuing, calling, and resolving `then`.
+    self.updateProgress(null, null, 1, [onFulfilled]);
+    return Promise.prototype.then.call(this, function then_pre(val) {
+      self.updateProgress(null, onFulfilled);
+      return val;
+    }).then(onFulfilled, onRejected).then(function then_post(val) {
+      self.updateProgress(1);
+      return val;
+    });
+  })
+Line 407: self.updateProgress(null, null, 1, [onFulfilled])
+Line 408: Promise.prototype.then.call(this, function then_pre(val) {
+      self.updateProgress(null, onFulfilled);
+      return val;
+    }).then(onFulfilled, onRejected).then(function then_post(val) {
+      self.updateProgress(1);
+      return val;
+    })
+Line 418: {
+  // Handle optional thenBase parameter.
+  thenBase = thenBase || Promise.prototype.then;
+
+  // Wrap `this` for encapsulation and bind it to the promise handlers.
+  var self = this;
+  if (onFulfilled)  { onFulfilled = onFulfilled.bind(self); }
+  if (onRejected)   { onRejected = onRejected.bind(self); }
+
+  // Cast self into a Promise to avoid polyfills recursively defining `then`.
+  var isNative = Promise.toString().indexOf('[native code]') !== -1 && Promise.name === 'Promise';
+  var selfPromise = isNative ? self : Worker.convert(Object.assign({}, self), Promise.prototype);
+
+  // Return the promise, after casting it into a Worker and preserving props.
+  var returnVal = thenBase.call(selfPromise, onFulfilled, onRejected);
+  return Worker.convert(returnVal, self.__proto__);
+}
+Line 424: onFulfilled.bind(self)
+Line 425: onRejected.bind(self)
+Line 428: var isNative = Promise.toString().indexOf('[native code]') !== -1 && Promise.name === 'Promise'
+Line 432: thenBase.call(selfPromise, onFulfilled, onRejected)
+Line 438: Promise.prototype.then.call(this, onFulfilled, onRejected)
+Line 445: self.thenCore(fn)
+Line 450: {
+  // Bind `this` to the promise handler, call `catch`, and return a Worker.
+  if (onRejected)   { onRejected = onRejected.bind(this); }
+  var returnVal = Promise.prototype['catch'].call(this, onRejected);
+  return Worker.convert(returnVal, this);
+}
+Line 452: onRejected.bind(this)
+Line 453: var returnVal = Promise.prototype['catch'].call(this, onRejected)
+Line 459: Promise.prototype['catch'].call(this, onRejected)
+Line 464: this.then(function error_main() {
+    throw new Error(msg);
+  })

@@ -1,0 +1,525 @@
+// File: src/bin/index.js
+// ======================================================================
+Line 3: var path = require("path")
+Line 5: var cli = require("@magic/cli")
+Line 6: var fs = require("@magic/fs")
+Line 7: var log = require("@magic/log")
+Line 9: var css = require("../index.mjs")
+Line 13: const { args, commands } = cli({
+  commands: ['full', 'parse', 'stringify'],
+  options: [
+    ['--in', '--i', '-i'],
+    ['--out', '--o', '-o'],
+    ['--minified', '--m', '-m'],
+  ],
+  single: ['--in', '--out', '--minified'],
+  help: {
+    name: '@magic/css',
+    header: 'css in js pipeline.',
+    commands: {
+      full: 'get a full result object.',
+      parse: 'convert css in js to an array of key value pairs',
+      stringify: 'convert css in js to css',
+    },
+    options: {
+      '--in': 'directory with index.js that has a css in js object as default export',
+      '--out': 'directory to write output files to. omit to print to stdout',
+      '--minified': 'output minified css',
+    },
+    example: `
+mcss parse --in ./css --out ./css
+mcss stringify --in ./styles --out ./css
+`.trim(),
+  },
+})
+Line 14: _tmp_0.commands = ['full', 'parse', 'stringify']
+Line 15: _tmp_0.options = [
+    ['--in', '--i', '-i'],
+    ['--out', '--o', '-o'],
+    ['--minified', '--m', '-m'],
+  ]
+Line 16: _tmp_2.push(['--in', '--i', '-i'])
+Line 17: _tmp_2.push(['--out', '--o', '-o'])
+Line 18: _tmp_2.push(['--minified', '--m', '-m'])
+Line 20: _tmp_0.single = ['--in', '--out', '--minified']
+Line 34: `
+mcss parse --in ./css --out ./css
+mcss stringify --in ./styles --out ./css
+`.trim()
+Line 48: path.join(cwd, args.out)
+Line 51: args.out.endsWith('.css')
+Line 52: path.join(args.out, outFile)
+Line 69: log.info('--in not specified, using process.cwd()', args.in)
+Line 71: path.join(cwd, args.in)
+Line 74: args.in.endsWith('index.js')
+Line 75: path.join(args.in, 'index.js')
+Line 78: _tmp_15 = await import(args.in)
+
+// File: src/index.mjs
+// ======================================================================
+Line 1: var is = require("@magic/types")
+Line 3: var parse = require("./parse/index.mjs")
+Line 4: var stringify = require("./stringify/index.mjs")
+Line 5: var write = require("./write.mjs")
+Line 6: var minify = require("./minify.mjs")
+Line 7: var selectors = require("./selectors.mjs")
+Line 13: is.function(style)
+
+// File: src/minify.mjs
+// ======================================================================
+Line 2: style
+    // replace newlines after commas to get multiple css classes onto one line
+    .replace(/,\n/gim, ',')
+    // replace all whitespaces with one space per whitespace group (\n\t\n === ' ').
+    .replace(/\s\s+/gim, ' ')
+    // replace newlines before } to get all declarations onto one line
+    .replace(/\n}/gim, '}')
+    // remove spaces around opening brackets {
+    .replace(/\s{\s+/gim, '{')
+    // remove spaces after :
+    .replace(/:\s+/gim, ':')
+    // remove spaces after ;
+    .replace(/;\s+/gim, ';')
+    // remove semicolon before }
+    .replace(/;}/gim, '}')
+    // // remove whitespace after }
+    .replace(/}\s+/gim, '}')
+    // remove spaces after ,
+    .replace(/,\s+/gim, ',')
+    .trim()
+
+// File: src/parse/getSelector.mjs
+// ======================================================================
+Line 2: name.trim()
+Line 5: parent.includes(',')
+Line 6: parent
+      .split(',')
+      .map(par => getSelector(par.trim(), name))
+      .join(', ')
+      .trim()
+Line 8: par.trim()
+Line 14: name.includes(',')
+Line 16: name
+        .split(',')
+        // .map(n => `${before}${n}${after}`)
+        .map((n, _, names) => {
+          // find out if we have to prefix or postfix the name
+          const first = names[0]
+          const last = names[names.length - 1]
+
+          // one & at the start, all subitems also get &'ed
+          if (first.startsWith('&') && !n.startsWith('&')) {
+            n = `&${n}`
+          } else if (last.endsWith('&&') && !n.endsWith('&&')) {
+            // two && at the end, this values get appended with added space
+            n = `${n}&&`
+          } else if (last.endsWith('&') && !n.endsWith('&')) {
+            // one & at the end means postfixing, we concatenate without spaces
+            n = `${n}&`
+          }
+
+          return getSelector(parent, n)
+        })
+        .join(', ')
+        .trim()
+Line 19: {
+          // find out if we have to prefix or postfix the name
+          const first = names[0]
+          const last = names[names.length - 1]
+
+          // one & at the start, all subitems also get &'ed
+          if (first.startsWith('&') && !n.startsWith('&')) {
+            n = `&${n}`
+          } else if (last.endsWith('&&') && !n.endsWith('&&')) {
+            // two && at the end, this values get appended with added space
+            n = `${n}&&`
+          } else if (last.endsWith('&') && !n.endsWith('&')) {
+            // one & at the end means postfixing, we concatenate without spaces
+            n = `${n}&`
+          }
+
+          return getSelector(parent, n)
+        }
+Line 21: const first = names[0]
+Line 22: const last = names[names.length - 1]
+Line 27: last.endsWith('&&')
+Line 30: last.endsWith('&')
+Line 48: name.endsWith('&')
+Line 49: name.endsWith('&&')
+Line 57: name.replace(/&/g, '').trim()
+Line 60: parent.replace(/&/g, '').trim()
+Line 73: parent.trim()
+
+// File: src/parse/index.mjs
+// ======================================================================
+Line 1: var is = require("@magic/types")
+Line 2: var deep = require("@magic/deep")
+Line 3: var log = require("@magic/log")
+Line 5: var getSelector = require("./getSelector.mjs")
+Line 7: {
+  if (is.function(mod)) {
+    mod = mod(opts)
+  }
+
+  if (!is.array(mod) && is.object(mod)) {
+    return Object.entries(mod).map(s => recurseParse(s, opts))
+  }
+
+  const [parent, items] = mod
+
+  // if there is a parent object, there are no items.
+  if (is.object(parent)) {
+    return Object.entries(parent).map(s => recurseParse(s, opts))
+  }
+
+  // items have to be an object
+  if (!is.object(items)) {
+    log.error('Invalid style received', { parent, items })
+    return
+  }
+
+  let children = []
+  const props = {}
+
+  if (parent.startsWith('@keyframes') || parent.startsWith('@media')) {
+    // media and keyframes are special, they provide a full body of css rules
+    const i = parse(items)
+    return [parent, i]
+  } else if (parent.startsWith('@font-face')) {
+    // handle font face declarations that are expected to expand
+    let i = items
+    if (is.string(items.url)) {
+      i = [items]
+    }
+
+    if (is.array(i)) {
+      return [parent, i]
+    }
+  }
+
+  if (is.objectNative(items)) ...
+Line 8: is.function(mod)
+Line 13: recurseParse(s, opts)
+Line 16: const [parent, items] = mod
+Line 20: recurseParse(s, opts)
+Line 29: let children = []
+Line 35: _tmp_5.push(parent)
+Line 39: {
+      i = [items]
+    }
+Line 40: _tmp_6.push(items)
+Line 44: _tmp_7.push(parent)
+Line 48: is.objectNative(items)
+Line 50: {
+        props[name] = item
+      }
+Line 51: props[name] = item
+Line 52: {
+        name = getSelector(parent, name)
+        children = deep.merge(children, recurseParse([name, item], opts))
+      }
+Line 54: children = deep.merge(children, recurseParse([name, item], opts))
+Line 55: {
+        props[name] = item
+      }
+Line 56: props[name] = item
+Line 66: _tmp_10.push([parent, props])
+Line 78: {
+    const [k, v] = a
+    return [k, flat(v)]
+  }
+Line 79: const [k, v] = a
+Line 80: _tmp_13.push(flat(v))
+Line 81: {
+    let flattened = []
+    a.forEach(b => {
+      if (is.array(b)) {
+        if (isStyle(b)) {
+          flattened.push(b)
+        } else {
+          b = flat(b)
+          flattened = [...flattened, ...b]
+        }
+      }
+    })
+
+    return flattened
+  }
+Line 82: let flattened = []
+Line 86: flattened.push(b)
+Line 87: {
+          b = flat(b)
+          flattened = [...flattened, ...b]
+        }
+Line 88: flat(b)
+Line 89: flattened = [...flattened, ...b]
+Line 115: is.function(styles)
+Line 121: recurseParse(s, opts)
+Line 122: is.objectNative(styles)
+Line 124: recurseParse(s, opts)
+Line 130: flat(styles)
+Line 151: Array.from([...styleMap, ...queryMap])
+
+// File: src/selectors.mjs
+// ======================================================================
+Line 1: var is = require("@magic/types")
+Line 2: var deep = require("@magic/deep")
+Line 4: var parse = require("./parse/index.mjs")
+Line 20: recurseSelectors(parsed)
+
+// File: src/stringify/fontFaces.mjs
+// ======================================================================
+Line 1: var is = require("@magic/types")
+Line 2: var deep = require("@magic/deep")
+Line 3: var log = require("@magic/log")
+Line 5: var recurseStringify = require("./recurseStringify.mjs").recurseStringify
+Line 16: log.warn('W_DEPRECATED', 'font name', font.family, 'is declared in a deprecated way.')
+Line 17: log('See: https://magic.github.io/css/#styles-webfonts for more information.')
+Line 21: url.endsWith('/')
+Line 25: {
+    weights = [weights]
+  }
+Line 26: _tmp_2.push(weights)
+Line 29: {
+    types = [types]
+  }
+Line 30: _tmp_3.push(types)
+Line 33: {
+    styles = [styles]
+  }
+Line 34: _tmp_4.push(styles)
+Line 38: {
+      const weightStyleUrl = `${url}${family}-${fontWeight}-${fontStyle}`
+
+      let fontString = `${name} ${recurseStringify({
+        fontFamily: `'${family}'`,
+        fontStyle,
+        fontWeight,
+        ...rest,
+      })}`
+
+      let fontFileString = 'src:'
+      if (types.includes('eot')) {
+        fontFileString = ''
+      }
+
+      const fontFileStrings = []
+      Object.entries(fontFileTypes).map(([name, fn]) => {
+        if (types.includes(name)) {
+          const str = fn(weightStyleUrl, family)
+          fontFileStrings.push(str)
+        }
+      })
+
+      fontFileString += fontFileStrings.join(',') + ';'
+
+      fontString = fontString.replace('}\n', `${fontFileString} }\n`)
+      return fontString
+    }
+Line 41: recurseStringify({
+        fontFamily: `'${family}'`,
+        fontStyle,
+        fontWeight,
+        ...rest,
+      })
+Line 49: types.includes('eot')
+Line 53: const fontFileStrings = []
+Line 55: types.includes(name)
+Line 57: fontFileStrings.push(str)
+Line 61: fontFileStrings.join(',')
+Line 72: url.endsWith('/')
+Line 76: {
+    types = [types]
+  }
+Line 77: _tmp_8.push(types)
+Line 80: {
+    const [fontStyle, weights] = entry
+
+    return Object.entries(weights).map(([fontWeight, local]) => {
+      const weightStyleUrl = `${url}${family}-${fontWeight}-${fontStyle}`
+
+      const fontFileStrings = []
+
+      let fontFileString = ''
+      if (types.includes('eot')) {
+        fontFileString = ''
+      }
+
+      local.forEach(l => {
+        fontFileStrings.push(`local('${l}')`)
+      })
+
+      Object.entries(fontFileTypes).map(([name, fn]) => {
+        if (types.includes(name)) {
+          const str = fn(weightStyleUrl, family)
+          fontFileStrings.push(str)
+        }
+      })
+
+      fontFileString += fontFileStrings.join(',')
+
+      const props = recurseStringify({
+        fontFamily: `'${family}'`,
+        fontStyle,
+        fontWeight,
+        src: fontFileString,
+        ...rest,
+      })
+
+      const fontString = `${name} ${props}`
+
+      return fontString
+    })
+  }
+Line 81: const [fontStyle, weights] = entry
+Line 83: {
+      const weightStyleUrl = `${url}${family}-${fontWeight}-${fontStyle}`
+
+      const fontFileStrings = []
+
+      let fontFileString = ''
+      if (types.includes('eot')) {
+        fontFileString = ''
+      }
+
+      local.forEach(l => {
+        fontFileStrings.push(`local('${l}')`)
+      })
+
+      Object.entries(fontFileTypes).map(([name, fn]) => {
+        if (types.includes(name)) {
+          const str = fn(weightStyleUrl, family)
+          fontFileStrings.push(str)
+        }
+      })
+
+      fontFileString += fontFileStrings.join(',')
+
+      const props = recurseStringify({
+        fontFamily: `'${family}'`,
+        fontStyle,
+        fontWeight,
+        src: fontFileString,
+        ...rest,
+      })
+
+      const fontString = `${name} ${props}`
+
+      return fontString
+    }
+Line 86: const fontFileStrings = []
+Line 89: types.includes('eot')
+Line 94: fontFileStrings.push(`local('${l}')`)
+Line 98: types.includes(name)
+Line 100: fontFileStrings.push(str)
+Line 104: fontFileStrings.join(',')
+Line 106: recurseStringify({
+        fontFamily: `'${family}'`,
+        fontStyle,
+        fontWeight,
+        src: fontFileString,
+        ...rest,
+      })
+Line 120: deep.flatten(fontStrings).join('\n')
+Line 126: is.objectNative(font.styles)
+Line 133: deep.flatten(fontStrings).join('\n')
+Line 136: recurseStringify({ fontFamily: `'${fontFamily}'`, ...rest })
+Line 140: [
+      `url('${fontDir}${fontFamily}.eot#iefix') format('embedded-opentype')`,
+      `url('${fontDir}${fontFamily}.ttf') format('truetype')`,
+      `url('${fontDir}${fontFamily}.woff2') format('woff2')`,
+      `url('${fontDir}${fontFamily}.woff') format('woff')`,
+      `url('${fontDir}${fontFamily}.svg#${fontFamily}') format('svg');`,
+    ].join(', ')
+Line 141: _tmp_19.push(<operator>.formatString("url('", fontDir, "", fontFamily, ".eot#iefix') format('embedded-opentype')"))
+Line 142: _tmp_19.push(<operator>.formatString("url('", fontDir, "", fontFamily, ".ttf') format('truetype')"))
+Line 143: _tmp_19.push(<operator>.formatString("url('", fontDir, "", fontFamily, ".woff2') format('woff2')"))
+Line 144: _tmp_19.push(<operator>.formatString("url('", fontDir, "", fontFamily, ".woff') format('woff')"))
+Line 145: _tmp_19.push(<operator>.formatString("url('", fontDir, "", fontFamily, ".svg#", fontFamily, "') format('svg');"))
+
+// File: src/stringify/index.mjs
+// ======================================================================
+Line 1: var postcss = require("postcss")
+Line 2: var autoprefixer = require("autoprefixer")
+Line 4: var parse = require("../parse/index.mjs")
+Line 5: var recurseStringify = require("./recurseStringify.mjs")
+Line 7: var fontFaces = require("./fontFaces.mjs").fontFaces
+Line 9: recurseStringify(items, plugins)
+Line 11: recurseStringify(items, plugins)
+Line 16: {
+  const { plugins = {} } = opts
+
+  plugins.stringify = {
+    '@font-face': fontFaces,
+    '@keyframes': keyframes,
+    '@media': mediaqueries,
+    ...plugins.stringify,
+  }
+
+  const parsed = parse(styles, opts)
+
+  const stringified = recurseStringify(parsed, plugins.stringify, opts)
+
+  /*
+   * test the resulting css using postcss and autoprefix vendors where needed.
+   */
+  const result = await postcss([autoprefixer]).process(stringified, { from: undefined })
+
+  result.warnings().forEach(warn => {
+    console.warn(warn.toString())
+  })
+
+  return result.css
+}
+Line 28: recurseStringify(parsed, plugins.stringify, opts)
+Line 33: const result = await postcss([autoprefixer]).process(stringified, { from: undefined })
+Line 35: result.warnings()
+Line 36: console.warn(warn.toString())
+
+// File: src/stringify/props.mjs
+// ======================================================================
+Line 1: var cases = require("@magic/cases")
+Line 2: var is = require("@magic/types")
+Line 5: Object.entries(props)
+    .map(([k, v]) => {
+      const kebab = cases.kebab(k)
+
+      // handle css overloads (color: ['green', 'red'] turns into "color: green; color: red;")
+      if (is.array(v)) {
+        return v.map(o => `${kebab}: ${o};`).join(' ')
+      }
+
+      return `${kebab}: ${v};`
+    })
+    .join(' ')
+Line 11: v.map(o => `${kebab}: ${o};`).join(' ')
+
+// File: src/stringify/recurseStringify.mjs
+// ======================================================================
+Line 1: var is = require("@magic/types")
+Line 3: var stringifyProps = require("./props.mjs")
+Line 6: {
+    const [name, items] = res
+
+    if (is.string(name)) {
+      let result = ''
+      Object.entries(plugins).forEach(([lookup, fn]) => {
+        if (name.startsWith(lookup)) {
+          result = fn({ name, items, plugins })
+        }
+      })
+
+      if (result) {
+        return result
+      }
+    }
+
+    return res.map(r => recurseStringify(r, plugins, opts)).join(' ')
+  }
+Line 7: const [name, items] = res
+Line 22: res.map(r => recurseStringify(r, plugins, opts)).join(' ')
+
+// File: src/write.mjs
+// ======================================================================
+Line 1: var fs = require("@magic/fs")
+Line 2: var stringify = require("./stringify/index.mjs")

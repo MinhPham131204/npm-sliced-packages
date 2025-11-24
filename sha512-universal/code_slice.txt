@@ -1,0 +1,450 @@
+// File: index.js
+// ======================================================================
+Line 1: const js = require('./sha512.js')
+Line 2: const wasm = require('sha512-wasm')
+
+// File: sha512.js
+// ======================================================================
+Line 1: const assert = require('nanoassert')
+Line 2: const b4a = require('b4a')
+Line 9: _tmp_15.push(0x23ef65cd)
+Line 10: _tmp_15.push(0x8189dbbc)
+Line 11: _tmp_15.push(0xb605d019)
+Line 12: _tmp_15.push(0xda6d8118)
+Line 13: _tmp_15.push(0x45706fbe)
+Line 14: _tmp_15.push(0xd5ffb4e2)
+Line 15: _tmp_15.push(0x3b1696b1)
+Line 16: _tmp_15.push(0xcf692694)
+Line 17: _tmp_15.push(0x384f25e3)
+Line 18: _tmp_15.push(0x77ac9c65)
+Line 19: _tmp_15.push(0x6ea6e483)
+Line 20: _tmp_15.push(0x831153b5)
+Line 21: _tmp_15.push(0x2db43210)
+Line 22: _tmp_15.push(0xbeef0ee4)
+Line 23: _tmp_15.push(0x930aa725)
+Line 24: _tmp_15.push(0x0a0e6e70)
+Line 25: _tmp_15.push(0x5c26c926)
+Line 26: _tmp_15.push(0x9d95b3df)
+Line 27: _tmp_15.push(0x3c77b2a8)
+Line 28: _tmp_15.push(0x1482353b)
+Line 29: _tmp_15.push(0xbc423001)
+Line 30: _tmp_15.push(0x0654be30)
+Line 31: _tmp_15.push(0x5565a910)
+Line 32: _tmp_15.push(0x32bbd1b8)
+Line 33: _tmp_15.push(0x5141ab53)
+Line 34: _tmp_15.push(0xe19b48a8)
+Line 35: _tmp_15.push(0xe3418acb)
+Line 36: _tmp_15.push(0xd6b2b8a3)
+Line 37: _tmp_15.push(0x43172f60)
+Line 38: _tmp_15.push(0x1a6439ec)
+Line 39: _tmp_15.push(0xde82bde9)
+Line 40: _tmp_15.push(0xe372532b)
+Line 41: _tmp_15.push(0x21c0c207)
+Line 42: _tmp_15.push(0xee6ed178)
+Line 43: _tmp_15.push(0xa2c898a6)
+Line 44: _tmp_15.push(0x131c471b)
+Line 45: _tmp_15.push(0x40c72493)
+Line 46: _tmp_15.push(0x9c100d4c)
+Line 47: _tmp_15.push(0xfc657e2a)
+Line 48: _tmp_15.push(0x4a475817)
+Line 51: {
+  if (!(this instanceof Sha512)) return new Sha512()
+
+  this.hh = new Int32Array(8)
+  this.hl = new Int32Array(8)
+  this.buffer = new Uint8Array(128)
+  this.finalised = false
+  this.bytesRead = 0
+  this.pos = 0
+
+  this.hh[0] = 0x6a09e667
+  this.hh[1] = 0xbb67ae85
+  this.hh[2] = 0x3c6ef372
+  this.hh[3] = 0xa54ff53a
+  this.hh[4] = 0x510e527f
+  this.hh[5] = 0x9b05688c
+  this.hh[6] = 0x1f83d9ab
+  this.hh[7] = 0x5be0cd19
+
+  this.hl[0] = 0xf3bcc908
+  this.hl[1] = 0x84caa73b
+  this.hl[2] = 0xfe94f82b
+  this.hl[3] = 0x5f1d36f1
+  this.hl[4] = 0xade682d1
+  this.hl[5] = 0x2b3e6c1f
+  this.hl[6] = 0xfb41bd6b
+  this.hl[7] = 0x137e2179
+
+  return this
+}
+Line 61: this.hh[0] = 0x6a09e667
+Line 62: this.hh[1] = 0xbb67ae85
+Line 63: this.hh[2] = 0x3c6ef372
+Line 64: this.hh[3] = 0xa54ff53a
+Line 65: this.hh[4] = 0x510e527f
+Line 66: this.hh[5] = 0x9b05688c
+Line 67: this.hh[6] = 0x1f83d9ab
+Line 68: this.hh[7] = 0x5be0cd19
+Line 70: this.hl[0] = 0xf3bcc908
+Line 71: this.hl[1] = 0x84caa73b
+Line 72: this.hl[2] = 0xfe94f82b
+Line 73: this.hl[3] = 0x5f1d36f1
+Line 74: this.hl[4] = 0xade682d1
+Line 75: this.hl[5] = 0x2b3e6c1f
+Line 76: this.hl[6] = 0xfb41bd6b
+Line 77: this.hl[7] = 0x137e2179
+Line 82: {
+  assert(this.finalised === false, 'Hash instance finalised')
+
+  var [inputBuf, len] = formatInput(input, enc)
+  this.bytesRead += len
+
+  const full = (len + this.pos) & -128
+
+  this.buffer.set(inputBuf.subarray(0, BLOCKSIZE - this.pos), this.pos)
+  const pos = this.pos
+  len -= BLOCKSIZE - this.pos
+
+  if (len >= 0) {
+    compress(this.hh, this.hl, this.buffer, 128)
+    this.pos = 0
+  }
+
+  if (len > 127) {
+    compress(this.hh, this.hl, inputBuf.subarray(BLOCKSIZE - pos, full - pos), full - BLOCKSIZE)
+    len %= 128
+  }
+
+  this.buffer.set(inputBuf.subarray(inputBuf.byteLength - len))
+  this.pos = this.bytesRead & 0x7f
+  this.buffer.fill(0, this.pos)
+
+  return this
+}
+Line 85: var [inputBuf, len] = formatInput(input, enc)
+Line 90: inputBuf.subarray(0, BLOCKSIZE - this.pos)
+Line 95: compress(this.hh, this.hl, this.buffer, 128)
+Line 100: compress(this.hh, this.hl, inputBuf.subarray(BLOCKSIZE - pos, full - pos), full - BLOCKSIZE)
+Line 104: inputBuf.subarray(inputBuf.byteLength - len)
+Line 106: this.buffer.fill(0, this.pos)
+Line 111: {
+  assert(this.finalised === false, 'Hash instance finalised')
+  this.finalised = true
+
+  this.buffer.fill(0, this.pos)
+  this.buffer[this.pos] = 128
+
+  if (this.pos > 111) {
+    compress(this.hh, this.hl, this.buffer, 128)
+
+    this.buffer.fill(0)
+    this.pos = 0
+  }
+
+  ts64(this.buffer, 120, (this.bytesRead / 0x20000000) | 0, this.bytesRead << 3)
+  compress(this.hh, this.hl, this.buffer, 128)
+
+  if (enc instanceof Uint8Array && enc.byteLength > 63) {
+    for (let i = 0; i < 8; i++) ts64(enc, 8 * i + offset, this.hh[i], this.hl[i])
+    return enc
+  }
+
+  const resultBuf = new Uint8Array(64)
+  for (let i = 0; i < 8; i++) ts64(resultBuf, 8 * i, this.hh[i], this.hl[i])
+
+  if (typeof enc === 'string') {
+    return b4a.toString(resultBuf, enc)
+  }
+
+  return resultBuf
+}
+Line 115: this.buffer.fill(0, this.pos)
+Line 116: this.buffer[this.pos] = 128
+Line 119: compress(this.hh, this.hl, this.buffer, 128)
+Line 121: this.buffer.fill(0)
+Line 125: ts64(this.buffer, 120, (this.bytesRead / 0x20000000) | 0, this.bytesRead << 3)
+Line 126: compress(this.hh, this.hl, this.buffer, 128)
+Line 129: ts64(enc, 8 * i + offset, this.hh[i], this.hl[i])
+Line 134: ts64(resultBuf, 8 * i, this.hh[i], this.hl[i])
+Line 137: b4a.toString(resultBuf, enc)
+Line 143: {
+  x[i] = (h >> 24) & 0xff
+  x[i + 1] = (h >> 16) & 0xff
+  x[i + 2] = (h >> 8) & 0xff
+  x[i + 3] = h & 0xff
+  x[i + 4] = (l >> 24) & 0xff
+  x[i + 5] = (l >> 16) & 0xff
+  x[i + 6] = (l >> 8) & 0xff
+  x[i + 7] = l & 0xff
+}
+Line 144: x[i] = (h >> 24) & 0xff
+Line 145: x[i + 1] = (h >> 16) & 0xff
+Line 146: x[i + 2] = (h >> 8) & 0xff
+Line 147: x[i + 3] = h & 0xff
+Line 148: x[i + 4] = (l >> 24) & 0xff
+Line 149: x[i + 5] = (l >> 16) & 0xff
+Line 150: x[i + 6] = (l >> 8) & 0xff
+Line 151: x[i + 7] = l & 0xff
+Line 155: b4a.from(input, enc)
+Line 157: _tmp_4.push(result.byteLength)
+Line 160: {
+  var wh = new Int32Array(16), wl = new Int32Array(16),
+      bh0, bh1, bh2, bh3, bh4, bh5, bh6, bh7,
+      bl0, bl1, bl2, bl3, bl4, bl5, bl6, bl7,
+      th, tl, i, j, h, l, a, b, c, d;
+
+  var ah0 = hh[0],
+      ah1 = hh[1],
+      ah2 = hh[2],
+      ah3 = hh[3],
+      ah4 = hh[4],
+      ah5 = hh[5],
+      ah6 = hh[6],
+      ah7 = hh[7],
+
+      al0 = hl[0],
+      al1 = hl[1],
+      al2 = hl[2],
+      al3 = hl[3],
+      al4 = hl[4],
+      al5 = hl[5],
+      al6 = hl[6],
+      al7 = hl[7];
+
+  var pos = 0;
+  while (n >= 128) {
+    for (i = 0; i < 16; i++) {
+      j = 8 * i + pos;
+      wh[i] = (m[j+0] << 24) | (m[j+1] << 16) | (m[j+2] << 8) | m[j+3];
+      wl[i] = (m[j+4] << 24) | (m[j+5] << 16) | (m[j+6] << 8) | m[j+7];
+    }
+    for (i = 0; i < 80; i++) {
+      bh0 = ah0;
+      bh1 = ah1;
+      bh2 = ah2;
+      bh3 = ah3;
+      bh4 = ah4;
+      bh5 = ah5;
+      bh6 = ah6;
+      bh7 = ah7;
+
+      bl0 = al0;
+      bl1 = al1;
+      bl2 = al2;
+      bl3 = al3;
+      bl4 = al4;
+      bl5...
+Line 166: var ah0 = hh[0],
+      ah1 = hh[1],
+      ah2 = hh[2],
+      ah3 = hh[3],
+      ah4 = hh[4],
+      ah5 = hh[5],
+      ah6 = hh[6],
+      ah7 = hh[7],
+
+      al0 = hl[0],
+      al1 = hl[1],
+      al2 = hl[2],
+      al3 = hl[3],
+      al4 = hl[4],
+      al5 = hl[5],
+      al6 = hl[6],
+      al7 = hl[7];
+Line 167: var ah1 = hh[1]
+Line 168: var ah2 = hh[2]
+Line 169: var ah3 = hh[3]
+Line 170: var ah4 = hh[4]
+Line 171: var ah5 = hh[5]
+Line 172: var ah6 = hh[6]
+Line 173: var ah7 = hh[7]
+Line 175: var al0 = hl[0]
+Line 176: var al1 = hl[1]
+Line 177: var al2 = hl[2]
+Line 178: var al3 = hl[3]
+Line 179: var al4 = hl[4]
+Line 180: var al5 = hl[5]
+Line 181: var al6 = hl[6]
+Line 182: var al7 = hl[7]
+Line 185: {
+    for (i = 0; i < 16; i++) {
+      j = 8 * i + pos;
+      wh[i] = (m[j+0] << 24) | (m[j+1] << 16) | (m[j+2] << 8) | m[j+3];
+      wl[i] = (m[j+4] << 24) | (m[j+5] << 16) | (m[j+6] << 8) | m[j+7];
+    }
+    for (i = 0; i < 80; i++) {
+      bh0 = ah0;
+      bh1 = ah1;
+      bh2 = ah2;
+      bh3 = ah3;
+      bh4 = ah4;
+      bh5 = ah5;
+      bh6 = ah6;
+      bh7 = ah7;
+
+      bl0 = al0;
+      bl1 = al1;
+      bl2 = al2;
+      bl3 = al3;
+      bl4 = al4;
+      bl5 = al5;
+      bl6 = al6;
+      bl7 = al7;
+
+      // add
+      h = ah7;
+      l = al7;
+
+      a = l & 0xffff; b = l >>> 16;
+      c = h & 0xffff; d = h >>> 16;
+
+      // Sigma1
+      h = ((ah4 >>> 14) | (al4 << (32-14))) ^ ((ah4 >>> 18) | (al4 << (32-18))) ^ ((al4 >>> (41-32)) | (ah4 << (32-(41-32))));
+      l = ((al4 >>> 14) | (ah4 << (32-14))) ^ ((al4 >>> 18) | (ah4 << (32-18))) ^ ((ah4 >>> (41-32)) | (al4 << (32-(41-32))));
+
+      a += l & 0xffff; b += l >>> 16;
+      c += h & 0xffff; d += h >>> 16;
+
+      // Ch
+      h =...
+Line 186: {
+      j = 8 * i + pos;
+      wh[i] = (m[j+0] << 24) | (m[j+1] << 16) | (m[j+2] << 8) | m[j+3];
+      wl[i] = (m[j+4] << 24) | (m[j+5] << 16) | (m[j+6] << 8) | m[j+7];
+    }
+Line 188: wh[i] = (m[j+0] << 24) | (m[j+1] << 16) | (m[j+2] << 8) | m[j+3]
+Line 189: wl[i] = (m[j+4] << 24) | (m[j+5] << 16) | (m[j+6] << 8) | m[j+7]
+Line 191: {
+      bh0 = ah0;
+      bh1 = ah1;
+      bh2 = ah2;
+      bh3 = ah3;
+      bh4 = ah4;
+      bh5 = ah5;
+      bh6 = ah6;
+      bh7 = ah7;
+
+      bl0 = al0;
+      bl1 = al1;
+      bl2 = al2;
+      bl3 = al3;
+      bl4 = al4;
+      bl5 = al5;
+      bl6 = al6;
+      bl7 = al7;
+
+      // add
+      h = ah7;
+      l = al7;
+
+      a = l & 0xffff; b = l >>> 16;
+      c = h & 0xffff; d = h >>> 16;
+
+      // Sigma1
+      h = ((ah4 >>> 14) | (al4 << (32-14))) ^ ((ah4 >>> 18) | (al4 << (32-18))) ^ ((al4 >>> (41-32)) | (ah4 << (32-(41-32))));
+      l = ((al4 >>> 14) | (ah4 << (32-14))) ^ ((al4 >>> 18) | (ah4 << (32-18))) ^ ((ah4 >>> (41-32)) | (al4 << (32-(41-32))));
+
+      a += l & 0xffff; b += l >>> 16;
+      c += h & 0xffff; d += h >>> 16;
+
+      // Ch
+      h = (ah4 & ah5) ^ (~ah4 & ah6);
+      l = (al4 & al5) ^ (~al4 & al6);
+
+      a += l & 0xffff; b += l >>> 16;
+      c += h & 0xffff; d += h >>> 16;
+
+      // K
+      h = K[i*2];
+      l = K[i*2+1];
+
+      a += l & 0xffff; b += l >>> 16;
+  ...
+Line 232: h = K[i*2]
+Line 233: l = K[i*2+1]
+Line 239: h = wh[i%16]
+Line 240: l = wl[i%16]
+Line 319: {
+          // add
+          h = wh[j];
+          l = wl[j];
+
+          a = l & 0xffff; b = l >>> 16;
+          c = h & 0xffff; d = h >>> 16;
+
+          h = wh[(j+9)%16];
+          l = wl[(j+9)%16];
+
+          a += l & 0xffff; b += l >>> 16;
+          c += h & 0xffff; d += h >>> 16;
+
+          // sigma0
+          th = wh[(j+1)%16];
+          tl = wl[(j+1)%16];
+          h = ((th >>> 1) | (tl << (32-1))) ^ ((th >>> 8) | (tl << (32-8))) ^ (th >>> 7);
+          l = ((tl >>> 1) | (th << (32-1))) ^ ((tl >>> 8) | (th << (32-8))) ^ ((tl >>> 7) | (th << (32-7)));
+
+          a += l & 0xffff; b += l >>> 16;
+          c += h & 0xffff; d += h >>> 16;
+
+          // sigma1
+          th = wh[(j+14)%16];
+          tl = wl[(j+14)%16];
+          h = ((th >>> 19) | (tl << (32-19))) ^ ((tl >>> (61-32)) | (th << (32-(61-32)))) ^ (th >>> 6);
+          l = ((tl >>> 19) | (th << (32-19))) ^ ((th >>> (61-32)) | (tl << (32-(61-32)))) ^ ((tl >>> 6) | (th << (32-6)));
+
+          a += l & 0xffff; b += l >>> 16;...
+Line 321: h = wh[j]
+Line 322: l = wl[j]
+Line 327: h = wh[(j+9)%16]
+Line 328: l = wl[(j+9)%16]
+Line 334: th = wh[(j+1)%16]
+Line 335: tl = wl[(j+1)%16]
+Line 343: th = wh[(j+14)%16]
+Line 344: tl = wl[(j+14)%16]
+Line 355: wh[j] = (c & 0xffff) | (d << 16)
+Line 356: wl[j] = (a & 0xffff) | (b << 16)
+Line 368: h = hh[0]
+Line 369: l = hl[0]
+Line 378: hh[0] = ah0 = (c & 0xffff) | (d << 16)
+Line 379: hl[0] = al0 = (a & 0xffff) | (b << 16)
+Line 387: h = hh[1]
+Line 388: l = hl[1]
+Line 397: hh[1] = ah1 = (c & 0xffff) | (d << 16)
+Line 398: hl[1] = al1 = (a & 0xffff) | (b << 16)
+Line 406: h = hh[2]
+Line 407: l = hl[2]
+Line 416: hh[2] = ah2 = (c & 0xffff) | (d << 16)
+Line 417: hl[2] = al2 = (a & 0xffff) | (b << 16)
+Line 425: h = hh[3]
+Line 426: l = hl[3]
+Line 435: hh[3] = ah3 = (c & 0xffff) | (d << 16)
+Line 436: hl[3] = al3 = (a & 0xffff) | (b << 16)
+Line 444: h = hh[4]
+Line 445: l = hl[4]
+Line 454: hh[4] = ah4 = (c & 0xffff) | (d << 16)
+Line 455: hl[4] = al4 = (a & 0xffff) | (b << 16)
+Line 463: h = hh[5]
+Line 464: l = hl[5]
+Line 473: hh[5] = ah5 = (c & 0xffff) | (d << 16)
+Line 474: hl[5] = al5 = (a & 0xffff) | (b << 16)
+Line 482: h = hh[6]
+Line 483: l = hl[6]
+Line 492: hh[6] = ah6 = (c & 0xffff) | (d << 16)
+Line 493: hl[6] = al6 = (a & 0xffff) | (b << 16)
+Line 501: h = hh[7]
+Line 502: l = hl[7]
+Line 511: hh[7] = ah7 = (c & 0xffff) | (d << 16)
+Line 512: hl[7] = al7 = (a & 0xffff) | (b << 16)
+Line 532: this.pad.fill(0x36)
+Line 533: {
+    this.pad[i] ^= key[i]
+  }
+Line 534: this.pad[i] ^= key[i]
+Line 538: this.pad.fill(0x5c)
+Line 539: {
+    this.pad[i] ^= key[i]
+  }
+Line 540: this.pad[i] ^= key[i]
+Line 544: this.pad.fill(0)
+Line 545: keyhash.fill(0)

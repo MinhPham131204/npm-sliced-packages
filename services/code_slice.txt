@@ -1,0 +1,723 @@
+// File: lib/binder.js
+// ======================================================================
+Line 3: var _ = require("underscore")
+Line 4: var check = new require("./exceptions").create("binder")
+Line 21: _.each(consumes, function(e) {
+		consumesMap[e.serviceClass] = e
+	})
+Line 22: consumesMap[e.serviceClass] = e
+Line 26: {
+		var services = [];
+		_.each(consumedServices, function(e) {
+			services.push(e.service);	
+		});
+		return services;
+	}
+Line 27: var services = []
+Line 28: _.each(consumedServices, function(e) {
+			services.push(e.service);	
+		})
+Line 29: services.push(e.service)
+Line 39: {
+		
+			// Does this service consumes a provided services?
+			var consumeRules = consumesMap[e];
+
+			if(consumeRules) {
+				
+				try {
+					// Get this service instance. 
+					var instance = service.instance().get(service);
+					
+					// Check if instance support needed un/setter. 
+					if(!_.isFunction(instance[consumeRules.set]) || !_.isFunction(instance[consumeRules.unset]))	{
+						otherService.instance().unget(service);
+						console.error("Cannot bind service because setter or getter method is incorrect. Expected setter: " + consumeRules.set + " Expected unsetter: " + consumeRules.unset);	
+						return;
+					}
+					
+					try {
+						// Get other service instance - use this service as user.
+						var otherInstance = otherService.instance().get(service);
+			
+						instance[consumeRules.set].call(instance, otherInstance);
+
+					} catch(err) {
+						// It is not possible top bind the service. unget instance.
+						otherService.instance().unget(service);
+						console.error("Cannot...
+Line 42: var consumeRules = consumesMap[e]
+Line 46: {
+					// Get this service instance. 
+					var instance = service.instance().get(service);
+					
+					// Check if instance support needed un/setter. 
+					if(!_.isFunction(instance[consumeRules.set]) || !_.isFunction(instance[consumeRules.unset]))	{
+						otherService.instance().unget(service);
+						console.error("Cannot bind service because setter or getter method is incorrect. Expected setter: " + consumeRules.set + " Expected unsetter: " + consumeRules.unset);	
+						return;
+					}
+					
+					try {
+						// Get other service instance - use this service as user.
+						var otherInstance = otherService.instance().get(service);
+			
+						instance[consumeRules.set].call(instance, otherInstance);
+
+					} catch(err) {
+						// It is not possible top bind the service. unget instance.
+						otherService.instance().unget(service);
+						console.error("Cannot bind service.", err);
+					}
+
+					consumedServices[otherService.getServiceId()] = {
+						service: otherService,
+
+						dispose: fu...
+Line 48: service.instance()
+Line 52: otherService.instance()
+Line 57: {
+						// Get other service instance - use this service as user.
+						var otherInstance = otherService.instance().get(service);
+			
+						instance[consumeRules.set].call(instance, otherInstance);
+
+					}
+Line 59: otherService.instance()
+Line 61: instance[consumeRules.set].call(instance, otherInstance)
+Line 65: otherService.instance()
+Line 69: consumedServices[otherService.getServiceId()] = {
+						service: otherService,
+
+						dispose: function() {
+								
+							// Get this service instance. 
+							var instance = service.instance().get(service);
+							
+							try {
+								// Remove injected service from other service.
+								instance[consumeRules.unset].call(instance, otherInstance);
+
+								// Tell other service that reference is not longer needed.
+								// That will give the other service the chance to clenaup 
+								// if needed.
+								otherService.instance().unget(service);
+
+								// The service is not longer used by this service - remove it from the list.
+								delete consumedServices[otherService.getServiceId()];
+
+							} finally {
+								service.instance().unget(service);
+							}
+						}
+					}
+Line 75: service.instance()
+Line 77: {
+								// Remove injected service from other service.
+								instance[consumeRules.unset].call(instance, otherInstance);
+
+								// Tell other service that reference is not longer needed.
+								// That will give the other service the chance to clenaup 
+								// if needed.
+								otherService.instance().unget(service);
+
+								// The service is not longer used by this service - remove it from the list.
+								delete consumedServices[otherService.getServiceId()];
+
+							}
+Line 79: instance[consumeRules.unset].call(instance, otherInstance)
+Line 84: otherService.instance()
+Line 87: delete consumedServices[otherService.getServiceId()]
+Line 90: service.instance()
+Line 96: service.instance()
+Line 104: for(var i in consumedServices) {
+			consumedServices[i].dispose();
+		}
+Line 105: consumedServices[i].dispose()
+Line 110: {
+		check.notNull(otherService, "otherService");
+		
+		var ref = consumedServices[otherService.getServiceId()];
+		if(ref) {
+			ref.dispose();
+		}
+	}
+Line 113: var ref = consumedServices[otherService.getServiceId()]
+
+// File: lib/context.js
+// ======================================================================
+Line 6: var path = require("path")
+Line 7: var EventEmitter = require('events').EventEmitter
+Line 10: var check = new require("./exceptions").create(module.id)
+Line 18: self.emit("serviceStarted", service)
+Line 22: self.emit("serviceStopped", service)
+Line 29: serviceMgr.findServices(serviceClass, fn)
+Line 34: path.join(pkg.getLibDirectory(), moduleName)
+Line 39: serviceMgr.emit("serviceStarted", service)
+Line 49: serviceMgr.emit("serviceStopped", service)
+
+// File: lib/exceptions.js
+// ======================================================================
+Line 4: var _ = require("underscore")
+
+// File: lib/fileutils.js
+// ======================================================================
+Line 4: var fs = require('fs')
+Line 5: var path =  require('path')
+Line 6: var string = require('underscore.string')
+Line 12: path.basename(path)
+Line 16: var stat = fs.lstatSync(path.resolve(p))
+Line 27: isBrowseable(curPath)
+Line 31: var files = fs.readdirSync(curPath)
+Line 33: for(var f in files) {
+			var filePath = path.join(curPath, files[f]);
+			
+			if(command(curPath, filePath, level) && isBrowseable(filePath)) {
+				walkDown(filePath, command, level+1);
+			}
+		}
+Line 34: var filePath = path.join(curPath, files[f])
+Line 36: isBrowseable(filePath)
+Line 37: walkDown(filePath, command, level+1)
+Line 42: module.exports = { 
+		walkDown: function(path, command) {
+			return walkDown(path, command, 0);
+		},
+
+		loadJson: function(file) {
+			var data = fs.readFileSync(file);
+			return JSON.parse(data);
+		},
+
+		loadConfig: function(file) {
+			if(!file) {
+				var workingDir = fs.realpathSync(".");
+				var fileName = "config.json";
+				file = path.join(workingDir, fileName);
+
+				console.log("No configuration file specified. Use: " + file);
+			}
+
+			try {
+				if(path.existsSync(file)) {
+					return this.loadJson(file);
+				}
+			} catch(e) {
+				console.error("Cannot load or parse" + file, e);
+			}
+
+			return undefined;
+		},
+
+		enumFilesWithExtension: function(path, ext, fn) {
+			// return in anycase an array. 
+			var result = [];
+
+			if(path.existsSync(path)) {
+				var files = fs.readdirSync(path);
+				for(var f in files) {
+					if(string.endsWith(files[f], ext)) {
+						var result = fn(path.join(curPath, files[f]));
+						if(result !== undefined && result !== null) {
+							result.push(resu...
+Line 44: walkDown(path, command, 0)
+Line 48: var data = fs.readFileSync(file)
+Line 54: fs.realpathSync(".")
+Line 56: path.join(workingDir, fileName)
+Line 63: this.loadJson(file)
+Line 72: {
+			// return in anycase an array. 
+			var result = [];
+
+			if(path.existsSync(path)) {
+				var files = fs.readdirSync(path);
+				for(var f in files) {
+					if(string.endsWith(files[f], ext)) {
+						var result = fn(path.join(curPath, files[f]));
+						if(result !== undefined && result !== null) {
+							result.push(result);
+						}
+					}
+				}
+			}	
+			return result;
+		}
+Line 74: var result = []
+Line 77: var files = fs.readdirSync(path)
+Line 78: _iterator_1.next()
+Line 79: {
+						var result = fn(path.join(curPath, files[f]));
+						if(result !== undefined && result !== null) {
+							result.push(result);
+						}
+					}
+Line 80: var result = fn(path.join(curPath, files[f]))
+Line 82: result.push(result)
+Line 91: path.join(path, name)
+
+// File: lib/init.js
+// ======================================================================
+Line 6: var api = require("./services_api")
+Line 11: var fileUtils = require("./fileutils")
+Line 14: var _ = require("underscore")
+Line 26: _.isString(configOrPath)
+Line 33: serviceManager.init({
+				scan: function() {
+					return lookup.findPackages(module.paths);
+				}
+			})
+Line 35: lookup.findPackages(module.paths)
+Line 41: for(var packageName in config) {
+				var packageConfig = config[packageName];
+				if(packageConfig) {
+					var pkg = serviceManager.getPackage(packageName);
+					if(pkg) {
+						pkg.start();
+					}
+				}
+			}
+Line 42: var packageConfig = config[packageName]
+
+// File: lib/lookup.js
+// ======================================================================
+Line 5: var fs = require("fs")
+Line 6: var path = require("path")
+Line 7: var _ = require("underscore")
+Line 10: var fsUtils = require("./fileutils")
+Line 13: _.isString(directoryPath)
+Line 19: fsUtils.walkDown(directoryPath, function(cur, file, level) {
+		if(path.basename(file, ".json") === "package") {
+			var packageName = path.basename(cur);
+			if(!packageList[packageName]) {
+				packageList[packageName] = {
+					packageName: packageName,
+					file: file 
+				}
+			}
+		}
+
+		return level < 2;
+	})
+Line 20: path.basename(file, ".json")
+Line 21: path.basename(cur)
+Line 22: {
+				packageList[packageName] = {
+					packageName: packageName,
+					file: file 
+				}
+			}
+Line 23: packageList[packageName] = {
+					packageName: packageName,
+					file: file 
+				}
+Line 43: _.isString(pathOrArray)
+Line 44: findPackagesImpl(pathOrArray)
+Line 47: _.each(pathOrArray, function(e) {
+				findPackagesImpl(e, packages);
+			})
+Line 48: findPackagesImpl(e, packages)
+
+// File: lib/package.js
+// ======================================================================
+Line 4: var path = require("path")
+Line 5: var _ = require("underscore")
+Line 8: var Service = require("./service")
+Line 9: var Context = require("./context")
+Line 22: serviceValid(packageInfo.packageName, serviceData)
+Line 53: path.join(moduleDir, libDir)
+Line 58: _.each(this.getServices(), function(service) {
+				service.start();
+			})
+Line 65: _.each(this.getServices(), function(service) {
+				service.stop();
+			})
+Line 66: service.stop()
+Line 76: {
+		var result = [];
+		if(packageJson.services) {			
+			var services = packageJson.services;
+			for(var idx in services) {
+				var s = services[idx];
+
+				var service = fn.call(scope, s);
+				if(service) {
+					result.push(service);
+				}
+				
+			}
+		}
+		return result;
+	}
+Line 77: var result = []
+Line 80: for(var idx in services) {
+				var s = services[idx];
+
+				var service = fn.call(scope, s);
+				if(service) {
+					result.push(service);
+				}
+				
+			}
+Line 81: var s = services[idx]
+Line 83: fn.call(scope, s)
+Line 85: result.push(service)
+Line 95: console.warn("Package: " + pkgName + ": service doesn't declare module name")
+
+// File: lib/packagecache.js
+// ======================================================================
+Line 4: var utils = require("./fileutils")
+Line 14: {
+			var result = cache[packageName];
+
+			if(!result) {
+				var pkg = packages[packageName];
+				var data = utils.loadJson(pkg.file);
+				result = packageFactory.createPackage(pkg, data);
+				cache[packageName] = result;
+			}
+
+			return result;
+		}
+Line 15: var result = cache[packageName]
+Line 17: {
+				var pkg = packages[packageName];
+				var data = utils.loadJson(pkg.file);
+				result = packageFactory.createPackage(pkg, data);
+				cache[packageName] = result;
+			}
+Line 18: var pkg = packages[packageName]
+Line 19: utils.loadJson(pkg.file)
+Line 21: cache[packageName] = result
+
+// File: lib/registry.js
+// ======================================================================
+Line 4: var _ = require("underscore")
+Line 5: var EventEmitter = require('events').EventEmitter
+Line 7: var check = require("./exceptions").create("registry")
+Line 26: {
+		check.notNull(properties, "properties");
+		check.notNull(service, "service");
+
+		// A unique string id would be better.
+		var serviceId = id++; 
+		
+		// create a service holder.
+		services[serviceId] = {
+			id: serviceId,
+			properties: properties,
+			service: service
+		};
+		
+		// Notify world that a new service is availbale.
+		this.emit("serviceProvided", serviceId, properties);
+		
+		// returns a handle for the registered service. 
+		// This handle allows to get the service id and to remove the service from the 
+		// registry without holding a instance of the servervice registry.
+		return {
+			remove: function() {
+				self.removeService(serviceId);
+			},
+			
+			id: function() {
+				return serviceId;
+			}
+		};
+	}
+Line 31: id++
+Line 34: services[serviceId] = {
+			id: serviceId,
+			properties: properties,
+			service: service
+		}
+Line 41: this.emit("serviceProvided", serviceId, properties)
+Line 63: {
+		var ref = services[serviceId];
+		if(ref) {
+			delete services[serviceId];
+			
+			// Nofity world that a service has been removed.
+			this.emit("serviceStopped", serviceId, ref.properties);
+		}
+	}
+Line 64: var ref = services[serviceId]
+Line 65: {
+			delete services[serviceId];
+			
+			// Nofity world that a service has been removed.
+			this.emit("serviceStopped", serviceId, ref.properties);
+		}
+Line 66: delete services[serviceId]
+Line 69: this.emit("serviceStopped", serviceId, ref.properties)
+Line 77: {
+		var res = [];
+		_.each(services, function(e) {
+			if(matcherFunction(e.properties)) {
+				res.push(e);
+			}
+		});
+		return res;
+	}
+Line 78: var res = []
+Line 79: _.each(services, function(e) {
+			if(matcherFunction(e.properties)) {
+				res.push(e);
+			}
+		})
+Line 81: res.push(e)
+
+// File: lib/service.js
+// ======================================================================
+Line 5: var _ = require("underscore")
+Line 8: var Binder = require("./binder")
+Line 9: var ServiceTracker = require("./servicetracker")
+Line 10: var Ref = require("./servicerefs").SimpleServiceRef
+Line 11: var check = new require("./exceptions").create("binder")
+Line 15: {
+		check.notNull(pkg, "pkg");
+		check.notNull(servicedata, "servicedata");
+		
+		// verify service data
+		check.notNull(servicedata.module, "servicedata.module");
+
+		var id = serviceIdCounter++;
+		var started = false;
+		var binder = new Binder(this, servicedata.consumes || []);
+		var serviceTracker = new ServiceTracker(this, binder);
+		var ref = new Ref(this, context);
+		
+		this.getBindServices = function() {
+			return binder.getBindServices();
+		}	
+		this.getServiceName = function() {
+			return servicedata.name ? servicedata.name : this.getModule();
+		};
+
+		this.toString = function() {
+			return this.getServiceName() + " (" + pkg.getPackageName()  + ")";	
+		};
+		this.getPackage = function() {
+			return pkg;	
+		};
+
+		this.instance = function() {
+			return ref;	
+		};
+
+		this.getServiceId = function() {
+			return id;
+		};
+
+		this.getModule = function() {
+			return servicedata.module;			
+		};
+
+		/**
+		 * String array of provided service classes.
+		 */
+		this.provides = function() {
+			...
+Line 24: var binder = new Binder(this, servicedata.consumes || [])
+Line 87: serviceTracker.stop(context)
+Line 88: context.stop(this)
+
+// File: lib/servicemanager.js
+// ======================================================================
+Line 5: var utils = require("./fileutils")
+Line 6: var Package = require("./package")
+Line 7: var check = require("./exceptions").create("serviceManager")
+Line 10: var _ = require("underscore")
+Line 11: var EventEmitter = require("events").EventEmitter
+Line 13: {
+		var self = this;		
+		var packages = [];
+
+		this.init = function(packageScanner) {
+			check.notNull(packageScanner, "packageScanner");
+
+			var list = packageScanner.scan();	
+			
+			list = _.sortBy(list, function(e) {
+				if(e.packageName === "services") return -1
+				return 1;
+	
+			});
+
+			_.each(list, function(e) {
+				try {
+					var data = utils.loadJson(e.file);
+					packages.push(new Package(self, e, data));
+				} catch(err) {
+					console.error("Cannot load package information: ", e);
+					throw err;		
+				}
+			});
+		};
+
+		this.findServices = function(serviceClass, fn) {
+			check.notNull(serviceClass, "serviceClass");
+			check.notNull(fn, "fn");
+
+			_.each(packages, function(p) {
+				_.each(p.getServices(), function(s) {
+					if(s.isStarted()) {
+						_.each(s.provides(), function(cls) {
+							if(cls === serviceClass) {
+								fn(s);
+							}	
+						});
+					}	
+				});
+			});	
+		};
+
+		this.getServices = function() {
+			
+			var serviceList = [];
+
+			_.each(this.getPackages(...
+Line 15: var packages = []
+Line 20: packageScanner.scan()
+Line 28: _.each(list, function(e) {
+				try {
+					var data = utils.loadJson(e.file);
+					packages.push(new Package(self, e, data));
+				} catch(err) {
+					console.error("Cannot load package information: ", e);
+					throw err;		
+				}
+			})
+Line 30: utils.loadJson(e.file)
+Line 31: packages.push(new Package(self, e, data))
+Line 43: _.each(packages, function(p) {
+				_.each(p.getServices(), function(s) {
+					if(s.isStarted()) {
+						_.each(s.provides(), function(cls) {
+							if(cls === serviceClass) {
+								fn(s);
+							}	
+						});
+					}	
+				});
+			})
+Line 44: _.each(p.getServices(), function(s) {
+					if(s.isStarted()) {
+						_.each(s.provides(), function(cls) {
+							if(cls === serviceClass) {
+								fn(s);
+							}	
+						});
+					}	
+				})
+Line 46: _.each(s.provides(), function(cls) {
+							if(cls === serviceClass) {
+								fn(s);
+							}	
+						})
+Line 56: {
+			
+			var serviceList = [];
+
+			_.each(this.getPackages(), function(p) {
+				_.each(p.getServices(), function(e) {
+					serviceList.push(e);
+				});
+					
+			});
+
+			return serviceList;
+		}
+Line 58: var serviceList = []
+Line 60: _.each(this.getPackages(), function(p) {
+				_.each(p.getServices(), function(e) {
+					serviceList.push(e);
+				});
+					
+			})
+Line 61: _.each(p.getServices(), function(e) {
+					serviceList.push(e);
+				})
+Line 62: serviceList.push(e)
+Line 77: _iterator_0.next()
+
+// File: lib/servicerefs.js
+// ======================================================================
+Line 3: var _ = require("underscore")
+Line 5: var check = new require("./exceptions").create("serviceRef")
+Line 7: {
+
+	var list = [];
+	var instance;
+
+	this.toString = function() {
+		return list.join(",");	
+	};
+
+	// Get the actual service instance. 
+	// A caller must handover the other service uses the instance.
+	// This will help to count the references.
+	this.get = function(otherService) {
+		check.notNull(otherService, "otherService");
+		
+		if(!instance) {
+			var module = service.getModule();
+			
+			instance = context.require(module);
+
+			if(instance.activate) {
+				instance.activate(context);
+			}
+		}
+		
+		list.push(otherService.getServiceId());
+		
+		return instance;
+	};
+	
+	// Unget the service instance. 
+	// A caller must handover the service which releases the instance.
+	// The caller is not allowd to use the instance afterwards.
+	// The ref count will be decreased.
+	this.unget = function(otherService) {
+		check.notNull(otherService, "otherService");
+
+		var i = _.indexOf(list, otherService.getServiceId());
+		list.splice(i, 1);
+
+	
+		/*
+		if(list.length === 0) {
+			
+			if(instance.deactivate) ...
+Line 9: var list = []
+Line 13: list.join(",")
+Line 25: instance = context.require(module)
+Line 28: instance.activate(context)
+Line 32: list.push(otherService.getServiceId())
+Line 44: otherService.getServiceId()
+
+// File: lib/services_api.js
+// ======================================================================
+Line 3: var ServiceManager = require("./servicemanager")
+Line 5: module.exports = {
+	lookup:  		require("./lookup"),
+	serviceManager: new ServiceManager(),
+
+	activate: function() {
+	},
+
+	deactivate: function() {
+
+	}
+}
+Line 6: _tmp_0.lookup = require("./lookup")
+
+// File: lib/servicetracker.js
+// ======================================================================
+Line 3: var _ = require("underscore")
+Line 6: var check = require("./exceptions").create("serviceTracker")
+Line 14: binder.bind(otherService)
+Line 29: _.each(service.consumes(), function(e) {
+				context.findServices(e.serviceClass, handler);
+			})
+Line 30: context.findServices(e.serviceClass, handler)

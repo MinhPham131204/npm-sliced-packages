@@ -1,0 +1,866 @@
+// File: src/constants.js
+// ======================================================================
+Line 1: _tmp_0 = require('crypto')
+Line 2: _tmp_1 = require('../package.json')
+
+// File: src/index.js
+// ======================================================================
+Line 1: _tmp_1 = require('@istanbuljs/schema')
+Line 2: const Instrumenter = require('./instrumenter')
+Line 3: const programVisitor = require('./visitor')
+Line 4: const readInitialCoverage = require('./read-coverage')
+
+// File: src/instrumenter.js
+// ======================================================================
+Line 5: _tmp_0 = require('@babel/core')
+Line 6: _tmp_1 = require('@istanbuljs/schema')
+Line 7: const programVisitor = require('./visitor')
+Line 8: const readInitialCoverage = require('./read-coverage')
+Line 64: const babelOpts = {
+            configFile: false,
+            babelrc: false,
+            ast: true,
+            filename: filename || String(new Date().getTime()) + '.js',
+            inputSourceMap,
+            sourceMaps: opts.produceSourceMap,
+            compact: opts.compact,
+            comments: opts.preserveComments,
+            parserOpts: {
+                allowReturnOutsideFunction: opts.autoWrap,
+                sourceType: opts.esModules ? 'module' : 'script',
+                plugins: opts.parserPlugins
+            },
+            plugins: [
+                [
+                    ({ types }) => {
+                        const ee = programVisitor(types, filename, {
+                            coverageVariable: opts.coverageVariable,
+                            reportLogic: opts.reportLogic,
+                            coverageGlobalScope: opts.coverageGlobalScope,
+                            coverageGlobalScopeFunc:
+                                opts.coverageGlobalScopeFunc,...
+Line 73: _tmp_9.parserOpts = {
+                allowReturnOutsideFunction: opts.autoWrap,
+                sourceType: opts.esModules ? 'module' : 'script',
+                plugins: opts.parserPlugins
+            }
+Line 79: _tmp_13.push([
+                    ({ types }) => {
+                        const ee = programVisitor(types, filename, {
+                            coverageVariable: opts.coverageVariable,
+                            reportLogic: opts.reportLogic,
+                            coverageGlobalScope: opts.coverageGlobalScope,
+                            coverageGlobalScopeFunc:
+                                opts.coverageGlobalScopeFunc,
+                            ignoreClassMethods: opts.ignoreClassMethods,
+                            instrumentLineLevel: opts.instrumentLineLevel,
+                            inputSourceMap,
+                            skipFilesAndPackagePaths:
+                                opts.skipFilesAndPackagePaths,
+                            skipInstrumentationIfNoSourceMap:
+                                opts.skipInstrumentationIfNoSourceMap,
+                            customLogger: opts.customLogger,
+                            workspacePath: opts.workspacePath
+      ...)
+Line 80: _tmp_14.push(<lambda>0)
+Line 103: ee.exit(path)
+Line 152: callback(null, out)
+Line 154: callback(ex)
+
+// File: src/read-coverage.js
+// ======================================================================
+Line 1: _tmp_3 = require('@babel/core')
+Line 2: _tmp_4 = require('@istanbuljs/schema')
+Line 3: _tmp_5 = require('./constants')
+Line 19: _tmp_1.parserOpts = {
+            allowAwaitOutsideFunction: true,
+            allowImportExportEverywhere: true,
+            allowReturnOutsideFunction: true,
+            allowSuperOutsideMethod: true,
+            sourceType: 'unambiguous',
+            plugins: defaults.instrumenter.parserPlugins
+        }
+Line 30: {
+    const ast = getAst(code);
+
+    let covScope;
+    traverse(ast, {
+        ObjectProperty(path) {
+            const { node } = path;
+            if (
+                !node.computed &&
+                path.get('key').isIdentifier() &&
+                node.key.name === MAGIC_KEY
+            ) {
+                const magicValue = path.get('value').evaluate();
+                if (!magicValue.confident || magicValue.value !== MAGIC_VALUE) {
+                    return;
+                }
+                covScope =
+                    path.scope.getFunctionParent() ||
+                    path.scope.getProgramParent();
+                path.stop();
+            }
+        }
+    });
+
+    if (!covScope) {
+        return null;
+    }
+
+    const result = {};
+
+    for (const key of ['path', 'hash', 'gcv', 'coverageData']) {
+        const binding = covScope.getOwnBinding(key);
+        if (!binding) {
+            return null;
+        }
+        const valuePath = binding.path.get('init');
+        con...
+Line 34: traverse(ast, {
+        ObjectProperty(path) {
+            const { node } = path;
+            if (
+                !node.computed &&
+                path.get('key').isIdentifier() &&
+                node.key.name === MAGIC_KEY
+            ) {
+                const magicValue = path.get('value').evaluate();
+                if (!magicValue.confident || magicValue.value !== MAGIC_VALUE) {
+                    return;
+                }
+                covScope =
+                    path.scope.getFunctionParent() ||
+                    path.scope.getProgramParent();
+                path.stop();
+            }
+        }
+    })
+Line 39: path.get('key').isIdentifier()
+Line 42: path.get('value').evaluate()
+Line 46: covScope =
+                    path.scope.getFunctionParent() ||
+                    path.scope.getProgramParent()
+Line 48: path.scope.getProgramParent()
+Line 49: path.stop()
+Line 60: for (const key of ['path', 'hash', 'gcv', 'coverageData']) {
+        const binding = covScope.getOwnBinding(key);
+        if (!binding) {
+            return null;
+        }
+        const valuePath = binding.path.get('init');
+        const value = valuePath.evaluate();
+        if (!value.confident) {
+            return null;
+        }
+        result[key] = value.value;
+    }
+Line 66: valuePath.evaluate()
+Line 70: result[key] = value.value
+Line 73: delete result.coverageData[MAGIC_KEY]
+
+// File: src/source-coverage.js
+// ======================================================================
+Line 1: _tmp_3 = require('istanbul-lib-coverage')
+Line 37: {
+        const s = this.meta.last.s;
+        this.data.statementMap[s] = cloneLocation(loc);
+        this.data.s[s] = 0;
+        this.meta.last.s += 1;
+        return s;
+    }
+Line 39: this.data.statementMap[s] = cloneLocation(loc)
+Line 40: this.data.s[s] = 0
+Line 45: {
+        const f = this.meta.last.f;
+        name = name || '(anonymous_' + f + ')';
+        this.data.fnMap[f] = {
+            name,
+            decl: cloneLocation(decl),
+            loc: cloneLocation(loc),
+            // DEPRECATED: some legacy reports require this info.
+            line: loc && loc.start.line
+        };
+        this.data.f[f] = 0;
+        this.meta.last.f += 1;
+        return f;
+    }
+Line 48: this.data.fnMap[f] = {
+            name,
+            decl: cloneLocation(decl),
+            loc: cloneLocation(loc),
+            // DEPRECATED: some legacy reports require this info.
+            line: loc && loc.start.line
+        }
+Line 55: this.data.f[f] = 0
+Line 60: {
+        const b = this.meta.last.b;
+        this.data.b[b] = [];
+        this.data.branchMap[b] = {
+            loc: cloneLocation(loc),
+            type,
+            locations: [],
+            // DEPRECATED: some legacy reports require this info.
+            line: loc && loc.start.line
+        };
+        this.meta.last.b += 1;
+        this.maybeNewBranchTrue(type, b, isReportLogic);
+        return b;
+    }
+Line 62: this.data.b[b] = []
+Line 63: this.data.branchMap[b] = {
+            loc: cloneLocation(loc),
+            type,
+            locations: [],
+            // DEPRECATED: some legacy reports require this info.
+            line: loc && loc.start.line
+        }
+Line 75: {
+        if (!isReportLogic) {
+            return;
+        }
+        if (type !== 'binary-expr') {
+            return;
+        }
+        this.data.bT = this.data.bT || {};
+        this.data.bT[name] = [];
+    }
+Line 83: this.data.bT[name] = []
+Line 86: {
+        const bMeta = this.data.branchMap[name];
+        const counts = this.data.b[name];
+
+        /* istanbul ignore if: paranoid check */
+        if (!bMeta) {
+            throw new Error('Invalid branch ' + name);
+        }
+        bMeta.locations.push(cloneLocation(location));
+        counts.push(0);
+        this.maybeAddBranchTrue(name);
+        return counts.length - 1;
+    }
+Line 87: const bMeta = this.data.branchMap[name]
+Line 88: const counts = this.data.b[name]
+Line 94: bMeta.locations.push(cloneLocation(location))
+Line 95: counts.push(0)
+Line 100: {
+        if (!this.data.bT) {
+            return;
+        }
+        const countsTrue = this.data.bT[name];
+        if (!countsTrue) {
+            return;
+        }
+        countsTrue.push(0);
+    }
+Line 104: const countsTrue = this.data.bT[name]
+Line 108: countsTrue.push(0)
+Line 125: Object.keys(map)
+Line 126: {
+                delete map[b];
+                delete branches[b];
+                delete branchesT[b];
+            }
+Line 127: delete map[b]
+Line 128: delete branches[b]
+Line 129: delete branchesT[b]
+
+// File: src/visitor.js
+// ======================================================================
+Line 1: _tmp_35 = require('crypto')
+Line 2: _tmp_36 = require('@babel/core')
+Line 3: _tmp_37 = require('@istanbuljs/schema')
+Line 4: _tmp_38 = require('./source-coverage')
+Line 5: _tmp_39 = require('./constants')
+Line 6: const fs = require('fs')
+Line 7: const path = require('path')
+Line 8: const uuid = require('uuid')
+Line 53: content = fs.readFileSync(sourceFilePath, 'utf8')
+Line 56: content = fs.readFileSync(correctPath, 'utf8')
+Line 60: _tmp_1.push(...content.matchAll(SOURCE_MAP_RE_WITH_IGNORE_PATTERNS))
+Line 63: {
+        const sourceMapData = sourceMapMatches[sourceMapMatches.length - 1][1];
+        // Check if it's a data URL
+        if (sourceMapData.startsWith('data:application/json;base64,')) {
+            const base64Data = sourceMapData.replace(
+                'data:application/json;base64,',
+                ''
+            );
+            const decodedMap = Buffer.from(base64Data, 'base64').toString();
+            return JSON.parse(decodedMap);
+        } else {
+            // Try to read external source map file
+            const mapPath = path.resolve(
+                path.dirname(correctPath),
+                sourceMapData
+            );
+            if (fs.existsSync(mapPath)) {
+                return JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+            }
+        }
+    }
+Line 64: const sourceMapData = sourceMapMatches[sourceMapMatches.length - 1][1]
+Line 71: Buffer.from(base64Data, 'base64').toString()
+Line 80: fs.readFileSync(mapPath, 'utf8')
+Line 111: shouldTryToReadSourceMap(
+                inputSourceMap,
+                skipFilesAndPackagePaths,
+                skipInstrumentationIfNoSourceMap
+            )
+Line 139: const sourceMap = require('source-map')
+Line 167: (
+                    c.value || /* istanbul ignore next: paranoid check */ ''
+                ).trim()
+Line 171: {
+                    hint = groups[1];
+                }
+Line 172: hint = groups[1]
+Line 185: (
+                    c.value || /* istanbul ignore next: paranoid check */ ''
+                ).trim()
+Line 189: {
+                    this.sourceMappingURL = groups[1];
+                }
+Line 190: this.sourceMappingURL = groups[1]
+Line 201: path.isFunctionExpression()
+Line 222: this.skipFilesAndPackagePaths.some(skipPath =>
+                            originalPosition.source.includes(skipPath)
+                        )
+Line 223: originalPosition.source.includes(skipPath)
+Line 263: path.isFunctionExpression()
+Line 264: this.ignoreClassMethods.some(
+                name => path.node.id && name === path.node.id.name
+            )
+Line 273: this.ignoreClassMethods.some(name => name === path.node.key.name)
+Line 290: {
+        node.__cov__ = node.__cov__ || {};
+        node.__cov__[name] = value;
+    }
+Line 292: node.__cov__[name] = value
+Line 308: T.memberExpression(x, T.numericLiteral(index), true)
+Line 310: T.updateExpression(
+            '++',
+            wrap(
+                T.memberExpression(
+                    T.memberExpression(
+                        T.callExpression(T.identifier(this.varName), []),
+                        T.identifier(type)
+                    ),
+                    T.numericLiteral(id),
+                    true
+                )
+            )
+        )
+Line 312: wrap(
+                T.memberExpression(
+                    T.memberExpression(
+                        T.callExpression(T.identifier(this.varName), []),
+                        T.identifier(type)
+                    ),
+                    T.numericLiteral(id),
+                    true
+                )
+            )
+Line 313: T.memberExpression(
+                    T.memberExpression(
+                        T.callExpression(T.identifier(this.varName), []),
+                        T.identifier(type)
+                    ),
+                    T.numericLiteral(id),
+                    true
+                )
+Line 314: T.memberExpression(
+                        T.callExpression(T.identifier(this.varName), []),
+                        T.identifier(type)
+                    )
+Line 315: T.callExpression(T.identifier(this.varName), [])
+Line 328: T.sequenceExpression([
+            T.assignmentExpression(
+                '=',
+                T.memberExpression(
+                    T.callExpression(T.identifier(this.varName), []),
+                    T.identifier(tempName)
+                ),
+                node // Only evaluates once.
+            ),
+            T.parenthesizedExpression(
+                T.conditionalExpression(
+                    this.validateTrueNonTrivial(T, tempName),
+                    this.increase(type, id, index),
+                    T.nullLiteral()
+                )
+            ),
+            T.memberExpression(
+                T.callExpression(T.identifier(this.varName), []),
+                T.identifier(tempName)
+            )
+        ])
+Line 329: _tmp_57.push(T.assignmentExpression(
+                '=',
+                T.memberExpression(
+                    T.callExpression(T.identifier(this.varName), []),
+                    T.identifier(tempName)
+                ),
+                node // Only evaluates once.
+            ))
+Line 331: T.memberExpression(
+                    T.callExpression(T.identifier(this.varName), []),
+                    T.identifier(tempName)
+                )
+Line 332: T.callExpression(T.identifier(this.varName), [])
+Line 337: _tmp_57.push(T.parenthesizedExpression(
+                T.conditionalExpression(
+                    this.validateTrueNonTrivial(T, tempName),
+                    this.increase(type, id, index),
+                    T.nullLiteral()
+                )
+            ))
+Line 340: this.increase(type, id, index)
+Line 344: _tmp_57.push(T.memberExpression(
+                T.callExpression(T.identifier(this.varName), []),
+                T.identifier(tempName)
+            ))
+Line 345: T.callExpression(T.identifier(this.varName), [])
+Line 351: T.logicalExpression(
+            '&&',
+            T.memberExpression(
+                T.callExpression(T.identifier(this.varName), []),
+                T.identifier(tempName)
+            ),
+            T.logicalExpression(
+                '&&',
+                T.parenthesizedExpression(
+                    T.logicalExpression(
+                        '||',
+                        T.unaryExpression(
+                            '!',
+                            T.callExpression(
+                                T.memberExpression(
+                                    T.identifier('Array'),
+                                    T.identifier('isArray')
+                                ),
+                                [
+                                    T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),...
+Line 353: T.memberExpression(
+                T.callExpression(T.identifier(this.varName), []),
+                T.identifier(tempName)
+            )
+Line 354: T.callExpression(T.identifier(this.varName), [])
+Line 365: T.memberExpression(
+                                    T.identifier('Array'),
+                                    T.identifier('isArray')
+                                )
+Line 370: _tmp_58.push(T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),
+                                        T.identifier(tempName)
+                                    ))
+Line 380: T.memberExpression(
+                            T.memberExpression(
+                                T.callExpression(
+                                    T.identifier(this.varName),
+                                    []
+                                ),
+                                T.identifier(tempName)
+                            ),
+                            T.identifier('length')
+                        )
+Line 381: T.memberExpression(
+                                T.callExpression(
+                                    T.identifier(this.varName),
+                                    []
+                                ),
+                                T.identifier(tempName)
+                            )
+Line 395: T.binaryExpression(
+                            '!==',
+                            T.callExpression(
+                                T.memberExpression(
+                                    T.identifier('Object'),
+                                    T.identifier('getPrototypeOf')
+                                ),
+                                [
+                                    T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),
+                                        T.identifier(tempName)
+                                    )
+                                ]
+                            ),
+                            T.memberExpression(
+                                T.identifier('Object'),
+                                T.identifier('prototype')
+                            )
+              ...
+Line 398: T.memberExpression(
+                                    T.identifier('Object'),
+                                    T.identifier('getPrototypeOf')
+                                )
+Line 403: _tmp_59.push(T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),
+                                        T.identifier(tempName)
+                                    ))
+Line 412: T.memberExpression(
+                                T.identifier('Object'),
+                                T.identifier('prototype')
+                            )
+Line 417: T.memberExpression(
+                            T.callExpression(
+                                T.memberExpression(
+                                    T.identifier('Object'),
+                                    T.identifier('values')
+                                ),
+                                [
+                                    T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),
+                                        T.identifier(tempName)
+                                    )
+                                ]
+                            ),
+                            T.identifier('length')
+                        )
+Line 419: T.memberExpression(
+                                    T.identifier('Object'),
+                                    T.identifier('values')
+                                )
+Line 424: _tmp_60.push(T.memberExpression(
+                                        T.callExpression(
+                                            T.identifier(this.varName),
+                                            []
+                                        ),
+                                        T.identifier(tempName)
+                                    ))
+Line 442: path.isBlockStatement()
+Line 444: {
+            path.insertBefore(T.expressionStatement(increment));
+        }
+Line 445: path.insertBefore(T.expressionStatement(increment))
+Line 447: this.counterNeedsHoisting(path)
+Line 448: T.isVariableDeclarator(path.parentPath)
+Line 453: {
+                parent.parentPath.insertBefore(
+                    T.expressionStatement(increment)
+                );
+            }
+Line 454: parent.parentPath.insertBefore(
+                    T.expressionStatement(increment)
+                )
+Line 460: T.isBlockStatement(parent.parentPath)
+Line 461: {
+                parent.insertBefore(T.expressionStatement(increment));
+            }
+Line 462: parent.insertBefore(T.expressionStatement(increment))
+Line 463: {
+                path.replaceWith(T.sequenceExpression([increment, path.node]));
+            }
+Line 464: path.replaceWith(T.sequenceExpression([increment, path.node]))
+Line 467: path.isExpression()
+Line 468: {
+            path.replaceWith(T.sequenceExpression([increment, path.node]));
+        }
+Line 469: path.replaceWith(T.sequenceExpression([increment, path.node]))
+Line 482: this.cov.newStatement(path.node.loc)
+Line 483: this.increase('s', index, null)
+Line 511: const index = this.cov.newFunction(name, dloc, path.node.body.loc)
+Line 512: this.increase('f', index, null)
+Line 515: body.isBlockStatement()
+Line 526: this.increase('b', branchName, index)
+Line 531: _tmp_72.push(this.increase('b', branchName, index))
+Line 532: _tmp_72.push(this.increaseTrue('bT', branchName, index, path.node))
+Line 553: accumulator.push({
+                node,
+                parent,
+                property
+            })
+Line 562: {
+            this.sourceMapConsumer.destroy();
+        }
+Line 563: this.sourceMapConsumer.destroy()
+Line 580: this.shouldIgnore(path)
+Line 584: e.call(this, path, node)
+Line 604: function coverFunction = function coverFunction(path) {
+    this.insertFunctionCounter(path);
+}
+Line 615: {
+        path.replaceWith(T.blockStatement([]));
+    }
+Line 616: path.replaceWith(T.blockStatement([]))
+Line 618: {
+        path.replaceWith(T.blockStatement([path.node]));
+        path.node.loc = path.node.body[0].loc;
+        path.node.body[0].leadingComments = path.node.leadingComments;
+        path.node.leadingComments = undefined;
+    }
+Line 619: path.replaceWith(T.blockStatement([path.node]))
+Line 620: path.node.loc = path.node.body[0].loc
+Line 621: path.node.body[0].leadingComments = path.node.leadingComments
+Line 627: makeBlock.call(this, path.get(prop))
+Line 632: path.isIdentifier()
+Line 638: makeParenthesizedExpressionForNonIdentifier.call(this, path.get(prop))
+Line 644: {
+        const bloc = n.body.loc;
+        if (n.expression === true) {
+            n.expression = false;
+        }
+        n.body = T.blockStatement([T.returnStatement(n.body)]);
+        // restore body location
+        n.body.loc = bloc;
+        // set up the location for the return statement so it gets
+        // instrumented
+        n.body.body[0].loc = bloc;
+    }
+Line 649: n.body = T.blockStatement([T.returnStatement(n.body)])
+Line 654: n.body.body[0].loc = bloc
+Line 700: {
+    const T = this.types;
+    if (path.parentPath.node.type === 'LogicalExpression') {
+        return; // already processed
+    }
+    const leaves = [];
+    this.findLeaves(path.node, leaves);
+    const b = this.cov.newBranch(
+        'binary-expr',
+        path.node.loc,
+        this.reportLogic
+    );
+    for (let i = 0; i < leaves.length; i += 1) {
+        const leaf = leaves[i];
+        const hint = this.hintFor(leaf.node);
+        if (hint === 'next') {
+            continue;
+        }
+        if (this.reportLogic) {
+            const increment = this.getBranchLogicIncrement(
+                leaf,
+                b,
+                leaf.node.loc
+            );
+            if (!increment[0]) {
+                continue;
+            }
+            leaf.parent[leaf.property] = T.sequenceExpression([
+                increment[0],
+                increment[1]
+            ]);
+            continue;
+        }
+        const increment = this.getBranchIncrement(b, leaf.node.loc);
+        i...
+Line 705: const leaves = []
+Line 712: {
+        const leaf = leaves[i];
+        const hint = this.hintFor(leaf.node);
+        if (hint === 'next') {
+            continue;
+        }
+        if (this.reportLogic) {
+            const increment = this.getBranchLogicIncrement(
+                leaf,
+                b,
+                leaf.node.loc
+            );
+            if (!increment[0]) {
+                continue;
+            }
+            leaf.parent[leaf.property] = T.sequenceExpression([
+                increment[0],
+                increment[1]
+            ]);
+            continue;
+        }
+        const increment = this.getBranchIncrement(b, leaf.node.loc);
+        if (!increment) {
+            continue;
+        }
+        leaf.parent[leaf.property] = T.sequenceExpression([
+            increment,
+            leaf.node
+        ]);
+    }
+Line 713: const leaf = leaves[i]
+Line 718: {
+            const increment = this.getBranchLogicIncrement(
+                leaf,
+                b,
+                leaf.node.loc
+            );
+            if (!increment[0]) {
+                continue;
+            }
+            leaf.parent[leaf.property] = T.sequenceExpression([
+                increment[0],
+                increment[1]
+            ]);
+            continue;
+        }
+Line 727: leaf.parent[leaf.property] = T.sequenceExpression([
+                increment[0],
+                increment[1]
+            ])
+Line 728: _tmp_13.push(increment[0])
+Line 729: _tmp_13.push(increment[1])
+Line 737: leaf.parent[leaf.property] = T.sequenceExpression([
+            increment,
+            leaf.node
+        ])
+Line 738: _tmp_14.push(increment)
+Line 739: _tmp_14.push(leaf.node)
+Line 743: const methodLevelVisitors = [
+    'ArrowFunctionExpression',
+    'ClassMethod',
+    'ObjectMethod',
+    'FunctionDeclaration',
+    'FunctionExpression'
+]
+Line 744: _tmp_75.push("ArrowFunctionExpression")
+Line 745: _tmp_75.push("ClassMethod")
+Line 746: _tmp_75.push("ObjectMethod")
+Line 747: _tmp_75.push("FunctionDeclaration")
+Line 748: _tmp_75.push("FunctionExpression")
+Line 750: const codeVisitor = {
+    ArrowFunctionExpression: entries(convertArrowExpression, coverFunction),
+    AssignmentPattern: entries(coverAssignmentPattern),
+    BlockStatement: entries(), // ignore processing only
+    ExportDefaultDeclaration: entries(), // ignore processing only
+    ExportNamedDeclaration: entries(), // ignore processing only
+    ClassMethod: entries(coverFunction),
+    ClassDeclaration: entries(parenthesizedExpressionProp('superClass')),
+    ClassProperty: entries(coverClassPropDeclarator),
+    ClassPrivateProperty: entries(coverClassPropDeclarator),
+    ObjectMethod: entries(coverFunction),
+    ExpressionStatement: entries(coverStatement),
+    BreakStatement: entries(coverStatement),
+    ContinueStatement: entries(coverStatement),
+    DebuggerStatement: entries(coverStatement),
+    ReturnStatement: entries(coverStatement),
+    ThrowStatement: entries(coverStatement),
+    TryStatement: entries(coverStatement),
+    VariableDeclaration: entries(), // ignore processing only
+...
+Line 751: _tmp_76.ArrowFunctionExpression = entries(convertArrowExpression, coverFunction)
+Line 756: _tmp_76.ClassMethod = entries(coverFunction)
+Line 760: _tmp_76.ObjectMethod = entries(coverFunction)
+Line 784: _tmp_76.FunctionDeclaration = entries(coverFunction)
+Line 785: _tmp_76.FunctionExpression = entries(coverFunction)
+Line 791: Object.keys(codeVisitor)
+Line 792: {
+        methodVisitor[key] = codeVisitor[key];
+    }
+Line 793: methodVisitor[key] = codeVisitor[key]
+Line 794: {
+        methodVisitor[key] = entries();
+    }
+Line 795: methodVisitor[key] = entries()
+Line 798: const globalTemplateAlteredFunction = template(`
+        var Function = (function(){}).constructor;
+        var global = (new Function(GLOBAL_COVERAGE_SCOPE))();
+`)
+Line 802: const globalTemplateFunction = template(`
+        var global = (new Function(GLOBAL_COVERAGE_SCOPE))();
+`)
+Line 805: template(`
+        var global = GLOBAL_COVERAGE_SCOPE;
+`)
+Line 809: template(
+    `
+    function COVERAGE_FUNCTION () {
+        var path = PATH;
+        var hash = HASH;
+        GLOBAL_COVERAGE_TEMPLATE
+        var gcv = GLOBAL_COVERAGE_VAR;
+        var coverageData = INITIAL;
+        var coverage = global[gcv] || (global[gcv] = {});
+        if (!coverage[path] || coverage[path].hash !== hash) {
+            coverage[path] = coverageData;
+        }
+        var actualCoverage = coverage[path];
+        {
+            // @ts-ignore
+            COVERAGE_FUNCTION = function () {
+                return actualCoverage;
+            }
+        }
+        return actualCoverage;
+    }
+`,
+    { preserveComments: true }
+)
+Line 844: programNode.parent.comments.some(c => COMMENT_FILE_RE.test(c.value))
+Line 892: shouldIgnoreFile(path.find(p => p.isProgram()))
+Line 898: path.traverse(
+                opts.instrumentLineLevel === false
+                    ? methodVisitor
+                    : codeVisitor,
+                visitState
+            )
+Line 905: {
+            if (alreadyInstrumented(path, visitState)) {
+                return;
+            }
+            visitState.cov.freeze();
+            const coverageData = visitState.cov.toJSON();
+            if (shouldIgnoreFile(path.find(p => p.isProgram()))) {
+                return {
+                    fileCoverage: coverageData,
+                    sourceMappingURL: visitState.sourceMappingURL
+                };
+            }
+            coverageData[MAGIC_KEY] = MAGIC_VALUE;
+            const hash = createHash(SHA)
+                .update(JSON.stringify(coverageData))
+                .digest('hex');
+            coverageData.hash = hash;
+            if (
+                coverageData.inputSourceMap &&
+                Object.getPrototypeOf(coverageData.inputSourceMap) !==
+                    Object.prototype
+            ) {
+                coverageData.inputSourceMap = {
+                    ...coverageData.inputSourceMap
+                };
+            }
+            const coverageNode...
+Line 911: shouldIgnoreFile(path.find(p => p.isProgram()))
+Line 917: coverageData[MAGIC_KEY] = MAGIC_VALUE
+Line 932: delete coverageData[MAGIC_KEY]
+Line 937: gvTemplate = globalTemplateAlteredFunction({
+                        GLOBAL_COVERAGE_SCOPE: T.stringLiteral(
+                            'return ' + opts.coverageGlobalScope
+                        )
+                    })
+Line 943: gvTemplate = globalTemplateFunction({
+                        GLOBAL_COVERAGE_SCOPE: T.stringLiteral(
+                            'return ' + opts.coverageGlobalScope
+                        )
+                    })
+Line 954: coverageTemplate({
+                GLOBAL_COVERAGE_VAR: T.stringLiteral(opts.coverageVariable),
+                GLOBAL_COVERAGE_TEMPLATE: gvTemplate,
+                COVERAGE_FUNCTION: T.identifier(visitState.varName),
+                PATH: T.stringLiteral(sourceFilePath),
+                INITIAL: coverageNode,
+                HASH: T.stringLiteral(hash)
+            })
+Line 963: path.node.body.unshift(
+                T.expressionStatement(
+                    T.callExpression(T.identifier(visitState.varName), [])
+                )
+            )
+Line 964: T.expressionStatement(
+                    T.callExpression(T.identifier(visitState.varName), [])
+                )
+Line 965: T.callExpression(T.identifier(visitState.varName), [])

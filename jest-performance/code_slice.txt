@@ -1,0 +1,287 @@
+// File: lib/benchmark.js
+// ======================================================================
+Line 8: var _ramda = _interopRequireDefault(require("ramda"))
+Line 10: var _benchmark = _interopRequireDefault(require("benchmark"))
+Line 12: var _path = _interopRequireDefault(require("path"))
+Line 14: var _renderTable = _interopRequireDefault(require("./renderTable"))
+Line 16: var _getBench = _interopRequireDefault(require("./getBench"))
+Line 18: var _saveHistory = _interopRequireDefault(require("./saveHistory"))
+Line 36: _path.default.basename(testPath)
+Line 40: {
+    const suite = new _benchmark.default.Suite(suiteName);
+    racersPairs.reduce((acc, [name, fun]) => {
+      // @ts-ignore
+      acc.add(name, fun);
+      return acc;
+    }, suite).on('complete', async function onComplete() {
+      // @ts-ignore
+      const bench = await (0, _getBench.default)(this);
+      (0, _renderTable.default)([bench], suiteName);
+      await (0, _saveHistory.default)(testPath, testName, bench);
+      resolve();
+    }).run();
+  }
+Line 42: racersPairs.reduce((acc, [name, fun]) => {
+      // @ts-ignore
+      acc.add(name, fun);
+      return acc;
+    }, suite).on('complete', async function onComplete() {
+      // @ts-ignore
+      const bench = await (0, _getBench.default)(this);
+      (0, _renderTable.default)([bench], suiteName);
+      await (0, _saveHistory.default)(testPath, testName, bench);
+      resolve();
+    }).run()
+Line 46: {
+      // @ts-ignore
+      const bench = await (0, _getBench.default)(this);
+      (0, _renderTable.default)([bench], suiteName);
+      await (0, _saveHistory.default)(testPath, testName, bench);
+      resolve();
+    }
+Line 49: (0, _renderTable.default)([bench], suiteName)
+
+// File: lib/constants.js
+// ======================================================================
+Line 8: var _colors = _interopRequireDefault(require("colors"))
+Line 20: _tmp_2.push(_colors.default.yellow.bold('run slower ratio'))
+
+// File: lib/getBench.js
+// ======================================================================
+Line 8: var _ramda = _interopRequireDefault(require("ramda"))
+Line 10: var _utils = require("./utils")
+Line 12: var _promise = _interopRequireDefault(require("simple-git/promise"))
+Line 48: _ramda.default.prop('stats')
+
+// File: lib/index.js
+// ======================================================================
+Line 3: var _benchmark = _interopRequireDefault(require("./benchmark"))
+
+// File: lib/renderTable.js
+// ======================================================================
+Line 8: var _cliTable = _interopRequireDefault(require("cli-table"))
+Line 10: var _ramda = _interopRequireDefault(require("ramda"))
+Line 12: var _colors = _interopRequireDefault(require("colors"))
+Line 14: var _constants = require("./constants")
+Line 43: {
+      const changes = _colors.default[bench.git.changes > 0 ? 'red' : 'green'](`${bench.git.changes}`);
+
+      table.push([test.name, new Date(bench.date).toLocaleString().replace(' ', '\n'), bench.git.branch.replace(' -> ', ' ->\n'), `${bench.git.commit} (${changes})`, test.samplesCount, `${test.durationMicroSeconds.toFixed(3)} µs`, _colors.default[test.runSlowerRatio > 1 ? 'red' : 'green'](`${test.runSlowerRatio.toFixed(3)}x`), _colors.default[test.errorPc < avgErrorPc ? 'green' : 'red'](`${test.errorPc.toFixed(3)} %`)]);
+    }
+Line 44: const changes = _colors.default[bench.git.changes > 0 ? 'red' : 'green'](`${bench.git.changes}`)
+Line 46: table.push([test.name, new Date(bench.date).toLocaleString().replace(' ', '\n'), bench.git.branch.replace(' -> ', ' ->\n'), `${bench.git.commit} (${changes})`, test.samplesCount, `${test.durationMicroSeconds.toFixed(3)} µs`, _colors.default[test.runSlowerRatio > 1 ? 'red' : 'green'](`${test.runSlowerRatio.toFixed(3)}x`), _colors.default[test.errorPc < avgErrorPc ? 'green' : 'red'](`${test.errorPc.toFixed(3)} %`)])
+Line 50: _colors.default.yellow.bold(suiteName)
+
+// File: lib/saveHistory.js
+// ======================================================================
+Line 8: var _path = _interopRequireDefault(require("path"))
+Line 10: var _utils = require("./utils")
+Line 22: {
+  const testDirPath = _path.default.dirname(testPath);
+
+  const perfDirPath = _path.default.join(testDirPath, '/__benchmarks__');
+
+  const perfName = `${testName}.perf`;
+
+  const perfPath = _path.default.join(perfDirPath, perfName);
+
+  if (!(await (0, _utils.existsPromise)(perfDirPath))) {
+    await (0, _utils.mkdirPromise)(perfDirPath);
+  }
+
+  let history;
+
+  if (await (0, _utils.existsPromise)(perfPath)) {
+    history = JSON.parse(await (0, _utils.readFilePromise)(perfPath, 'utf8'));
+  } else {
+    history = [];
+  }
+
+  await (0, _utils.writeFilePromise)(perfPath, JSON.stringify([...history, bench], null, 2));
+}
+Line 25: _path.default.join(testDirPath, '/__benchmarks__')
+Line 29: _path.default.join(perfDirPath, perfName)
+Line 38: history = JSON.parse(await (0, _utils.readFilePromise)(perfPath, 'utf8'))
+Line 39: {
+    history = [];
+  }
+Line 40: history = []
+Line 43: await (0, _utils.writeFilePromise)(perfPath, JSON.stringify([...history, bench], null, 2))
+
+// File: lib/utils.js
+// ======================================================================
+Line 8: var _fs = _interopRequireDefault(require("fs"))
+Line 10: var _util = _interopRequireDefault(require("util"))
+Line 12: var _ramda = _interopRequireDefault(require("ramda"))
+Line 16: Object.getOwnPropertyDescriptor(object, sym)
+Line 18: Object.defineProperties(target, Object.getOwnPropertyDescriptors(source))
+
+// File: src/benchmark.ts
+// ======================================================================
+Line 1: var R = require("ramda")
+Line 2: var Benchmark = require("benchmark")
+Line 3: var path = require("path")
+Line 4: var Racer = require("./constants").Racer
+Line 5: var renderTable = require("./renderTable")
+Line 6: var getBench = require("./getBench")
+Line 7: var saveHistory = require("./saveHistory")
+Line 28: path.basename(testPath)
+Line 31: {
+    const suite = new Benchmark.Suite(suiteName)
+
+    racersPairs
+      .reduce((acc, [name, fun]) => {
+        // @ts-ignore
+        acc.add(name, fun)
+        return acc
+      }, suite)
+      .on('complete', async function onComplete() {
+        // @ts-ignore
+        const bench = await getBench(this)
+        renderTable([bench], suiteName)
+        await saveHistory(testPath, testName, bench)
+        resolve()
+      })
+      .run()
+  }
+Line 34: racersPairs
+      .reduce((acc, [name, fun]) => {
+        // @ts-ignore
+        acc.add(name, fun)
+        return acc
+      }, suite)
+      .on('complete', async function onComplete() {
+        // @ts-ignore
+        const bench = await getBench(this)
+        renderTable([bench], suiteName)
+        await saveHistory(testPath, testName, bench)
+        resolve()
+      })
+      .run()
+Line 40: {
+        // @ts-ignore
+        const bench = await getBench(this)
+        renderTable([bench], suiteName)
+        await saveHistory(testPath, testName, bench)
+        resolve()
+      }
+Line 42: getBench(this)
+Line 43: renderTable([bench], suiteName)
+
+// File: src/constants.ts
+// ======================================================================
+Line 1: var colors = require("colors")
+Line 48: _tmp_0.push(colors.yellow.bold('name'))
+Line 49: _tmp_0.push(colors.yellow.bold('date'))
+Line 50: _tmp_0.push(colors.yellow.bold('branch'))
+Line 51: _tmp_0.push(colors.yellow.bold('commit'))
+Line 52: _tmp_0.push(colors.yellow.bold('samples'))
+Line 53: _tmp_0.push(colors.yellow.bold('duration'))
+Line 54: _tmp_0.push(colors.yellow.bold('run slower ratio'))
+Line 55: _tmp_0.push(colors.yellow.bold('% error'))
+
+// File: src/getBench.ts
+// ======================================================================
+Line 1: var R = require("ramda")
+Line 2: var addRunSlowerRatio = require("./utils").addRunSlowerRatio
+Line 3: var RawTest = require("./constants").RawTest
+Line 4: var simple_git = require("simple-git/promise")
+Line 45: R.prop('stats')
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var benchmark = require("./benchmark")
+
+// File: src/renderTable.ts
+// ======================================================================
+Line 1: var Table = require("cli-table")
+Line 2: var R = require("ramda")
+Line 3: var colors = require("colors")
+Line 4: var Bench = require("./constants").Bench
+Line 31: {
+      const changes = colors[bench.git.changes > 0 ? 'red' : 'green'](`${bench.git.changes}`)
+      table.push([
+        test.name,
+        new Date(bench.date).toLocaleString().replace(' ', '\n'),
+        bench.git.branch.replace(' -> ', ' ->\n'),
+        `${bench.git.commit} (${changes})`,
+        test.samplesCount,
+        `${test.durationMicroSeconds.toFixed(3)} µs`,
+        colors[test.runSlowerRatio > 1 ? 'red' : 'green'](
+          `${test.runSlowerRatio.toFixed(3)}x`,
+        ),
+        colors[test.errorPc < avgErrorPc ? 'green' : 'red'](
+          `${test.errorPc.toFixed(3)} %`,
+        ),
+      ])
+    }
+Line 32: const changes = colors[bench.git.changes > 0 ? 'red' : 'green'](`${bench.git.changes}`)
+Line 33: table.push([
+        test.name,
+        new Date(bench.date).toLocaleString().replace(' ', '\n'),
+        bench.git.branch.replace(' -> ', ' ->\n'),
+        `${bench.git.commit} (${changes})`,
+        test.samplesCount,
+        `${test.durationMicroSeconds.toFixed(3)} µs`,
+        colors[test.runSlowerRatio > 1 ? 'red' : 'green'](
+          `${test.runSlowerRatio.toFixed(3)}x`,
+        ),
+        colors[test.errorPc < avgErrorPc ? 'green' : 'red'](
+          `${test.errorPc.toFixed(3)} %`,
+        ),
+      ])
+Line 34: _tmp_2.push(test.name)
+Line 35: _tmp_2.push(new Date(bench.date).toLocaleString().replace(' ', '\n'))
+Line 36: _tmp_2.push(bench.git.branch.replace(' -> ', ' ->\n'))
+Line 37: _tmp_2.push(<operator>.formatString("", bench.git.commit, " (", changes, ")"))
+Line 38: _tmp_2.push(test.samplesCount)
+Line 39: _tmp_2.push(<operator>.formatString("", test.durationMicroSeconds.toFixed(3), " µs"))
+Line 40: _tmp_2.push(colors[test.runSlowerRatio > 1 ? 'red' : 'green'](
+          `${test.runSlowerRatio.toFixed(3)}x`,
+        ))
+Line 43: _tmp_2.push(colors[test.errorPc < avgErrorPc ? 'green' : 'red'](
+          `${test.errorPc.toFixed(3)} %`,
+        ))
+Line 50: colors.yellow.bold(suiteName)
+
+// File: src/saveHistory.ts
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var Bench = require("./constants").Bench
+Line 3: var writeFilePromise = require("./utils").writeFilePromise
+Line 22: {
+  const testDirPath = path.dirname(testPath)
+  const perfDirPath = path.join(testDirPath, '/__benchmarks__')
+  const perfName = `${testName}.perf`
+  const perfPath = path.join(perfDirPath, perfName)
+
+  if (!(await existsPromise(perfDirPath))) {
+    await mkdirPromise(perfDirPath)
+  }
+
+  let history: any
+  if (await existsPromise(perfPath)) {
+    history = JSON.parse(await readFilePromise(perfPath, 'utf8'))
+  } else {
+    history = []
+  }
+
+  await writeFilePromise(perfPath, JSON.stringify([...history, bench], null, 2))
+}
+Line 24: path.join(testDirPath, '/__benchmarks__')
+Line 26: path.join(perfDirPath, perfName)
+Line 29: mkdirPromise(perfDirPath)
+Line 34: history = JSON.parse(await readFilePromise(perfPath, 'utf8'))
+Line 35: {
+    history = []
+  }
+Line 36: history = []
+Line 39: await writeFilePromise(perfPath, JSON.stringify([...history, bench], null, 2))
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var fs = require("fs")
+Line 2: var util = require("util")
+Line 3: var R = require("ramda")
+Line 4: var Test = require("./constants").Test
+Line 14: const readFilePromise = util.promisify(fs.readFile)

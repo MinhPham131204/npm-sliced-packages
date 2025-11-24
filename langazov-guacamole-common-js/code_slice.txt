@@ -1,0 +1,4037 @@
+// File: guacamole.js
+// ======================================================================
+Line 26: var binary = window.atob(data)
+Line 99: String.fromCharCode(bytes[i])
+Line 102: stream.sendBlob(window.btoa(binary))
+Line 136: bytes.subarray(offset, offset + guac_writer.blobLength)
+Line 335: {
+
+    /**
+     * The format of audio this player will decode.
+     *
+     * @private
+     * @type {Guacamole.RawAudioFormat}
+     */
+    var format = Guacamole.RawAudioFormat.parse(mimetype);
+
+    /**
+     * An instance of a Web Audio API AudioContext object, or null if the
+     * Web Audio API is not supported.
+     *
+     * @private
+     * @type {AudioContext}
+     */
+    var context = Guacamole.AudioContextFactory.getAudioContext();
+
+    /**
+     * The earliest possible time that the next packet could play without
+     * overlapping an already-playing packet, in seconds. Note that while this
+     * value is in seconds, it is not an integer value and has microsecond
+     * resolution.
+     *
+     * @private
+     * @type {Number}
+     */
+    var nextPacketTime = context.currentTime;
+
+    /**
+     * Guacamole.ArrayBufferReader wrapped around the audio input stream
+     * provided with this Guacamole.RawAudioPlayer was created.
+     *
+     * @private
+     * @type {Guacamole.ArrayBuf...
+Line 426: var packetQueue = []
+Line 506: {
+                totalValue += Math.abs(data[offset + channel]);
+            }
+Line 507: totalValue += Math.abs(data[offset + channel])
+Line 521: _tmp_17.push(data)
+Line 526: _tmp_18.push(new SampleArray(data.buffer.slice(0, optimalSplitLength * format.bytesPerSample)))
+Line 527: _tmp_18.push(new SampleArray(data.buffer.slice(optimalSplitLength * format.bytesPerSample)))
+Line 546: packetQueue.push(new SampleArray(data))
+Line 563: joinAudioPackets(packetQueue)
+Line 568: splitAudioPacket(data)
+Line 601: context.createBuffer(format.channels, samples, format.rate)
+Line 610: {
+                audioData[i] = data[offset] / maxSampleValue;
+                offset += format.channels;
+            }
+Line 611: audioData[i] = data[offset] / maxSampleValue
+Line 629: shiftAudioPacket()
+Line 713: _tmp_29.push("audio/L8")
+Line 714: _tmp_29.push("audio/L16")
+Line 895: (navigator.getUserMedia
+                || navigator.webkitGetUserMedia
+                || navigator.mozGetUserMedia
+                || navigator.msGetUserMedia).bind(navigator)
+Line 1017: sinc(x / a)
+Line 1056: {
+            sum += (audioData[i] || 0) * lanczos(index - i, LANCZOS_WINDOW_SIZE);
+        }
+Line 1057: sum += (audioData[i] || 0) * lanczos(index - i, LANCZOS_WINDOW_SIZE)
+Line 1104: {
+                data[offset] = interpolateSample(audioData, i / (outSamples - 1)) * maxSampleValue;
+                offset += format.channels;
+            }
+Line 1105: data[offset] = interpolateSample(audioData, i / (outSamples - 1)) * maxSampleValue
+Line 1127: navigator.mediaDevices.getUserMedia({ 'audio' : true }, function streamReceived(stream) {
+
+            // Create processing node which receives appropriately-sized audio buffers
+            processor = context.createScriptProcessor(BUFFER_SIZE, format.channels, format.channels);
+            processor.connect(context.destination);
+
+            // Send blobs when audio buffers are received
+            processor.onaudioprocess = function processAudio(e) {
+                writer.sendData(toSampleArray(e.inputBuffer).buffer);
+            };
+
+            // Connect processing node to user's audio input source
+            source = context.createMediaStreamSource(stream);
+            source.connect(processor);
+
+            // Save stream for later cleanup
+            mediaStream = stream;
+
+        }, function streamDenied() {
+
+            // Simply end stream if audio access is not allowed
+            writer.sendEnd();
+
+            // Notify of closure
+            if (recorder.onerror)
+    ...
+Line 1135: writer.sendData(toSampleArray(e.inputBuffer).buffer)
+Line 1179: tracks[i].stop()
+Line 1203: stopAudioCapture()
+Line 1268: _tmp_48.push("audio/L8")
+Line 1269: _tmp_48.push("audio/L16")
+Line 1309: {
+
+            var blobs = [];
+
+            /** @ignore */
+            this.append = function(data) {
+                blobs.push(new Blob([data], {"type": mimetype}));
+            };
+
+            /** @ignore */
+            this.getBlob = function() {
+                return new Blob(blobs, {"type": mimetype});
+            };
+
+        }
+Line 1311: var blobs = []
+Line 1314: {
+                blobs.push(new Blob([data], {"type": mimetype}));
+            }
+Line 1315: blobs.push(new Blob([data], {"type": mimetype}))
+Line 1329: var binary = window.atob(data)
+Line 1444: (
+                blob.slice
+             || blob.webkitSlice
+             || blob.mozSlice
+        ).bind(blob)
+Line 1516: arrayBufferWriter.sendData(reader.result)
+Line 1627: {
+
+    var guac_client = this;
+
+    var STATE_IDLE          = 0;
+    var STATE_CONNECTING    = 1;
+    var STATE_WAITING       = 2;
+    var STATE_CONNECTED     = 3;
+    var STATE_DISCONNECTING = 4;
+    var STATE_DISCONNECTED  = 5;
+
+    var currentState = STATE_IDLE;
+    
+    var currentTimestamp = 0;
+    var pingInterval = null;
+
+    /**
+     * Translation from Guacamole protocol line caps to Layer line caps.
+     * @private
+     */
+    var lineCap = {
+        0: "butt",
+        1: "round",
+        2: "square"
+    };
+
+    /**
+     * Translation from Guacamole protocol line caps to Layer line caps.
+     * @private
+     */
+    var lineJoin = {
+        0: "bevel",
+        1: "miter",
+        2: "round"
+    };
+
+    /**
+     * The underlying Guacamole display.
+     *
+     * @private
+     * @type {Guacamole.Display}
+     */
+    var display = new Guacamole.Display();
+
+    /**
+     * All available layers and buffers
+     *
+     * @private
+     * @type {Object.<Number, (Guacamole.Display.Visi...
+Line 1698: var parsers = []
+Line 1701: var streams = []
+Line 1710: var objects = []
+Line 1716: var output_streams = []
+Line 1755: for (var key in layers) {
+            layersSnapshot[key] = layers[key];
+        }
+Line 1756: layersSnapshot[key] = layers[key]
+Line 1763: {
+
+                var index = parseInt(key);
+                var layer = layersSnapshot[key];
+                var canvas = layer.toCanvas();
+
+                // Store layer/buffer dimensions
+                var exportLayer = {
+                    'width'  : layer.width,
+                    'height' : layer.height
+                };
+
+                // Store layer/buffer image data, if it can be generated
+                if (layer.width && layer.height)
+                    exportLayer.url = canvas.toDataURL('image/png');
+
+                // Add layer properties if not a buffer nor the default layer
+                if (index > 0) {
+                    exportLayer.x = layer.x;
+                    exportLayer.y = layer.y;
+                    exportLayer.z = layer.z;
+                    exportLayer.alpha = layer.alpha;
+                    exportLayer.matrix = layer.matrix;
+                    exportLayer.parent = getLayerIndex(layer.parent);
+                }
+
+                // Store e...
+Line 1765: parseInt(key)
+Line 1766: var layer = layersSnapshot[key]
+Line 1767: layer.toCanvas()
+Line 1790: state.layers[key] = exportLayer
+Line 1795: callback(state)
+Line 1815: this.importState = function importState(state, callback) {
+
+        var key;
+        var index;
+
+        currentState = state.currentState;
+        currentTimestamp = state.currentTimestamp;
+
+        // Dispose of all layers
+        for (key in layers) {
+            index = parseInt(key);
+            if (index > 0)
+                display.dispose(layers[key]);
+        }
+
+        layers = {};
+
+        // Import state of each layer/buffer
+        for (key in state.layers) {
+
+            index = parseInt(key);
+
+            var importLayer = state.layers[key];
+            var layer = getLayer(index);
+
+            // Reset layer size
+            display.resize(layer, importLayer.width, importLayer.height);
+
+            // Initialize new layer if it has associated data
+            if (importLayer.url) {
+                display.setChannelMask(layer, Guacamole.Layer.SRC);
+                display.draw(layer, 0, 0, importLayer.url);
+            }
+
+            // Set layer-specific properties ...
+Line 1824: _iterator_2.next()
+Line 1825: parseInt(key)
+Line 1833: {
+
+            index = parseInt(key);
+
+            var importLayer = state.layers[key];
+            var layer = getLayer(index);
+
+            // Reset layer size
+            display.resize(layer, importLayer.width, importLayer.height);
+
+            // Initialize new layer if it has associated data
+            if (importLayer.url) {
+                display.setChannelMask(layer, Guacamole.Layer.SRC);
+                display.draw(layer, 0, 0, importLayer.url);
+            }
+
+            // Set layer-specific properties if not a buffer nor the default layer
+            if (index > 0 && importLayer.parent >= 0) {
+
+                // Apply layer position and set parent
+                var parent = getLayer(importLayer.parent);
+                display.move(layer, parent, importLayer.x, importLayer.y, importLayer.z);
+
+                // Set layer transparency
+                display.shade(layer, importLayer.alpha);
+
+                // Apply matrix transform
+                var matrix = impo...
+Line 1835: parseInt(key)
+Line 1837: var importLayer = state.layers[key]
+Line 1838: getLayer(index)
+Line 1846: display.draw(layer, 0, 0, importLayer.url)
+Line 1850: {
+
+                // Apply layer position and set parent
+                var parent = getLayer(importLayer.parent);
+                display.move(layer, parent, importLayer.x, importLayer.y, importLayer.z);
+
+                // Set layer transparency
+                display.shade(layer, importLayer.alpha);
+
+                // Apply matrix transform
+                var matrix = importLayer.matrix;
+                display.distort(layer,
+                    matrix[0], matrix[1], matrix[2],
+                    matrix[3], matrix[4], matrix[5]);
+
+            }
+Line 1853: var parent = getLayer(importLayer.parent)
+Line 1854: display.move(layer, parent, importLayer.x, importLayer.y, importLayer.z)
+Line 1860: var matrix = importLayer.matrix
+Line 1861: display.distort(layer,
+                    matrix[0], matrix[1], matrix[2],
+                    matrix[3], matrix[4], matrix[5])
+Line 1862: matrix[2]
+Line 1863: matrix[5]
+Line 1967: writer.sendText(data.substring(i, i+4096))
+Line 1987: {
+
+        // Allocate index
+        var index = stream_indices.next();
+
+        // Return new stream
+        var stream = output_streams[index] = new Guacamole.OutputStream(guac_client, index);
+        return stream;
+
+    }
+Line 1990: stream_indices.next()
+Line 1993: var stream = output_streams[index] = new Guacamole.OutputStream(guac_client, index)
+Line 2172: {
+            stream_indices.free(index);
+            delete output_streams[index];
+        }
+Line 2173: stream_indices.free(index)
+Line 2174: delete output_streams[index]
+Line 2319: {
+
+        // Get layer, create if necessary
+        var layer = layers[index];
+        if (!layer) {
+
+            // Create layer based on index
+            if (index === 0)
+                layer = display.getDefaultLayer();
+            else if (index > 0)
+                layer = display.createLayer();
+            else
+                layer = display.createBuffer();
+                
+            // Add new layer
+            layers[index] = layer;
+
+        }
+
+        return layer;
+
+    }
+Line 2322: var layer = layers[index]
+Line 2323: {
+
+            // Create layer based on index
+            if (index === 0)
+                layer = display.getDefaultLayer();
+            else if (index > 0)
+                layer = display.createLayer();
+            else
+                layer = display.createBuffer();
+                
+            // Add new layer
+            layers[index] = layer;
+
+        }
+Line 2331: display.createBuffer()
+Line 2334: layers[index] = layer
+Line 2362: _iterator_4.next()
+Line 2364: parseInt(key)
+Line 2372: {
+
+        var parser = parsers[index];
+
+        // If parser not yet created, create it, and tie to the
+        // oninstruction handler of the tunnel.
+        if (parser == null) {
+            parser = parsers[index] = new Guacamole.Parser();
+            parser.oninstruction = tunnel.oninstruction;
+        }
+
+        return parser;
+
+    }
+Line 2374: var parser = parsers[index]
+Line 2378: {
+            parser = parsers[index] = new Guacamole.Parser();
+            parser.oninstruction = tunnel.oninstruction;
+        }
+Line 2379: parser = parsers[index] = new Guacamole.Parser()
+Line 2406: {
+
+            var stream_index = parseInt(parameters[0]);
+            var reason = parameters[1];
+            var code = parseInt(parameters[2]);
+
+            // Get stream
+            var stream = output_streams[stream_index];
+            if (stream) {
+
+                // Signal ack if handler defined
+                if (stream.onack)
+                    stream.onack(new Guacamole.Status(code, reason));
+
+                // If code is an error, invalidate stream if not already
+                // invalidated by onack handler
+                if (code >= 0x0100 && output_streams[stream_index] === stream) {
+                    stream_indices.free(stream_index);
+                    delete output_streams[stream_index];
+                }
+
+            }
+
+        }
+Line 2408: var stream_index = parseInt(parameters[0])
+Line 2409: var reason = parameters[1]
+Line 2410: var code = parseInt(parameters[2])
+Line 2413: var stream = output_streams[stream_index]
+Line 2422: {
+                    stream_indices.free(stream_index);
+                    delete output_streams[stream_index];
+                }
+Line 2423: stream_indices.free(stream_index)
+Line 2424: delete output_streams[stream_index]
+Line 2431: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var x = parseInt(parameters[1]);
+            var y = parseInt(parameters[2]);
+            var radius = parseInt(parameters[3]);
+            var startAngle = parseFloat(parameters[4]);
+            var endAngle = parseFloat(parameters[5]);
+            var negative = parseInt(parameters[6]);
+
+            display.arc(layer, x, y, radius, startAngle, endAngle, negative != 0);
+
+        }
+Line 2433: var layer = getLayer(parseInt(parameters[0]))
+Line 2434: var x = parseInt(parameters[1])
+Line 2435: var y = parseInt(parameters[2])
+Line 2436: var radius = parseInt(parameters[3])
+Line 2437: var startAngle = parseFloat(parameters[4])
+Line 2438: var endAngle = parseFloat(parameters[5])
+Line 2439: var negative = parseInt(parameters[6])
+Line 2445: {
+
+            var stream_index = parseInt(parameters[0]);
+            var mimetype = parameters[1];
+
+            // Create stream 
+            var stream = streams[stream_index] =
+                    new Guacamole.InputStream(guac_client, stream_index);
+
+            // Get player instance via callback
+            var audioPlayer = null;
+            if (guac_client.onaudio)
+                audioPlayer = guac_client.onaudio(stream, mimetype);
+
+            // If unsuccessful, try to use a default implementation
+            if (!audioPlayer)
+                audioPlayer = Guacamole.AudioPlayer.getInstance(stream, mimetype);
+
+            // If we have successfully retrieved an audio player, send success response
+            if (audioPlayer) {
+                audioPlayers[stream_index] = audioPlayer;
+                guac_client.sendAck(stream_index, "OK", 0x0000);
+            }
+
+            // Otherwise, mimetype must be unsupported
+            else
+                guac_client.sendAck(str...
+Line 2447: var stream_index = parseInt(parameters[0])
+Line 2448: var mimetype = parameters[1]
+Line 2451: var stream = streams[stream_index] =
+                    new Guacamole.InputStream(guac_client, stream_index)
+Line 2464: {
+                audioPlayers[stream_index] = audioPlayer;
+                guac_client.sendAck(stream_index, "OK", 0x0000);
+            }
+Line 2465: audioPlayers[stream_index] = audioPlayer
+Line 2475: {
+
+            // Get stream 
+            var stream_index = parseInt(parameters[0]);
+            var data = parameters[1];
+            var stream = streams[stream_index];
+
+            // Write data
+            if (stream && stream.onblob)
+                stream.onblob(data);
+
+        }
+Line 2478: var stream_index = parseInt(parameters[0])
+Line 2479: var data = parameters[1]
+Line 2480: var stream = streams[stream_index]
+Line 2488: {
+
+            // Get object
+            var objectIndex = parseInt(parameters[0]);
+            var object = objects[objectIndex];
+
+            var streamIndex = parseInt(parameters[1]);
+            var mimetype = parameters[2];
+            var name = parameters[3];
+
+            // Create stream if handler defined
+            if (object && object.onbody) {
+                var stream = streams[streamIndex] = new Guacamole.InputStream(guac_client, streamIndex);
+                object.onbody(stream, mimetype, name);
+            }
+
+            // Otherwise, unsupported
+            else
+                guac_client.sendAck(streamIndex, "Receipt of body unsupported", 0x0100);
+
+        }
+Line 2491: var objectIndex = parseInt(parameters[0])
+Line 2492: var object = objects[objectIndex]
+Line 2494: var streamIndex = parseInt(parameters[1])
+Line 2495: var mimetype = parameters[2]
+Line 2496: var name = parameters[3]
+Line 2499: {
+                var stream = streams[streamIndex] = new Guacamole.InputStream(guac_client, streamIndex);
+                object.onbody(stream, mimetype, name);
+            }
+Line 2500: var stream = streams[streamIndex] = new Guacamole.InputStream(guac_client, streamIndex)
+Line 2510: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var r = parseInt(parameters[2]);
+            var g = parseInt(parameters[3]);
+            var b = parseInt(parameters[4]);
+            var a = parseInt(parameters[5]);
+
+            display.setChannelMask(layer, channelMask);
+            display.fillColor(layer, r, g, b, a);
+
+        }
+Line 2512: var channelMask = parseInt(parameters[0])
+Line 2513: var layer = getLayer(parseInt(parameters[1]))
+Line 2514: var r = parseInt(parameters[2])
+Line 2515: var g = parseInt(parameters[3])
+Line 2516: var b = parseInt(parameters[4])
+Line 2517: var a = parseInt(parameters[5])
+Line 2524: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.clip(layer);
+
+        }
+Line 2526: var layer = getLayer(parseInt(parameters[0]))
+Line 2528: display.clip(layer)
+Line 2532: {
+
+            var stream_index = parseInt(parameters[0]);
+            var mimetype = parameters[1];
+
+            // Create stream 
+            if (guac_client.onclipboard) {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onclipboard(stream, mimetype);
+            }
+
+            // Otherwise, unsupported
+            else
+                guac_client.sendAck(stream_index, "Clipboard unsupported", 0x0100);
+
+        }
+Line 2534: var stream_index = parseInt(parameters[0])
+Line 2535: var mimetype = parameters[1]
+Line 2538: {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onclipboard(stream, mimetype);
+            }
+Line 2539: var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index)
+Line 2549: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.close(layer);
+
+        }
+Line 2551: var layer = getLayer(parseInt(parameters[0]))
+Line 2557: {
+
+            var srcL = getLayer(parseInt(parameters[0]));
+            var srcX = parseInt(parameters[1]);
+            var srcY = parseInt(parameters[2]);
+            var srcWidth = parseInt(parameters[3]);
+            var srcHeight = parseInt(parameters[4]);
+            var channelMask = parseInt(parameters[5]);
+            var dstL = getLayer(parseInt(parameters[6]));
+            var dstX = parseInt(parameters[7]);
+            var dstY = parseInt(parameters[8]);
+
+            display.setChannelMask(dstL, channelMask);
+            display.copy(srcL, srcX, srcY, srcWidth, srcHeight, 
+                         dstL, dstX, dstY);
+
+        }
+Line 2559: var srcL = getLayer(parseInt(parameters[0]))
+Line 2560: var srcX = parseInt(parameters[1])
+Line 2561: var srcY = parseInt(parameters[2])
+Line 2562: var srcWidth = parseInt(parameters[3])
+Line 2563: var srcHeight = parseInt(parameters[4])
+Line 2564: var channelMask = parseInt(parameters[5])
+Line 2565: var dstL = getLayer(parseInt(parameters[6]))
+Line 2566: var dstX = parseInt(parameters[7])
+Line 2567: var dstY = parseInt(parameters[8])
+Line 2570: display.copy(srcL, srcX, srcY, srcWidth, srcHeight, 
+                         dstL, dstX, dstY)
+Line 2575: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var cap = lineCap[parseInt(parameters[2])];
+            var join = lineJoin[parseInt(parameters[3])];
+            var thickness = parseInt(parameters[4]);
+            var r = parseInt(parameters[5]);
+            var g = parseInt(parameters[6]);
+            var b = parseInt(parameters[7]);
+            var a = parseInt(parameters[8]);
+
+            display.setChannelMask(layer, channelMask);
+            display.strokeColor(layer, cap, join, thickness, r, g, b, a);
+
+        }
+Line 2577: var channelMask = parseInt(parameters[0])
+Line 2578: var layer = getLayer(parseInt(parameters[1]))
+Line 2579: var cap = lineCap[parseInt(parameters[2])]
+Line 2580: var join = lineJoin[parseInt(parameters[3])]
+Line 2581: var thickness = parseInt(parameters[4])
+Line 2582: var r = parseInt(parameters[5])
+Line 2583: var g = parseInt(parameters[6])
+Line 2584: var b = parseInt(parameters[7])
+Line 2585: var a = parseInt(parameters[8])
+Line 2592: {
+
+            var cursorHotspotX = parseInt(parameters[0]);
+            var cursorHotspotY = parseInt(parameters[1]);
+            var srcL = getLayer(parseInt(parameters[2]));
+            var srcX = parseInt(parameters[3]);
+            var srcY = parseInt(parameters[4]);
+            var srcWidth = parseInt(parameters[5]);
+            var srcHeight = parseInt(parameters[6]);
+
+            display.setCursor(cursorHotspotX, cursorHotspotY,
+                              srcL, srcX, srcY, srcWidth, srcHeight);
+
+        }
+Line 2594: var cursorHotspotX = parseInt(parameters[0])
+Line 2595: var cursorHotspotY = parseInt(parameters[1])
+Line 2596: var srcL = getLayer(parseInt(parameters[2]))
+Line 2597: var srcX = parseInt(parameters[3])
+Line 2598: var srcY = parseInt(parameters[4])
+Line 2599: var srcWidth = parseInt(parameters[5])
+Line 2600: var srcHeight = parseInt(parameters[6])
+Line 2607: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var cp1x = parseInt(parameters[1]);
+            var cp1y = parseInt(parameters[2]);
+            var cp2x = parseInt(parameters[3]);
+            var cp2y = parseInt(parameters[4]);
+            var x = parseInt(parameters[5]);
+            var y = parseInt(parameters[6]);
+
+            display.curveTo(layer, cp1x, cp1y, cp2x, cp2y, x, y);
+
+        }
+Line 2609: var layer = getLayer(parseInt(parameters[0]))
+Line 2610: var cp1x = parseInt(parameters[1])
+Line 2611: var cp1y = parseInt(parameters[2])
+Line 2612: var cp2x = parseInt(parameters[3])
+Line 2613: var cp2y = parseInt(parameters[4])
+Line 2614: var x = parseInt(parameters[5])
+Line 2615: var y = parseInt(parameters[6])
+Line 2628: {
+            
+            var layer_index = parseInt(parameters[0]);
+
+            // If visible layer, remove from parent
+            if (layer_index > 0) {
+
+                // Remove from parent
+                var layer = getLayer(layer_index);
+                display.dispose(layer);
+
+                // Delete reference
+                delete layers[layer_index];
+
+            }
+
+            // If buffer, just delete reference
+            else if (layer_index < 0)
+                delete layers[layer_index];
+
+            // Attempting to dispose the root layer currently has no effect.
+
+        }
+Line 2630: var layer_index = parseInt(parameters[0])
+Line 2633: {
+
+                // Remove from parent
+                var layer = getLayer(layer_index);
+                display.dispose(layer);
+
+                // Delete reference
+                delete layers[layer_index];
+
+            }
+Line 2636: getLayer(layer_index)
+Line 2640: delete layers[layer_index]
+Line 2652: {
+
+            var layer_index = parseInt(parameters[0]);
+            var a = parseFloat(parameters[1]);
+            var b = parseFloat(parameters[2]);
+            var c = parseFloat(parameters[3]);
+            var d = parseFloat(parameters[4]);
+            var e = parseFloat(parameters[5]);
+            var f = parseFloat(parameters[6]);
+
+            // Only valid for visible layers (not buffers)
+            if (layer_index >= 0) {
+                var layer = getLayer(layer_index);
+                display.distort(layer, a, b, c, d, e, f);
+            }
+
+        }
+Line 2654: var layer_index = parseInt(parameters[0])
+Line 2655: var a = parseFloat(parameters[1])
+Line 2656: var b = parseFloat(parameters[2])
+Line 2657: var c = parseFloat(parameters[3])
+Line 2658: var d = parseFloat(parameters[4])
+Line 2659: var e = parseFloat(parameters[5])
+Line 2660: var f = parseFloat(parameters[6])
+Line 2664: getLayer(layer_index)
+Line 2670: {
+
+            var reason = parameters[0];
+            var code = parseInt(parameters[1]);
+
+            // Call handler if defined
+            if (guac_client.onerror)
+                guac_client.onerror(new Guacamole.Status(code, reason));
+
+            guac_client.disconnect();
+
+        }
+Line 2672: var reason = parameters[0]
+Line 2673: var code = parseInt(parameters[1])
+Line 2683: {
+
+            var stream_index = parseInt(parameters[0]);
+
+            // Get stream
+            var stream = streams[stream_index];
+            if (stream) {
+
+                // Signal end of stream if handler defined
+                if (stream.onend)
+                    stream.onend();
+
+                // Invalidate stream
+                delete streams[stream_index];
+
+            }
+
+        }
+Line 2685: var stream_index = parseInt(parameters[0])
+Line 2688: var stream = streams[stream_index]
+Line 2689: {
+
+                // Signal end of stream if handler defined
+                if (stream.onend)
+                    stream.onend();
+
+                // Invalidate stream
+                delete streams[stream_index];
+
+            }
+Line 2696: delete streams[stream_index]
+Line 2702: {
+
+            var stream_index = parseInt(parameters[0]);
+            var mimetype = parameters[1];
+            var filename = parameters[2];
+
+            // Create stream 
+            if (guac_client.onfile) {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onfile(stream, mimetype, filename);
+            }
+
+            // Otherwise, unsupported
+            else
+                guac_client.sendAck(stream_index, "File transfer unsupported", 0x0100);
+
+        }
+Line 2704: var stream_index = parseInt(parameters[0])
+Line 2705: var mimetype = parameters[1]
+Line 2706: var filename = parameters[2]
+Line 2709: {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onfile(stream, mimetype, filename);
+            }
+Line 2710: var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index)
+Line 2720: {
+
+            var objectIndex = parseInt(parameters[0]);
+            var name = parameters[1];
+
+            // Create object, if supported
+            if (guac_client.onfilesystem) {
+                var object = objects[objectIndex] = new Guacamole.Object(guac_client, objectIndex);
+                guac_client.onfilesystem(object, name);
+            }
+
+            // If unsupported, simply ignore the availability of the filesystem
+
+        }
+Line 2722: var objectIndex = parseInt(parameters[0])
+Line 2723: var name = parameters[1]
+Line 2726: {
+                var object = objects[objectIndex] = new Guacamole.Object(guac_client, objectIndex);
+                guac_client.onfilesystem(object, name);
+            }
+Line 2727: var object = objects[objectIndex] = new Guacamole.Object(guac_client, objectIndex)
+Line 2728: guac_client.onfilesystem(object, name)
+Line 2735: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.setTransform(layer, 1, 0, 0, 1, 0, 0);
+
+        }
+Line 2737: var layer = getLayer(parseInt(parameters[0]))
+Line 2739: display.setTransform(layer, 1, 0, 0, 1, 0, 0)
+Line 2743: {
+
+            var stream_index = parseInt(parameters[0]);
+            var channelMask = parseInt(parameters[1]);
+            var layer = getLayer(parseInt(parameters[2]));
+            var mimetype = parameters[3];
+            var x = parseInt(parameters[4]);
+            var y = parseInt(parameters[5]);
+
+            // Create stream
+            var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+            var reader = new Guacamole.DataURIReader(stream, mimetype);
+
+            // Draw image when stream is complete
+            reader.onend = function drawImageBlob() {
+                display.setChannelMask(layer, channelMask);
+                display.draw(layer, x, y, reader.getURI());
+            };
+
+        }
+Line 2745: var stream_index = parseInt(parameters[0])
+Line 2746: var channelMask = parseInt(parameters[1])
+Line 2747: var layer = getLayer(parseInt(parameters[2]))
+Line 2748: var mimetype = parameters[3]
+Line 2749: var x = parseInt(parameters[4])
+Line 2750: var y = parseInt(parameters[5])
+Line 2753: var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index)
+Line 2759: display.draw(layer, x, y, reader.getURI())
+Line 2764: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var x = parseInt(parameters[2]);
+            var y = parseInt(parameters[3]);
+            var data = parameters[4];
+
+            display.setChannelMask(layer, channelMask);
+            display.draw(layer, x, y, "data:image/jpeg;base64," + data);
+
+        }
+Line 2766: var channelMask = parseInt(parameters[0])
+Line 2767: var layer = getLayer(parseInt(parameters[1]))
+Line 2768: var x = parseInt(parameters[2])
+Line 2769: var y = parseInt(parameters[3])
+Line 2770: var data = parameters[4]
+Line 2773: display.draw(layer, x, y, "data:image/jpeg;base64," + data)
+Line 2777: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var srcLayer = getLayer(parseInt(parameters[2]));
+
+            display.setChannelMask(layer, channelMask);
+            display.fillLayer(layer, srcLayer);
+
+        }
+Line 2779: var channelMask = parseInt(parameters[0])
+Line 2780: var layer = getLayer(parseInt(parameters[1]))
+Line 2781: var srcLayer = getLayer(parseInt(parameters[2]))
+Line 2788: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var x = parseInt(parameters[1]);
+            var y = parseInt(parameters[2]);
+
+            display.lineTo(layer, x, y);
+
+        }
+Line 2790: var layer = getLayer(parseInt(parameters[0]))
+Line 2791: var x = parseInt(parameters[1])
+Line 2792: var y = parseInt(parameters[2])
+Line 2798: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var srcLayer = getLayer(parseInt(parameters[2]));
+
+            display.setChannelMask(layer, channelMask);
+            display.strokeLayer(layer, srcLayer);
+
+        }
+Line 2800: var channelMask = parseInt(parameters[0])
+Line 2801: var layer = getLayer(parseInt(parameters[1]))
+Line 2802: var srcLayer = getLayer(parseInt(parameters[2]))
+Line 2809: {
+
+            var x = parseInt(parameters[0]);
+            var y = parseInt(parameters[1]);
+
+            // Display and move software cursor to received coordinates
+            display.showCursor(true);
+            display.moveCursor(x, y);
+
+        }
+Line 2811: var x = parseInt(parameters[0])
+Line 2812: var y = parseInt(parameters[1])
+Line 2820: {
+            
+            var layer_index = parseInt(parameters[0]);
+            var parent_index = parseInt(parameters[1]);
+            var x = parseInt(parameters[2]);
+            var y = parseInt(parameters[3]);
+            var z = parseInt(parameters[4]);
+
+            // Only valid for non-default layers
+            if (layer_index > 0 && parent_index >= 0) {
+                var layer = getLayer(layer_index);
+                var parent = getLayer(parent_index);
+                display.move(layer, parent, x, y, z);
+            }
+
+        }
+Line 2822: var layer_index = parseInt(parameters[0])
+Line 2823: var parent_index = parseInt(parameters[1])
+Line 2824: var x = parseInt(parameters[2])
+Line 2825: var y = parseInt(parameters[3])
+Line 2826: var z = parseInt(parameters[4])
+Line 2830: getLayer(layer_index)
+Line 2831: getLayer(parent_index)
+Line 2832: display.move(layer, parent, x, y, z)
+Line 2841: {
+            var parser = getParser(parseInt(parameters[0]));
+            parser.receive(parameters[1]);
+        }
+Line 2842: var parser = getParser(parseInt(parameters[0]))
+Line 2843: parser.receive(parameters[1])
+Line 2846: {
+
+            var stream_index = parseInt(parameters[0]);
+            var mimetype = parameters[1];
+            var name = parameters[2];
+
+            // Create stream 
+            if (guac_client.onpipe) {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onpipe(stream, mimetype, name);
+            }
+
+            // Otherwise, unsupported
+            else
+                guac_client.sendAck(stream_index, "Named pipes unsupported", 0x0100);
+
+        }
+Line 2848: var stream_index = parseInt(parameters[0])
+Line 2849: var mimetype = parameters[1]
+Line 2850: var name = parameters[2]
+Line 2853: {
+                var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index);
+                guac_client.onpipe(stream, mimetype, name);
+            }
+Line 2854: var stream = streams[stream_index] = new Guacamole.InputStream(guac_client, stream_index)
+Line 2864: {
+
+            var channelMask = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var x = parseInt(parameters[2]);
+            var y = parseInt(parameters[3]);
+            var data = parameters[4];
+
+            display.setChannelMask(layer, channelMask);
+            display.draw(layer, x, y, "data:image/png;base64," + data);
+
+        }
+Line 2866: var channelMask = parseInt(parameters[0])
+Line 2867: var layer = getLayer(parseInt(parameters[1]))
+Line 2868: var x = parseInt(parameters[2])
+Line 2869: var y = parseInt(parameters[3])
+Line 2870: var data = parameters[4]
+Line 2873: display.draw(layer, x, y, "data:image/png;base64," + data)
+Line 2877: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.pop(layer);
+
+        }
+Line 2879: var layer = getLayer(parseInt(parameters[0]))
+Line 2885: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.push(layer);
+
+        }
+Line 2887: var layer = getLayer(parseInt(parameters[0]))
+Line 2889: display.push(layer)
+Line 2893: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var x = parseInt(parameters[1]);
+            var y = parseInt(parameters[2]);
+            var w = parseInt(parameters[3]);
+            var h = parseInt(parameters[4]);
+
+            display.rect(layer, x, y, w, h);
+
+        }
+Line 2895: var layer = getLayer(parseInt(parameters[0]))
+Line 2896: var x = parseInt(parameters[1])
+Line 2897: var y = parseInt(parameters[2])
+Line 2898: var w = parseInt(parameters[3])
+Line 2899: var h = parseInt(parameters[4])
+Line 2901: display.rect(layer, x, y, w, h)
+Line 2905: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+
+            display.reset(layer);
+
+        }
+Line 2907: var layer = getLayer(parseInt(parameters[0]))
+Line 2913: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var name = parameters[1];
+            var value = parameters[2];
+
+            // Call property handler if defined
+            var handler = layerPropertyHandlers[name];
+            if (handler)
+                handler(layer, value);
+
+        }
+Line 2915: var layer = getLayer(parseInt(parameters[0]))
+Line 2916: var name = parameters[1]
+Line 2917: var value = parameters[2]
+Line 2920: var handler = layerPropertyHandlers[name]
+Line 2926: {
+            
+            var layer_index = parseInt(parameters[0]);
+            var a = parseInt(parameters[1]);
+
+            // Only valid for visible layers (not buffers)
+            if (layer_index >= 0) {
+                var layer = getLayer(layer_index);
+                display.shade(layer, a);
+            }
+
+        }
+Line 2928: var layer_index = parseInt(parameters[0])
+Line 2929: var a = parseInt(parameters[1])
+Line 2933: getLayer(layer_index)
+Line 2939: {
+
+            var layer_index = parseInt(parameters[0]);
+            var layer = getLayer(layer_index);
+            var width = parseInt(parameters[1]);
+            var height = parseInt(parameters[2]);
+
+            display.resize(layer, width, height);
+
+        }
+Line 2941: var layer_index = parseInt(parameters[0])
+Line 2942: getLayer(layer_index)
+Line 2943: var width = parseInt(parameters[1])
+Line 2944: var height = parseInt(parameters[2])
+Line 2950: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var x = parseInt(parameters[1]);
+            var y = parseInt(parameters[2]);
+
+            display.moveTo(layer, x, y);
+
+        }
+Line 2952: var layer = getLayer(parseInt(parameters[0]))
+Line 2953: var x = parseInt(parameters[1])
+Line 2954: var y = parseInt(parameters[2])
+Line 2960: {
+
+            var timestamp = parseInt(parameters[0]);
+
+            // Flush display, send sync when done
+            display.flush(function displaySyncComplete() {
+
+                // Synchronize all audio players
+                for (var index in audioPlayers) {
+                    var audioPlayer = audioPlayers[index];
+                    if (audioPlayer)
+                        audioPlayer.sync();
+                }
+
+                // Send sync response to server
+                if (timestamp !== currentTimestamp) {
+                    tunnel.sendMessage("sync", timestamp);
+                    currentTimestamp = timestamp;
+                }
+
+            });
+
+            // If received first update, no longer waiting.
+            if (currentState === STATE_WAITING)
+                setState(STATE_CONNECTED);
+
+            // Call sync handler if defined
+            if (guac_client.onsync)
+                guac_client.onsync(timestamp);
+
+        }
+Line 2962: var timestamp = parseInt(parameters[0])
+Line 2968: for (var index in audioPlayers) {
+                    var audioPlayer = audioPlayers[index];
+                    if (audioPlayer)
+                        audioPlayer.sync();
+                }
+Line 2969: var audioPlayer = audioPlayers[index]
+Line 2971: audioPlayer.sync()
+Line 2984: setState(STATE_CONNECTED)
+Line 2992: {
+
+            var srcL = getLayer(parseInt(parameters[0]));
+            var srcX = parseInt(parameters[1]);
+            var srcY = parseInt(parameters[2]);
+            var srcWidth = parseInt(parameters[3]);
+            var srcHeight = parseInt(parameters[4]);
+            var function_index = parseInt(parameters[5]);
+            var dstL = getLayer(parseInt(parameters[6]));
+            var dstX = parseInt(parameters[7]);
+            var dstY = parseInt(parameters[8]);
+
+            /* SRC */
+            if (function_index === 0x3)
+                display.put(srcL, srcX, srcY, srcWidth, srcHeight, 
+                    dstL, dstX, dstY);
+
+            /* Anything else that isn't a NO-OP */
+            else if (function_index !== 0x5)
+                display.transfer(srcL, srcX, srcY, srcWidth, srcHeight, 
+                    dstL, dstX, dstY, Guacamole.Client.DefaultTransferFunction[function_index]);
+
+        }
+Line 2994: var srcL = getLayer(parseInt(parameters[0]))
+Line 2995: var srcX = parseInt(parameters[1])
+Line 2996: var srcY = parseInt(parameters[2])
+Line 2997: var srcWidth = parseInt(parameters[3])
+Line 2998: var srcHeight = parseInt(parameters[4])
+Line 2999: var function_index = parseInt(parameters[5])
+Line 3000: var dstL = getLayer(parseInt(parameters[6]))
+Line 3001: var dstX = parseInt(parameters[7])
+Line 3002: var dstY = parseInt(parameters[8])
+Line 3011: display.transfer(srcL, srcX, srcY, srcWidth, srcHeight, 
+                    dstL, dstX, dstY, Guacamole.Client.DefaultTransferFunction[function_index])
+Line 3012: Guacamole.Client.DefaultTransferFunction[function_index]
+Line 3016: {
+
+            var layer = getLayer(parseInt(parameters[0]));
+            var a = parseFloat(parameters[1]);
+            var b = parseFloat(parameters[2]);
+            var c = parseFloat(parameters[3]);
+            var d = parseFloat(parameters[4]);
+            var e = parseFloat(parameters[5]);
+            var f = parseFloat(parameters[6]);
+
+            display.transform(layer, a, b, c, d, e, f);
+
+        }
+Line 3018: var layer = getLayer(parseInt(parameters[0]))
+Line 3019: var a = parseFloat(parameters[1])
+Line 3020: var b = parseFloat(parameters[2])
+Line 3021: var c = parseFloat(parameters[3])
+Line 3022: var d = parseFloat(parameters[4])
+Line 3023: var e = parseFloat(parameters[5])
+Line 3024: var f = parseFloat(parameters[6])
+Line 3030: {
+
+            // Get object
+            var objectIndex = parseInt(parameters[0]);
+            var object = objects[objectIndex];
+
+            // Signal end of object definition
+            if (object && object.onundefine)
+                object.onundefine();
+
+        }
+Line 3033: var objectIndex = parseInt(parameters[0])
+Line 3034: var object = objects[objectIndex]
+Line 3042: {
+
+            var stream_index = parseInt(parameters[0]);
+            var layer = getLayer(parseInt(parameters[1]));
+            var mimetype = parameters[2];
+
+            // Create stream
+            var stream = streams[stream_index] =
+                    new Guacamole.InputStream(guac_client, stream_index);
+
+            // Get player instance via callback
+            var videoPlayer = null;
+            if (guac_client.onvideo)
+                videoPlayer = guac_client.onvideo(stream, layer, mimetype);
+
+            // If unsuccessful, try to use a default implementation
+            if (!videoPlayer)
+                videoPlayer = Guacamole.VideoPlayer.getInstance(stream, layer, mimetype);
+
+            // If we have successfully retrieved an video player, send success response
+            if (videoPlayer) {
+                videoPlayers[stream_index] = videoPlayer;
+                guac_client.sendAck(stream_index, "OK", 0x0000);
+            }
+
+            // Otherwise, mimetype must...
+Line 3044: var stream_index = parseInt(parameters[0])
+Line 3045: var layer = getLayer(parseInt(parameters[1]))
+Line 3046: var mimetype = parameters[2]
+Line 3049: var stream = streams[stream_index] =
+                    new Guacamole.InputStream(guac_client, stream_index)
+Line 3062: {
+                videoPlayers[stream_index] = videoPlayer;
+                guac_client.sendAck(stream_index, "OK", 0x0000);
+            }
+Line 3063: videoPlayers[stream_index] = videoPlayer
+Line 3075: {
+
+        var handler = instructionHandlers[opcode];
+        if (handler)
+            handler(parameters);
+
+    }
+Line 3077: var handler = instructionHandlers[opcode]
+Line 3092: setState(STATE_DISCONNECTING)
+Line 3101: setState(STATE_DISCONNECTED)
+Line 3115: {
+
+        setState(STATE_CONNECTING);
+
+        try {
+            tunnel.connect(data);
+        }
+        catch (status) {
+            setState(STATE_IDLE);
+            throw status;
+        }
+
+        // Ping every 5 seconds (ensure connection alive)
+        pingInterval = window.setInterval(function() {
+            tunnel.sendMessage("nop");
+        }, 5000);
+
+        setState(STATE_WAITING);
+    }
+Line 3117: setState(STATE_CONNECTING)
+Line 3123: setState(STATE_IDLE)
+Line 3128: pingInterval = window.setInterval(function() {
+            tunnel.sendMessage("nop");
+        }, 5000)
+Line 3132: setState(STATE_WAITING)
+Line 3333: {
+
+    /**
+     * Reference to this Guacamole.Display.
+     * @private
+     */
+    var guac_display = this;
+
+    var displayWidth = 0;
+    var displayHeight = 0;
+    var displayScale = 1;
+
+    // Create display
+    var display = document.createElement("div");
+    display.style.position = "relative";
+    display.style.width = displayWidth + "px";
+    display.style.height = displayHeight + "px";
+
+    // Ensure transformations on display originate at 0,0
+    display.style.transformOrigin =
+    display.style.webkitTransformOrigin =
+    display.style.MozTransformOrigin =
+    display.style.OTransformOrigin =
+    display.style.msTransformOrigin =
+        "0 0";
+
+    // Create default layer
+    var default_layer = new Guacamole.Display.VisibleLayer(displayWidth, displayHeight);
+
+    // Create cursor layer
+    var cursor = new Guacamole.Display.VisibleLayer(0, 0);
+    cursor.setChannelMask(Guacamole.Layer.SRC);
+
+    // Add default layer and cursor to display
+    display.appendChild(default_l...
+Line 3367: display.appendChild(default_layer.getElement())
+Line 3368: display.appendChild(cursor.getElement())
+Line 3377: bounds.appendChild(display)
+Line 3447: var tasks = []
+Line 3455: var frames = []
+Line 3466: {
+
+            var frame = frames[rendered_frames];
+            if (!frame.isReady())
+                break;
+
+            frame.flush();
+            rendered_frames++;
+
+        }
+Line 3468: var frame = frames[rendered_frames]
+Line 3525: (_tmp_99 = tasks[i]).execute
+Line 3528: callback()
+Line 3572: this.execute
+Line 3592: tasks.push(task)
+Line 3655: layer.move(default_layer, 0, 0, 0)
+Line 3681: {
+
+        // Add frame, reset tasks
+        frames.push(new Frame(callback, tasks));
+        tasks = [];
+
+        // Attempt flush
+        __flush_frames();
+
+    }
+Line 3684: frames.push(new Frame(callback, tasks))
+Line 3685: tasks = []
+Line 3713: scheduleTask(function __display_set_cursor() {
+
+            // Set hotspot
+            guac_display.cursorHotspotX = hotspotX;
+            guac_display.cursorHotspotY = hotspotY;
+
+            // Reset cursor size
+            cursor.resize(srcw, srch);
+
+            // Draw cursor to cursor layer
+            cursor.copy(layer, srcx, srcy, srcw, srch, 0, 0);
+            guac_display.moveCursor(guac_display.cursorX, guac_display.cursorY);
+
+            // Fire cursor change event
+            if (guac_display.oncursor)
+                guac_display.oncursor(cursor.toCanvas(), hotspotX, hotspotY);
+
+        })
+Line 3723: cursor.copy(layer, srcx, srcy, srcw, srch, 0, 0)
+Line 3728: guac_display.oncursor(cursor.toCanvas(), hotspotX, hotspotY)
+Line 3787: scheduleTask(function __display_resize() {
+
+            layer.resize(width, height);
+
+            // Resize display if default layer is resized
+            if (layer === default_layer) {
+
+                // Update (set) display size
+                displayWidth = width;
+                displayHeight = height;
+                display.style.width = displayWidth + "px";
+                display.style.height = displayHeight + "px";
+
+                // Update bounds size
+                bounds.style.width = (displayWidth*displayScale) + "px";
+                bounds.style.height = (displayHeight*displayScale) + "px";
+
+                // Notify of resize
+                if (guac_display.onresize)
+                    guac_display.onresize(width, height);
+
+            }
+
+        })
+Line 3806: guac_display.onresize(width, height)
+Line 3824: scheduleTask(function __display_drawImage() {
+            layer.drawImage(x, y, image);
+        })
+Line 3852: scheduleTask(function __display_drawBlob() {
+
+            // Draw the image only if it loaded without errors
+            if (image.width && image.height)
+                layer.drawImage(x, y, image);
+
+            // Blob URL no longer needed
+            URL.revokeObjectURL(url);
+
+        }, true)
+Line 3883: scheduleTask(function __display_draw() {
+
+            // Draw the image only if it loaded without errors
+            if (image.width && image.height)
+                layer.drawImage(x, y, image);
+
+        }, true)
+Line 3917: video.addEventListener("play", function() {
+            
+            function render_callback() {
+                layer.drawImage(0, 0, video);
+                if (!video.ended)
+                    window.setTimeout(render_callback, 20);
+            }
+            
+            render_callback();
+            
+        }, false)
+Line 3929: scheduleTask(video.play)
+Line 3956: scheduleTask(function __display_transfer() {
+            dstLayer.transfer(srcLayer, srcx, srcy, srcw, srch, x, y, transferFunction);
+        })
+Line 3957: dstLayer.transfer(srcLayer, srcx, srcy, srcw, srch, x, y, transferFunction)
+Line 3981: scheduleTask(function __display_put() {
+            dstLayer.put(srcLayer, srcx, srcy, srcw, srch, x, y);
+        })
+Line 4009: scheduleTask(function __display_copy() {
+            dstLayer.copy(srcLayer, srcx, srcy, srcw, srch, x, y);
+        })
+Line 4010: dstLayer.copy(srcLayer, srcx, srcy, srcw, srch, x, y)
+Line 4022: scheduleTask(function __display_moveTo() {
+            layer.moveTo(x, y);
+        })
+Line 4035: scheduleTask(function __display_lineTo() {
+            layer.lineTo(x, y);
+        })
+Line 4055: scheduleTask(function __display_arc() {
+            layer.arc(x, y, radius, startAngle, endAngle, negative);
+        })
+Line 4072: scheduleTask(function __display_curveTo() {
+            layer.curveTo(cp1x, cp1y, cp2x, cp2y, x, y);
+        })
+Line 4084: scheduleTask(function __display_close() {
+            layer.close();
+        })
+Line 4101: scheduleTask(function __display_rect() {
+            layer.rect(x, y, w, h);
+        })
+Line 4102: layer.rect(x, y, w, h)
+Line 4115: scheduleTask(function __display_clip() {
+            layer.clip();
+        })
+Line 4116: layer.clip()
+Line 4138: scheduleTask(function __display_strokeColor() {
+            layer.strokeColor(cap, join, thickness, r, g, b, a);
+        })
+Line 4156: scheduleTask(function __display_fillColor() {
+            layer.fillColor(r, g, b, a);
+        })
+Line 4178: scheduleTask(function __display_strokeLayer() {
+            layer.strokeLayer(cap, join, thickness, srcLayer);
+        })
+Line 4195: scheduleTask(function __display_fillLayer() {
+            layer.fillLayer(srcLayer);
+        })
+Line 4206: scheduleTask(function __display_push() {
+            layer.push();
+        })
+Line 4207: layer.push()
+Line 4217: scheduleTask(function __display_pop() {
+            layer.pop();
+        })
+Line 4229: scheduleTask(function __display_reset() {
+            layer.reset();
+        })
+Line 4247: scheduleTask(function __display_setTransform() {
+            layer.setTransform(a, b, c, d, e, f);
+        })
+Line 4248: layer.setTransform(a, b, c, d, e, f)
+Line 4265: scheduleTask(function __display_transform() {
+            layer.transform(a, b, c, d, e, f);
+        })
+Line 4284: scheduleTask(function __display_setChannelMask() {
+            layer.setChannelMask(mask);
+        })
+Line 4300: scheduleTask(function __display_setMiterLimit() {
+            layer.setMiterLimit(limit);
+        })
+Line 4313: scheduleTask(function disposeLayer() {
+            layer.dispose();
+        })
+Line 4344: scheduleTask(function distortLayer() {
+            layer.distort(a, b, c, d, e, f);
+        })
+Line 4370: scheduleTask(function moveLayer() {
+            layer.move(parent, x, y, z);
+        })
+Line 4371: layer.move(parent, x, y, z)
+Line 4386: scheduleTask(function shadeLayer() {
+            layer.shade(alpha);
+        })
+Line 4443: {
+
+            // Build array of children
+            var children = [];
+            for (var index in layer.children)
+                children.push(layer.children[index]);
+
+            // Sort
+            children.sort(function children_comparator(a, b) {
+
+                // Compare based on Z order
+                var diff = a.z - b.z;
+                if (diff !== 0)
+                    return diff;
+
+                // If Z order identical, use document order
+                var a_element = a.getElement();
+                var b_element = b.getElement();
+                var position = b_element.compareDocumentPosition(a_element);
+
+                if (position & Node.DOCUMENT_POSITION_PRECEDING) return -1;
+                if (position & Node.DOCUMENT_POSITION_FOLLOWING) return  1;
+
+                // Otherwise, assume same
+                return 0;
+
+            });
+
+            // Done
+            return children;
+
+        }
+Line 4446: var children = []
+Line 4447: for (var index in layer.children)
+                children.push(layer.children[index]);
+Line 4448: children.push(layer.children[index])
+Line 4451: children.sort(function children_comparator(a, b) {
+
+                // Compare based on Z order
+                var diff = a.z - b.z;
+                if (diff !== 0)
+                    return diff;
+
+                // If Z order identical, use document order
+                var a_element = a.getElement();
+                var b_element = b.getElement();
+                var position = b_element.compareDocumentPosition(a_element);
+
+                if (position & Node.DOCUMENT_POSITION_PRECEDING) return -1;
+                if (position & Node.DOCUMENT_POSITION_FOLLOWING) return  1;
+
+                // Otherwise, assume same
+                return 0;
+
+            })
+Line 4491: {
+                    var child = children[i];
+                    draw_layer(child, x + child.x, y + child.y);
+                }
+Line 4492: var child = children[i]
+Line 4525: {
+
+    Guacamole.Layer.apply(this, [width, height]);
+
+    /**
+     * Reference to this layer.
+     * @private
+     */
+    var layer = this;
+
+    /**
+     * Identifier which uniquely identifies this layer. This is COMPLETELY
+     * UNRELATED to the index of the underlying layer, which is specific
+     * to the Guacamole protocol, and not relevant at this level.
+     * 
+     * @private
+     * @type {Number}
+     */
+    this.__unique_id = Guacamole.Display.VisibleLayer.__next_id++;
+
+    /**
+     * The opacity of the layer container, where 255 is fully opaque and 0 is
+     * fully transparent.
+     */
+    this.alpha = 0xFF;
+
+    /**
+     * X coordinate of the upper-left corner of this layer container within
+     * its parent, in pixels.
+     * @type {Number}
+     */
+    this.x = 0;
+
+    /**
+     * Y coordinate of the upper-left corner of this layer container within
+     * its parent, in pixels.
+     * @type {Number}
+     */
+    this.y = 0;
+
+    /**
+     * Z stacking order of this layer ...
+Line 4527: Guacamole.Layer.apply(this, [width, height])
+Line 4579: this.matrix = [1, 0, 0, 1, 0, 0]
+Line 4601: div.appendChild(canvas)
+Line 4687: {
+
+            // Maintain relationship
+            if (layer.parent)
+                delete layer.parent.children[layer.__unique_id];
+            layer.parent = parent;
+            parent.children[layer.__unique_id] = layer;
+
+            // Reparent element
+            var parent_element = parent.getElement();
+            parent_element.appendChild(div);
+
+        }
+Line 4693: parent.children[layer.__unique_id] = layer
+Line 4697: parent_element.appendChild(div)
+Line 4726: {
+            delete layer.parent.children[layer.__unique_id];
+            layer.parent = null;
+        }
+Line 4727: delete layer.parent.children[layer.__unique_id]
+Line 4748: {
+
+        // Store matrix
+        layer.matrix = [a, b, c, d, e, f];
+
+        // Generate matrix transformation
+        matrix =
+
+            /* a c e
+             * b d f
+             * 0 0 1
+             */
+    
+            "matrix(" + a + "," + b + "," + c + "," + d + "," + e + "," + f + ")";
+
+        // Set layer transform 
+        div.style.transform =
+        div.style.WebkitTransform =
+        div.style.MozTransform =
+        div.style.OTransform =
+        div.style.msTransform =
+
+            translate + " " + matrix;
+
+    }
+Line 4751: layer.matrix = [a, b, c, d, e, f]
+Line 4849: {
+
+    /**
+     * Reference to this integer pool.
+     *
+     * @private
+     */
+    var guac_pool = this;
+
+    /**
+     * Array of available integers.
+     *
+     * @private
+     * @type {Number[]}
+     */
+    var pool = [];
+
+    /**
+     * The next integer to return if no more integers remain.
+     * @type {Number}
+     */
+    this.next_int = 0;
+
+    /**
+     * Returns the next available integer in the pool. If possible, a previously
+     * used integer will be returned.
+     * 
+     * @return {Number} The next available integer.
+     */
+    this.next = function() {
+
+        // If free'd integers exist, return one of those
+        if (pool.length > 0)
+            return pool.shift();
+
+        // Otherwise, return a new integer
+        return guac_pool.next_int++;
+
+    };
+
+    /**
+     * Frees the given integer, allowing it to be reused.
+     * 
+     * @param {Number} integer The integer to free.
+     */
+    this.free = function(integer) {
+        pool.push(integer);
+    };
+
+}
+Line 4864: var pool = []
+Line 4895: pool.push(integer)
+Line 5010: {
+
+    /**
+     * Reference to this Guacamole.Keyboard.
+     * @private
+     */
+    var guac_keyboard = this;
+
+    /**
+     * Fired whenever the user presses a key with the element associated
+     * with this Guacamole.Keyboard in focus.
+     * 
+     * @event
+     * @param {Number} keysym The keysym of the key being pressed.
+     * @return {Boolean} true if the key event should be allowed through to the
+     *                   browser, false otherwise.
+     */
+    this.onkeydown = null;
+
+    /**
+     * Fired whenever the user releases a key with the element associated
+     * with this Guacamole.Keyboard in focus.
+     * 
+     * @event
+     * @param {Number} keysym The keysym of the key being released.
+     */
+    this.onkeyup = null;
+
+    /**
+     * A key event having a corresponding timestamp. This event is non-specific.
+     * Its subclasses should be used instead when recording specific key
+     * events.
+     *
+     * @private
+     * @constructor
+     */
+    var KeyEvent = func...
+Line 5117: {
+
+        // We extend KeyEvent
+        KeyEvent.apply(this);
+
+        /**
+         * The JavaScript key code of the key pressed.
+         *
+         * @type {Number}
+         */
+        this.keyCode = keyCode;
+
+        /**
+         * The legacy DOM3 "keyIdentifier" of the key pressed, as defined at:
+         * http://www.w3.org/TR/2009/WD-DOM-Level-3-Events-20090908/#events-Events-KeyboardEvent
+         *
+         * @type {String}
+         */
+        this.keyIdentifier = keyIdentifier;
+
+        /**
+         * The standard name of the key pressed, as defined at:
+         * http://www.w3.org/TR/DOM-Level-3-Events/#events-KeyboardEvent
+         * 
+         * @type {String}
+         */
+        this.key = key;
+
+        /**
+         * The location on the keyboard corresponding to the key pressed, as
+         * defined at:
+         * http://www.w3.org/TR/DOM-Level-3-Events/#events-KeyboardEvent
+         * 
+         * @type {Number}
+         */
+        this.location = location;
+
+        /...
+Line 5183: recentKeysym[keyCode] = this.keysym
+Line 5241: {
+
+        // We extend KeyEvent
+        KeyEvent.apply(this);
+
+        /**
+         * The JavaScript key code of the key released.
+         *
+         * @type {Number}
+         */
+        this.keyCode = keyCode;
+
+        /**
+         * The legacy DOM3 "keyIdentifier" of the key released, as defined at:
+         * http://www.w3.org/TR/2009/WD-DOM-Level-3-Events-20090908/#events-Events-KeyboardEvent
+         *
+         * @type {String}
+         */
+        this.keyIdentifier = keyIdentifier;
+
+        /**
+         * The standard name of the key released, as defined at:
+         * http://www.w3.org/TR/DOM-Level-3-Events/#events-KeyboardEvent
+         * 
+         * @type {String}
+         */
+        this.key = key;
+
+        /**
+         * The location on the keyboard corresponding to the key released, as
+         * defined at:
+         * http://www.w3.org/TR/DOM-Level-3-Events/#events-KeyboardEvent
+         * 
+         * @type {Number}
+         */
+        this.location = location;
+
+     ...
+Line 5279: this.keysym =  recentKeysym[keyCode]
+                    || keysym_from_keycode(keyCode, location)
+                    || keysym_from_key_identifier(key, location)
+Line 5297: var eventLog = []
+Line 5304: var keycodeKeysyms = {
+        8:   [0xFF08], // backspace
+        9:   [0xFF09], // tab
+        12:  [0xFF0B, 0xFF0B, 0xFF0B, 0xFFB5], // clear       / KP 5
+        13:  [0xFF0D], // enter
+        16:  [0xFFE1, 0xFFE1, 0xFFE2], // shift
+        17:  [0xFFE3, 0xFFE3, 0xFFE4], // ctrl
+        18:  [0xFFE9, 0xFFE9, 0xFE03], // alt
+        19:  [0xFF13], // pause/break
+        20:  [0xFFE5], // caps lock
+        27:  [0xFF1B], // escape
+        32:  [0x0020], // space
+        33:  [0xFF55, 0xFF55, 0xFF55, 0xFFB9], // page up     / KP 9
+        34:  [0xFF56, 0xFF56, 0xFF56, 0xFFB3], // page down   / KP 3
+        35:  [0xFF57, 0xFF57, 0xFF57, 0xFFB1], // end         / KP 1
+        36:  [0xFF50, 0xFF50, 0xFF50, 0xFFB7], // home        / KP 7
+        37:  [0xFF51, 0xFF51, 0xFF51, 0xFFB4], // left arrow  / KP 4
+        38:  [0xFF52, 0xFF52, 0xFF52, 0xFFB8], // up arrow    / KP 8
+        39:  [0xFF53, 0xFF53, 0xFF53, 0xFFB6], // right arrow / KP 6
+        40:  [0xFF54, 0xFF54, 0xFF54, 0xFFB2], /...
+Line 5305: _tmp_127.8 = [0xFF08]
+Line 5306: _tmp_127.9 = [0xFF09]
+Line 5307: _tmp_127.12 = [0xFF0B, 0xFF0B, 0xFF0B, 0xFFB5]
+Line 5308: _tmp_127.13 = [0xFF0D]
+Line 5309: _tmp_127.16 = [0xFFE1, 0xFFE1, 0xFFE2]
+Line 5310: _tmp_127.17 = [0xFFE3, 0xFFE3, 0xFFE4]
+Line 5311: _tmp_127.18 = [0xFFE9, 0xFFE9, 0xFE03]
+Line 5312: _tmp_127.19 = [0xFF13]
+Line 5313: _tmp_127.20 = [0xFFE5]
+Line 5314: _tmp_127.27 = [0xFF1B]
+Line 5315: _tmp_127.32 = [0x0020]
+Line 5316: _tmp_127.33 = [0xFF55, 0xFF55, 0xFF55, 0xFFB9]
+Line 5317: _tmp_127.34 = [0xFF56, 0xFF56, 0xFF56, 0xFFB3]
+Line 5318: _tmp_127.35 = [0xFF57, 0xFF57, 0xFF57, 0xFFB1]
+Line 5319: _tmp_127.36 = [0xFF50, 0xFF50, 0xFF50, 0xFFB7]
+Line 5320: _tmp_127.37 = [0xFF51, 0xFF51, 0xFF51, 0xFFB4]
+Line 5321: _tmp_127.38 = [0xFF52, 0xFF52, 0xFF52, 0xFFB8]
+Line 5322: _tmp_127.39 = [0xFF53, 0xFF53, 0xFF53, 0xFFB6]
+Line 5323: _tmp_127.40 = [0xFF54, 0xFF54, 0xFF54, 0xFFB2]
+Line 5324: _tmp_127.45 = [0xFF63, 0xFF63, 0xFF63, 0xFFB0]
+Line 5325: _tmp_127.46 = [0xFFFF, 0xFFFF, 0xFFFF, 0xFFAE]
+Line 5326: _tmp_127.91 = [0xFFEB]
+Line 5327: _tmp_127.92 = [0xFF67]
+Line 5329: _tmp_127.96 = [0xFFB0]
+Line 5330: _tmp_127.97 = [0xFFB1]
+Line 5331: _tmp_127.98 = [0xFFB2]
+Line 5332: _tmp_127.99 = [0xFFB3]
+Line 5333: _tmp_127.100 = [0xFFB4]
+Line 5334: _tmp_127.101 = [0xFFB5]
+Line 5335: _tmp_127.102 = [0xFFB6]
+Line 5336: _tmp_127.103 = [0xFFB7]
+Line 5337: _tmp_127.104 = [0xFFB8]
+Line 5338: _tmp_127.105 = [0xFFB9]
+Line 5339: _tmp_127.106 = [0xFFAA]
+Line 5340: _tmp_127.107 = [0xFFAB]
+Line 5341: _tmp_127.109 = [0xFFAD]
+Line 5342: _tmp_127.110 = [0xFFAE]
+Line 5343: _tmp_127.111 = [0xFFAF]
+Line 5344: _tmp_127.112 = [0xFFBE]
+Line 5345: _tmp_127.113 = [0xFFBF]
+Line 5346: _tmp_127.114 = [0xFFC0]
+Line 5347: _tmp_127.115 = [0xFFC1]
+Line 5348: _tmp_127.116 = [0xFFC2]
+Line 5349: _tmp_127.117 = [0xFFC3]
+Line 5350: _tmp_127.118 = [0xFFC4]
+Line 5351: _tmp_127.119 = [0xFFC5]
+Line 5352: _tmp_127.120 = [0xFFC6]
+Line 5353: _tmp_127.121 = [0xFFC7]
+Line 5354: _tmp_127.122 = [0xFFC8]
+Line 5355: _tmp_127.123 = [0xFFC9]
+Line 5356: _tmp_127.144 = [0xFF7F]
+Line 5357: _tmp_127.145 = [0xFF14]
+Line 5358: _tmp_127.225 = [0xFE03]
+Line 5366: var keyidentifier_keysym = {
+        "Again": [0xFF66],
+        "AllCandidates": [0xFF3D],
+        "Alphanumeric": [0xFF30],
+        "Alt": [0xFFE9, 0xFFE9, 0xFE03],
+        "Attn": [0xFD0E],
+        "AltGraph": [0xFE03],
+        "ArrowDown": [0xFF54],
+        "ArrowLeft": [0xFF51],
+        "ArrowRight": [0xFF53],
+        "ArrowUp": [0xFF52],
+        "Backspace": [0xFF08],
+        "CapsLock": [0xFFE5],
+        "Cancel": [0xFF69],
+        "Clear": [0xFF0B],
+        "Convert": [0xFF21],
+        "Copy": [0xFD15],
+        "Crsel": [0xFD1C],
+        "CrSel": [0xFD1C],
+        "CodeInput": [0xFF37],
+        "Compose": [0xFF20],
+        "Control": [0xFFE3, 0xFFE3, 0xFFE4],
+        "ContextMenu": [0xFF67],
+        "DeadGrave": [0xFE50],
+        "DeadAcute": [0xFE51],
+        "DeadCircumflex": [0xFE52],
+        "DeadTilde": [0xFE53],
+        "DeadMacron": [0xFE54],
+        "DeadBreve": [0xFE55],
+        "DeadAboveDot": [0xFE56],
+        "DeadUmlaut": [0xFE57],
+        "DeadAboveRing": [0xFE58],
+...
+Line 5367: _tmp_181.Again = [0xFF66]
+Line 5368: _tmp_181.AllCandidates = [0xFF3D]
+Line 5369: _tmp_181.Alphanumeric = [0xFF30]
+Line 5370: _tmp_181.Alt = [0xFFE9, 0xFFE9, 0xFE03]
+Line 5371: _tmp_181.Attn = [0xFD0E]
+Line 5372: _tmp_181.AltGraph = [0xFE03]
+Line 5373: _tmp_181.ArrowDown = [0xFF54]
+Line 5374: _tmp_181.ArrowLeft = [0xFF51]
+Line 5375: _tmp_181.ArrowRight = [0xFF53]
+Line 5376: _tmp_181.ArrowUp = [0xFF52]
+Line 5377: _tmp_181.Backspace = [0xFF08]
+Line 5378: _tmp_181.CapsLock = [0xFFE5]
+Line 5379: _tmp_181.Cancel = [0xFF69]
+Line 5380: _tmp_181.Clear = [0xFF0B]
+Line 5381: _tmp_181.Convert = [0xFF21]
+Line 5382: _tmp_181.Copy = [0xFD15]
+Line 5383: _tmp_181.Crsel = [0xFD1C]
+Line 5384: _tmp_181.CrSel = [0xFD1C]
+Line 5385: _tmp_181.CodeInput = [0xFF37]
+Line 5386: _tmp_181.Compose = [0xFF20]
+Line 5387: _tmp_181.Control = [0xFFE3, 0xFFE3, 0xFFE4]
+Line 5388: _tmp_181.ContextMenu = [0xFF67]
+Line 5389: _tmp_181.DeadGrave = [0xFE50]
+Line 5390: _tmp_181.DeadAcute = [0xFE51]
+Line 5391: _tmp_181.DeadCircumflex = [0xFE52]
+Line 5392: _tmp_181.DeadTilde = [0xFE53]
+Line 5393: _tmp_181.DeadMacron = [0xFE54]
+Line 5394: _tmp_181.DeadBreve = [0xFE55]
+Line 5395: _tmp_181.DeadAboveDot = [0xFE56]
+Line 5396: _tmp_181.DeadUmlaut = [0xFE57]
+Line 5397: _tmp_181.DeadAboveRing = [0xFE58]
+Line 5398: _tmp_181.DeadDoubleacute = [0xFE59]
+Line 5399: _tmp_181.DeadCaron = [0xFE5A]
+Line 5400: _tmp_181.DeadCedilla = [0xFE5B]
+Line 5401: _tmp_181.DeadOgonek = [0xFE5C]
+Line 5402: _tmp_181.DeadIota = [0xFE5D]
+Line 5403: _tmp_181.DeadVoicedSound = [0xFE5E]
+Line 5404: _tmp_181.DeadSemivoicedSound = [0xFE5F]
+Line 5405: _tmp_181.Delete = [0xFFFF]
+Line 5406: _tmp_181.Down = [0xFF54]
+Line 5407: _tmp_181.End = [0xFF57]
+Line 5408: _tmp_181.Enter = [0xFF0D]
+Line 5409: _tmp_181.EraseEof = [0xFD06]
+Line 5410: _tmp_181.Escape = [0xFF1B]
+Line 5411: _tmp_181.Execute = [0xFF62]
+Line 5412: _tmp_181.Exsel = [0xFD1D]
+Line 5413: _tmp_181.ExSel = [0xFD1D]
+Line 5414: _tmp_181.F1 = [0xFFBE]
+Line 5415: _tmp_181.F2 = [0xFFBF]
+Line 5416: _tmp_181.F3 = [0xFFC0]
+Line 5417: _tmp_181.F4 = [0xFFC1]
+Line 5418: _tmp_181.F5 = [0xFFC2]
+Line 5419: _tmp_181.F6 = [0xFFC3]
+Line 5420: _tmp_181.F7 = [0xFFC4]
+Line 5421: _tmp_181.F8 = [0xFFC5]
+Line 5422: _tmp_181.F9 = [0xFFC6]
+Line 5423: _tmp_181.F10 = [0xFFC7]
+Line 5424: _tmp_181.F11 = [0xFFC8]
+Line 5425: _tmp_181.F12 = [0xFFC9]
+Line 5426: _tmp_181.F13 = [0xFFCA]
+Line 5427: _tmp_181.F14 = [0xFFCB]
+Line 5428: _tmp_181.F15 = [0xFFCC]
+Line 5429: _tmp_181.F16 = [0xFFCD]
+Line 5430: _tmp_181.F17 = [0xFFCE]
+Line 5431: _tmp_181.F18 = [0xFFCF]
+Line 5432: _tmp_181.F19 = [0xFFD0]
+Line 5433: _tmp_181.F20 = [0xFFD1]
+Line 5434: _tmp_181.F21 = [0xFFD2]
+Line 5435: _tmp_181.F22 = [0xFFD3]
+Line 5436: _tmp_181.F23 = [0xFFD4]
+Line 5437: _tmp_181.F24 = [0xFFD5]
+Line 5438: _tmp_181.Find = [0xFF68]
+Line 5439: _tmp_181.GroupFirst = [0xFE0C]
+Line 5440: _tmp_181.GroupLast = [0xFE0E]
+Line 5441: _tmp_181.GroupNext = [0xFE08]
+Line 5442: _tmp_181.GroupPrevious = [0xFE0A]
+Line 5445: _tmp_181.HangulMode = [0xFF31]
+Line 5446: _tmp_181.Hankaku = [0xFF29]
+Line 5447: _tmp_181.HanjaMode = [0xFF34]
+Line 5448: _tmp_181.Help = [0xFF6A]
+Line 5449: _tmp_181.Hiragana = [0xFF25]
+Line 5450: _tmp_181.HiraganaKatakana = [0xFF27]
+Line 5451: _tmp_181.Home = [0xFF50]
+Line 5452: _tmp_181.Hyper = [0xFFED, 0xFFED, 0xFFEE]
+Line 5453: _tmp_181.Insert = [0xFF63]
+Line 5454: _tmp_181.JapaneseHiragana = [0xFF25]
+Line 5455: _tmp_181.JapaneseKatakana = [0xFF26]
+Line 5456: _tmp_181.JapaneseRomaji = [0xFF24]
+Line 5457: _tmp_181.JunjaMode = [0xFF38]
+Line 5458: _tmp_181.KanaMode = [0xFF2D]
+Line 5459: _tmp_181.KanjiMode = [0xFF21]
+Line 5460: _tmp_181.Katakana = [0xFF26]
+Line 5461: _tmp_181.Left = [0xFF51]
+Line 5462: _tmp_181.Meta = [0xFFE7, 0xFFE7, 0xFFE8]
+Line 5463: _tmp_181.ModeChange = [0xFF7E]
+Line 5464: _tmp_181.NumLock = [0xFF7F]
+Line 5465: _tmp_181.PageDown = [0xFF56]
+Line 5466: _tmp_181.PageUp = [0xFF55]
+Line 5467: _tmp_181.Pause = [0xFF13]
+Line 5468: _tmp_181.Play = [0xFD16]
+Line 5469: _tmp_181.PreviousCandidate = [0xFF3E]
+Line 5470: _tmp_181.PrintScreen = [0xFD1D]
+Line 5471: _tmp_181.Redo = [0xFF66]
+Line 5472: _tmp_181.Right = [0xFF53]
+Line 5474: _tmp_181.Scroll = [0xFF14]
+Line 5475: _tmp_181.Select = [0xFF60]
+Line 5476: _tmp_181.Separator = [0xFFAC]
+Line 5477: _tmp_181.Shift = [0xFFE1, 0xFFE1, 0xFFE2]
+Line 5478: _tmp_181.SingleCandidate = [0xFF3C]
+Line 5479: _tmp_181.Super = [0xFFEB, 0xFFEB, 0xFFEC]
+Line 5480: _tmp_181.Tab = [0xFF09]
+Line 5481: _tmp_181.Up = [0xFF52]
+Line 5482: _tmp_181.Undo = [0xFF65]
+Line 5483: _tmp_181.Win = [0xFFEB]
+Line 5484: _tmp_181.Zenkaku = [0xFF28]
+Line 5485: _tmp_181.ZenkakuHankaku = [0xFF2A]
+Line 5602: typedCharacter = String.fromCharCode(parseInt(hex, 16))
+Line 5681: parseInt(keyIdentifier.substring(unicodePrefixLocation+2), 16)
+Line 5710: {
+
+            // Mark key as pressed
+            guac_keyboard.pressed[keysym] = true;
+
+            // Send key event
+            if (guac_keyboard.onkeydown) {
+                var result = guac_keyboard.onkeydown(keysym);
+                last_keydown_result[keysym] = result;
+
+                // Stop any current repeat
+                window.clearTimeout(key_repeat_timeout);
+                window.clearInterval(key_repeat_interval);
+
+                // Repeat after a delay as long as pressed
+                if (!no_repeat[keysym])
+                    key_repeat_timeout = window.setTimeout(function() {
+                        key_repeat_interval = window.setInterval(function() {
+                            guac_keyboard.onkeyup(keysym);
+                            guac_keyboard.onkeydown(keysym);
+                        }, 50);
+                    }, 500);
+
+                return result;
+            }
+        }
+Line 5713: guac_keyboard.pressed[keysym] = true
+Line 5716: {
+                var result = guac_keyboard.onkeydown(keysym);
+                last_keydown_result[keysym] = result;
+
+                // Stop any current repeat
+                window.clearTimeout(key_repeat_timeout);
+                window.clearInterval(key_repeat_interval);
+
+                // Repeat after a delay as long as pressed
+                if (!no_repeat[keysym])
+                    key_repeat_timeout = window.setTimeout(function() {
+                        key_repeat_interval = window.setInterval(function() {
+                            guac_keyboard.onkeyup(keysym);
+                            guac_keyboard.onkeydown(keysym);
+                        }, 50);
+                    }, 500);
+
+                return result;
+            }
+Line 5718: last_keydown_result[keysym] = result
+Line 5721: window.clearTimeout(key_repeat_timeout)
+Line 5726: {
+                        key_repeat_interval = window.setInterval(function() {
+                            guac_keyboard.onkeyup(keysym);
+                            guac_keyboard.onkeydown(keysym);
+                        }, 50);
+                    }
+Line 5727: key_repeat_interval = window.setInterval(function() {
+                            guac_keyboard.onkeyup(keysym);
+                            guac_keyboard.onkeydown(keysym);
+                        }, 50)
+Line 5750: {
+            
+            // Mark key as released
+            delete guac_keyboard.pressed[keysym];
+
+            // Stop repeat
+            window.clearTimeout(key_repeat_timeout);
+            window.clearInterval(key_repeat_interval);
+
+            // Send key event
+            if (keysym !== null && guac_keyboard.onkeyup)
+                guac_keyboard.onkeyup(keysym);
+
+        }
+Line 5753: delete guac_keyboard.pressed[keysym]
+Line 5756: window.clearTimeout(key_repeat_timeout)
+Line 5771: {
+
+        // Release all pressed keys
+        for (var keysym in guac_keyboard.pressed)
+            guac_keyboard.release(parseInt(keysym));
+
+        // Clear event log
+        eventLog = [];
+
+    }
+Line 5774: _iterator_7.next()
+Line 5775: parseInt(keysym)
+Line 5778: eventLog = []
+Line 5901: {
+
+        // Peek at first event in log
+        var first = eventLog[0];
+        if (!first)
+            return null;
+
+        // Keydown event
+        if (first instanceof KeydownEvent) {
+
+            var keysym = null;
+            var accepted_events = [];
+
+            // If event itself is reliable, no need to wait for other events
+            if (first.reliable) {
+                keysym = first.keysym;
+                accepted_events = eventLog.splice(0, 1);
+            }
+
+            // If keydown is immediately followed by a keypress, use the indicated character
+            else if (eventLog[1] instanceof KeypressEvent) {
+                keysym = eventLog[1].keysym;
+                accepted_events = eventLog.splice(0, 2);
+            }
+
+            // If keydown is immediately followed by anything else, then no
+            // keypress can possibly occur to clarify this event, and we must
+            // handle it now
+            else if (eventLog[1]) {
+                keysym =...
+Line 5904: var first = eventLog[0]
+Line 5909: {
+
+            var keysym = null;
+            var accepted_events = [];
+
+            // If event itself is reliable, no need to wait for other events
+            if (first.reliable) {
+                keysym = first.keysym;
+                accepted_events = eventLog.splice(0, 1);
+            }
+
+            // If keydown is immediately followed by a keypress, use the indicated character
+            else if (eventLog[1] instanceof KeypressEvent) {
+                keysym = eventLog[1].keysym;
+                accepted_events = eventLog.splice(0, 2);
+            }
+
+            // If keydown is immediately followed by anything else, then no
+            // keypress can possibly occur to clarify this event, and we must
+            // handle it now
+            else if (eventLog[1]) {
+                keysym = first.keysym;
+                accepted_events = eventLog.splice(0, 1);
+            }
+
+            // Fire a key press if valid events were found
+            if (accepted_events.length > 0...
+Line 5912: var accepted_events = []
+Line 5921: {
+                keysym = eventLog[1].keysym;
+                accepted_events = eventLog.splice(0, 2);
+            }
+Line 5922: keysym = eventLog[1].keysym
+Line 5937: {
+
+                    // Fire event
+                    release_simulated_altgr(keysym);
+                    var defaultPrevented = !guac_keyboard.press(keysym);
+                    recentKeysym[first.keyCode] = keysym;
+
+                    // If a key is pressed while meta is held down, the keyup will
+                    // never be sent in Chrome, so send it now. (bug #108404)
+                    if (guac_keyboard.modifiers.meta && keysym !== 0xFFE7 && keysym !== 0xFFE8)
+                        guac_keyboard.release(keysym);
+
+                    // Record whether default was prevented
+                    for (var i=0; i<accepted_events.length; i++)
+                        accepted_events[i].defaultPrevented = defaultPrevented;
+
+                }
+Line 5942: recentKeysym[first.keyCode] = keysym
+Line 6020: element.addEventListener("keydown", function(e) {
+
+        // Only intercept if handler set
+        if (!guac_keyboard.onkeydown) return;
+
+        var keyCode;
+        if (window.event) keyCode = window.event.keyCode;
+        else if (e.which) keyCode = e.which;
+
+        // Fix modifier states
+        update_modifier_state(e);
+
+        // Ignore (but do not prevent) the "composition" keycode sent by some
+        // browsers when an IME is in use (see: http://lists.w3.org/Archives/Public/www-dom/2010JulSep/att-0182/keyCode-spec.html)
+        if (keyCode === 229)
+            return;
+
+        // Log event
+        var keydownEvent = new KeydownEvent(keyCode, e.keyIdentifier, e.key, getEventLocation(e));
+        eventLog.push(keydownEvent);
+
+        // Interpret as many events as possible, prevent default if indicated
+        if (interpret_events())
+            e.preventDefault();
+
+    }, {passive: false})
+Line 6038: getEventLocation(e)
+Line 6039: eventLog.push(keydownEvent)
+Line 6048: element.addEventListener("keypress", function(e) {
+
+        // Only intercept if handler set
+        if (!guac_keyboard.onkeydown && !guac_keyboard.onkeyup) return;
+
+        var charCode;
+        if (window.event) charCode = window.event.keyCode;
+        else if (e.which) charCode = e.which;
+
+        // Fix modifier states
+        update_modifier_state(e);
+
+        // Log event
+        var keypressEvent = new KeypressEvent(charCode);
+        eventLog.push(keypressEvent);
+
+        // Interpret as many events as possible, prevent default if indicated
+        if (interpret_events())
+            e.preventDefault();
+
+    }, {passive: false})
+Line 6062: eventLog.push(keypressEvent)
+Line 6071: element.addEventListener("keyup", function(e) {
+
+        // Only intercept if handler set
+        if (!guac_keyboard.onkeyup) return;
+
+        e.preventDefault();
+
+        var keyCode;
+        if (window.event) keyCode = window.event.keyCode;
+        else if (e.which) keyCode = e.which;
+        
+        // Fix modifier states
+        update_modifier_state(e);
+
+        // Log event, call for interpretation
+        var keyupEvent = new KeyupEvent(keyCode, e.keyIdentifier, e.key, getEventLocation(e));
+        eventLog.push(keyupEvent);
+        interpret_events();
+
+    }, {passive: false})
+Line 6086: getEventLocation(e)
+Line 6087: eventLog.push(keyupEvent)
+Line 6151: e.getModifierState("OS")
+Line 6152: e.getModifierState("Super")
+Line 6153: e.getModifierState("Hyper")
+Line 6154: e.getModifierState("Win")
+Line 6210: context.save()
+Line 6282: Math.ceil(newWidth  / CANVAS_SIZE_FACTOR)
+Line 6283: Math.ceil(newHeight / CANVAS_SIZE_FACTOR)
+Line 6324: context.save()
+Line 6517: srcLayer.getCanvas().getContext("2d").getImageData(srcx, srcy, srcw, srch)
+Line 6518: context.getImageData(x , y, srcw, srch)
+Line 6521: {
+
+            // Get source pixel environment
+            var src_pixel = new Guacamole.Layer.Pixel(
+                src.data[i],
+                src.data[i+1],
+                src.data[i+2],
+                src.data[i+3]
+            );
+                
+            // Get destination pixel environment
+            var dst_pixel = new Guacamole.Layer.Pixel(
+                dst.data[i],
+                dst.data[i+1],
+                dst.data[i+2],
+                dst.data[i+3]
+            );
+
+            // Apply transfer function
+            transferFunction(src_pixel, dst_pixel);
+
+            // Save pixel data
+            dst.data[i  ] = dst_pixel.red;
+            dst.data[i+1] = dst_pixel.green;
+            dst.data[i+2] = dst_pixel.blue;
+            dst.data[i+3] = dst_pixel.alpha;
+
+        }
+Line 6524: new Guacamole.Layer.Pixel(
+                src.data[i],
+                src.data[i+1],
+                src.data[i+2],
+                src.data[i+3]
+            )
+Line 6525: src.data[i]
+Line 6526: src.data[i+1]
+Line 6527: src.data[i+2]
+Line 6528: src.data[i+3]
+Line 6532: new Guacamole.Layer.Pixel(
+                dst.data[i],
+                dst.data[i+1],
+                dst.data[i+2],
+                dst.data[i+3]
+            )
+Line 6533: dst.data[i]
+Line 6534: dst.data[i+1]
+Line 6535: dst.data[i+2]
+Line 6536: dst.data[i+3]
+Line 6540: transferFunction(src_pixel, dst_pixel)
+Line 6543: dst.data[i  ] = dst_pixel.red
+Line 6544: dst.data[i+1] = dst_pixel.green
+Line 6545: dst.data[i+2] = dst_pixel.blue
+Line 6546: dst.data[i+3] = dst_pixel.alpha
+Line 6551: context.putImageData(dst, x, y)
+Line 6594: srcLayer.getCanvas().getContext("2d").getImageData(srcx, srcy, srcw, srch)
+Line 6595: context.putImageData(src, x, y)
+Line 6759: context.rect(x, y, w, h)
+Line 6772: context.clip()
+Line 6825: context.fill()
+Line 6883: context.fill()
+Line 6897: context.save()
+Line 6929: context.save()
+Line 6949: context.setTransform(
+            a, b, c,
+            d, e, f
+          /*0, 0, 1*/
+        )
+Line 6987: {
+        context.globalCompositeOperation = compositeOperation[mask];
+    }
+Line 6988: context.globalCompositeOperation = compositeOperation[mask]
+Line 7236: element.addEventListener("contextmenu", function(e) {
+        cancelEvent(e);
+    }, false)
+Line 7240: element.addEventListener("mousemove", function(e) {
+
+        cancelEvent(e);
+
+        // If ignoring events, decrement counter
+        if (ignore_mouse) {
+            ignore_mouse--;
+            return;
+        }
+
+        guac_mouse.currentState.fromClientPosition(element, e.clientX, e.clientY);
+
+        if (guac_mouse.onmousemove)
+            guac_mouse.onmousemove(guac_mouse.currentState);
+
+    }, false)
+Line 7257: element.addEventListener("mousedown", function(e) {
+
+        cancelEvent(e);
+
+        // Do not handle if ignoring events
+        if (ignore_mouse)
+            return;
+
+        switch (e.button) {
+            case 0:
+                guac_mouse.currentState.left = true;
+                break;
+            case 1:
+                guac_mouse.currentState.middle = true;
+                break;
+            case 2:
+                guac_mouse.currentState.right = true;
+                break;
+        }
+
+        if (guac_mouse.onmousedown)
+            guac_mouse.onmousedown(guac_mouse.currentState);
+
+    }, false)
+Line 7282: element.addEventListener("mouseup", function(e) {
+
+        cancelEvent(e);
+
+        // Do not handle if ignoring events
+        if (ignore_mouse)
+            return;
+
+        switch (e.button) {
+            case 0:
+                guac_mouse.currentState.left = false;
+                break;
+            case 1:
+                guac_mouse.currentState.middle = false;
+                break;
+            case 2:
+                guac_mouse.currentState.right = false;
+                break;
+        }
+
+        if (guac_mouse.onmouseup)
+            guac_mouse.onmouseup(guac_mouse.currentState);
+
+    }, false)
+Line 7307: element.addEventListener("mouseout", function(e) {
+
+        // Get parent of the element the mouse pointer is leaving
+       	if (!e) e = window.event;
+
+        // Check that mouseout is due to actually LEAVING the element
+        var target = e.relatedTarget || e.toElement;
+        while (target) {
+            if (target === element)
+                return;
+            target = target.parentNode;
+        }
+
+        cancelEvent(e);
+
+        // Release all buttons
+        if (guac_mouse.currentState.left
+            || guac_mouse.currentState.middle
+            || guac_mouse.currentState.right) {
+
+            guac_mouse.currentState.left = false;
+            guac_mouse.currentState.middle = false;
+            guac_mouse.currentState.right = false;
+
+            if (guac_mouse.onmouseup)
+                guac_mouse.onmouseup(guac_mouse.currentState);
+        }
+
+        // Fire onmouseout event
+        if (guac_mouse.onmouseout)
+            guac_mouse.onmouseout();
+
+    }, false)
+Line 7342: element.addEventListener("selectstart", function(e) {
+        cancelEvent(e);
+    }, false)
+Line 7349: element.addEventListener("touchmove",  ignorePendingMouseEvents, false)
+Line 7350: element.addEventListener("touchstart", ignorePendingMouseEvents, false)
+Line 7351: element.addEventListener("touchend",   ignorePendingMouseEvents, false)
+Line 7434: element.addEventListener('DOMMouseScroll', mousewheel_handler, false)
+Line 7435: element.addEventListener('mousewheel',     mousewheel_handler, false)
+Line 7436: element.addEventListener('wheel',          mousewheel_handler, false)
+Line 7466: /\burl\([^()]*\)\s+0\s+0\b/.test(div.style.cursor || "")
+Line 7702: element.addEventListener("touchend", function(e) {
+        
+        e.preventDefault();
+            
+        // If we're handling a gesture AND this is the last touch
+        if (gesture_in_progress && e.touches.length === 0) {
+            
+            var time = new Date().getTime();
+
+            // Get corresponding mouse button
+            var button = touch_buttons[touch_count];
+
+            // If mouse already down, release anad clear timeout
+            if (guac_touchpad.currentState[button]) {
+
+                // Fire button up event
+                guac_touchpad.currentState[button] = false;
+                if (guac_touchpad.onmouseup)
+                    guac_touchpad.onmouseup(guac_touchpad.currentState);
+
+                // Clear timeout, if set
+                if (click_release_timeout) {
+                    window.clearTimeout(click_release_timeout);
+                    click_release_timeout = null;
+                }
+
+            }
+
+            // If single tap detected...
+Line 7707: {
+            
+            var time = new Date().getTime();
+
+            // Get corresponding mouse button
+            var button = touch_buttons[touch_count];
+
+            // If mouse already down, release anad clear timeout
+            if (guac_touchpad.currentState[button]) {
+
+                // Fire button up event
+                guac_touchpad.currentState[button] = false;
+                if (guac_touchpad.onmouseup)
+                    guac_touchpad.onmouseup(guac_touchpad.currentState);
+
+                // Clear timeout, if set
+                if (click_release_timeout) {
+                    window.clearTimeout(click_release_timeout);
+                    click_release_timeout = null;
+                }
+
+            }
+
+            // If single tap detected (based on time and distance)
+            if (time - last_touch_time <= guac_touchpad.clickTimingThreshold
+                    && pixels_moved < guac_touchpad.clickMoveThreshold) {
+
+                // Fire button down event
+  ...
+Line 7712: var button = touch_buttons[touch_count]
+Line 7715: {
+
+                // Fire button up event
+                guac_touchpad.currentState[button] = false;
+                if (guac_touchpad.onmouseup)
+                    guac_touchpad.onmouseup(guac_touchpad.currentState);
+
+                // Clear timeout, if set
+                if (click_release_timeout) {
+                    window.clearTimeout(click_release_timeout);
+                    click_release_timeout = null;
+                }
+
+            }
+Line 7718: guac_touchpad.currentState[button] = false
+Line 7724: window.clearTimeout(click_release_timeout)
+Line 7732: {
+
+                // Fire button down event
+                guac_touchpad.currentState[button] = true;
+                if (guac_touchpad.onmousedown)
+                    guac_touchpad.onmousedown(guac_touchpad.currentState);
+
+                // Delay mouse up - mouse up should be canceled if
+                // touchstart within timeout.
+                click_release_timeout = window.setTimeout(function() {
+                    
+                    // Fire button up event
+                    guac_touchpad.currentState[button] = false;
+                    if (guac_touchpad.onmouseup)
+                        guac_touchpad.onmouseup(guac_touchpad.currentState);
+                    
+                    // Gesture now over
+                    gesture_in_progress = false;
+
+                }, guac_touchpad.clickTimingThreshold);
+
+            }
+Line 7735: guac_touchpad.currentState[button] = true
+Line 7741: click_release_timeout = window.setTimeout(function() {
+                    
+                    // Fire button up event
+                    guac_touchpad.currentState[button] = false;
+                    if (guac_touchpad.onmouseup)
+                        guac_touchpad.onmouseup(guac_touchpad.currentState);
+                    
+                    // Gesture now over
+                    gesture_in_progress = false;
+
+                }, guac_touchpad.clickTimingThreshold)
+Line 7744: guac_touchpad.currentState[button] = false
+Line 7763: element.addEventListener("touchstart", function(e) {
+
+        e.preventDefault();
+
+        // Track number of touches, but no more than three
+        touch_count = Math.min(e.touches.length, 3);
+
+        // Clear timeout, if set
+        if (click_release_timeout) {
+            window.clearTimeout(click_release_timeout);
+            click_release_timeout = null;
+        }
+
+        // Record initial touch location and time for touch movement
+        // and tap gestures
+        if (!gesture_in_progress) {
+
+            // Stop mouse events while touching
+            gesture_in_progress = true;
+
+            // Record touch location and time
+            var starting_touch = e.touches[0];
+            last_touch_x = starting_touch.clientX;
+            last_touch_y = starting_touch.clientY;
+            last_touch_time = new Date().getTime();
+            pixels_moved = 0;
+
+        }
+
+    }, false)
+Line 7772: window.clearTimeout(click_release_timeout)
+Line 7778: {
+
+            // Stop mouse events while touching
+            gesture_in_progress = true;
+
+            // Record touch location and time
+            var starting_touch = e.touches[0];
+            last_touch_x = starting_touch.clientX;
+            last_touch_y = starting_touch.clientY;
+            last_touch_time = new Date().getTime();
+            pixels_moved = 0;
+
+        }
+Line 7784: var starting_touch = e.touches[0]
+Line 7794: {
+
+        e.preventDefault();
+
+        // Get change in touch location
+        var touch = e.touches[0];
+        var delta_x = touch.clientX - last_touch_x;
+        var delta_y = touch.clientY - last_touch_y;
+
+        // Track pixels moved
+        pixels_moved += Math.abs(delta_x) + Math.abs(delta_y);
+
+        // If only one touch involved, this is mouse move
+        if (touch_count === 1) {
+
+            // Calculate average velocity in Manhatten pixels per millisecond
+            var velocity = pixels_moved / (new Date().getTime() - last_touch_time);
+
+            // Scale mouse movement relative to velocity
+            var scale = 1 + velocity;
+
+            // Update mouse location
+            guac_touchpad.currentState.x += delta_x*scale;
+            guac_touchpad.currentState.y += delta_y*scale;
+
+            // Prevent mouse from leaving screen
+
+            if (guac_touchpad.currentState.x < 0)
+                guac_touchpad.currentState.x = 0;
+            else if (guac_touchpad....
+Line 7799: var touch = e.touches[0]
+Line 7845: {
+
+                // Decide button based on Y movement direction
+                var button;
+                if (delta_y > 0) button = "down";
+                else             button = "up";
+
+                // Fire button down event
+                guac_touchpad.currentState[button] = true;
+                if (guac_touchpad.onmousedown)
+                    guac_touchpad.onmousedown(guac_touchpad.currentState);
+
+                // Fire button up event
+                guac_touchpad.currentState[button] = false;
+                if (guac_touchpad.onmouseup)
+                    guac_touchpad.onmouseup(guac_touchpad.currentState);
+
+                // Only update touch location after a scroll has been
+                // detected
+                last_touch_x = touch.clientX;
+                last_touch_y = touch.clientY;
+
+            }
+Line 7853: guac_touchpad.currentState[button] = true
+Line 7858: guac_touchpad.currentState[button] = false
+Line 8004: {
+            guac_touchscreen.currentState[button] = true;
+            if (guac_touchscreen.onmousedown)
+                guac_touchscreen.onmousedown(guac_touchscreen.currentState);
+        }
+Line 8005: guac_touchscreen.currentState[button] = true
+Line 8019: {
+            guac_touchscreen.currentState[button] = false;
+            if (guac_touchscreen.onmouseup)
+                guac_touchscreen.onmouseup(guac_touchscreen.currentState);
+        }
+Line 8020: guac_touchscreen.currentState[button] = false
+Line 8062: {
+        var touch = e.touches[0] || e.changedTouches[0];
+        var delta_x = touch.clientX - gesture_start_x;
+        var delta_y = touch.clientY - gesture_start_y;
+        return Math.sqrt(delta_x*delta_x + delta_y*delta_y) >= guac_touchscreen.clickMoveThreshold;
+    }
+Line 8063: var touch = e.touches[0] || e.changedTouches[0]
+Line 8066: Math.sqrt(delta_x*delta_x + delta_y*delta_y)
+Line 8076: {
+        var touch = e.touches[0];
+        gesture_in_progress = true;
+        gesture_start_x = touch.clientX;
+        gesture_start_y = touch.clientY;
+    }
+Line 8077: var touch = e.touches[0]
+Line 8090: window.clearTimeout(click_release_timeout)
+Line 8091: window.clearTimeout(long_press_timeout)
+Line 8095: element.addEventListener("touchend", function(e) {
+
+        // Do not handle if no gesture
+        if (!gesture_in_progress)
+            return;
+
+        // Ignore if more than one touch
+        if (e.touches.length !== 0 || e.changedTouches.length !== 1) {
+            end_gesture();
+            return;
+        }
+
+        // Long-press, if any, is over
+        window.clearTimeout(long_press_timeout);
+
+        // Always release mouse button if pressed
+        release_button("left");
+
+        // If finger hasn't moved enough to cancel the click
+        if (!finger_moved(e)) {
+
+            e.preventDefault();
+
+            // If not yet pressed, press and start delay release
+            if (!guac_touchscreen.currentState.left) {
+
+                var touch = e.changedTouches[0];
+                move_mouse(touch.clientX, touch.clientY);
+                press_button("left");
+
+                // Release button after a delay, if not canceled
+                click_release_timeout = window.set...
+Line 8108: window.clearTimeout(long_press_timeout)
+Line 8119: {
+
+                var touch = e.changedTouches[0];
+                move_mouse(touch.clientX, touch.clientY);
+                press_button("left");
+
+                // Release button after a delay, if not canceled
+                click_release_timeout = window.setTimeout(function() {
+                    release_button("left");
+                    end_gesture();
+                }, guac_touchscreen.clickTimingThreshold);
+
+            }
+Line 8121: var touch = e.changedTouches[0]
+Line 8126: click_release_timeout = window.setTimeout(function() {
+                    release_button("left");
+                    end_gesture();
+                }, guac_touchscreen.clickTimingThreshold)
+Line 8137: element.addEventListener("touchstart", function(e) {
+
+        // Ignore if more than one touch
+        if (e.touches.length !== 1) {
+            end_gesture();
+            return;
+        }
+
+        e.preventDefault();
+
+        // New touch begins a new gesture
+        begin_gesture(e);
+
+        // Keep button pressed if tap after left click
+        window.clearTimeout(click_release_timeout);
+
+        // Click right button if this turns into a long-press
+        long_press_timeout = window.setTimeout(function() {
+            var touch = e.touches[0];
+            move_mouse(touch.clientX, touch.clientY);
+            click_button("right");
+            end_gesture();
+        }, guac_touchscreen.longPressThreshold);
+
+    }, false)
+Line 8151: window.clearTimeout(click_release_timeout)
+Line 8154: long_press_timeout = window.setTimeout(function() {
+            var touch = e.touches[0];
+            move_mouse(touch.clientX, touch.clientY);
+            click_button("right");
+            end_gesture();
+        }, guac_touchscreen.longPressThreshold)
+Line 8155: var touch = e.touches[0]
+Line 8163: element.addEventListener("touchmove", function(e) {
+
+        // Do not handle if no gesture
+        if (!gesture_in_progress)
+            return;
+
+        // Cancel long press if finger moved
+        if (finger_moved(e))
+            window.clearTimeout(long_press_timeout);
+
+        // Ignore if more than one touch
+        if (e.touches.length !== 1) {
+            end_gesture();
+            return;
+        }
+
+        // Update mouse position if dragging
+        if (guac_touchscreen.currentState.left) {
+
+            e.preventDefault();
+
+            // Update state
+            var touch = e.touches[0];
+            move_mouse(touch.clientX, touch.clientY);
+
+        }
+
+    }, false)
+Line 8171: window.clearTimeout(long_press_timeout)
+Line 8180: {
+
+            e.preventDefault();
+
+            // Update state
+            var touch = e.touches[0];
+            move_mouse(touch.clientX, touch.clientY);
+
+        }
+Line 8185: var touch = e.touches[0]
+Line 8251: {
+
+        // If no callbacks defined, simply return null
+        var callbacks = bodyCallbacks[name];
+        if (!callbacks)
+            return null;
+
+        // Otherwise, pull off first callback, deleting the queue if empty
+        var callback = callbacks.shift();
+        if (callbacks.length === 0)
+            delete bodyCallbacks[name];
+
+        // Return found callback
+        return callback;
+
+    }
+Line 8254: var callbacks = bodyCallbacks[name]
+Line 8279: {
+
+        // Get callback queue by name, creating first if necessary
+        var callbacks = bodyCallbacks[name];
+        if (!callbacks) {
+            callbacks = [];
+            bodyCallbacks[name] = callbacks;
+        }
+
+        // Add callback to end of queue
+        callbacks.push(callback);
+
+    }
+Line 8282: var callbacks = bodyCallbacks[name]
+Line 8283: {
+            callbacks = [];
+            bodyCallbacks[name] = callbacks;
+        }
+Line 8284: callbacks = []
+Line 8285: bodyCallbacks[name] = callbacks
+Line 8289: callbacks.push(callback)
+Line 8322: callback(inputStream, mimetype)
+Line 8354: client.requestObjectInputStream(guacObject.index, name)
+Line 8374: client.createObjectOutputStream(guacObject.index, mimetype, name)
+Line 8411: {
+
+    /**
+     * Reference to this Guacamole.OnScreenKeyboard.
+     *
+     * @private
+     * @type {Guacamole.OnScreenKeyboard}
+     */
+    var osk = this;
+
+    /**
+     * Map of currently-set modifiers to the keysym associated with their
+     * original press. When the modifier is cleared, this keysym must be
+     * released.
+     *
+     * @private
+     * @type {Object.<String, Number>}
+     */
+    var modifierKeysyms = {};
+
+    /**
+     * Map of all key names to their current pressed states. If a key is not
+     * pressed, it may not be in this map at all, but all pressed keys will
+     * have a corresponding mapping to true.
+     *
+     * @private
+     * @type {Object.<String, Boolean>}
+     */
+    var pressed = {};
+
+    /**
+     * All scalable elements which are part of the on-screen keyboard. Each
+     * scalable element is carefully controlled to ensure the interface layout
+     * and sizing remains constant, even on browsers that would otherwise
+     * experience rounding er...
+Line 8450: var scaledElements = []
+Line 8606: {
+
+            // Test whether current modifier is pressed
+            var name = names[i];
+            if (!(name in modifierKeysyms))
+                return false;
+
+        }
+Line 8609: var name = names[i]
+Line 8634: {
+
+        // Get key array for given name
+        var keys = osk.keys[keyName];
+        if (!keys)
+            return null;
+
+        // Find last matching key
+        for (var i = keys.length - 1; i >= 0; i--) {
+
+            // Get candidate key
+            var candidate = keys[i];
+
+            // If all required modifiers are pressed, use that key
+            if (modifiersPressed(candidate.requires))
+                return candidate;
+
+        }
+
+        // No valid key
+        return null;
+
+    }
+Line 8637: var keys = osk.keys[keyName]
+Line 8642: {
+
+            // Get candidate key
+            var candidate = keys[i];
+
+            // If all required modifiers are pressed, use that key
+            if (modifiersPressed(candidate.requires))
+                return candidate;
+
+        }
+Line 8645: var candidate = keys[i]
+Line 8648: modifiersPressed(candidate.requires)
+Line 8673: {
+
+            addClass(keyElement, "guac-keyboard-pressed");
+
+            // Get current key based on modifier state
+            var key = getActiveKey(keyName);
+
+            // Update modifier state
+            if (key.modifier) {
+
+                // Construct classname for modifier
+                var modifierClass = "guac-keyboard-modifier-" + getCSSName(key.modifier);
+
+                // Retrieve originally-pressed keysym, if modifier was already pressed
+                var originalKeysym = modifierKeysyms[key.modifier];
+
+                // Activate modifier if not pressed
+                if (!originalKeysym) {
+                    
+                    addClass(keyboard, modifierClass);
+                    modifierKeysyms[key.modifier] = key.keysym;
+                    
+                    // Send key event
+                    if (osk.onkeydown)
+                        osk.onkeydown(key.keysym);
+
+                }
+
+                // Deactivate if not pressed
+                els...
+Line 8675: addClass(keyElement, "guac-keyboard-pressed")
+Line 8678: getActiveKey(keyName)
+Line 8681: {
+
+                // Construct classname for modifier
+                var modifierClass = "guac-keyboard-modifier-" + getCSSName(key.modifier);
+
+                // Retrieve originally-pressed keysym, if modifier was already pressed
+                var originalKeysym = modifierKeysyms[key.modifier];
+
+                // Activate modifier if not pressed
+                if (!originalKeysym) {
+                    
+                    addClass(keyboard, modifierClass);
+                    modifierKeysyms[key.modifier] = key.keysym;
+                    
+                    // Send key event
+                    if (osk.onkeydown)
+                        osk.onkeydown(key.keysym);
+
+                }
+
+                // Deactivate if not pressed
+                else {
+
+                    removeClass(keyboard, modifierClass);
+                    delete modifierKeysyms[key.modifier];
+                    
+                    // Send key event
+                    if (osk.onkeyup)
+              ...
+Line 8687: var originalKeysym = modifierKeysyms[key.modifier]
+Line 8690: {
+                    
+                    addClass(keyboard, modifierClass);
+                    modifierKeysyms[key.modifier] = key.keysym;
+                    
+                    // Send key event
+                    if (osk.onkeydown)
+                        osk.onkeydown(key.keysym);
+
+                }
+Line 8692: addClass(keyboard, modifierClass)
+Line 8693: modifierKeysyms[key.modifier] = key.keysym
+Line 8702: {
+
+                    removeClass(keyboard, modifierClass);
+                    delete modifierKeysyms[key.modifier];
+                    
+                    // Send key event
+                    if (osk.onkeyup)
+                        osk.onkeyup(originalKeysym);
+
+                }
+Line 8705: delete modifierKeysyms[key.modifier]
+Line 8720: pressed[keyName] = true
+Line 8741: {
+
+            removeClass(keyElement, "guac-keyboard-pressed");
+
+            // Get current key based on modifier state
+            var key = getActiveKey(keyName);
+
+            // Send key event if not a modifier key
+            if (!key.modifier && osk.onkeyup)
+                osk.onkeyup(key.keysym);
+
+            // Mark key as released
+            pressed[keyName] = false;
+
+        }
+Line 8746: getActiveKey(keyName)
+Line 8753: pressed[keyName] = false
+Line 8831: {
+            var scaledElement = scaledElements[i];
+            scaledElement.scale(unit);
+        }
+Line 8832: var scaledElement = scaledElements[i]
+Line 8843: _iterator_8.next()
+Line 8844: getActiveKey(keysym)
+Line 8870: {
+            var keys = [];
+            for (var i=0; i < object.length; i++) {
+                keys.push(new Guacamole.OnScreenKeyboard.Key(object[i], name));
+            }
+            return keys;
+        }
+Line 8871: var keys = []
+Line 8872: {
+                keys.push(new Guacamole.OnScreenKeyboard.Key(object[i], name));
+            }
+Line 8873: keys.push(new Guacamole.OnScreenKeyboard.Key(object[i], name))
+Line 8880: _tmp_344.push(new Guacamole.OnScreenKeyboard.Key({
+                name   : name,
+                keysym : object
+            }))
+Line 8888: _tmp_347.push(new Guacamole.OnScreenKeyboard.Key({
+                name  : name,
+                title : object
+            }))
+Line 8895: _tmp_350.push(new Guacamole.OnScreenKeyboard.Key(object, name))
+Line 8920: for (var name in layout.keys) {
+            keyArrays[name] = asKeyArray(name, keys[name]);
+        }
+Line 8921: keyArrays[name] = asKeyArray(name, keys[name])
+Line 9002: {
+
+        var i;
+
+        // Create div which will become the group or key
+        var div = document.createElement('div');
+
+        // Add class based on name, if name given
+        if (name)
+            addClass(div, 'guac-keyboard-' + getCSSName(name));
+
+        // If an array, append each element
+        if (object instanceof Array) {
+
+            // Add group class
+            addClass(div, 'guac-keyboard-group');
+
+            // Append all elements of array
+            for (i=0; i < object.length; i++)
+                appendElements(div, object[i]);
+
+        }
+
+        // If an object, append each property value
+        else if (object instanceof Object) {
+
+            // Add group class
+            addClass(div, 'guac-keyboard-group');
+
+            // Append all children, sorted by name
+            var names = Object.keys(object).sort();
+            for (i=0; i < names.length; i++) {
+                var name = names[i];
+                appendElements(div, object[name], name)...
+Line 9011: addClass(div, 'guac-keyboard-' + getCSSName(name))
+Line 9017: addClass(div, 'guac-keyboard-group')
+Line 9029: addClass(div, 'guac-keyboard-group')
+Line 9032: Object.keys(object).sort()
+Line 9033: {
+                var name = names[i];
+                appendElements(div, object[name], name);
+            }
+Line 9034: var name = names[i]
+Line 9035: appendElements(div, object[name], name)
+Line 9044: addClass(div, 'guac-keyboard-gap')
+Line 9047: scaledElements.push(new ScaledElement(div, object, object))
+Line 9052: {
+
+            // If key name is only one character, use codepoint for name
+            var keyName = object;
+            if (keyName.length === 1)
+                keyName = '0x' + keyName.charCodeAt(0).toString(16);
+
+            // Add key container class
+            addClass(div, 'guac-keyboard-key-container');
+
+            // Create key element which will contain all possible caps
+            var keyElement = document.createElement('div');
+            keyElement.className = 'guac-keyboard-key '
+                                 + 'guac-keyboard-key-' + getCSSName(keyName);
+
+            // Add all associated keys as caps within DOM
+            var keys = osk.keys[object];
+            if (keys) {
+                for (i=0; i < keys.length; i++) {
+
+                    // Get current key
+                    var key = keys[i];
+
+                    // Create cap element for key
+                    var capElement = document.createElement('div');
+                    capElement.className   ...
+Line 9057: keyName.charCodeAt(0).toString(16)
+Line 9060: addClass(div, 'guac-keyboard-key-container')
+Line 9068: var keys = osk.keys[object]
+Line 9070: {
+
+                    // Get current key
+                    var key = keys[i];
+
+                    // Create cap element for key
+                    var capElement = document.createElement('div');
+                    capElement.className   = 'guac-keyboard-cap';
+                    capElement.textContent = key.title;
+
+                    // Add classes for any requirements
+                    for (var j=0; j < key.requires.length; j++) {
+                        var requirement = key.requires[j];
+                        addClass(capElement, 'guac-keyboard-requires-' + getCSSName(requirement));
+                        addClass(keyElement, 'guac-keyboard-uses-'     + getCSSName(requirement));
+                    }
+
+                    // Add cap to key within DOM
+                    keyElement.appendChild(capElement);
+
+                }
+Line 9073: var key = keys[i]
+Line 9081: {
+                        var requirement = key.requires[j];
+                        addClass(capElement, 'guac-keyboard-requires-' + getCSSName(requirement));
+                        addClass(keyElement, 'guac-keyboard-uses-'     + getCSSName(requirement));
+                    }
+Line 9082: var requirement = key.requires[j]
+Line 9083: addClass(capElement, 'guac-keyboard-requires-' + getCSSName(requirement))
+Line 9084: addClass(keyElement, 'guac-keyboard-uses-'     + getCSSName(requirement))
+Line 9088: keyElement.appendChild(capElement)
+Line 9094: div.appendChild(keyElement)
+Line 9095: scaledElements.push(new ScaledElement(div, osk.layout.keyWidths[object] || 1, 1, true))
+Line 9158: keyElement.addEventListener("touchstart", touchPress,   true)
+Line 9159: keyElement.addEventListener("touchend",   touchRelease, true)
+Line 9162: keyElement.addEventListener("mousedown", mousePress,   true)
+Line 9163: keyElement.addEventListener("mouseup",   mouseRelease, true)
+Line 9164: keyElement.addEventListener("mouseout",  mouseRelease, true)
+Line 9169: element.appendChild(div)
+Line 9268: {
+
+    /**
+     * The unique name identifying this key within the keyboard layout.
+     *
+     * @type {String}
+     */
+    this.name = name || template.name;
+
+    /**
+     * The human-readable title that will be displayed to the user within the
+     * key. If not provided, this will be derived from the key name.
+     *
+     * @type {String}
+     */
+    this.title = template.title || this.name;
+
+    /**
+     * The keysym to be pressed/released when this key is pressed/released. If
+     * not provided, this will be derived from the title if the title is a
+     * single character.
+     *
+     * @type {Number}
+     */
+    this.keysym = template.keysym || (function deriveKeysym(title) {
+
+        // Do not derive keysym if title is not exactly one character
+        if (!title || title.length !== 1)
+            return null;
+
+        // For characters between U+0000 and U+00FF, the keysym is the codepoint
+        var charCode = title.charCodeAt(0);
+        if (charCode >= 0x0000 && charCod...
+Line 9292: (function deriveKeysym(title) {
+
+        // Do not derive keysym if title is not exactly one character
+        if (!title || title.length !== 1)
+            return null;
+
+        // For characters between U+0000 and U+00FF, the keysym is the codepoint
+        var charCode = title.charCodeAt(0);
+        if (charCode >= 0x0000 && charCode <= 0x00FF)
+            return charCode;
+
+        // For characters between U+0100 and U+10FFFF, the keysym is the codepoint or'd with 0x01000000
+        if (charCode >= 0x0100 && charCode <= 0x10FFFF)
+            return 0x01000000 | charCode;
+
+        // Unable to derive keysym
+        return null;
+
+    })(this.title)
+Line 9332: this.requires = template.requires || []
+Line 9376: client.sendBlob(guac_stream.index, data)
+Line 9398: {
+
+    /**
+     * Reference to this parser.
+     * @private
+     */
+    var parser = this;
+
+    /**
+     * Current buffer of received data. This buffer grows until a full
+     * element is available. After a full element is available, that element
+     * is flushed into the element buffer.
+     * 
+     * @private
+     */
+    var buffer = "";
+
+    /**
+     * Buffer of all received, complete elements. After an entire instruction
+     * is read, this buffer is flushed, and a new instruction begins.
+     * 
+     * @private
+     */
+    var element_buffer = [];
+
+    // The location of the last element's terminator
+    var element_end = -1;
+
+    // Where to start the next length search or the next element
+    var start_index = 0;
+
+    /**
+     * Appends the given instruction data packet to the internal buffer of
+     * this Guacamole.Parser, executing all completed instructions at
+     * the beginning of this buffer, if any.
+     *
+     * @param {String} packet The instruction data to rece...
+Line 9421: var element_buffer = []
+Line 9463: element_buffer.push(element)
+Line 9493: parseInt(buffer.substring(element_end+1, length_end))
+Line 9611: {
+
+        var parameter = parameters[i];
+
+        // All parameters must have an equals sign separating name from value
+        var equals = parameter.indexOf('=');
+        if (equals === -1)
+            return null;
+
+        // Parse name and value from parameter string
+        var name  = parameter.substring(0, equals);
+        var value = parameter.substring(equals+1);
+
+        // Handle each supported parameter
+        switch (name) {
+
+            // Number of audio channels
+            case 'channels':
+                channels = parseInt(value);
+                break;
+
+            // Sample rate
+            case 'rate':
+                rate = parseInt(value);
+                break;
+
+            // All other parameters are unsupported
+            default:
+                return null;
+
+        }
+
+    }
+Line 9613: var parameter = parameters[i]
+Line 9622: equals+1
+Line 9629: parseInt(value)
+Line 9634: parseInt(value)
+Line 9674: {
+
+    /**
+     * Reference to this Guacamole.SessionRecording.
+     *
+     * @private
+     * @type {Guacamole.SessionRecording}
+     */
+    var recording = this;
+
+    /**
+     * The minimum number of characters which must have been read between
+     * keyframes.
+     *
+     * @private
+     * @constant
+     * @type {Number}
+     */
+    var KEYFRAME_CHAR_INTERVAL = 16384;
+
+    /**
+     * The minimum number of milliseconds which must elapse between keyframes.
+     *
+     * @private
+     * @constant
+     * @type {Number}
+     */
+    var KEYFRAME_TIME_INTERVAL = 5000;
+
+    /**
+     * The maximum amount of time to spend in any particular seek operation
+     * before returning control to the main thread, in milliseconds. Seek
+     * operations exceeding this amount of time will proceed asynchronously.
+     *
+     * @private
+     * @constant
+     * @type {Number}
+     */
+    var MAXIMUM_SEEK_TIME = 5;
+
+    /**
+     * All frames parsed from the provided tunnel.
+     *
+     * @private
+     *...
+Line 9720: var frames = []
+Line 9729: var instructions = []
+Line 9815: instructions.push(instruction)
+Line 9820: {
+
+            // Parse frame timestamp from sync instruction
+            var timestamp = parseInt(args[0]);
+
+            // Add a new frame containing the instructions read since last frame
+            var frame = new Guacamole.SessionRecording._Frame(timestamp, instructions);
+            frames.push(frame);
+
+            // This frame should eventually become a keyframe if enough data
+            // has been processed and enough recording time has elapsed, or if
+            // this is the absolute first frame
+            if (frames.length === 1 || (charactersSinceLastKeyframe >= KEYFRAME_CHAR_INTERVAL
+                    && timestamp - lastKeyframeTimestamp >= KEYFRAME_TIME_INTERVAL)) {
+                frame.keyframe = true;
+                lastKeyframeTimestamp = timestamp;
+                charactersSinceLastKeyframe = 0;
+            }
+
+            // Clear set of instructions in preparation for next frame
+            instructions = [];
+
+            // Notify that additional conte...
+Line 9823: var timestamp = parseInt(args[0])
+Line 9827: frames.push(frame)
+Line 9840: instructions = []
+Line 9894: {
+
+        // Do not search if the region contains only one element
+        if (minIndex === maxIndex)
+            return minIndex;
+
+        // Split search region into two halves
+        var midIndex = Math.floor((minIndex + maxIndex) / 2);
+        var midTimestamp = toRelativeTimestamp(frames[midIndex].timestamp);
+
+        // If timestamp is within lesser half, search again within that half
+        if (timestamp < midTimestamp && midIndex > minIndex)
+            return findFrame(minIndex, midIndex - 1, timestamp);
+
+        // If timestamp is within greater half, search again within that half
+        if (timestamp > midTimestamp && midIndex < maxIndex)
+            return findFrame(midIndex + 1, maxIndex, timestamp);
+
+        // Otherwise, we lucked out and found a frame with exactly the
+        // desired timestamp
+        return midIndex;
+
+    }
+Line 9902: var midTimestamp = toRelativeTimestamp(frames[midIndex].timestamp)
+Line 9927: {
+
+        var frame = frames[index];
+
+        // Replay all instructions within the retrieved frame
+        for (var i = 0; i < frame.instructions.length; i++) {
+            var instruction = frame.instructions[i];
+            playbackTunnel.receiveInstruction(instruction.opcode, instruction.args);
+        }
+
+        // Store client state if frame is flagged as a keyframe
+        if (frame.keyframe && !frame.clientState) {
+            playbackClient.exportState(function storeClientState(state) {
+                frame.clientState = state;
+            });
+        }
+
+    }
+Line 9929: var frame = frames[index]
+Line 9932: {
+            var instruction = frame.instructions[i];
+            playbackTunnel.receiveInstruction(instruction.opcode, instruction.args);
+        }
+Line 9933: var instruction = frame.instructions[i]
+Line 9971: seekTimeout = window.setTimeout(function continueSeek() {
+
+            var startIndex;
+
+            // Back up until startIndex represents current state
+            for (startIndex = index; startIndex >= 0; startIndex--) {
+
+                var frame = frames[startIndex];
+
+                // If we've reached the current frame, startIndex represents
+                // current state by definition
+                if (startIndex === currentFrame)
+                    break;
+
+                // If frame has associated absolute state, make that frame the
+                // current state
+                if (frame.clientState) {
+                    playbackClient.importState(frame.clientState);
+                    break;
+                }
+
+            }
+
+            // Advance to frame index after current state
+            startIndex++;
+
+            var startTime = new Date().getTime();
+
+            // Replay any applicable incremental frames
+            for (; startIndex <= index; startIndex...
+Line 9976: {
+
+                var frame = frames[startIndex];
+
+                // If we've reached the current frame, startIndex represents
+                // current state by definition
+                if (startIndex === currentFrame)
+                    break;
+
+                // If frame has associated absolute state, make that frame the
+                // current state
+                if (frame.clientState) {
+                    playbackClient.importState(frame.clientState);
+                    break;
+                }
+
+            }
+Line 9978: var frame = frames[startIndex]
+Line 9995: startIndex++
+Line 10000: startIndex++
+Line 10024: callback()
+Line 10037: window.clearTimeout(seekTimeout)
+Line 10050: {
+
+            // Pull the upcoming frame
+            var next = frames[currentFrame + 1];
+
+            // Calculate the real timestamp corresponding to when the next
+            // frame begins
+            var nextRealTimestamp = next.timestamp - startVideoTimestamp + startRealTimestamp;
+
+            // Calculate the relative delay between the current time and
+            // the next frame start
+            var delay = Math.max(nextRealTimestamp - new Date().getTime(), 0);
+
+            // Advance to next frame after enough time has elapsed
+            seekToFrame(currentFrame + 1, function frameDelayElapsed() {
+                continuePlayback();
+            }, delay);
+
+        }
+Line 10053: var next = frames[currentFrame + 1]
+Line 10065: continuePlayback()
+Line 10207: {
+
+            // Notify that playback is starting
+            if (recording.onplay)
+                recording.onplay();
+
+            // Store timestamp of playback start for relative scheduling of
+            // future frames
+            var next = frames[currentFrame + 1];
+            startVideoTimestamp = next.timestamp;
+            startRealTimestamp = new Date().getTime();
+
+            // Begin playback of video
+            continuePlayback();
+
+        }
+Line 10215: var next = frames[currentFrame + 1]
+Line 10220: continuePlayback()
+Line 10255: recording.play()
+Line 10259: callback()
+Line 10736: {
+
+            // Get current byte
+            var value = bytes[i];
+
+            // Start new codepoint if nothing yet read
+            if (bytes_remaining === 0) {
+
+                // 1 byte (0xxxxxxx)
+                if ((value | 0x7F) === 0x7F)
+                    text += String.fromCharCode(value);
+
+                // 2 byte (110xxxxx)
+                else if ((value | 0x1F) === 0xDF) {
+                    codepoint = value & 0x1F;
+                    bytes_remaining = 1;
+                }
+
+                // 3 byte (1110xxxx)
+                else if ((value | 0x0F )=== 0xEF) {
+                    codepoint = value & 0x0F;
+                    bytes_remaining = 2;
+                }
+
+                // 4 byte (11110xxx)
+                else if ((value | 0x07) === 0xF7) {
+                    codepoint = value & 0x07;
+                    bytes_remaining = 3;
+                }
+
+                // Invalid byte
+                else
+                    text += "\uFFFD";
+
+            }
+...
+Line 10739: var value = bytes[i]
+Line 10746: String.fromCharCode(value)
+Line 10780: String.fromCharCode(codepoint)
+Line 10885: length+bytes
+Line 10886: length+bytes
+Line 10903: {
+
+        var mask;
+        var bytes;
+
+        // 1 byte
+        if (codepoint <= 0x7F) {
+            mask = 0x00;
+            bytes = 1;
+        }
+
+        // 2 byte
+        else if (codepoint <= 0x7FF) {
+            mask = 0xC0;
+            bytes = 2;
+        }
+
+        // 3 byte
+        else if (codepoint <= 0xFFFF) {
+            mask = 0xE0;
+            bytes = 3;
+        }
+
+        // 4 byte
+        else if (codepoint <= 0x1FFFFF) {
+            mask = 0xF0;
+            bytes = 4;
+        }
+
+        // If invalid codepoint, append replacement character
+        else {
+            __append_utf8(0xFFFD);
+            return;
+        }
+
+        // Offset buffer by size
+        __expand(bytes);
+        var offset = length - 1;
+
+        // Add trailing bytes, if any
+        for (var i=1; i<bytes; i++) {
+            buffer[offset--] = 0x80 | (codepoint & 0x3F);
+            codepoint >>= 6;
+        }
+
+        // Set initial byte
+        buffer[offset] = mask | codepoint;
+
+    }
+Line 10943: {
+            buffer[offset--] = 0x80 | (codepoint & 0x3F);
+            codepoint >>= 6;
+        }
+Line 10944: buffer[offset--] = 0x80 | (codepoint & 0x3F)
+Line 10949: buffer[offset] = mask | codepoint
+Line 10971: buffer.subarray(0, length)
+Line 10985: array_writer.sendData(__encode_utf8(text))
+Line 11229: for (var name in headers) {
+            request.setRequestHeader(name, headers[name]);
+        }
+Line 11230: request.setRequestHeader(name, headers[name])
+Line 11240: {
+
+        // Get rid of old timeout (if any)
+        window.clearTimeout(receive_timeout);
+
+        // Set new timeout
+        receive_timeout = window.setTimeout(function () {
+            close_tunnel(new Guacamole.Status(Guacamole.Status.Code.UPSTREAM_TIMEOUT, "Server timeout."));
+        }, tunnel.receiveTimeout);
+
+    }
+Line 11243: window.clearTimeout(receive_timeout)
+Line 11246: receive_timeout = window.setTimeout(function () {
+            close_tunnel(new Guacamole.Status(Guacamole.Status.Code.UPSTREAM_TIMEOUT, "Server timeout."));
+        }, tunnel.receiveTimeout)
+Line 11282: tunnel.setState(Guacamole.Tunnel.State.CLOSED)
+Line 11287: {
+
+        // Do not attempt to send messages if not connected
+        if (tunnel.state !== Guacamole.Tunnel.State.OPEN)
+            return;
+
+        // Do not attempt to send empty messages
+        if (arguments.length === 0)
+            return;
+
+        /**
+         * Converts the given value to a length/string pair for use as an
+         * element in a Guacamole instruction.
+         * 
+         * @private
+         * @param value The value to convert.
+         * @return {String} The converted value. 
+         */
+        function getElement(value) {
+            var string = new String(value);
+            return string.length + "." + string; 
+        }
+
+        // Initialized message with first element
+        var message = getElement(arguments[0]);
+
+        // Append remaining elements
+        for (var i=1; i<arguments.length; i++)
+            message += "," + getElement(arguments[i]);
+
+        // Final terminator
+        message += ";";
+
+        // Add message to buffer
+        o...
+Line 11311: var message = getElement(arguments[0])
+Line 11335: {
+
+            sendingMessages = true;
+
+            var message_xmlhttprequest = new XMLHttpRequest();
+            message_xmlhttprequest.open("POST", TUNNEL_WRITE + tunnel.uuid);
+            message_xmlhttprequest.withCredentials = withCredentials;
+            addExtraHeaders(message_xmlhttprequest, extraHeaders);
+            message_xmlhttprequest.setRequestHeader("Content-type", "application/octet-stream");
+
+            // Once response received, send next queued event.
+            message_xmlhttprequest.onreadystatechange = function() {
+                if (message_xmlhttprequest.readyState === 4) {
+
+                    // If an error occurs during send, handle it
+                    if (message_xmlhttprequest.status !== 200)
+                        handleHTTPTunnelError(message_xmlhttprequest);
+
+                    // Otherwise, continue the send loop
+                    else
+                        sendPendingMessages();
+
+                }
+            };
+
+            message_xm...
+Line 11340: message_xmlhttprequest.open("POST", TUNNEL_WRITE + tunnel.uuid)
+Line 11343: message_xmlhttprequest.setRequestHeader("Content-type", "application/octet-stream")
+Line 11360: message_xmlhttprequest.send(outputMessageBuffer)
+Line 11371: var code = parseInt(xmlhttprequest.getResponseHeader("Guacamole-Status-Code"))
+Line 11372: var message = xmlhttprequest.getResponseHeader("Guacamole-Error-Message")
+Line 11461: elementEnd+1
+Line 11464: elements.push(element)
+Line 11492: parseInt(current.substring(elementEnd+1, lengthEnd))
+Line 11568: {
+
+        // Make request, increment request ID
+        var xmlhttprequest = new XMLHttpRequest();
+        xmlhttprequest.open("GET", TUNNEL_READ + tunnel.uuid + ":" + (request_id++));
+        xmlhttprequest.withCredentials = withCredentials;
+        addExtraHeaders(xmlhttprequest, extraHeaders);
+        xmlhttprequest.send(null);
+
+        return xmlhttprequest;
+
+    }
+Line 11572: xmlhttprequest.open("GET", TUNNEL_READ + tunnel.uuid + ":" + (request_id++))
+Line 11575: xmlhttprequest.send(null)
+Line 11581: {
+
+        // Start waiting for connect
+        reset_timeout();
+
+        // Mark the tunnel as connecting
+        tunnel.setState(Guacamole.Tunnel.State.CONNECTING);
+
+        // Start tunnel and connect
+        var connect_xmlhttprequest = new XMLHttpRequest();
+        connect_xmlhttprequest.onreadystatechange = function() {
+
+            if (connect_xmlhttprequest.readyState !== 4)
+                return;
+
+            // If failure, throw error
+            if (connect_xmlhttprequest.status !== 200) {
+                handleHTTPTunnelError(connect_xmlhttprequest);
+                return;
+            }
+
+            reset_timeout();
+
+            // Get UUID from response
+            tunnel.uuid = connect_xmlhttprequest.responseText;
+
+            // Mark as open
+            tunnel.setState(Guacamole.Tunnel.State.OPEN);
+
+            // Start reading data
+            handleResponse(makeRequest());
+
+        };
+
+        connect_xmlhttprequest.open("POST", TUNNEL_CONNECT, true);
+        conn...
+Line 11587: tunnel.setState(Guacamole.Tunnel.State.CONNECTING)
+Line 11608: tunnel.setState(Guacamole.Tunnel.State.OPEN)
+Line 11615: connect_xmlhttprequest.open("POST", TUNNEL_CONNECT, true)
+Line 11618: connect_xmlhttprequest.setRequestHeader("Content-type", "application/x-www-form-urlencoded; charset=UTF-8")
+Line 11619: connect_xmlhttprequest.send(data)
+Line 11672: {
+
+        var protocol = ws_protocol[window.location.protocol];
+
+        // If absolute URL, convert to absolute WS URL
+        if (tunnelURL.substring(0, 1) === "/")
+            tunnelURL =
+                protocol
+                + "//" + window.location.host
+                + tunnelURL;
+
+        // Otherwise, construct absolute from relative URL
+        else {
+
+            // Get path from pathname
+            var slash = window.location.pathname.lastIndexOf("/");
+            var path  = window.location.pathname.substring(0, slash + 1);
+
+            // Construct absolute URL
+            tunnelURL =
+                protocol
+                + "//" + window.location.host
+                + path
+                + tunnelURL;
+
+        }
+
+    }
+Line 11674: var protocol = ws_protocol[window.location.protocol]
+Line 11707: {
+
+        // Get rid of old timeout (if any)
+        window.clearTimeout(receive_timeout);
+
+        // Set new timeout
+        receive_timeout = window.setTimeout(function () {
+            close_tunnel(new Guacamole.Status(Guacamole.Status.Code.UPSTREAM_TIMEOUT, "Server timeout."));
+        }, tunnel.receiveTimeout);
+
+    }
+Line 11710: window.clearTimeout(receive_timeout)
+Line 11713: receive_timeout = window.setTimeout(function () {
+            close_tunnel(new Guacamole.Status(Guacamole.Status.Code.UPSTREAM_TIMEOUT, "Server timeout."));
+        }, tunnel.receiveTimeout)
+Line 11739: tunnel.setState(Guacamole.Tunnel.State.CLOSED)
+Line 11745: {
+
+        // Do not attempt to send messages if not connected
+        if (tunnel.state !== Guacamole.Tunnel.State.OPEN)
+            return;
+
+        // Do not attempt to send empty messages
+        if (arguments.length === 0)
+            return;
+
+        /**
+         * Converts the given value to a length/string pair for use as an
+         * element in a Guacamole instruction.
+         * 
+         * @private
+         * @param value The value to convert.
+         * @return {String} The converted value. 
+         */
+        function getElement(value) {
+            var string = new String(value);
+            return string.length + "." + string; 
+        }
+
+        // Initialized message with first element
+        var message = getElement(arguments[0]);
+
+        // Append remaining elements
+        for (var i=1; i<arguments.length; i++)
+            message += "," + getElement(arguments[i]);
+
+        // Final terminator
+        message += ";";
+
+        socket.send(message);
+
+    }
+Line 11769: var message = getElement(arguments[0])
+Line 11778: socket.send(message)
+Line 11787: tunnel.setState(Guacamole.Tunnel.State.CONNECTING)
+Line 11797: parseInt(event.reason)
+Line 11804: {
+
+            reset_timeout();
+
+            var message = event.data;
+            var startIndex = 0;
+            var elementEnd;
+
+            var elements = [];
+
+            do {
+
+                // Search for end of length
+                var lengthEnd = message.indexOf(".", startIndex);
+                if (lengthEnd !== -1) {
+
+                    // Parse length
+                    var length = parseInt(message.substring(elementEnd+1, lengthEnd));
+
+                    // Calculate start of element
+                    startIndex = lengthEnd + 1;
+
+                    // Calculate location of element terminator
+                    elementEnd = startIndex + length;
+
+                }
+                
+                // If no period, incomplete instruction.
+                else
+                    close_tunnel(new Guacamole.Status(Guacamole.Status.Code.SERVER_ERROR, "Incomplete instruction."));
+
+                // We now have enough data for the element. Parse.
+                var el...
+Line 11812: var elements = []
+Line 11821: parseInt(message.substring(elementEnd+1, lengthEnd))
+Line 11837: elementEnd+1
+Line 11840: elements.push(element)
+Line 11856: tunnel.setState(Guacamole.Tunnel.State.OPEN)
+Line 11899: {
+
+    /**
+     * Reference to this chained tunnel.
+     * @private
+     */
+    var chained_tunnel = this;
+
+    /**
+     * Data passed in via connect(), to be used for
+     * wrapped calls to other tunnels' connect() functions.
+     * @private
+     */
+    var connect_data;
+
+    /**
+     * Array of all tunnels passed to this ChainedTunnel through the
+     * constructor arguments.
+     * @private
+     */
+    var tunnels = [];
+
+    /**
+     * The tunnel committed via commit_tunnel(), if any, or null if no tunnel
+     * has yet been committed.
+     *
+     * @private
+     * @type {Guacamole.Tunnel}
+     */
+    var committedTunnel = null;
+
+    // Load all tunnels into array
+    for (var i=0; i<arguments.length; i++)
+        tunnels.push(arguments[i]);
+
+    /**
+     * Sets the current tunnel.
+     * 
+     * @private
+     * @param {Guacamole.Tunnel} tunnel The tunnel to set as the current tunnel.
+     */
+    function attach(tunnel) {
+
+        // Set own functions to tunnel's functions
+     ...
+Line 11919: var tunnels = []
+Line 11932: tunnels.push(arguments[i])
+Line 11962: {
+                tunnels = [];
+                return null;
+            }
+Line 11963: tunnels = []
+Line 12125: for (var name in headers) {
+            request.setRequestHeader(name, headers[name]);
+        }
+Line 12126: request.setRequestHeader(name, headers[name])
+Line 12179: {
+
+        // Ensure any existing connection is killed
+        tunnel.disconnect();
+
+        // Connection is now starting
+        tunnel.setState(Guacamole.Tunnel.State.CONNECTING);
+
+        // Start a new connection
+        xhr = new XMLHttpRequest();
+        xhr.open('GET', url);
+        xhr.withCredentials = !!crossDomain;
+        addExtraHeaders(xhr, extraHeaders);
+        xhr.responseType = 'text';
+        xhr.send(null);
+
+        var offset = 0;
+
+        // Create Guacamole protocol parser specifically for this connection
+        var parser = new Guacamole.Parser();
+
+        // Invoke tunnel's oninstruction handler for each parsed instruction
+        parser.oninstruction = function instructionReceived(opcode, args) {
+            if (tunnel.oninstruction)
+                tunnel.oninstruction(opcode, args);
+        };
+
+        // Continuously parse received data
+        xhr.onreadystatechange = function readyStateChanged() {
+
+            // Parse while data is being received
+  ...
+Line 12185: tunnel.setState(Guacamole.Tunnel.State.CONNECTING)
+Line 12189: xhr.open('GET', url)
+Line 12193: xhr.send(null)
+Line 12213: tunnel.setState(Guacamole.Tunnel.State.OPEN)
+Line 12253: tunnel.setState(Guacamole.Tunnel.State.CLOSED)

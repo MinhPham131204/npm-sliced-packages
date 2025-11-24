@@ -1,0 +1,860 @@
+// File: esm/index.js
+// ======================================================================
+Line 1: var parse = require("./parse").parse
+Line 2: var stringify = require("./stringify").stringify
+
+// File: esm/locationCorrection.js
+// ======================================================================
+Line 3: var createPlaceholder = require("./util").createPlaceholder
+Line 4: {
+  if (!node.quasi.loc || !node.quasi.range) {
+    return loc;
+  }
+  const baseIndentation = baseIndentations?.get(loc.line) ?? 0;
+  const nodeLoc = node.quasi.loc;
+  const nodeOffset = node.quasi.range[0];
+  let lineOffset = nodeLoc.start.line - 1;
+  let newOffset = loc.offset + nodeOffset + 1;
+  let currentLine = 1;
+  let columnOffset = nodeLoc.start.column + 1;
+  if (prefixOffsets) {
+    lineOffset += prefixOffsets.lines;
+    newOffset += prefixOffsets.offset;
+  }
+  for (let i = 0; i < node.quasi.expressions.length; i++) {
+    const expr = node.quasi.expressions[i];
+    const previousQuasi = node.quasi.quasis[i];
+    const nextQuasi = node.quasi.quasis[i + 1];
+    if (expr && expr.loc && expr.range && nextQuasi && previousQuasi && previousQuasi.loc && nextQuasi.loc && previousQuasi.range && nextQuasi.range && previousQuasi.range[1] < newOffset) {
+      const placeholderSize = createPlaceholder(i, sourceAsString, nextQuasi.range[0]).length;
+      const exprSize = nextQuasi.range[...
+Line 10: const nodeOffset = node.quasi.range[0]
+Line 19: {
+    const expr = node.quasi.expressions[i];
+    const previousQuasi = node.quasi.quasis[i];
+    const nextQuasi = node.quasi.quasis[i + 1];
+    if (expr && expr.loc && expr.range && nextQuasi && previousQuasi && previousQuasi.loc && nextQuasi.loc && previousQuasi.range && nextQuasi.range && previousQuasi.range[1] < newOffset) {
+      const placeholderSize = createPlaceholder(i, sourceAsString, nextQuasi.range[0]).length;
+      const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize;
+      const exprStartLine = previousQuasi.loc.end.line;
+      const exprEndLine = nextQuasi.loc.start.line;
+      newOffset += exprSize;
+      lineOffset += exprEndLine - exprStartLine;
+      if (currentLine !== exprEndLine) {
+        currentLine = exprEndLine;
+        if (exprStartLine === exprEndLine) {
+          columnOffset = exprSize;
+        } else {
+          columnOffset = nextQuasi.loc.start.column - previousQuasi.loc.end.column - placeholderSize;
+        }
+      } else ...
+Line 20: const expr = node.quasi.expressions[i]
+Line 21: const previousQuasi = node.quasi.quasis[i]
+Line 22: const nextQuasi = node.quasi.quasis[i + 1]
+Line 23: {
+      const placeholderSize = createPlaceholder(i, sourceAsString, nextQuasi.range[0]).length;
+      const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize;
+      const exprStartLine = previousQuasi.loc.end.line;
+      const exprEndLine = nextQuasi.loc.start.line;
+      newOffset += exprSize;
+      lineOffset += exprEndLine - exprStartLine;
+      if (currentLine !== exprEndLine) {
+        currentLine = exprEndLine;
+        if (exprStartLine === exprEndLine) {
+          columnOffset = exprSize;
+        } else {
+          columnOffset = nextQuasi.loc.start.column - previousQuasi.loc.end.column - placeholderSize;
+        }
+      } else {
+        columnOffset += exprSize;
+      }
+    }
+Line 24: const placeholderSize = createPlaceholder(i, sourceAsString, nextQuasi.range[0]).length
+Line 25: const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize
+Line 64: {
+  if (!value.includes('\n')) {
+    const baseIndentation = baseIndentations?.get(lineNumber);
+    if (baseIndentation !== undefined) {
+      return ' '.repeat(baseIndentation) + value;
+    }
+    return value;
+  }
+  const lines = value.split('\n');
+  const rawLines = [];
+  if (lines[0] !== undefined) {
+    rawLines.push(lines[0]);
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line !== undefined) {
+      const currentLineNumber = lineNumber + i;
+      const baseIndentation = baseIndentations?.get(currentLineNumber);
+      if (baseIndentation !== undefined) {
+        rawLines.push(' '.repeat(baseIndentation) + line);
+      } else {
+        rawLines.push(line);
+      }
+    }
+  }
+  return rawLines.join('\n');
+}
+Line 65: value.includes('\n')
+Line 73: const rawLines = []
+Line 74: {
+    rawLines.push(lines[0]);
+  }
+Line 75: rawLines.push(lines[0])
+Line 77: {
+    const line = lines[i];
+    if (line !== undefined) {
+      const currentLineNumber = lineNumber + i;
+      const baseIndentation = baseIndentations?.get(currentLineNumber);
+      if (baseIndentation !== undefined) {
+        rawLines.push(' '.repeat(baseIndentation) + line);
+      } else {
+        rawLines.push(line);
+      }
+    }
+  }
+Line 78: const line = lines[i]
+Line 83: rawLines.push(' '.repeat(baseIndentation) + line)
+Line 85: rawLines.push(line)
+Line 89: rawLines.join('\n')
+Line 99: {
+  const value = node[key];
+  if (typeof value !== 'string' || !node.source?.start) {
+    return null;
+  }
+  return computeCorrectedString(value, node.source.start.line, baseIndentations);
+}
+Line 100: const value = node[key]
+Line 115: node.raws.before.includes('\n')
+Line 120: {
+    const numAfterLines = node.raws.after.split('\n').length - 1;
+    const line = node.type === 'root' ? node.nodes[node.nodes.length - 1]?.source?.end?.line : node.source?.end?.line;
+    if (line !== undefined) {
+      const corrected = computeCorrectedString(node.raws.after, line - numAfterLines, baseIndentations);
+      node.raws.linariaAfter = corrected;
+    }
+  }
+Line 122: const line = node.type === 'root' ? node.nodes[node.nodes.length - 1]?.source?.end?.line : node.source?.end?.line
+Line 128: node.raws.between.includes('\n')
+Line 132: node.selector.includes('\n')
+Line 133: computeCorrectedRawValue(node, 'selector', baseIndentations)
+Line 138: node.value.includes('\n')
+Line 139: computeCorrectedRawValue(node, 'value', baseIndentations)
+Line 144: node.params.includes('\n')
+Line 145: computeCorrectedRawValue(node, 'params', baseIndentations)
+Line 161: node.root()
+
+// File: esm/parse.js
+// ======================================================================
+Line 1: var babelParse = require("@babel/parser").parse
+Line 2: var traverse = require("@babel/traverse")
+Line 3: var Document = require("postcss").Document
+Line 4: var postcssParse = require("postcss/lib/parse")
+Line 5: var locationCorrectionWalker = require("./locationCorrection").locationCorrectionWalker
+Line 6: var createPlaceholder = require("./util").createPlaceholder
+Line 16: {
+  let styleText = '';
+  const expressionStrings = [];
+  for (let i = 0; i < node.quasi.quasis.length; i++) {
+    const template = node.quasi.quasis[i];
+    const expr = node.quasi.expressions[i];
+    const nextTemplate = node.quasi.quasis[i + 1];
+    if (template) {
+      styleText += template.value.raw;
+      if (expr && nextTemplate && nextTemplate.range && template.range) {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += createPlaceholder(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+    }
+  }
+  return {
+    styleText,
+    expressionStrings
+  };
+}
+Line 18: const expressionStrings = []
+Line 19: {
+    const template = node.quasi.quasis[i];
+    const expr = node.quasi.expressions[i];
+    const nextTemplate = node.quasi.quasis[i + 1];
+    if (template) {
+      styleText += template.value.raw;
+      if (expr && nextTemplate && nextTemplate.range && template.range) {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += createPlaceholder(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+    }
+  }
+Line 20: const template = node.quasi.quasis[i]
+Line 21: const expr = node.quasi.expressions[i]
+Line 22: const nextTemplate = node.quasi.quasis[i + 1]
+Line 25: {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += createPlaceholder(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+Line 26: const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0])
+Line 27: styleText += createPlaceholder(i, sourceAsString, nextTemplate.range[0])
+Line 28: expressionStrings.push(exprText)
+Line 37: {
+  const baseIndentation = (node.quasi.loc?.end.column ?? 1) - 1;
+  const sourceLines = styleText.split('\n');
+  const baseIndentations = new Map();
+  const indentationPattern = new RegExp(`^[ \\t]{${baseIndentation}}`);
+  const emptyLinePattern = /^[ \\t\r]*$/;
+  const deindentedLines = [];
+  const prefixOffsets = {
+    lines: 0,
+    offset: 0
+  };
+
+  // remove the first line if it's an empty string and update the prefix
+  // offset to be the lines 1 instead of lines 0
+  if (sourceLines.length > 1 && sourceLines[0] !== undefined && emptyLinePattern.test(sourceLines[0])) {
+    prefixOffsets.lines = 1;
+    prefixOffsets.offset = sourceLines[0].length + 1;
+    sourceLines.shift();
+  }
+
+  // go through each source line and deindent lines
+  for (let i = 0; i < sourceLines.length; i++) {
+    const sourceLine = sourceLines[i];
+    if (sourceLine !== undefined) {
+      // if the sourceline has the indentation pattern
+      if (indentationPattern.test(sourceLine)) {
+        deindentedLines...
+Line 41: const indentationPattern = new RegExp(`^[ \\t]{${baseIndentation}}`)
+Line 42: const emptyLinePattern = /^[ \\t\r]*$/
+Line 43: const deindentedLines = []
+Line 51: {
+    prefixOffsets.lines = 1;
+    prefixOffsets.offset = sourceLines[0].length + 1;
+    sourceLines.shift();
+  }
+Line 53: prefixOffsets.offset = sourceLines[0].length + 1
+Line 58: {
+    const sourceLine = sourceLines[i];
+    if (sourceLine !== undefined) {
+      // if the sourceline has the indentation pattern
+      if (indentationPattern.test(sourceLine)) {
+        deindentedLines.push(sourceLine.replace(indentationPattern, ''));
+        baseIndentations.set(i + 1, baseIndentation);
+        // Roots don't have an end line, so we can't look this up so easily
+        // later on. Having a special '-1' key helps here.
+        if (i === sourceLines.length - 1) {
+          baseIndentations.set(-1, baseIndentation);
+        }
+      } else {
+        deindentedLines.push(sourceLine);
+      }
+    }
+  }
+Line 59: const sourceLine = sourceLines[i]
+Line 62: indentationPattern.test(sourceLine)
+Line 63: deindentedLines.push(sourceLine.replace(indentationPattern, ''))
+Line 71: deindentedLines.push(sourceLine)
+Line 75: deindentedLines.join('\n')
+Line 91: source.toString()
+Line 96: {
+    ast = babelParse(sourceAsString, {
+      sourceType: 'unambiguous',
+      plugins: ['typescript', 'jsx'],
+      ranges: true
+    });
+  }
+Line 97: ast = babelParse(sourceAsString, {
+      sourceType: 'unambiguous',
+      plugins: ['typescript', 'jsx'],
+      ranges: true
+    })
+Line 99: _tmp_6.plugins = ['typescript', 'jsx']
+Line 106: traverse(ast, {
+    TaggedTemplateExpression: path => {
+      if (path.node.tag.type === 'Identifier' && path.node.tag.name.includes('css')) {
+        extractedStyles.add(path.node);
+      }
+      if (path.node.tag.type === 'MemberExpression') {
+        if (path.node.tag.object.name === 'styled') {
+          extractedStyles.add(path.node);
+        }
+      }
+      if (path.node.tag.type === 'CallExpression' && path.node.tag.callee.type === 'Identifier') {
+        if (path.node.tag.callee.name === 'styled') {
+          extractedStyles.add(path.node);
+        }
+      }
+    }
+  })
+Line 108: path.node.tag.name.includes('css')
+Line 126: {
+    if (!node.quasi.range) {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    const startIndex = node.quasi.range[0] + 1;
+    const {
+      styleText,
+      expressionStrings
+    } = generateStyleTextWithExpressionPlaceholders(node, sourceAsString);
+    const {
+      deindentedStyleText,
+      prefixOffsets,
+      baseIndentations
+    } = getDeindentedStyleTextAndOffsets(styleText, node);
+    const root = postcssParse(deindentedStyleText, {
+      ...opts,
+      map: false
+    });
+    root.raws.linariaPrefixOffsets = prefixOffsets;
+    root.raws.linariaTemplateExpressions = expressionStrings;
+    root.raws.linariaBaseIndentations = baseIndentations;
+    // TODO: remove this if stylelint/stylelint#5767 ever gets fixed,
+    // or they drop the indentation rule. Their indentation rule depends on
+    // `beforeStart` existing as they unsafely try to call `endsWith` on it.
+    if (!root.raws.beforeStart) {
+      root.raws.beforeStart = '';
+    }
+    root.raws.code...
+Line 131: const startIndex = node.quasi.range[0] + 1
+Line 140: getDeindentedStyleTextAndOffsets(styleText, node)
+Line 141: postcssParse(deindentedStyleText, {
+      ...opts,
+      map: false
+    })
+Line 159: locationCorrectionWalker(node, sourceAsString)
+Line 161: root.walk(walker)
+Line 162: doc.nodes.push(root)
+Line 163: currentOffset = node.quasi.range[1] - 1
+Line 165: {
+    const last = doc.nodes[doc.nodes.length - 1];
+    if (last) {
+      last.raws.codeAfter = sourceAsString.slice(currentOffset);
+    }
+  }
+Line 166: const last = doc.nodes[doc.nodes.length - 1]
+
+// File: esm/stringify.js
+// ======================================================================
+Line 1: var Stringifier = require("postcss/lib/stringifier")
+Line 2: var placeholderText = require("./util").placeholderText
+Line 3: {
+  if (!stringWithPlaceholders.includes(placeholderText) || !expressions) {
+    return stringWithPlaceholders;
+  }
+  const values = stringWithPlaceholders.split(' ');
+  const temp = [];
+  values.forEach(val => {
+    let [prefix, expressionIndexString] = val.split(placeholderText);
+    prefix = prefix.replace(/(\.|--|\/\*)$/, '');
+    // if the val is 'pcss-lin10px', need to remove the px to get the placeholder number
+    let suffix = '';
+    while (Number.isNaN(Number(expressionIndexString)) && expressionIndexString && expressionIndexString.length > 0) {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+    const expressionIndex = Number(expressionIndexString);
+    const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex];
+    if (expression) {
+      temp.push(prefix + expression + suffix);
+    } else {
+      tem...
+Line 4: stringWithPlaceholders.includes(placeholderText)
+Line 8: const temp = []
+Line 9: {
+    let [prefix, expressionIndexString] = val.split(placeholderText);
+    prefix = prefix.replace(/(\.|--|\/\*)$/, '');
+    // if the val is 'pcss-lin10px', need to remove the px to get the placeholder number
+    let suffix = '';
+    while (Number.isNaN(Number(expressionIndexString)) && expressionIndexString && expressionIndexString.length > 0) {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+    const expressionIndex = Number(expressionIndexString);
+    const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex];
+    if (expression) {
+      temp.push(prefix + expression + suffix);
+    } else {
+      temp.push(val);
+    }
+  }
+Line 10: let [prefix, expressionIndexString] = val.split(placeholderText)
+Line 14: {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+Line 15: suffix = expressionIndexString[expressionIndexString.length - 1] + suffix
+Line 19: const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex]
+Line 21: temp.push(prefix + expression + suffix)
+Line 23: temp.push(val)
+Line 26: temp.join(' ')
+Line 58: node.root()
+Line 59: params.includes(placeholderText)
+Line 69: {
+      const [, expressionIndexString] = node.text.split(':');
+      const expressionIndex = Number(expressionIndexString);
+      const root = node.root();
+      const expressionStrings = root.raws.linariaTemplateExpressions;
+      if (expressionStrings && !Number.isNaN(expressionIndex)) {
+        const expression = expressionStrings[expressionIndex];
+        if (expression) {
+          this.builder(expression, node);
+          return;
+        }
+      }
+    }
+Line 70: const [, expressionIndexString] = node.text.split(':')
+Line 72: node.root()
+Line 74: {
+        const expression = expressionStrings[expressionIndex];
+        if (expression) {
+          this.builder(expression, node);
+          return;
+        }
+      }
+Line 75: const expression = expressionStrings[expressionIndex]
+Line 89: node.root()
+Line 90: prop.includes(placeholderText)
+Line 93: this.rawValue(node, 'value')
+Line 94: value.includes(placeholderText)
+Line 110: super.document(node)
+Line 129: {
+    const linariaProp = `linaria${prop[0]?.toUpperCase()}${prop.slice(1)}`;
+    if (Object.prototype.hasOwnProperty.call(node.raws, linariaProp)) {
+      return `${node.raws[linariaProp]}`;
+    }
+    return super.rawValue(node, prop);
+  }
+Line 130: const linariaProp = `linaria${prop[0]?.toUpperCase()}${prop.slice(1)}`
+Line 131: Object.prototype.hasOwnProperty.call(node.raws, linariaProp)
+Line 134: super.rawValue(node, prop)
+Line 140: this.body(node)
+Line 151: this.rawValue(node, 'selector')
+Line 152: value.includes(placeholderText)
+Line 153: node.root()
+
+// File: esm/util.js
+// ======================================================================
+Line 35: possibleRuleset.includes(':')
+
+// File: lib/index.js
+// ======================================================================
+Line 19: var _parse = require("./parse")
+Line 20: var _stringify = require("./stringify")
+
+// File: lib/locationCorrection.js
+// ======================================================================
+Line 7: var _util = require("./util")
+Line 10: {
+  var _baseIndentations$get;
+  if (!node.quasi.loc || !node.quasi.range) {
+    return loc;
+  }
+  const baseIndentation = (_baseIndentations$get = baseIndentations === null || baseIndentations === void 0 ? void 0 : baseIndentations.get(loc.line)) !== null && _baseIndentations$get !== void 0 ? _baseIndentations$get : 0;
+  const nodeLoc = node.quasi.loc;
+  const nodeOffset = node.quasi.range[0];
+  let lineOffset = nodeLoc.start.line - 1;
+  let newOffset = loc.offset + nodeOffset + 1;
+  let currentLine = 1;
+  let columnOffset = nodeLoc.start.column + 1;
+  if (prefixOffsets) {
+    lineOffset += prefixOffsets.lines;
+    newOffset += prefixOffsets.offset;
+  }
+  for (let i = 0; i < node.quasi.expressions.length; i++) {
+    const expr = node.quasi.expressions[i];
+    const previousQuasi = node.quasi.quasis[i];
+    const nextQuasi = node.quasi.quasis[i + 1];
+    if (expr && expr.loc && expr.range && nextQuasi && previousQuasi && previousQuasi.loc && nextQuasi.loc && previousQuasi.range && n...
+Line 17: const nodeOffset = node.quasi.range[0]
+Line 26: {
+    const expr = node.quasi.expressions[i];
+    const previousQuasi = node.quasi.quasis[i];
+    const nextQuasi = node.quasi.quasis[i + 1];
+    if (expr && expr.loc && expr.range && nextQuasi && previousQuasi && previousQuasi.loc && nextQuasi.loc && previousQuasi.range && nextQuasi.range && previousQuasi.range[1] < newOffset) {
+      const placeholderSize = (0, _util.createPlaceholder)(i, sourceAsString, nextQuasi.range[0]).length;
+      const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize;
+      const exprStartLine = previousQuasi.loc.end.line;
+      const exprEndLine = nextQuasi.loc.start.line;
+      newOffset += exprSize;
+      lineOffset += exprEndLine - exprStartLine;
+      if (currentLine !== exprEndLine) {
+        currentLine = exprEndLine;
+        if (exprStartLine === exprEndLine) {
+          columnOffset = exprSize;
+        } else {
+          columnOffset = nextQuasi.loc.start.column - previousQuasi.loc.end.column - placeholderSize;
+        }
+  ...
+Line 27: const expr = node.quasi.expressions[i]
+Line 28: const previousQuasi = node.quasi.quasis[i]
+Line 29: const nextQuasi = node.quasi.quasis[i + 1]
+Line 30: {
+      const placeholderSize = (0, _util.createPlaceholder)(i, sourceAsString, nextQuasi.range[0]).length;
+      const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize;
+      const exprStartLine = previousQuasi.loc.end.line;
+      const exprEndLine = nextQuasi.loc.start.line;
+      newOffset += exprSize;
+      lineOffset += exprEndLine - exprStartLine;
+      if (currentLine !== exprEndLine) {
+        currentLine = exprEndLine;
+        if (exprStartLine === exprEndLine) {
+          columnOffset = exprSize;
+        } else {
+          columnOffset = nextQuasi.loc.start.column - previousQuasi.loc.end.column - placeholderSize;
+        }
+      } else {
+        columnOffset += exprSize;
+      }
+    }
+Line 31: const placeholderSize = (0, _util.createPlaceholder)(i, sourceAsString, nextQuasi.range[0]).length
+Line 32: const exprSize = nextQuasi.range[0] - previousQuasi.range[1] - placeholderSize
+Line 72: {
+  if (!value.includes('\n')) {
+    const baseIndentation = baseIndentations === null || baseIndentations === void 0 ? void 0 : baseIndentations.get(lineNumber);
+    if (baseIndentation !== undefined) {
+      return ' '.repeat(baseIndentation) + value;
+    }
+    return value;
+  }
+  const lines = value.split('\n');
+  const rawLines = [];
+  if (lines[0] !== undefined) {
+    rawLines.push(lines[0]);
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line !== undefined) {
+      const currentLineNumber = lineNumber + i;
+      const baseIndentation = baseIndentations === null || baseIndentations === void 0 ? void 0 : baseIndentations.get(currentLineNumber);
+      if (baseIndentation !== undefined) {
+        rawLines.push(' '.repeat(baseIndentation) + line);
+      } else {
+        rawLines.push(line);
+      }
+    }
+  }
+  return rawLines.join('\n');
+}
+Line 73: value.includes('\n')
+Line 81: const rawLines = []
+Line 82: {
+    rawLines.push(lines[0]);
+  }
+Line 83: rawLines.push(lines[0])
+Line 85: {
+    const line = lines[i];
+    if (line !== undefined) {
+      const currentLineNumber = lineNumber + i;
+      const baseIndentation = baseIndentations === null || baseIndentations === void 0 ? void 0 : baseIndentations.get(currentLineNumber);
+      if (baseIndentation !== undefined) {
+        rawLines.push(' '.repeat(baseIndentation) + line);
+      } else {
+        rawLines.push(line);
+      }
+    }
+  }
+Line 86: const line = lines[i]
+Line 91: rawLines.push(' '.repeat(baseIndentation) + line)
+Line 93: rawLines.push(line)
+Line 97: rawLines.join('\n')
+Line 107: {
+  var _node$source;
+  const value = node[key];
+  if (typeof value !== 'string' || !((_node$source = node.source) !== null && _node$source !== void 0 && _node$source.start)) {
+    return null;
+  }
+  return computeCorrectedString(value, node.source.start.line, baseIndentations);
+}
+Line 109: const value = node[key]
+Line 125: node.raws.before.includes('\n')
+Line 130: {
+    var _node$nodes, _node$source4;
+    const numAfterLines = node.raws.after.split('\n').length - 1;
+    const line = node.type === 'root' ? (_node$nodes = node.nodes[node.nodes.length - 1]) === null || _node$nodes === void 0 || (_node$nodes = _node$nodes.source) === null || _node$nodes === void 0 || (_node$nodes = _node$nodes.end) === null || _node$nodes === void 0 ? void 0 : _node$nodes.line : (_node$source4 = node.source) === null || _node$source4 === void 0 || (_node$source4 = _node$source4.end) === null || _node$source4 === void 0 ? void 0 : _node$source4.line;
+    if (line !== undefined) {
+      const corrected = computeCorrectedString(node.raws.after, line - numAfterLines, baseIndentations);
+      node.raws.linariaAfter = corrected;
+    }
+  }
+Line 133: const line = node.type === 'root' ? (_node$nodes = node.nodes[node.nodes.length - 1]) === null || _node$nodes === void 0 || (_node$nodes = _node$nodes.source) === null || _node$nodes === void 0 || (_node$nodes = _node$nodes.end) === null || _node$nodes === void 0 ? void 0 : _node$nodes.line : (_node$source4 = node.source) === null || _node$source4 === void 0 || (_node$source4 = _node$source4.end) === null || _node$source4 === void 0 ? void 0 : _node$source4.line
+Line 139: node.raws.between.includes('\n')
+Line 143: node.selector.includes('\n')
+Line 144: computeCorrectedRawValue(node, 'selector', baseIndentations)
+Line 149: node.value.includes('\n')
+Line 150: computeCorrectedRawValue(node, 'value', baseIndentations)
+Line 155: node.params.includes('\n')
+Line 156: computeCorrectedRawValue(node, 'params', baseIndentations)
+Line 173: node.root()
+
+// File: lib/parse.js
+// ======================================================================
+Line 7: var _parser = require("@babel/parser")
+Line 8: var _traverse = _interopRequireDefault(require("@babel/traverse"))
+Line 9: var _postcss = require("postcss")
+Line 10: var _parse = _interopRequireDefault(require("postcss/lib/parse"))
+Line 11: var _locationCorrection = require("./locationCorrection")
+Line 12: var _util = require("./util")
+Line 22: {
+  let styleText = '';
+  const expressionStrings = [];
+  for (let i = 0; i < node.quasi.quasis.length; i++) {
+    const template = node.quasi.quasis[i];
+    const expr = node.quasi.expressions[i];
+    const nextTemplate = node.quasi.quasis[i + 1];
+    if (template) {
+      styleText += template.value.raw;
+      if (expr && nextTemplate && nextTemplate.range && template.range) {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += (0, _util.createPlaceholder)(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+    }
+  }
+  return {
+    styleText,
+    expressionStrings
+  };
+}
+Line 24: const expressionStrings = []
+Line 25: {
+    const template = node.quasi.quasis[i];
+    const expr = node.quasi.expressions[i];
+    const nextTemplate = node.quasi.quasis[i + 1];
+    if (template) {
+      styleText += template.value.raw;
+      if (expr && nextTemplate && nextTemplate.range && template.range) {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += (0, _util.createPlaceholder)(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+    }
+  }
+Line 26: const template = node.quasi.quasis[i]
+Line 27: const expr = node.quasi.expressions[i]
+Line 28: const nextTemplate = node.quasi.quasis[i + 1]
+Line 31: {
+        const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0]);
+        styleText += (0, _util.createPlaceholder)(i, sourceAsString, nextTemplate.range[0]);
+        expressionStrings.push(exprText);
+      }
+Line 32: const exprText = sourceAsString.slice(template.range[1], nextTemplate.range[0])
+Line 33: styleText += (0, _util.createPlaceholder)(i, sourceAsString, nextTemplate.range[0])
+Line 34: expressionStrings.push(exprText)
+Line 43: {
+  var _node$quasi$loc$end$c, _node$quasi$loc;
+  const baseIndentation = ((_node$quasi$loc$end$c = (_node$quasi$loc = node.quasi.loc) === null || _node$quasi$loc === void 0 ? void 0 : _node$quasi$loc.end.column) !== null && _node$quasi$loc$end$c !== void 0 ? _node$quasi$loc$end$c : 1) - 1;
+  const sourceLines = styleText.split('\n');
+  const baseIndentations = new Map();
+  const indentationPattern = new RegExp(`^[ \\t]{${baseIndentation}}`);
+  const emptyLinePattern = /^[ \\t\r]*$/;
+  const deindentedLines = [];
+  const prefixOffsets = {
+    lines: 0,
+    offset: 0
+  };
+
+  // remove the first line if it's an empty string and update the prefix
+  // offset to be the lines 1 instead of lines 0
+  if (sourceLines.length > 1 && sourceLines[0] !== undefined && emptyLinePattern.test(sourceLines[0])) {
+    prefixOffsets.lines = 1;
+    prefixOffsets.offset = sourceLines[0].length + 1;
+    sourceLines.shift();
+  }
+
+  // go through each source line and deindent lines
+  for (let i = 0; i < sour...
+Line 48: const indentationPattern = new RegExp(`^[ \\t]{${baseIndentation}}`)
+Line 49: const emptyLinePattern = /^[ \\t\r]*$/
+Line 50: const deindentedLines = []
+Line 58: {
+    prefixOffsets.lines = 1;
+    prefixOffsets.offset = sourceLines[0].length + 1;
+    sourceLines.shift();
+  }
+Line 60: prefixOffsets.offset = sourceLines[0].length + 1
+Line 65: {
+    const sourceLine = sourceLines[i];
+    if (sourceLine !== undefined) {
+      // if the sourceline has the indentation pattern
+      if (indentationPattern.test(sourceLine)) {
+        deindentedLines.push(sourceLine.replace(indentationPattern, ''));
+        baseIndentations.set(i + 1, baseIndentation);
+        // Roots don't have an end line, so we can't look this up so easily
+        // later on. Having a special '-1' key helps here.
+        if (i === sourceLines.length - 1) {
+          baseIndentations.set(-1, baseIndentation);
+        }
+      } else {
+        deindentedLines.push(sourceLine);
+      }
+    }
+  }
+Line 66: const sourceLine = sourceLines[i]
+Line 69: indentationPattern.test(sourceLine)
+Line 70: deindentedLines.push(sourceLine.replace(indentationPattern, ''))
+Line 78: deindentedLines.push(sourceLine)
+Line 82: deindentedLines.join('\n')
+Line 98: source.toString()
+Line 103: {
+    ast = (0, _parser.parse)(sourceAsString, {
+      sourceType: 'unambiguous',
+      plugins: ['typescript', 'jsx'],
+      ranges: true
+    });
+  }
+Line 104: ast = (0, _parser.parse)(sourceAsString, {
+      sourceType: 'unambiguous',
+      plugins: ['typescript', 'jsx'],
+      ranges: true
+    })
+Line 106: _tmp_8.plugins = ['typescript', 'jsx']
+Line 115: path.node.tag.name.includes('css')
+Line 133: {
+    if (!node.quasi.range) {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    const startIndex = node.quasi.range[0] + 1;
+    const {
+      styleText,
+      expressionStrings
+    } = generateStyleTextWithExpressionPlaceholders(node, sourceAsString);
+    const {
+      deindentedStyleText,
+      prefixOffsets,
+      baseIndentations
+    } = getDeindentedStyleTextAndOffsets(styleText, node);
+    const root = (0, _parse.default)(deindentedStyleText, {
+      ...opts,
+      map: false
+    });
+    root.raws.linariaPrefixOffsets = prefixOffsets;
+    root.raws.linariaTemplateExpressions = expressionStrings;
+    root.raws.linariaBaseIndentations = baseIndentations;
+    // TODO: remove this if stylelint/stylelint#5767 ever gets fixed,
+    // or they drop the indentation rule. Their indentation rule depends on
+    // `beforeStart` existing as they unsafely try to call `endsWith` on it.
+    if (!root.raws.beforeStart) {
+      root.raws.beforeStart = '';
+    }
+    root.ra...
+Line 138: const startIndex = node.quasi.range[0] + 1
+Line 147: getDeindentedStyleTextAndOffsets(styleText, node)
+Line 168: root.walk(walker)
+Line 169: doc.nodes.push(root)
+Line 170: currentOffset = node.quasi.range[1] - 1
+Line 172: {
+    const last = doc.nodes[doc.nodes.length - 1];
+    if (last) {
+      last.raws.codeAfter = sourceAsString.slice(currentOffset);
+    }
+  }
+Line 173: const last = doc.nodes[doc.nodes.length - 1]
+
+// File: lib/stringify.js
+// ======================================================================
+Line 7: var _stringifier = _interopRequireDefault(require("postcss/lib/stringifier"))
+Line 8: var _util = require("./util")
+Line 10: {
+  if (!stringWithPlaceholders.includes(_util.placeholderText) || !expressions) {
+    return stringWithPlaceholders;
+  }
+  const values = stringWithPlaceholders.split(' ');
+  const temp = [];
+  values.forEach(val => {
+    let [prefix, expressionIndexString] = val.split(_util.placeholderText);
+    prefix = prefix.replace(/(\.|--|\/\*)$/, '');
+    // if the val is 'pcss-lin10px', need to remove the px to get the placeholder number
+    let suffix = '';
+    while (Number.isNaN(Number(expressionIndexString)) && expressionIndexString && expressionIndexString.length > 0) {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+    const expressionIndex = Number(expressionIndexString);
+    const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex];
+    if (expression) {
+      temp.push(prefix + expression + suffix);
+    } else...
+Line 11: stringWithPlaceholders.includes(_util.placeholderText)
+Line 15: const temp = []
+Line 16: {
+    let [prefix, expressionIndexString] = val.split(_util.placeholderText);
+    prefix = prefix.replace(/(\.|--|\/\*)$/, '');
+    // if the val is 'pcss-lin10px', need to remove the px to get the placeholder number
+    let suffix = '';
+    while (Number.isNaN(Number(expressionIndexString)) && expressionIndexString && expressionIndexString.length > 0) {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+    const expressionIndex = Number(expressionIndexString);
+    const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex];
+    if (expression) {
+      temp.push(prefix + expression + suffix);
+    } else {
+      temp.push(val);
+    }
+  }
+Line 17: let [prefix, expressionIndexString] = val.split(_util.placeholderText)
+Line 21: {
+      suffix = expressionIndexString[expressionIndexString.length - 1] + suffix;
+      expressionIndexString = expressionIndexString.slice(0, expressionIndexString.length - 1);
+    }
+Line 22: suffix = expressionIndexString[expressionIndexString.length - 1] + suffix
+Line 26: const expression = expressions && !Number.isNaN(expressionIndex) && expressions[expressionIndex]
+Line 28: temp.push(prefix + expression + suffix)
+Line 30: temp.push(val)
+Line 33: temp.join(' ')
+Line 65: node.root()
+Line 66: params.includes(_util.placeholderText)
+Line 76: {
+      const [, expressionIndexString] = node.text.split(':');
+      const expressionIndex = Number(expressionIndexString);
+      const root = node.root();
+      const expressionStrings = root.raws.linariaTemplateExpressions;
+      if (expressionStrings && !Number.isNaN(expressionIndex)) {
+        const expression = expressionStrings[expressionIndex];
+        if (expression) {
+          this.builder(expression, node);
+          return;
+        }
+      }
+    }
+Line 77: const [, expressionIndexString] = node.text.split(':')
+Line 79: node.root()
+Line 81: {
+        const expression = expressionStrings[expressionIndex];
+        if (expression) {
+          this.builder(expression, node);
+          return;
+        }
+      }
+Line 82: const expression = expressionStrings[expressionIndex]
+Line 96: node.root()
+Line 97: prop.includes(_util.placeholderText)
+Line 100: this.rawValue(node, 'value')
+Line 101: value.includes(_util.placeholderText)
+Line 118: super.document(node)
+Line 137: {
+    var _prop$;
+    const linariaProp = `linaria${(_prop$ = prop[0]) === null || _prop$ === void 0 ? void 0 : _prop$.toUpperCase()}${prop.slice(1)}`;
+    if (Object.prototype.hasOwnProperty.call(node.raws, linariaProp)) {
+      return `${node.raws[linariaProp]}`;
+    }
+    return super.rawValue(node, prop);
+  }
+Line 139: const linariaProp = `linaria${(_prop$ = prop[0]) === null || _prop$ === void 0 ? void 0 : _prop$.toUpperCase()}${prop.slice(1)}`
+Line 140: Object.prototype.hasOwnProperty.call(node.raws, linariaProp)
+Line 143: super.rawValue(node, prop)
+Line 150: this.body(node)
+Line 161: this.rawValue(node, 'selector')
+Line 162: value.includes(_util.placeholderText)
+Line 163: node.root()
+
+// File: lib/util.js
+// ======================================================================
+Line 41: possibleRuleset.includes(':')

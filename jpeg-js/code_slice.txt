@@ -1,0 +1,1708 @@
+// File: index.js
+// ======================================================================
+Line 1: var encode = require('./lib/encoder')
+Line 2: var decode = require('./lib/decoder')
+
+// File: lib/decoder.js
+// ======================================================================
+Line 30: _tmp_23.push(0)
+Line 31: _tmp_23.push(8)
+Line 32: _tmp_23.push(16)
+Line 33: _tmp_23.push(24)
+Line 34: _tmp_23.push(32)
+Line 35: _tmp_23.push(26)
+Line 36: _tmp_23.push(41)
+Line 37: _tmp_23.push(21)
+Line 38: _tmp_23.push(43)
+Line 39: _tmp_23.push(44)
+Line 40: _tmp_23.push(52)
+Line 41: _tmp_23.push(39)
+Line 42: _tmp_23.push(61)
+Line 43: _tmp_23.push(62)
+Line 44: _tmp_23.push(63)
+Line 59: {
+    var k = 0, code = [], i, j, length = 16;
+    while (length > 0 && !codeLengths[length - 1])
+      length--;
+    code.push({children: [], index: 0});
+    var p = code[0], q;
+    for (i = 0; i < length; i++) {
+      for (j = 0; j < codeLengths[i]; j++) {
+        p = code.pop();
+        p.children[p.index] = values[k];
+        while (p.index > 0) {
+          if (code.length === 0)
+            throw new Error('Could not recreate Huffman Table');
+          p = code.pop();
+        }
+        p.index++;
+        code.push(p);
+        while (code.length <= i) {
+          code.push(q = {children: [], index: 0});
+          p.children[p.index] = q.children;
+          p = q;
+        }
+        k++;
+      }
+      if (i + 1 < length) {
+        // p here points to last code
+        code.push(q = {children: [], index: 0});
+        p.children[p.index] = q.children;
+        p = q;
+      }
+    }
+    return code[0].children;
+  }
+Line 60: var k = 0, code = [], i, j, length = 16;
+Line 63: code.push({children: [], index: 0})
+Line 64: var p = code[0], q;
+Line 66: {
+        p = code.pop();
+        p.children[p.index] = values[k];
+        while (p.index > 0) {
+          if (code.length === 0)
+            throw new Error('Could not recreate Huffman Table');
+          p = code.pop();
+        }
+        p.index++;
+        code.push(p);
+        while (code.length <= i) {
+          code.push(q = {children: [], index: 0});
+          p.children[p.index] = q.children;
+          p = q;
+        }
+        k++;
+      }
+Line 68: p.children[p.index] = values[k]
+Line 75: code.push(p)
+Line 76: {
+          code.push(q = {children: [], index: 0});
+          p.children[p.index] = q.children;
+          p = q;
+        }
+Line 77: code.push(q = {children: [], index: 0})
+Line 78: p.children[p.index] = q.children
+Line 83: {
+        // p here points to last code
+        code.push(q = {children: [], index: 0});
+        p.children[p.index] = q.children;
+        p = q;
+      }
+Line 85: code.push(q = {children: [], index: 0})
+Line 86: p.children[p.index] = q.children
+Line 105: {
+      if (bitsCount > 0) {
+        bitsCount--;
+        return (bitsData >> bitsCount) & 1;
+      }
+      bitsData = data[offset++];
+      if (bitsData == 0xFF) {
+        var nextByte = data[offset++];
+        if (nextByte) {
+          throw new Error("unexpected marker: " + ((bitsData << 8) | nextByte).toString(16));
+        }
+        // unstuff 0
+      }
+      bitsCount = 7;
+      return bitsData >>> 7;
+    }
+Line 110: bitsData = data[offset++]
+Line 111: {
+        var nextByte = data[offset++];
+        if (nextByte) {
+          throw new Error("unexpected marker: " + ((bitsData << 8) | nextByte).toString(16));
+        }
+        // unstuff 0
+      }
+Line 112: var nextByte = data[offset++]
+Line 114: ((bitsData << 8) | nextByte).toString(16)
+Line 123: {
+        node = node[bit];
+        if (typeof node === 'number')
+          return node;
+        if (typeof node !== 'object')
+          throw new Error("invalid huffman sequence");
+      }
+Line 124: node = node[bit]
+Line 148: {
+      var t = decodeHuffman(component.huffmanTableDC);
+      var diff = t === 0 ? 0 : receiveAndExtend(t);
+      zz[0]= (component.pred += diff);
+      var k = 1;
+      while (k < 64) {
+        var rs = decodeHuffman(component.huffmanTableAC);
+        var s = rs & 15, r = rs >> 4;
+        if (s === 0) {
+          if (r < 15)
+            break;
+          k += 16;
+          continue;
+        }
+        k += r;
+        var z = dctZigZag[k];
+        zz[z] = receiveAndExtend(s);
+        k++;
+      }
+    }
+Line 150: receiveAndExtend(t)
+Line 151: zz[0]= (component.pred += diff)
+Line 153: {
+        var rs = decodeHuffman(component.huffmanTableAC);
+        var s = rs & 15, r = rs >> 4;
+        if (s === 0) {
+          if (r < 15)
+            break;
+          k += 16;
+          continue;
+        }
+        k += r;
+        var z = dctZigZag[k];
+        zz[z] = receiveAndExtend(s);
+        k++;
+      }
+Line 163: var z = dctZigZag[k]
+Line 164: zz[z] = receiveAndExtend(s)
+Line 168: {
+      var t = decodeHuffman(component.huffmanTableDC);
+      var diff = t === 0 ? 0 : (receiveAndExtend(t) << successive);
+      zz[0] = (component.pred += diff);
+    }
+Line 170: receiveAndExtend(t)
+Line 171: zz[0] = (component.pred += diff)
+Line 173: {
+      zz[0] |= readBit() << successive;
+    }
+Line 174: zz[0] |= readBit() << successive
+Line 183: {
+        var rs = decodeHuffman(component.huffmanTableAC);
+        var s = rs & 15, r = rs >> 4;
+        if (s === 0) {
+          if (r < 15) {
+            eobrun = receive(r) + (1 << r) - 1;
+            break;
+          }
+          k += 16;
+          continue;
+        }
+        k += r;
+        var z = dctZigZag[k];
+        zz[z] = receiveAndExtend(s) * (1 << successive);
+        k++;
+      }
+Line 195: var z = dctZigZag[k]
+Line 196: zz[z] = receiveAndExtend(s) * (1 << successive)
+Line 203: {
+        var z = dctZigZag[k];
+        var direction = zz[z] < 0 ? -1 : 1;
+        switch (successiveACState) {
+        case 0: // initial state
+          var rs = decodeHuffman(component.huffmanTableAC);
+          var s = rs & 15, r = rs >> 4;
+          if (s === 0) {
+            if (r < 15) {
+              eobrun = receive(r) + (1 << r);
+              successiveACState = 4;
+            } else {
+              r = 16;
+              successiveACState = 1;
+            }
+          } else {
+            if (s !== 1)
+              throw new Error("invalid ACn encoding");
+            successiveACNextValue = receiveAndExtend(s);
+            successiveACState = r ? 2 : 3;
+          }
+          continue;
+        case 1: // skipping r zero items
+        case 2:
+          if (zz[z])
+            zz[z] += (readBit() << successive) * direction;
+          else {
+            r--;
+            if (r === 0)
+              successiveACState = successiveACState == 2 ? 3 : 0;
+          }
+          break;
+...
+Line 204: var z = dctZigZag[k]
+Line 205: var direction = zz[z] < 0 ? -1 : 1
+Line 221: receiveAndExtend(s)
+Line 238: {
+            zz[z] = successiveACNextValue << successive;
+            successiveACState = 0;
+          }
+Line 239: zz[z] = successiveACNextValue << successive
+Line 256: {
+      var mcuRow = (mcu / mcusPerLine) | 0;
+      var mcuCol = mcu % mcusPerLine;
+      var blockRow = mcuRow * component.v + row;
+      var blockCol = mcuCol * component.h + col;
+      // If the block is missing and we're in tolerant mode, just skip it.
+      if (component.blocks[blockRow] === undefined && opts.tolerantDecoding)
+        return;
+      decode(component, component.blocks[blockRow][blockCol]);
+    }
+Line 264: decode(component, component.blocks[blockRow][blockCol])
+Line 266: {
+      var blockRow = (mcu / component.blocksPerLine) | 0;
+      var blockCol = mcu % component.blocksPerLine;
+      // If the block is missing and we're in tolerant mode, just skip it.
+      if (component.blocks[blockRow] === undefined && opts.tolerantDecoding)
+        return;
+      decode(component, component.blocks[blockRow][blockCol]);
+    }
+Line 272: decode(component, component.blocks[blockRow][blockCol])
+Line 289: {
+      mcuExpected = components[0].blocksPerLine * components[0].blocksPerColumn;
+    }
+Line 290: mcuExpected = components[0].blocksPerLine * components[0].blocksPerColumn
+Line 297: {
+      // reset interval stuff
+      for (i = 0; i < componentsLength; i++)
+        components[i].pred = 0;
+      eobrun = 0;
+
+      if (componentsLength == 1) {
+        component = components[0];
+        for (n = 0; n < resetInterval; n++) {
+          decodeBlock(component, decodeFn, mcu);
+          mcu++;
+        }
+      } else {
+        for (n = 0; n < resetInterval; n++) {
+          for (i = 0; i < componentsLength; i++) {
+            component = components[i];
+            h = component.h;
+            v = component.v;
+            for (j = 0; j < v; j++) {
+              for (k = 0; k < h; k++) {
+                decodeMcu(component, decodeFn, mcu, j, k);
+              }
+            }
+          }
+          mcu++;
+
+          // If we've reached our expected MCU's, stop decoding
+          if (mcu === mcuExpected) break;
+        }
+      }
+
+      if (mcu === mcuExpected) {
+        // Skip trailing bytes at the end of the scan - until we reach the next marker
+        do {
+          if ...
+Line 303: {
+        component = components[0];
+        for (n = 0; n < resetInterval; n++) {
+          decodeBlock(component, decodeFn, mcu);
+          mcu++;
+        }
+      }
+Line 304: component = components[0]
+Line 311: {
+            component = components[i];
+            h = component.h;
+            v = component.v;
+            for (j = 0; j < v; j++) {
+              for (k = 0; k < h; k++) {
+                decodeMcu(component, decodeFn, mcu, j, k);
+              }
+            }
+          }
+Line 312: component = components[i]
+Line 342: marker = (data[offset] << 8) | data[offset + 1]
+Line 357: {
+    var lines = [];
+    var blocksPerLine = component.blocksPerLine;
+    var blocksPerColumn = component.blocksPerColumn;
+    var samplesPerLine = blocksPerLine << 3;
+    // Only 1 used per invocation of this function and garbage collected after invocation, so no need to account for its memory footprint.
+    var R = new Int32Array(64), r = new Uint8Array(64);
+
+    // A port of poppler's IDCT method which in turn is taken from:
+    //   Christoph Loeffler, Adriaan Ligtenberg, George S. Moschytz,
+    //   "Practical Fast 1-D DCT Algorithms with 11 Multiplications",
+    //   IEEE Intl. Conf. on Acoustics, Speech & Signal Processing, 1989,
+    //   988-991.
+    function quantizeAndInverse(zz, dataOut, dataIn) {
+      var qt = component.quantizationTable;
+      var v0, v1, v2, v3, v4, v5, v6, v7, t;
+      var p = dataIn;
+      var i;
+
+      // dequant
+      for (i = 0; i < 64; i++)
+        p[i] = zz[i] * qt[i];
+
+      // inverse DCT on rows
+      for (i = 0; i < 8; ++i) {
+        var r...
+Line 358: var lines = []
+Line 381: {
+        var row = 8 * i;
+
+        // check for all-zero AC coefficients
+        if (p[1 + row] == 0 && p[2 + row] == 0 && p[3 + row] == 0 &&
+            p[4 + row] == 0 && p[5 + row] == 0 && p[6 + row] == 0 &&
+            p[7 + row] == 0) {
+          t = (dctSqrt2 * p[0 + row] + 512) >> 10;
+          p[0 + row] = t;
+          p[1 + row] = t;
+          p[2 + row] = t;
+          p[3 + row] = t;
+          p[4 + row] = t;
+          p[5 + row] = t;
+          p[6 + row] = t;
+          p[7 + row] = t;
+          continue;
+        }
+
+        // stage 4
+        v0 = (dctSqrt2 * p[0 + row] + 128) >> 8;
+        v1 = (dctSqrt2 * p[4 + row] + 128) >> 8;
+        v2 = p[2 + row];
+        v3 = p[6 + row];
+        v4 = (dctSqrt1d2 * (p[1 + row] - p[7 + row]) + 128) >> 8;
+        v7 = (dctSqrt1d2 * (p[1 + row] + p[7 + row]) + 128) >> 8;
+        v5 = p[3 + row] << 4;
+        v6 = p[5 + row] << 4;
+
+        // stage 3
+        t = (v0 - v1+ 1) >> 1;
+        v0 = (v0 + v1 + 1) >> 1;
+        v1 = t;
+     ...
+Line 385: p[1 + row] == 0 && p[2 + row] == 0 && p[3 + row] == 0 &&
+            p[4 + row] == 0 && p[5 + row] == 0 && p[6 + row] == 0 &&
+            p[7 + row] == 0
+Line 386: p[6 + row] == 0
+Line 387: {
+          t = (dctSqrt2 * p[0 + row] + 512) >> 10;
+          p[0 + row] = t;
+          p[1 + row] = t;
+          p[2 + row] = t;
+          p[3 + row] = t;
+          p[4 + row] = t;
+          p[5 + row] = t;
+          p[6 + row] = t;
+          p[7 + row] = t;
+          continue;
+        }
+Line 388: t = (dctSqrt2 * p[0 + row] + 512) >> 10
+Line 389: p[0 + row] = t
+Line 390: p[1 + row] = t
+Line 391: p[2 + row] = t
+Line 392: p[3 + row] = t
+Line 393: p[4 + row] = t
+Line 394: p[5 + row] = t
+Line 395: p[6 + row] = t
+Line 396: p[7 + row] = t
+Line 401: v0 = (dctSqrt2 * p[0 + row] + 128) >> 8
+Line 402: v1 = (dctSqrt2 * p[4 + row] + 128) >> 8
+Line 403: v2 = p[2 + row]
+Line 404: v3 = p[6 + row]
+Line 405: v4 = (dctSqrt1d2 * (p[1 + row] - p[7 + row]) + 128) >> 8
+Line 406: v7 = (dctSqrt1d2 * (p[1 + row] + p[7 + row]) + 128) >> 8
+Line 407: v5 = p[3 + row] << 4
+Line 408: v6 = p[5 + row] << 4
+Line 439: p[0 + row] = v0 + v7
+Line 440: p[7 + row] = v0 - v7
+Line 441: p[1 + row] = v1 + v6
+Line 442: p[6 + row] = v1 - v6
+Line 443: p[2 + row] = v2 + v5
+Line 444: p[5 + row] = v2 - v5
+Line 445: p[3 + row] = v3 + v4
+Line 446: p[4 + row] = v3 - v4
+Line 450: {
+        var col = i;
+
+        // check for all-zero AC coefficients
+        if (p[1*8 + col] == 0 && p[2*8 + col] == 0 && p[3*8 + col] == 0 &&
+            p[4*8 + col] == 0 && p[5*8 + col] == 0 && p[6*8 + col] == 0 &&
+            p[7*8 + col] == 0) {
+          t = (dctSqrt2 * dataIn[i+0] + 8192) >> 14;
+          p[0*8 + col] = t;
+          p[1*8 + col] = t;
+          p[2*8 + col] = t;
+          p[3*8 + col] = t;
+          p[4*8 + col] = t;
+          p[5*8 + col] = t;
+          p[6*8 + col] = t;
+          p[7*8 + col] = t;
+          continue;
+        }
+
+        // stage 4
+        v0 = (dctSqrt2 * p[0*8 + col] + 2048) >> 12;
+        v1 = (dctSqrt2 * p[4*8 + col] + 2048) >> 12;
+        v2 = p[2*8 + col];
+        v3 = p[6*8 + col];
+        v4 = (dctSqrt1d2 * (p[1*8 + col] - p[7*8 + col]) + 2048) >> 12;
+        v7 = (dctSqrt1d2 * (p[1*8 + col] + p[7*8 + col]) + 2048) >> 12;
+        v5 = p[3*8 + col];
+        v6 = p[5*8 + col];
+
+        // stage 3
+        t = (v0 - v1 + 1) >> 1;
+       ...
+Line 454: p[1*8 + col] == 0 && p[2*8 + col] == 0 && p[3*8 + col] == 0 &&
+            p[4*8 + col] == 0 && p[5*8 + col] == 0 && p[6*8 + col] == 0 &&
+            p[7*8 + col] == 0
+Line 455: p[5*8 + col] == 0
+Line 456: {
+          t = (dctSqrt2 * dataIn[i+0] + 8192) >> 14;
+          p[0*8 + col] = t;
+          p[1*8 + col] = t;
+          p[2*8 + col] = t;
+          p[3*8 + col] = t;
+          p[4*8 + col] = t;
+          p[5*8 + col] = t;
+          p[6*8 + col] = t;
+          p[7*8 + col] = t;
+          continue;
+        }
+Line 457: t = (dctSqrt2 * dataIn[i+0] + 8192) >> 14
+Line 458: p[0*8 + col] = t
+Line 459: p[1*8 + col] = t
+Line 460: p[2*8 + col] = t
+Line 461: p[3*8 + col] = t
+Line 462: p[4*8 + col] = t
+Line 463: p[5*8 + col] = t
+Line 464: p[6*8 + col] = t
+Line 465: p[7*8 + col] = t
+Line 470: v0 = (dctSqrt2 * p[0*8 + col] + 2048) >> 12
+Line 471: v1 = (dctSqrt2 * p[4*8 + col] + 2048) >> 12
+Line 472: v2 = p[2*8 + col]
+Line 473: v3 = p[6*8 + col]
+Line 474: v4 = (dctSqrt1d2 * (p[1*8 + col] - p[7*8 + col]) + 2048) >> 12
+Line 475: v7 = (dctSqrt1d2 * (p[1*8 + col] + p[7*8 + col]) + 2048) >> 12
+Line 476: v5 = p[3*8 + col]
+Line 477: v6 = p[5*8 + col]
+Line 508: p[0*8 + col] = v0 + v7
+Line 509: p[7*8 + col] = v0 - v7
+Line 510: p[1*8 + col] = v1 + v6
+Line 511: p[6*8 + col] = v1 - v6
+Line 512: p[2*8 + col] = v2 + v5
+Line 513: p[5*8 + col] = v2 - v5
+Line 514: p[3*8 + col] = v3 + v4
+Line 515: p[4*8 + col] = v3 - v4
+Line 519: {
+        var sample = 128 + ((p[i] + 8) >> 4);
+        dataOut[i] = sample < 0 ? 0 : sample > 0xFF ? 0xFF : sample;
+      }
+Line 520: var sample = 128 + ((p[i] + 8) >> 4)
+Line 521: dataOut[i] = sample < 0 ? 0 : sample > 0xFF ? 0xFF : sample
+Line 531: lines.push(new Uint8Array(samplesPerLine))
+Line 532: {
+        quantizeAndInverse(component.blocks[blockRow][blockCol], r, R);
+
+        var offset = 0, sample = blockCol << 3;
+        for (j = 0; j < 8; j++) {
+          var line = lines[scanLine + j];
+          for (i = 0; i < 8; i++)
+            line[sample + i] = r[offset++];
+        }
+      }
+Line 533: quantizeAndInverse(component.blocks[blockRow][blockCol], r, R)
+Line 536: {
+          var line = lines[scanLine + j];
+          for (i = 0; i < 8; i++)
+            line[sample + i] = r[offset++];
+        }
+Line 537: var line = lines[scanLine + j]
+Line 539: offset++
+Line 551: {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", path, true);
+      xhr.responseType = "arraybuffer";
+      xhr.onload = (function() {
+        // TODO catch parse error
+        var data = new Uint8Array(xhr.response || xhr.mozResponseArrayBuffer);
+        this.parse(data);
+        if (this.onload)
+          this.onload();
+      }).bind(this);
+      xhr.send(null);
+    }
+Line 553: xhr.open("GET", path, true)
+Line 555: (function() {
+        // TODO catch parse error
+        var data = new Uint8Array(xhr.response || xhr.mozResponseArrayBuffer);
+        this.parse(data);
+        if (this.onload)
+          this.onload();
+      }).bind(this)
+Line 562: xhr.send(null)
+Line 564: {
+      var maxResolutionInPixels = this.opts.maxResolutionInMP * 1000 * 1000;
+      var offset = 0, length = data.length;
+      function readUint16() {
+        var value = (data[offset] << 8) | data[offset + 1];
+        offset += 2;
+        return value;
+      }
+      function readDataBlock() {
+        var length = readUint16();
+        var array = data.subarray(offset, offset + length - 2);
+        offset += array.length;
+        return array;
+      }
+      function prepareComponents(frame) {
+        // According to the JPEG standard, the sampling factor must be between 1 and 4
+        // See https://github.com/libjpeg-turbo/libjpeg-turbo/blob/9abeff46d87bd201a952e276f3e4339556a403a3/libjpeg.txt#L1138-L1146
+        var maxH = 1, maxV = 1;
+        var component, componentId;
+        for (componentId in frame.components) {
+          if (frame.components.hasOwnProperty(componentId)) {
+            component = frame.components[componentId];
+            if (maxH < component.h) maxH = co...
+Line 567: {
+        var value = (data[offset] << 8) | data[offset + 1];
+        offset += 2;
+        return value;
+      }
+Line 568: var value = (data[offset] << 8) | data[offset + 1]
+Line 574: data.subarray(offset, offset + length - 2)
+Line 583: _iterator_0.next()
+Line 584: {
+            component = frame.components[componentId];
+            if (maxH < component.h) maxH = component.h;
+            if (maxV < component.v) maxV = component.v;
+          }
+Line 585: component = frame.components[componentId]
+Line 590: Math.ceil(frame.samplesPerLine / 8 / maxH)
+Line 591: Math.ceil(frame.scanLines / 8 / maxV)
+Line 592: _iterator_1.next()
+Line 593: {
+            component = frame.components[componentId];
+            var blocksPerLine = Math.ceil(Math.ceil(frame.samplesPerLine / 8) * component.h / maxH);
+            var blocksPerColumn = Math.ceil(Math.ceil(frame.scanLines  / 8) * component.v / maxV);
+            var blocksPerLineForMcu = mcusPerLine * component.h;
+            var blocksPerColumnForMcu = mcusPerColumn * component.v;
+            var blocksToAllocate = blocksPerColumnForMcu * blocksPerLineForMcu;
+            var blocks = [];
+
+            // Each block is a Int32Array of length 64 (4 x 64 = 256 bytes)
+            requestMemoryAllocation(blocksToAllocate * 256);
+
+            for (var i = 0; i < blocksPerColumnForMcu; i++) {
+              var row = [];
+              for (var j = 0; j < blocksPerLineForMcu; j++)
+                row.push(new Int32Array(64));
+              blocks.push(row);
+            }
+            component.blocksPerLine = blocksPerLine;
+            component.blocksPerColumn = blocksPerColumn;
+      ...
+Line 594: component = frame.components[componentId]
+Line 595: Math.ceil(Math.ceil(frame.samplesPerLine / 8) * component.h / maxH)
+Line 596: Math.ceil(Math.ceil(frame.scanLines  / 8) * component.v / maxV)
+Line 600: var blocks = []
+Line 605: {
+              var row = [];
+              for (var j = 0; j < blocksPerLineForMcu; j++)
+                row.push(new Int32Array(64));
+              blocks.push(row);
+            }
+Line 606: var row = []
+Line 608: row.push(new Int32Array(64))
+Line 609: blocks.push(row)
+Line 625: var quantizationTables = [], frames = [];
+Line 626: var huffmanTablesAC = [], huffmanTablesDC = [];
+Line 629: this.comments = []
+Line 637: switch(fileMarker) {
+          case 0xFF00: break;
+          case 0xFFE0: // APP0 (Application Specific)
+          case 0xFFE1: // APP1
+          case 0xFFE2: // APP2
+          case 0xFFE3: // APP3
+          case 0xFFE4: // APP4
+          case 0xFFE5: // APP5
+          case 0xFFE6: // APP6
+          case 0xFFE7: // APP7
+          case 0xFFE8: // APP8
+          case 0xFFE9: // APP9
+          case 0xFFEA: // APP10
+          case 0xFFEB: // APP11
+          case 0xFFEC: // APP12
+          case 0xFFED: // APP13
+          case 0xFFEE: // APP14
+          case 0xFFEF: // APP15
+          case 0xFFFE: // COM (Comment)
+            var appData = readDataBlock();
+
+            if (fileMarker === 0xFFFE) {
+              var comment = String.fromCharCode.apply(null, appData);
+              this.comments.push(comment);
+            }
+
+            if (fileMarker === 0xFFE0) {
+              if (appData[0] === 0x4A && appData[1] === 0x46 && appData[2] === 0x49 &&
+                appData[3] === 0x46 && a...
+Line 659: var comment = String.fromCharCode.apply(null, appData)
+Line 660: this.comments.push(comment)
+Line 664: appData[0] === 0x4A && appData[1] === 0x46 && appData[2] === 0x49 &&
+                appData[3] === 0x46 && appData[4] === 0
+Line 665: { // 'JFIF\x00'
+                jfif = {
+                  version: { major: appData[5], minor: appData[6] },
+                  densityUnits: appData[7],
+                  xDensity: (appData[8] << 8) | appData[9],
+                  yDensity: (appData[10] << 8) | appData[11],
+                  thumbWidth: appData[12],
+                  thumbHeight: appData[13],
+                  thumbData: appData.subarray(14, 14 + 3 * appData[12] * appData[13])
+                };
+              }
+Line 666: jfif = {
+                  version: { major: appData[5], minor: appData[6] },
+                  densityUnits: appData[7],
+                  xDensity: (appData[8] << 8) | appData[9],
+                  yDensity: (appData[10] << 8) | appData[11],
+                  thumbWidth: appData[12],
+                  thumbHeight: appData[13],
+                  thumbData: appData.subarray(14, 14 + 3 * appData[12] * appData[13])
+                }
+Line 667: _tmp_34.version = { major: appData[5], minor: appData[6] }
+Line 668: _tmp_34.densityUnits = appData[7]
+Line 669: _tmp_34.xDensity = (appData[8] << 8) | appData[9]
+Line 670: _tmp_34.yDensity = (appData[10] << 8) | appData[11]
+Line 671: _tmp_34.thumbWidth = appData[12]
+Line 672: _tmp_34.thumbHeight = appData[13]
+Line 673: _tmp_34.thumbData = appData.subarray(14, 14 + 3 * appData[12] * appData[13])
+Line 679: appData[0] === 0x45 &&
+                appData[1] === 0x78 &&
+                appData[2] === 0x69 &&
+                appData[3] === 0x66 &&
+                appData[4] === 0
+Line 680: appData[1] === 0x78
+Line 681: appData[2] === 0x69
+Line 682: appData[3] === 0x66
+Line 683: appData[4] === 0
+Line 684: appData.subarray(5, appData.length)
+Line 689: appData[0] === 0x41 && appData[1] === 0x64 && appData[2] === 0x6F &&
+                appData[3] === 0x62 && appData[4] === 0x65 && appData[5] === 0
+Line 690: { // 'Adobe\x00'
+                adobe = {
+                  version: appData[6],
+                  flags0: (appData[7] << 8) | appData[8],
+                  flags1: (appData[9] << 8) | appData[10],
+                  transformCode: appData[11]
+                };
+              }
+Line 691: adobe = {
+                  version: appData[6],
+                  flags0: (appData[7] << 8) | appData[8],
+                  flags1: (appData[9] << 8) | appData[10],
+                  transformCode: appData[11]
+                }
+Line 692: _tmp_36.version = appData[6]
+Line 693: _tmp_36.flags0 = (appData[7] << 8) | appData[8]
+Line 694: _tmp_36.flags1 = (appData[9] << 8) | appData[10]
+Line 695: _tmp_36.transformCode = appData[11]
+Line 704: {
+              var quantizationTableSpec = data[offset++];
+              requestMemoryAllocation(64 * 4);
+              var tableData = new Int32Array(64);
+              if ((quantizationTableSpec >> 4) === 0) { // 8 bit values
+                for (j = 0; j < 64; j++) {
+                  var z = dctZigZag[j];
+                  tableData[z] = data[offset++];
+                }
+              } else if ((quantizationTableSpec >> 4) === 1) { //16 bit
+                for (j = 0; j < 64; j++) {
+                  var z = dctZigZag[j];
+                  tableData[z] = readUint16();
+                }
+              } else
+                throw new Error("DQT: invalid table spec");
+              quantizationTables[quantizationTableSpec & 15] = tableData;
+            }
+Line 705: var quantizationTableSpec = data[offset++]
+Line 709: {
+                  var z = dctZigZag[j];
+                  tableData[z] = data[offset++];
+                }
+Line 710: var z = dctZigZag[j]
+Line 711: tableData[z] = data[offset++]
+Line 714: {
+                  var z = dctZigZag[j];
+                  tableData[z] = readUint16();
+                }
+Line 715: var z = dctZigZag[j]
+Line 716: tableData[z] = readUint16()
+Line 720: quantizationTables[quantizationTableSpec & 15] = tableData
+Line 731: frame.precision = data[offset++]
+Line 735: frame.componentsOrder = []
+Line 739: Math.ceil((pixelsInFrame - maxResolutionInPixels) / 1e6)
+Line 743: var componentsCount = data[offset++], componentId;
+Line 745: {
+              componentId = data[offset];
+              var h = data[offset + 1] >> 4;
+              var v = data[offset + 1] & 15;
+              var qId = data[offset + 2];
+
+              if ( h <= 0 || v <= 0 ) {
+                throw new Error('Invalid sampling factor, expected values above 0');
+              }
+
+              frame.componentsOrder.push(componentId);
+              frame.components[componentId] = {
+                h: h,
+                v: v,
+                quantizationIdx: qId
+              };
+              offset += 3;
+            }
+Line 746: componentId = data[offset]
+Line 747: var h = data[offset + 1] >> 4
+Line 748: var v = data[offset + 1] & 15
+Line 749: var qId = data[offset + 2]
+Line 755: frame.componentsOrder.push(componentId)
+Line 756: frame.components[componentId] = {
+                h: h,
+                v: v,
+                quantizationIdx: qId
+              }
+Line 764: frames.push(frame)
+Line 769: {
+              var huffmanTableSpec = data[offset++];
+              var codeLengths = new Uint8Array(16);
+              var codeLengthSum = 0;
+              for (j = 0; j < 16; j++, offset++) {
+                codeLengthSum += (codeLengths[j] = data[offset]);
+              }
+              requestMemoryAllocation(16 + codeLengthSum);
+              var huffmanValues = new Uint8Array(codeLengthSum);
+              for (j = 0; j < codeLengthSum; j++, offset++)
+                huffmanValues[j] = data[offset];
+              i += 17 + codeLengthSum;
+
+              ((huffmanTableSpec >> 4) === 0 ?
+                huffmanTablesDC : huffmanTablesAC)[huffmanTableSpec & 15] =
+                buildHuffmanTable(codeLengths, huffmanValues);
+            }
+Line 770: var huffmanTableSpec = data[offset++]
+Line 773: {
+                codeLengthSum += (codeLengths[j] = data[offset]);
+              }
+Line 774: codeLengthSum += (codeLengths[j] = data[offset])
+Line 778: offset++
+Line 782: ((huffmanTableSpec >> 4) === 0 ?
+                huffmanTablesDC : huffmanTablesAC)[huffmanTableSpec & 15] =
+                buildHuffmanTable(codeLengths, huffmanValues)
+Line 800: var selectorsCount = data[offset++]
+Line 801: var components = [], component;
+Line 802: {
+              component = frame.components[data[offset++]];
+              var tableSpec = data[offset++];
+              component.huffmanTableDC = huffmanTablesDC[tableSpec >> 4];
+              component.huffmanTableAC = huffmanTablesAC[tableSpec & 15];
+              components.push(component);
+            }
+Line 803: component = frame.components[data[offset++]]
+Line 804: var tableSpec = data[offset++]
+Line 805: component.huffmanTableDC = huffmanTablesDC[tableSpec >> 4]
+Line 806: component.huffmanTableAC = huffmanTablesAC[tableSpec & 15]
+Line 807: components.push(component)
+Line 809: var spectralStart = data[offset++]
+Line 810: var spectralEnd = data[offset++]
+Line 811: var successiveApproximation = data[offset++]
+Line 825: data[offset - 3] == 0xFF &&
+                data[offset - 2] >= 0xC0 && data[offset - 2] <= 0xFE
+Line 826: data[offset - 2] <= 0xFE
+Line 836: malformedDataOffset.toString(16)
+Line 845: fileMarker.toString(16)
+Line 853: {
+        var cp = frames[i].components;
+        for (var j in cp) {
+          cp[j].quantizationTable = quantizationTables[cp[j].quantizationIdx];
+          delete cp[j].quantizationIdx;
+        }
+      }
+Line 854: var cp = frames[i].components
+Line 855: for (var j in cp) {
+          cp[j].quantizationTable = quantizationTables[cp[j].quantizationIdx];
+          delete cp[j].quantizationIdx;
+        }
+Line 856: cp[j].quantizationTable = quantizationTables[cp[j].quantizationIdx]
+Line 857: delete cp[j].quantizationIdx
+Line 865: this.components = []
+Line 866: {
+        var component = frame.components[frame.componentsOrder[i]];
+        this.components.push({
+          lines: buildComponentData(frame, component),
+          scaleX: component.h / frame.maxH,
+          scaleY: component.v / frame.maxV
+        });
+      }
+Line 867: var component = frame.components[frame.componentsOrder[i]]
+Line 868: this.components.push({
+          lines: buildComponentData(frame, component),
+          scaleX: component.h / frame.maxH,
+          scaleY: component.v / frame.maxV
+        })
+Line 887: switch (this.components.length) {
+        case 1:
+          component1 = this.components[0];
+          for (y = 0; y < height; y++) {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+
+              data[offset++] = Y;
+            }
+          }
+          break;
+        case 2:
+          // PDF might compress two component data in custom colorspace
+          component1 = this.components[0];
+          component2 = this.components[1];
+          for (y = 0; y < height; y++) {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+              data[offset++] = Y;
+              Y = component2Line[0 | (x * component2....
+Line 889: component1 = this.components[0]
+Line 890: {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+
+              data[offset++] = Y;
+            }
+          }
+Line 891: component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)]
+Line 892: {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+
+              data[offset++] = Y;
+            }
+Line 893: Y = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 895: data[offset++] = Y
+Line 901: component1 = this.components[0]
+Line 902: component2 = this.components[1]
+Line 903: {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+              data[offset++] = Y;
+              Y = component2Line[0 | (x * component2.scaleX * scaleX)];
+              data[offset++] = Y;
+            }
+          }
+Line 904: component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)]
+Line 905: component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)]
+Line 906: {
+              Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+              data[offset++] = Y;
+              Y = component2Line[0 | (x * component2.scaleX * scaleX)];
+              data[offset++] = Y;
+            }
+Line 907: Y = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 908: data[offset++] = Y
+Line 909: Y = component2Line[0 | (x * component2.scaleX * scaleX)]
+Line 910: data[offset++] = Y
+Line 923: component1 = this.components[0]
+Line 924: component2 = this.components[1]
+Line 925: component3 = this.components[2]
+Line 926: {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)];
+            component3Line = component3.lines[0 | (y * component3.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              if (!colorTransform) {
+                R = component1Line[0 | (x * component1.scaleX * scaleX)];
+                G = component2Line[0 | (x * component2.scaleX * scaleX)];
+                B = component3Line[0 | (x * component3.scaleX * scaleX)];
+              } else {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+
+                R = clampTo8bit(Y + 1.402 * (Cr - 128));
+                G = clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                B = clampTo8bit(Y + 1.772 * (Cb...
+Line 927: component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)]
+Line 928: component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)]
+Line 929: component3Line = component3.lines[0 | (y * component3.scaleY * scaleY)]
+Line 930: {
+              if (!colorTransform) {
+                R = component1Line[0 | (x * component1.scaleX * scaleX)];
+                G = component2Line[0 | (x * component2.scaleX * scaleX)];
+                B = component3Line[0 | (x * component3.scaleX * scaleX)];
+              } else {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+
+                R = clampTo8bit(Y + 1.402 * (Cr - 128));
+                G = clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                B = clampTo8bit(Y + 1.772 * (Cb - 128));
+              }
+
+              data[offset++] = R;
+              data[offset++] = G;
+              data[offset++] = B;
+            }
+Line 931: {
+                R = component1Line[0 | (x * component1.scaleX * scaleX)];
+                G = component2Line[0 | (x * component2.scaleX * scaleX)];
+                B = component3Line[0 | (x * component3.scaleX * scaleX)];
+              }
+Line 932: R = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 933: G = component2Line[0 | (x * component2.scaleX * scaleX)]
+Line 934: B = component3Line[0 | (x * component3.scaleX * scaleX)]
+Line 935: {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+
+                R = clampTo8bit(Y + 1.402 * (Cr - 128));
+                G = clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                B = clampTo8bit(Y + 1.772 * (Cb - 128));
+              }
+Line 936: Y = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 937: Cb = component2Line[0 | (x * component2.scaleX * scaleX)]
+Line 938: Cr = component3Line[0 | (x * component3.scaleX * scaleX)]
+Line 945: data[offset++] = R
+Line 946: data[offset++] = G
+Line 947: data[offset++] = B
+Line 962: component1 = this.components[0]
+Line 963: component2 = this.components[1]
+Line 964: component3 = this.components[2]
+Line 965: component4 = this.components[3]
+Line 966: {
+            component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)];
+            component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)];
+            component3Line = component3.lines[0 | (y * component3.scaleY * scaleY)];
+            component4Line = component4.lines[0 | (y * component4.scaleY * scaleY)];
+            for (x = 0; x < width; x++) {
+              if (!colorTransform) {
+                C = component1Line[0 | (x * component1.scaleX * scaleX)];
+                M = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Ye = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Line[0 | (x * component4.scaleX * scaleX)];
+              } else {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Li...
+Line 967: component1Line = component1.lines[0 | (y * component1.scaleY * scaleY)]
+Line 968: component2Line = component2.lines[0 | (y * component2.scaleY * scaleY)]
+Line 969: component3Line = component3.lines[0 | (y * component3.scaleY * scaleY)]
+Line 970: component4Line = component4.lines[0 | (y * component4.scaleY * scaleY)]
+Line 971: {
+              if (!colorTransform) {
+                C = component1Line[0 | (x * component1.scaleX * scaleX)];
+                M = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Ye = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Line[0 | (x * component4.scaleX * scaleX)];
+              } else {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Line[0 | (x * component4.scaleX * scaleX)];
+
+                C = 255 - clampTo8bit(Y + 1.402 * (Cr - 128));
+                M = 255 - clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                Ye = 255 - clampTo8bit(Y + 1.772 * (Cb - 128));
+              }
+              data[offset++] = 255-C;
+              data[offset++] = 255-M;
+              data[offset++...
+Line 972: {
+                C = component1Line[0 | (x * component1.scaleX * scaleX)];
+                M = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Ye = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Line[0 | (x * component4.scaleX * scaleX)];
+              }
+Line 973: C = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 974: M = component2Line[0 | (x * component2.scaleX * scaleX)]
+Line 975: Ye = component3Line[0 | (x * component3.scaleX * scaleX)]
+Line 976: K = component4Line[0 | (x * component4.scaleX * scaleX)]
+Line 977: {
+                Y = component1Line[0 | (x * component1.scaleX * scaleX)];
+                Cb = component2Line[0 | (x * component2.scaleX * scaleX)];
+                Cr = component3Line[0 | (x * component3.scaleX * scaleX)];
+                K = component4Line[0 | (x * component4.scaleX * scaleX)];
+
+                C = 255 - clampTo8bit(Y + 1.402 * (Cr - 128));
+                M = 255 - clampTo8bit(Y - 0.3441363 * (Cb - 128) - 0.71413636 * (Cr - 128));
+                Ye = 255 - clampTo8bit(Y + 1.772 * (Cb - 128));
+              }
+Line 978: Y = component1Line[0 | (x * component1.scaleX * scaleX)]
+Line 979: Cb = component2Line[0 | (x * component2.scaleX * scaleX)]
+Line 980: Cr = component3Line[0 | (x * component3.scaleX * scaleX)]
+Line 981: K = component4Line[0 | (x * component4.scaleX * scaleX)]
+Line 987: data[offset++] = 255-C
+Line 988: data[offset++] = 255-M
+Line 989: data[offset++] = 255-Ye
+Line 990: data[offset++] = 255-K
+Line 1008: {
+              Y = data[i++];
+
+              imageDataArray[j++] = Y;
+              imageDataArray[j++] = Y;
+              imageDataArray[j++] = Y;
+              if (formatAsRGBA) {
+                imageDataArray[j++] = 255;
+              }
+            }
+Line 1009: Y = data[i++]
+Line 1011: imageDataArray[j++] = Y
+Line 1012: imageDataArray[j++] = Y
+Line 1013: imageDataArray[j++] = Y
+Line 1014: {
+                imageDataArray[j++] = 255;
+              }
+Line 1015: imageDataArray[j++] = 255
+Line 1022: {
+              R = data[i++];
+              G = data[i++];
+              B = data[i++];
+
+              imageDataArray[j++] = R;
+              imageDataArray[j++] = G;
+              imageDataArray[j++] = B;
+              if (formatAsRGBA) {
+                imageDataArray[j++] = 255;
+              }
+            }
+Line 1023: R = data[i++]
+Line 1024: G = data[i++]
+Line 1025: B = data[i++]
+Line 1027: imageDataArray[j++] = R
+Line 1028: imageDataArray[j++] = G
+Line 1029: imageDataArray[j++] = B
+Line 1030: {
+                imageDataArray[j++] = 255;
+              }
+Line 1031: imageDataArray[j++] = 255
+Line 1038: {
+              C = data[i++];
+              M = data[i++];
+              Y = data[i++];
+              K = data[i++];
+
+              R = 255 - clampTo8bit(C * (1 - K / 255) + K);
+              G = 255 - clampTo8bit(M * (1 - K / 255) + K);
+              B = 255 - clampTo8bit(Y * (1 - K / 255) + K);
+
+              imageDataArray[j++] = R;
+              imageDataArray[j++] = G;
+              imageDataArray[j++] = B;
+              if (formatAsRGBA) {
+                imageDataArray[j++] = 255;
+              }
+            }
+Line 1039: C = data[i++]
+Line 1040: M = data[i++]
+Line 1041: Y = data[i++]
+Line 1042: K = data[i++]
+Line 1048: imageDataArray[j++] = R
+Line 1049: imageDataArray[j++] = G
+Line 1050: imageDataArray[j++] = B
+Line 1051: {
+                imageDataArray[j++] = 255;
+              }
+Line 1052: imageDataArray[j++] = 255
+Line 1070: Math.ceil((totalMemoryImpactBytes - maxMemoryUsageBytes) / 1024 / 1024)
+Line 1093: {
+	window['jpeg-js'] = window['jpeg-js'] || {};
+	window['jpeg-js'].decode = decode;
+}
+Line 1094: window['jpeg-js'] = window['jpeg-js'] || {}
+Line 1095: window['jpeg-js'].decode = decode
+Line 1130: {
+      image["comments"] = decoder.comments;
+    }
+Line 1131: image["comments"] = decoder.comments
+
+// File: lib/encoder.js
+// ======================================================================
+Line 39: Buffer.from(buf).toString('base64')
+Line 42: {
+  var self = this;
+	var fround = Math.round;
+	var ffloor = Math.floor;
+	var YTable = new Array(64);
+	var UVTable = new Array(64);
+	var fdtbl_Y = new Array(64);
+	var fdtbl_UV = new Array(64);
+	var YDC_HT;
+	var UVDC_HT;
+	var YAC_HT;
+	var UVAC_HT;
+	
+	var bitcode = new Array(65535);
+	var category = new Array(65535);
+	var outputfDCTQuant = new Array(64);
+	var DU = new Array(64);
+	var byteout = [];
+	var bytenew = 0;
+	var bytepos = 7;
+	
+	var YDU = new Array(64);
+	var UDU = new Array(64);
+	var VDU = new Array(64);
+	var clt = new Array(256);
+	var RGB_YUV_TABLE = new Array(2048);
+	var currentQuality;
+	
+	var ZigZag = [
+			 0, 1, 5, 6,14,15,27,28,
+			 2, 4, 7,13,16,26,29,42,
+			 3, 8,12,17,25,30,41,43,
+			 9,11,18,24,31,40,44,53,
+			10,19,23,32,39,45,52,54,
+			20,22,33,38,46,51,55,60,
+			21,34,37,47,50,56,59,61,
+			35,36,48,49,57,58,62,63
+		];
+	
+	var std_dc_luminance_nrcodes = [0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0];
+	var std_dc_luminance_values = [0,1,2,3,4,5,6,7,8,9,10,11];
+	var std_ac_luminanc...
+Line 59: var byteout = []
+Line 71: _tmp_21.push(27)
+Line 72: _tmp_21.push(29)
+Line 73: _tmp_21.push(12)
+Line 74: _tmp_21.push(18)
+Line 75: _tmp_21.push(23)
+Line 76: _tmp_21.push(33)
+Line 77: _tmp_21.push(37)
+Line 78: _tmp_21.push(48)
+Line 81: var std_dc_luminance_nrcodes = [0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0]
+Line 82: var std_dc_luminance_values = [0,1,2,3,4,5,6,7,8,9,10,11]
+Line 83: var std_ac_luminance_nrcodes = [0,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,0x7d]
+Line 85: _tmp_25.push(0x03)
+Line 86: _tmp_25.push(0x41)
+Line 87: _tmp_25.push(0x14)
+Line 88: _tmp_25.push(0xb1)
+Line 89: _tmp_25.push(0x62)
+Line 90: _tmp_25.push(0x19)
+Line 91: _tmp_25.push(0x34)
+Line 92: _tmp_25.push(0x44)
+Line 93: _tmp_25.push(0x54)
+Line 94: _tmp_25.push(0x64)
+Line 95: _tmp_25.push(0x78)
+Line 96: _tmp_25.push(0x84)
+Line 97: _tmp_25.push(0x93)
+Line 98: _tmp_25.push(0xa2)
+Line 99: _tmp_25.push(0xaa)
+Line 100: _tmp_25.push(0xb9)
+Line 101: _tmp_25.push(0xc8)
+Line 102: _tmp_25.push(0xd7)
+Line 103: _tmp_25.push(0xe5)
+Line 104: _tmp_25.push(0xf3)
+Line 105: _tmp_25.push(0xfa)
+Line 108: var std_dc_chrominance_nrcodes = [0,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0]
+Line 109: var std_dc_chrominance_values = [0,1,2,3,4,5,6,7,8,9,10,11]
+Line 110: var std_ac_chrominance_nrcodes = [0,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,0x77]
+Line 112: _tmp_29.push(0x00)
+Line 113: _tmp_29.push(0x31)
+Line 114: _tmp_29.push(0x13)
+Line 115: _tmp_29.push(0xa1)
+Line 116: _tmp_29.push(0x15)
+Line 117: _tmp_29.push(0xe1)
+Line 118: _tmp_29.push(0x27)
+Line 119: _tmp_29.push(0x39)
+Line 120: _tmp_29.push(0x49)
+Line 121: _tmp_29.push(0x59)
+Line 122: _tmp_29.push(0x69)
+Line 123: _tmp_29.push(0x79)
+Line 124: _tmp_29.push(0x88)
+Line 125: _tmp_29.push(0x97)
+Line 126: _tmp_29.push(0xa6)
+Line 127: _tmp_29.push(0xb5)
+Line 128: _tmp_29.push(0xc4)
+Line 129: _tmp_29.push(0xd3)
+Line 130: _tmp_29.push(0xe2)
+Line 131: _tmp_29.push(0xea)
+Line 132: _tmp_29.push(0xf9)
+Line 137: _tmp_0.push(16)
+Line 138: _tmp_0.push(12)
+Line 139: _tmp_0.push(14)
+Line 140: _tmp_0.push(14)
+Line 141: _tmp_0.push(103)
+Line 142: _tmp_0.push(113)
+Line 143: _tmp_0.push(103)
+Line 144: _tmp_0.push(112)
+Line 147: {
+				var t = ffloor((YQT[i]*sf+50)/100);
+				if (t < 1) {
+					t = 1;
+				} else if (t > 255) {
+					t = 255;
+				}
+				YTable[ZigZag[i]] = t;
+			}
+Line 148: var t = ffloor((YQT[i]*sf+50)/100)
+Line 154: YTable[ZigZag[i]] = t
+Line 157: _tmp_1.push(24)
+Line 158: _tmp_1.push(26)
+Line 159: _tmp_1.push(56)
+Line 160: _tmp_1.push(99)
+Line 161: _tmp_1.push(99)
+Line 162: _tmp_1.push(99)
+Line 163: _tmp_1.push(99)
+Line 164: _tmp_1.push(99)
+Line 166: {
+				var u = ffloor((UVQT[j]*sf+50)/100);
+				if (u < 1) {
+					u = 1;
+				} else if (u > 255) {
+					u = 255;
+				}
+				UVTable[ZigZag[j]] = u;
+			}
+Line 167: var u = ffloor((UVQT[j]*sf+50)/100)
+Line 173: UVTable[ZigZag[j]] = u
+Line 176: _tmp_2.push(1.387039845)
+Line 177: _tmp_2.push(0.785694958)
+Line 183: {
+					fdtbl_Y[k]  = (1.0 / (YTable [ZigZag[k]] * aasf[row] * aasf[col] * 8.0));
+					fdtbl_UV[k] = (1.0 / (UVTable[ZigZag[k]] * aasf[row] * aasf[col] * 8.0));
+					k++;
+				}
+Line 184: fdtbl_Y[k]  = (1.0 / (YTable [ZigZag[k]] * aasf[row] * aasf[col] * 8.0))
+Line 185: fdtbl_UV[k] = (1.0 / (UVTable[ZigZag[k]] * aasf[row] * aasf[col] * 8.0))
+Line 196: {
+					HT[std_table[pos_in_table]] = [];
+					HT[std_table[pos_in_table]][0] = codevalue;
+					HT[std_table[pos_in_table]][1] = k;
+					pos_in_table++;
+					codevalue++;
+				}
+Line 197: HT[std_table[pos_in_table]] = []
+Line 198: HT[std_table[pos_in_table]][0] = codevalue
+Line 199: HT[std_table[pos_in_table]][1] = k
+Line 222: {
+					category[32767+nr] = cat;
+					bitcode[32767+nr] = [];
+					bitcode[32767+nr][1] = cat;
+					bitcode[32767+nr][0] = nr;
+				}
+Line 223: category[32767+nr] = cat
+Line 224: bitcode[32767+nr] = []
+Line 225: bitcode[32767+nr][1] = cat
+Line 226: bitcode[32767+nr][0] = nr
+Line 229: {
+					category[32767+nrneg] = cat;
+					bitcode[32767+nrneg] = [];
+					bitcode[32767+nrneg][1] = cat;
+					bitcode[32767+nrneg][0] = nrupper-1+nrneg;
+				}
+Line 230: category[32767+nrneg] = cat
+Line 231: bitcode[32767+nrneg] = []
+Line 232: bitcode[32767+nrneg][1] = cat
+Line 233: bitcode[32767+nrneg][0] = nrupper-1+nrneg
+Line 241: {
+				RGB_YUV_TABLE[i]      		=  19595 * i;
+				RGB_YUV_TABLE[(i+ 256)>>0] 	=  38470 * i;
+				RGB_YUV_TABLE[(i+ 512)>>0] 	=   7471 * i + 0x8000;
+				RGB_YUV_TABLE[(i+ 768)>>0] 	= -11059 * i;
+				RGB_YUV_TABLE[(i+1024)>>0] 	= -21709 * i;
+				RGB_YUV_TABLE[(i+1280)>>0] 	=  32768 * i + 0x807FFF;
+				RGB_YUV_TABLE[(i+1536)>>0] 	= -27439 * i;
+				RGB_YUV_TABLE[(i+1792)>>0] 	= - 5329 * i;
+			}
+Line 242: RGB_YUV_TABLE[i]      		=  19595 * i
+Line 243: RGB_YUV_TABLE[(i+ 256)>>0] 	=  38470 * i
+Line 244: RGB_YUV_TABLE[(i+ 512)>>0] 	=   7471 * i + 0x8000
+Line 245: RGB_YUV_TABLE[(i+ 768)>>0] 	= -11059 * i
+Line 246: RGB_YUV_TABLE[(i+1024)>>0] 	= -21709 * i
+Line 247: RGB_YUV_TABLE[(i+1280)>>0] 	=  32768 * i + 0x807FFF
+Line 248: RGB_YUV_TABLE[(i+1536)>>0] 	= -27439 * i
+Line 249: RGB_YUV_TABLE[(i+1792)>>0] 	= - 5329 * i
+Line 255: {
+			var value = bs[0];
+			var posval = bs[1]-1;
+			while ( posval >= 0 ) {
+				if (value & (1 << posval) ) {
+					bytenew |= (1 << bytepos);
+				}
+				posval--;
+				bytepos--;
+				if (bytepos < 0) {
+					if (bytenew == 0xFF) {
+						writeByte(0xFF);
+						writeByte(0);
+					}
+					else {
+						writeByte(bytenew);
+					}
+					bytepos=7;
+					bytenew=0;
+				}
+			}
+		}
+Line 256: var value = bs[0]
+Line 257: var posval = bs[1]-1
+Line 281: byteout.push(value)
+Line 300: {
+				d0 = data[dataOff];
+				d1 = data[dataOff+1];
+				d2 = data[dataOff+2];
+				d3 = data[dataOff+3];
+				d4 = data[dataOff+4];
+				d5 = data[dataOff+5];
+				d6 = data[dataOff+6];
+				d7 = data[dataOff+7];
+				
+				var tmp0 = d0 + d7;
+				var tmp7 = d0 - d7;
+				var tmp1 = d1 + d6;
+				var tmp6 = d1 - d6;
+				var tmp2 = d2 + d5;
+				var tmp5 = d2 - d5;
+				var tmp3 = d3 + d4;
+				var tmp4 = d3 - d4;
+	
+				/* Even part */
+				var tmp10 = tmp0 + tmp3;	/* phase 2 */
+				var tmp13 = tmp0 - tmp3;
+				var tmp11 = tmp1 + tmp2;
+				var tmp12 = tmp1 - tmp2;
+	
+				data[dataOff] = tmp10 + tmp11; /* phase 3 */
+				data[dataOff+4] = tmp10 - tmp11;
+	
+				var z1 = (tmp12 + tmp13) * 0.707106781; /* c4 */
+				data[dataOff+2] = tmp13 + z1; /* phase 5 */
+				data[dataOff+6] = tmp13 - z1;
+	
+				/* Odd part */
+				tmp10 = tmp4 + tmp5; /* phase 2 */
+				tmp11 = tmp5 + tmp6;
+				tmp12 = tmp6 + tmp7;
+	
+				/* The rotator is modified from fig 4-8 to avoid extra negations. */
+				var z5 = (tmp10 - tmp12) *...
+Line 301: d0 = data[dataOff]
+Line 302: d1 = data[dataOff+1]
+Line 303: d2 = data[dataOff+2]
+Line 304: d3 = data[dataOff+3]
+Line 305: d4 = data[dataOff+4]
+Line 306: d5 = data[dataOff+5]
+Line 307: d6 = data[dataOff+6]
+Line 308: d7 = data[dataOff+7]
+Line 325: data[dataOff] = tmp10 + tmp11
+Line 326: data[dataOff+4] = tmp10 - tmp11
+Line 329: data[dataOff+2] = tmp13 + z1
+Line 330: data[dataOff+6] = tmp13 - z1
+Line 346: data[dataOff+5] = z13 + z2
+Line 347: data[dataOff+3] = z13 - z2
+Line 348: data[dataOff+1] = z11 + z4
+Line 349: data[dataOff+7] = z11 - z4
+Line 357: {
+				d0 = data[dataOff];
+				d1 = data[dataOff + 8];
+				d2 = data[dataOff + 16];
+				d3 = data[dataOff + 24];
+				d4 = data[dataOff + 32];
+				d5 = data[dataOff + 40];
+				d6 = data[dataOff + 48];
+				d7 = data[dataOff + 56];
+				
+				var tmp0p2 = d0 + d7;
+				var tmp7p2 = d0 - d7;
+				var tmp1p2 = d1 + d6;
+				var tmp6p2 = d1 - d6;
+				var tmp2p2 = d2 + d5;
+				var tmp5p2 = d2 - d5;
+				var tmp3p2 = d3 + d4;
+				var tmp4p2 = d3 - d4;
+	
+				/* Even part */
+				var tmp10p2 = tmp0p2 + tmp3p2;	/* phase 2 */
+				var tmp13p2 = tmp0p2 - tmp3p2;
+				var tmp11p2 = tmp1p2 + tmp2p2;
+				var tmp12p2 = tmp1p2 - tmp2p2;
+	
+				data[dataOff] = tmp10p2 + tmp11p2; /* phase 3 */
+				data[dataOff+32] = tmp10p2 - tmp11p2;
+	
+				var z1p2 = (tmp12p2 + tmp13p2) * 0.707106781; /* c4 */
+				data[dataOff+16] = tmp13p2 + z1p2; /* phase 5 */
+				data[dataOff+48] = tmp13p2 - z1p2;
+	
+				/* Odd part */
+				tmp10p2 = tmp4p2 + tmp5p2; /* phase 2 */
+				tmp11p2 = tmp5p2 + tmp6p2;
+				tmp12p2 = tmp6p2 + tmp7p2;
+	
+...
+Line 358: d0 = data[dataOff]
+Line 359: d1 = data[dataOff + 8]
+Line 360: d2 = data[dataOff + 16]
+Line 361: d3 = data[dataOff + 24]
+Line 362: d4 = data[dataOff + 32]
+Line 363: d5 = data[dataOff + 40]
+Line 364: d6 = data[dataOff + 48]
+Line 365: d7 = data[dataOff + 56]
+Line 382: data[dataOff] = tmp10p2 + tmp11p2
+Line 383: data[dataOff+32] = tmp10p2 - tmp11p2
+Line 386: data[dataOff+16] = tmp13p2 + z1p2
+Line 387: data[dataOff+48] = tmp13p2 - z1p2
+Line 403: data[dataOff+40] = z13p2 + z2p2
+Line 404: data[dataOff+24] = z13p2 - z2p2
+Line 405: data[dataOff+ 8] = z11p2 + z4p2
+Line 406: data[dataOff+56] = z11p2 - z4p2
+Line 414: {
+				// Apply the quantization and scaling factor & Round to nearest integer
+				fDCTQuant = data[i]*fdtbl[i];
+				outputfDCTQuant[i] = (fDCTQuant > 0.0) ? ((fDCTQuant + 0.5)|0) : ((fDCTQuant - 0.5)|0);
+				//outputfDCTQuant[i] = fround(fDCTQuant);
+
+			}
+Line 416: fDCTQuant = data[i]*fdtbl[i]
+Line 417: outputfDCTQuant[i] = (fDCTQuant > 0.0) ? ((fDCTQuant + 0.5)|0) : ((fDCTQuant - 0.5)|0)
+Line 447: exifBuffer[0] === 0x45 &&
+					exifBuffer[1] === 0x78 &&
+					exifBuffer[2] === 0x69 &&
+					exifBuffer[3] === 0x66
+Line 448: exifBuffer[1] === 0x78
+Line 449: exifBuffer[2] === 0x69
+Line 450: exifBuffer[3] === 0x66
+Line 463: {
+				writeByte(exifBuffer[i]);
+			}
+Line 464: writeByte(exifBuffer[i])
+Line 492: {
+				writeByte(YTable[i]);
+			}
+Line 493: writeByte(YTable[i])
+Line 496: {
+				writeByte(UVTable[j]);
+			}
+Line 497: writeByte(UVTable[j])
+Line 507: {
+				writeByte(std_dc_luminance_nrcodes[i+1]);
+			}
+Line 508: writeByte(std_dc_luminance_nrcodes[i+1])
+Line 510: {
+				writeByte(std_dc_luminance_values[j]);
+			}
+Line 511: writeByte(std_dc_luminance_values[j])
+Line 515: {
+				writeByte(std_ac_luminance_nrcodes[k+1]);
+			}
+Line 516: writeByte(std_ac_luminance_nrcodes[k+1])
+Line 518: {
+				writeByte(std_ac_luminance_values[l]);
+			}
+Line 519: writeByte(std_ac_luminance_values[l])
+Line 523: {
+				writeByte(std_dc_chrominance_nrcodes[m+1]);
+			}
+Line 524: writeByte(std_dc_chrominance_nrcodes[m+1])
+Line 526: {
+				writeByte(std_dc_chrominance_values[n]);
+			}
+Line 527: writeByte(std_dc_chrominance_values[n])
+Line 531: {
+				writeByte(std_ac_chrominance_nrcodes[o+1]);
+			}
+Line 532: writeByte(std_ac_chrominance_nrcodes[o+1])
+Line 534: {
+				writeByte(std_ac_chrominance_values[p]);
+			}
+Line 535: writeByte(std_ac_chrominance_values[p])
+Line 569: {
+			var EOB = HTAC[0x00];
+			var M16zeroes = HTAC[0xF0];
+			var pos;
+			var I16 = 16;
+			var I63 = 63;
+			var I64 = 64;
+			var DU_DCT = fDCTQuant(CDU, fdtbl);
+			//ZigZag reorder
+			for (var j=0;j<I64;++j) {
+				DU[ZigZag[j]]=DU_DCT[j];
+			}
+			var Diff = DU[0] - DC; DC = DU[0];
+			//Encode DC
+			if (Diff==0) {
+				writeBits(HTDC[0]); // Diff might be 0
+			} else {
+				pos = 32767+Diff;
+				writeBits(HTDC[category[pos]]);
+				writeBits(bitcode[pos]);
+			}
+			//Encode ACs
+			var end0pos = 63; // was const... which is crazy
+			for (; (end0pos>0)&&(DU[end0pos]==0); end0pos--) {};
+			//end0pos = first element in reverse order !=0
+			if ( end0pos == 0) {
+				writeBits(EOB);
+				return DC;
+			}
+			var i = 1;
+			var lng;
+			while ( i <= end0pos ) {
+				var startpos = i;
+				for (; (DU[i]==0) && (i<=end0pos); ++i) {}
+				var nrzeroes = i-startpos;
+				if ( nrzeroes >= I16 ) {
+					lng = nrzeroes>>4;
+					for (var nrmarker=1; nrmarker <= lng; ++nrmarker)
+						writeBits(M16zeroes);
+					nrz...
+Line 570: var EOB = HTAC[0x00]
+Line 571: var M16zeroes = HTAC[0xF0]
+Line 578: {
+				DU[ZigZag[j]]=DU_DCT[j];
+			}
+Line 579: DU[ZigZag[j]]=DU_DCT[j]
+Line 581: var Diff = DU[0] - DC
+Line 583: {
+				writeBits(HTDC[0]); // Diff might be 0
+			}
+Line 584: writeBits(HTDC[0])
+Line 585: {
+				pos = 32767+Diff;
+				writeBits(HTDC[category[pos]]);
+				writeBits(bitcode[pos]);
+			}
+Line 587: writeBits(HTDC[category[pos]])
+Line 588: writeBits(bitcode[pos])
+Line 600: {
+				var startpos = i;
+				for (; (DU[i]==0) && (i<=end0pos); ++i) {}
+				var nrzeroes = i-startpos;
+				if ( nrzeroes >= I16 ) {
+					lng = nrzeroes>>4;
+					for (var nrmarker=1; nrmarker <= lng; ++nrmarker)
+						writeBits(M16zeroes);
+					nrzeroes = nrzeroes&0xF;
+				}
+				pos = 32767+DU[i];
+				writeBits(HTAC[(nrzeroes<<4)+category[pos]]);
+				writeBits(bitcode[pos]);
+				i++;
+			}
+Line 610: pos = 32767+DU[i]
+Line 611: writeBits(HTAC[(nrzeroes<<4)+category[pos]])
+Line 612: writeBits(bitcode[pos])
+Line 622: var sfcc = String.fromCharCode
+Line 623: { ///// ACHTUNG // 255
+				clt[i] = sfcc(i);
+			}
+Line 624: clt[i] = sfcc(i)
+Line 629: {
+			var time_start = new Date().getTime();
+			
+			if(quality) setQuality(quality);
+			
+			// Initialize bit writer
+			byteout = new Array();
+			bytenew=0;
+			bytepos=7;
+	
+			// Add JPEG headers
+			writeWord(0xFFD8); // SOI
+			writeAPP0();
+			writeCOM(image.comments);
+			writeAPP1(image.exifBuffer);
+			writeDQT();
+			writeSOF0(image.width,image.height);
+			writeDHT();
+			writeSOS();
+
+	
+			// Encode 8x8 macroblocks
+			var DCY=0;
+			var DCU=0;
+			var DCV=0;
+			
+			bytenew=0;
+			bytepos=7;
+			
+			
+			this.encode.displayName = "_encode_";
+
+			var imageData = image.data;
+			var width = image.width;
+			var height = image.height;
+
+			var quadWidth = width*4;
+			var tripleWidth = width*3;
+			
+			var x, y = 0;
+			var r, g, b;
+			var start,p, col,row,pos;
+			while(y < height){
+				x = 0;
+				while(x < quadWidth){
+				start = quadWidth * y + x;
+				p = start;
+				col = -1;
+				row = 0;
+				
+				for(pos=0; pos < 64; pos++){
+					row = pos >> 3;// /8
+					col = ( pos & 7 ) * 4; // %8
+					p = st...
+Line 642: writeCOM(image.comments)
+Line 644: writeDQT()
+Line 646: writeDHT()
+Line 647: writeSOS()
+Line 679: {
+					row = pos >> 3;// /8
+					col = ( pos & 7 ) * 4; // %8
+					p = start + ( row * quadWidth ) + col;		
+					
+					if(y+row >= height){ // padding bottom
+						p-= (quadWidth*(y+1+row-height));
+					}
+
+					if(x+col >= quadWidth){ // padding right	
+						p-= ((x+col) - quadWidth +4)
+					}
+					
+					r = imageData[ p++ ];
+					g = imageData[ p++ ];
+					b = imageData[ p++ ];
+					
+					
+					/* // calculate YUV values dynamically
+					YDU[pos]=((( 0.29900)*r+( 0.58700)*g+( 0.11400)*b))-128; //-0x80
+					UDU[pos]=(((-0.16874)*r+(-0.33126)*g+( 0.50000)*b));
+					VDU[pos]=((( 0.50000)*r+(-0.41869)*g+(-0.08131)*b));
+					*/
+					
+					// use lookup table (slightly faster)
+					YDU[pos] = ((RGB_YUV_TABLE[r]             + RGB_YUV_TABLE[(g +  256)>>0] + RGB_YUV_TABLE[(b +  512)>>0]) >> 16)-128;
+					UDU[pos] = ((RGB_YUV_TABLE[(r +  768)>>0] + RGB_YUV_TABLE[(g + 1024)>>0] + RGB_YUV_TABLE[(b + 1280)>>0]) >> 16)-128;
+					VDU[pos] = ((RGB_YUV_TABLE[(r + 1280)>>0] + RGB_YUV_TABLE[(g + 1536...
+Line 692: r = imageData[ p++ ]
+Line 693: g = imageData[ p++ ]
+Line 694: b = imageData[ p++ ]
+Line 704: YDU[pos] = ((RGB_YUV_TABLE[r]             + RGB_YUV_TABLE[(g +  256)>>0] + RGB_YUV_TABLE[(b +  512)>>0]) >> 16)-128
+Line 705: UDU[pos] = ((RGB_YUV_TABLE[(r +  768)>>0] + RGB_YUV_TABLE[(g + 1024)>>0] + RGB_YUV_TABLE[(b + 1280)>>0]) >> 16)-128
+Line 706: VDU[pos] = ((RGB_YUV_TABLE[(r + 1280)>>0] + RGB_YUV_TABLE[(g + 1536)>>0] + RGB_YUV_TABLE[(b + 1792)>>0]) >> 16)-128
+Line 722: {
+				var fillbits = [];
+				fillbits[1] = bytepos+1;
+				fillbits[0] = (1<<(bytepos+1))-1;
+				writeBits(fillbits);
+			}
+Line 723: var fillbits = []
+Line 724: fillbits[1] = bytepos+1
+Line 725: fillbits[0] = (1<<(bytepos+1))-1
+Line 732: Buffer.from(byteout)
+Line 734: btoa(byteout.join(''))
+Line 736: byteout = []
+Line 782: init()
+Line 788: {
+	window['jpeg-js'] = window['jpeg-js'] || {};
+	window['jpeg-js'].encode = encode;
+}
+Line 789: window['jpeg-js'] = window['jpeg-js'] || {}
+Line 790: window['jpeg-js'].encode = encode
+Line 813: ctx.getImageData(0, 0, cvs.width, cvs.height)

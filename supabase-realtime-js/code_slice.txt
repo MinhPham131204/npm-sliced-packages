@@ -1,0 +1,1074 @@
+// File: src/RealtimeChannel.ts
+// ======================================================================
+Line 1: var MAX_PUSH_BUFFER_SIZE = require("./lib/constants").MAX_PUSH_BUFFER_SIZE
+Line 2: var Push = require("./lib/push")
+Line 3: var RealtimeClient = require("./RealtimeClient")
+Line 4: var Timer = require("./lib/timer")
+Line 5: var REALTIME_PRESENCE_LISTEN_EVENTS = require("./RealtimePresence").REALTIME_PRESENCE_LISTEN_EVENTS
+Line 6: var RealtimePresenceLeavePayload = require("./RealtimePresence").RealtimePresenceLeavePayload
+Line 11: var Transformers = require("./lib/transformers")
+Line 12: var httpEndpointURL = require("./lib/transformers").httpEndpointURL
+Line 178: pushBuffer: Push[] = []
+Line 205: {
+    this.subTopic = topic.replace(/^realtime:/i, '')
+    this.params.config = {
+      ...{
+        broadcast: { ack: false, self: false },
+        presence: { key: '', enabled: false },
+        private: false,
+      },
+      ...params.config,
+    }
+    this.timeout = this.socket.timeout
+    this.joinPush = new Push(this, CHANNEL_EVENTS.join, this.params, this.timeout)
+    this.rejoinTimer = new Timer(() => this._rejoinUntilConnected(), this.socket.reconnectAfterMs)
+    this.joinPush.receive('ok', () => {
+      this.state = CHANNEL_STATES.joined
+      this.rejoinTimer.reset()
+      this.pushBuffer.forEach((pushEvent: Push) => pushEvent.send())
+      this.pushBuffer = []
+    })
+    this._onClose(() => {
+      this.rejoinTimer.reset()
+      this.socket.log('channel', `close ${this.topic} ${this._joinRef()}`)
+      this.state = CHANNEL_STATES.closed
+      this.socket._remove(this)
+    })
+    this._onError((reason: string) => {
+      if (this._isLeaving() || this._isClosed()) {
+       ...
+Line 218: {
+      this.state = CHANNEL_STATES.joined
+      this.rejoinTimer.reset()
+      this.pushBuffer.forEach((pushEvent: Push) => pushEvent.send())
+      this.pushBuffer = []
+    }
+Line 221: pushEvent.send()
+Line 222: this.pushBuffer = []
+Line 277: {
+      const {
+        config: { broadcast, presence, private: isPrivate },
+      } = this.params
+
+      const postgres_changes = this.bindings.postgres_changes?.map((r) => r.filter) ?? []
+
+      const presence_enabled =
+        (!!this.bindings[REALTIME_LISTEN_TYPES.PRESENCE] &&
+          this.bindings[REALTIME_LISTEN_TYPES.PRESENCE].length > 0) ||
+        this.params.config.presence?.enabled === true
+      const accessTokenPayload: { access_token?: string } = {}
+      const config = {
+        broadcast,
+        presence: { ...presence, enabled: presence_enabled },
+        postgres_changes,
+        private: isPrivate,
+      }
+
+      if (this.socket.accessTokenValue) {
+        accessTokenPayload.access_token = this.socket.accessTokenValue
+      }
+
+      this._onError((e: Error) => callback?.(REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR, e))
+
+      this._onClose(() => callback?.(REALTIME_SUBSCRIBE_STATES.CLOSED))
+
+      this.updateJoinPayload({ ...{ config }, ...accessTokenPayload })
+
+  ...
+Line 282: const postgres_changes = this.bindings.postgres_changes?.map((r) => r.filter) ?? []
+Line 284: const presence_enabled =
+        (!!this.bindings[REALTIME_LISTEN_TYPES.PRESENCE] &&
+          this.bindings[REALTIME_LISTEN_TYPES.PRESENCE].length > 0) ||
+        this.params.config.presence?.enabled === true
+Line 285: (!!this.bindings[REALTIME_LISTEN_TYPES.PRESENCE] &&
+          this.bindings[REALTIME_LISTEN_TYPES.PRESENCE].length > 0) ||
+        this.params.config.presence?.enabled === true
+Line 286: this.bindings[REALTIME_LISTEN_TYPES.PRESENCE].length > 0
+Line 300: callback?.(REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR, e)
+Line 302: callback?.(REALTIME_SUBSCRIBE_STATES.CLOSED)
+Line 313: callback?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+Line 315: {
+            const clientPostgresBindings = this.bindings.postgres_changes
+            const bindingsLen = clientPostgresBindings?.length ?? 0
+            const newPostgresBindings = []
+
+            for (let i = 0; i < bindingsLen; i++) {
+              const clientPostgresBinding = clientPostgresBindings[i]
+              const {
+                filter: { event, schema, table, filter },
+              } = clientPostgresBinding
+              const serverPostgresFilter = postgres_changes && postgres_changes[i]
+
+              if (
+                serverPostgresFilter &&
+                serverPostgresFilter.event === event &&
+                serverPostgresFilter.schema === schema &&
+                serverPostgresFilter.table === table &&
+                serverPostgresFilter.filter === filter
+              ) {
+                newPostgresBindings.push({
+                  ...clientPostgresBinding,
+                  id: serverPostgresFilter.id,
+                })
+              } else {
+     ...
+Line 318: const newPostgresBindings = []
+Line 320: {
+              const clientPostgresBinding = clientPostgresBindings[i]
+              const {
+                filter: { event, schema, table, filter },
+              } = clientPostgresBinding
+              const serverPostgresFilter = postgres_changes && postgres_changes[i]
+
+              if (
+                serverPostgresFilter &&
+                serverPostgresFilter.event === event &&
+                serverPostgresFilter.schema === schema &&
+                serverPostgresFilter.table === table &&
+                serverPostgresFilter.filter === filter
+              ) {
+                newPostgresBindings.push({
+                  ...clientPostgresBinding,
+                  id: serverPostgresFilter.id,
+                })
+              } else {
+                this.unsubscribe()
+                this.state = CHANNEL_STATES.errored
+
+                callback?.(
+                  REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR,
+                  new Error('mismatch between server and client bind...
+Line 321: const clientPostgresBinding = clientPostgresBindings[i]
+Line 325: const serverPostgresFilter = postgres_changes && postgres_changes[i]
+Line 334: newPostgresBindings.push({
+                  ...clientPostgresBinding,
+                  id: serverPostgresFilter.id,
+                })
+Line 342: callback?.(
+                  REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR,
+                  new Error('mismatch between server and client bindings for postgres changes')
+                )
+Line 352: callback(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+Line 358: callback?.(
+            REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR,
+            new Error(JSON.stringify(Object.values(error).join(', ') || 'error'))
+          )
+Line 360: Object.values(error).join(', ')
+Line 365: callback?.(REALTIME_SUBSCRIBE_STATES.TIMED_OUT)
+Line 390: this.send(
+      {
+        type: 'presence',
+        event: 'track',
+        payload,
+      },
+      opts.timeout || this.timeout
+    )
+Line 404: this.send(
+      {
+        type: 'presence',
+        event: 'untrack',
+      },
+      opts
+    )
+Line 534: this.unsubscribe().then(() => this.subscribe())
+Line 571: _tmp_52.push({
+            topic: this.subTopic,
+            event,
+            payload: payload,
+            private: this.private,
+          })
+Line 581: const response = await this._fetchWithTimeout(
+      this.broadcastEndpointURL,
+      options,
+      opts.timeout ?? this.timeout
+    )
+Line 593: response.json()
+Line 619: console.warn(
+        'Realtime send() is automatically falling back to REST API. ' +
+          'This behavior will be deprecated in the future. ' +
+          'Please use httpSend() explicitly for REST delivery.'
+      )
+Line 638: _tmp_61.push({
+              topic: this.subTopic,
+              event,
+              payload: endpoint_payload,
+              private: this.private,
+            })
+Line 649: const response = await this._fetchWithTimeout(
+          this.broadcastEndpointURL,
+          options,
+          opts.timeout ?? this.timeout
+        )
+Line 696: {
+    this.state = CHANNEL_STATES.leaving
+    const onClose = () => {
+      this.socket.log('channel', `leave ${this.topic}`)
+      this._trigger(CHANNEL_EVENTS.close, 'leave', this._joinRef())
+    }
+
+    this.joinPush.destroy()
+
+    let leavePush: Push | null = null
+
+    return new Promise<RealtimeChannelSendResponse>((resolve) => {
+      leavePush = new Push(this, CHANNEL_EVENTS.leave, {}, timeout)
+      leavePush
+        .receive('ok', () => {
+          onClose()
+          resolve('ok')
+        })
+        .receive('timeout', () => {
+          onClose()
+          resolve('timed out')
+        })
+        .receive('error', () => {
+          resolve('error')
+        })
+
+      leavePush.send()
+      if (!this._canPush()) {
+        leavePush.trigger('ok', {})
+      }
+    }).finally(() => {
+      leavePush?.destroy()
+    })
+  }
+Line 703: this.joinPush.destroy()
+Line 707: {
+      leavePush = new Push(this, CHANNEL_EVENTS.leave, {}, timeout)
+      leavePush
+        .receive('ok', () => {
+          onClose()
+          resolve('ok')
+        })
+        .receive('timeout', () => {
+          onClose()
+          resolve('timed out')
+        })
+        .receive('error', () => {
+          resolve('error')
+        })
+
+      leavePush.send()
+      if (!this._canPush()) {
+        leavePush.trigger('ok', {})
+      }
+    }
+Line 722: leavePush.send()
+Line 735: {
+    this.pushBuffer.forEach((push: Push) => push.destroy())
+    this.pushBuffer = []
+    this.rejoinTimer.reset()
+    this.joinPush.destroy()
+    this.state = CHANNEL_STATES.closed
+    this.bindings = {}
+  }
+Line 737: this.pushBuffer = []
+Line 739: this.joinPush.destroy()
+Line 746: {
+    const controller = new AbortController()
+    const id = setTimeout(() => controller.abort(), timeout)
+
+    const response = await this.socket.fetch(url, {
+      ...options,
+      signal: controller.signal,
+    })
+
+    clearTimeout(id)
+
+    return response
+  }
+Line 748: const id = setTimeout(() => controller.abort(), timeout)
+Line 750: const response = await this.socket.fetch(url, {
+      ...options,
+      signal: controller.signal,
+    })
+Line 755: clearTimeout(id)
+Line 766: {
+      pushEvent.send()
+    }
+Line 767: pushEvent.send()
+Line 777: pushEvent.startTimeout()
+Line 778: this.pushBuffer.push(pushEvent)
+Line 783: {
+        removedPush.destroy()
+        this.socket.log(
+          'channel',
+          `discarded push due to buffer overflow: ${removedPush.event}`,
+          removedPush.payload
+        )
+      }
+Line 784: removedPush.destroy()
+Line 817: {
+    const typeLower = type.toLocaleLowerCase()
+    const { close, error, leave, join } = CHANNEL_EVENTS
+    const events: string[] = [close, error, leave, join]
+    if (ref && events.indexOf(typeLower) >= 0 && ref !== this._joinRef()) {
+      return
+    }
+    let handledPayload = this._onMessage(typeLower, payload, ref)
+    if (payload && !handledPayload) {
+      throw 'channel onMessage callbacks must return the payload, modified or unmodified'
+    }
+
+    if (['insert', 'update', 'delete'].includes(typeLower)) {
+      this.bindings.postgres_changes
+        ?.filter((bind) => {
+          return bind.filter?.event === '*' || bind.filter?.event?.toLocaleLowerCase() === typeLower
+        })
+        .map((bind) => bind.callback(handledPayload, ref))
+    } else {
+      this.bindings[typeLower]
+        ?.filter((bind) => {
+          if (['broadcast', 'presence', 'postgres_changes'].includes(typeLower)) {
+            if ('id' in bind) {
+              const bindId = bind.id
+              ...
+Line 820: const events: string[] = [close, error, leave, join]
+Line 829: ['insert', 'update', 'delete'].includes(typeLower)
+Line 834: bind.callback(handledPayload, ref)
+Line 835: {
+      this.bindings[typeLower]
+        ?.filter((bind) => {
+          if (['broadcast', 'presence', 'postgres_changes'].includes(typeLower)) {
+            if ('id' in bind) {
+              const bindId = bind.id
+              const bindEvent = bind.filter?.event
+              return (
+                bindId &&
+                payload.ids?.includes(bindId) &&
+                (bindEvent === '*' ||
+                  bindEvent?.toLocaleLowerCase() === payload.data?.type.toLocaleLowerCase())
+              )
+            } else {
+              const bindEvent = bind?.filter?.event?.toLocaleLowerCase()
+              return bindEvent === '*' || bindEvent === payload?.event?.toLocaleLowerCase()
+            }
+          } else {
+            return bind.type.toLocaleLowerCase() === typeLower
+          }
+        })
+        .map((bind) => {
+          if (typeof handledPayload === 'object' && 'ids' in handledPayload) {
+            const postgresChanges = handledPayload.data
+            const { sc...
+Line 836: this.bindings[typeLower]
+        ?.filter((bind) => {
+          if (['broadcast', 'presence', 'postgres_changes'].includes(typeLower)) {
+            if ('id' in bind) {
+              const bindId = bind.id
+              const bindEvent = bind.filter?.event
+              return (
+                bindId &&
+                payload.ids?.includes(bindId) &&
+                (bindEvent === '*' ||
+                  bindEvent?.toLocaleLowerCase() === payload.data?.type.toLocaleLowerCase())
+              )
+            } else {
+              const bindEvent = bind?.filter?.event?.toLocaleLowerCase()
+              return bindEvent === '*' || bindEvent === payload?.event?.toLocaleLowerCase()
+            }
+          } else {
+            return bind.type.toLocaleLowerCase() === typeLower
+          }
+        })
+        .map((bind) => {
+          if (typeof handledPayload === 'object' && 'ids' in handledPayload) {
+            const postgresChanges = handledPayload.data
+            const { schema, ta...
+Line 838: ['broadcast', 'presence', 'postgres_changes'].includes(typeLower)
+Line 874: bind.callback(handledPayload, ref)
+Line 913: {
+      this.bindings[typeLower].push(binding)
+    }
+Line 914: this.bindings[typeLower].push(binding)
+Line 915: {
+      this.bindings[typeLower] = [binding]
+    }
+Line 916: this.bindings[typeLower] = [binding]
+Line 926: {
+      this.bindings[typeLower] = this.bindings[typeLower].filter((bind) => {
+        return !(
+          bind.type?.toLocaleLowerCase() === typeLower &&
+          RealtimeChannel.isEqual(bind.filter, filter)
+        )
+      })
+    }
+Line 927: this.bindings[typeLower] = this.bindings[typeLower].filter((bind) => {
+        return !(
+          bind.type?.toLocaleLowerCase() === typeLower &&
+          RealtimeChannel.isEqual(bind.filter, filter)
+        )
+      })
+Line 939: Object.keys(obj1)
+Line 943: _iterator_0.next()
+Line 975: callback(reason)
+
+// File: src/RealtimeClient.ts
+// ======================================================================
+Line 1: var WebSocketLike = require("./lib/websocket-factory").WebSocketLike
+Line 3: var CONNECTION_STATE = require("./lib/constants").CONNECTION_STATE
+Line 16: var Serializer = require("./lib/serializer")
+Line 17: var Timer = require("./lib/timer")
+Line 19: var httpEndpointURL = require("./lib/transformers").httpEndpointURL
+Line 20: var RealtimeChannel = require("./RealtimeChannel")
+Line 21: var RealtimeChannelOptions = require("./RealtimeChannel").RealtimeChannelOptions
+Line 55: _tmp_1.push(10000)
+Line 102: RealtimeClient = src/RealtimeClient.ts::program:RealtimeClient:<init>
+Line 105: channels: RealtimeChannel[] = new Array()
+Line 109: headers?: { [key: string]: string } = {}
+Line 110: params?: { [key: string]: string } = {}
+Line 126: sendBuffer: Function[] = []
+Line 176: {
+    // Validate required parameters
+    if (!options?.params?.apikey) {
+      throw new Error('API key is required to connect to Realtime')
+    }
+    this.apiKey = options.params.apikey
+
+    // Initialize endpoint URLs
+    this.endPoint = `${endPoint}/${TRANSPORTS.websocket}`
+    this.httpEndpoint = httpEndpointURL(endPoint)
+
+    this._initializeOptions(options)
+    this._setupReconnectionTimer()
+    this.fetch = this._resolveFetch(options?.fetch)
+  }
+Line 189: this.fetch = this._resolveFetch(options?.fetch)
+Line 198: this.isConnecting()
+Line 227: errorMessage.includes('Node.js')
+Line 268: {
+      // Setup fallback timer to prevent hanging in disconnecting state
+      const fallbackTimer = setTimeout(() => {
+        this._setConnectionState('disconnected')
+      }, 100)
+
+      this.conn.onclose = () => {
+        clearTimeout(fallbackTimer)
+        this._setConnectionState('disconnected')
+      }
+
+      // Close the WebSocket connection if close method exists
+      if (typeof this.conn.close === 'function') {
+        if (code) {
+          this.conn.close(code, reason ?? '')
+        } else {
+          this.conn.close()
+        }
+      }
+
+      this._teardownConnection()
+    }
+Line 270: const fallbackTimer = setTimeout(() => {
+        this._setConnectionState('disconnected')
+      }, 100)
+Line 275: clearTimeout(fallbackTimer)
+Line 318: {
+    const values_1 = await Promise.all(this.channels.map((channel) => channel.unsubscribe()))
+    this.channels = []
+    this.disconnect()
+    return values_1
+  }
+Line 320: this.channels = []
+Line 378: {
+    const realtimeTopic = `realtime:${topic}`
+    const exists = this.getChannels().find((c: RealtimeChannel) => c.topic === realtimeTopic)
+
+    if (!exists) {
+      const chan = new RealtimeChannel(`realtime:${topic}`, params, this)
+      this.channels.push(chan)
+
+      return chan
+    } else {
+      return exists
+    }
+  }
+Line 380: const exists = this.getChannels().find((c: RealtimeChannel) => c.topic === realtimeTopic)
+Line 384: this.channels.push(chan)
+Line 406: callback()
+Line 408: this.sendBuffer.push(callback)
+Line 443: {
+      this.pendingHeartbeatRef = null
+      this.log('transport', 'heartbeat timeout. Attempting to re-establish connection')
+      try {
+        this.heartbeatCallback('timeout')
+      } catch (e) {
+        this.log('error', 'error in heartbeat callback', e)
+      }
+
+      // Force reconnection after heartbeat timeout
+      this._wasManualDisconnect = false
+      this.conn?.close(WS_CLOSE_NORMAL, 'heartbeat timeout')
+
+      setTimeout(() => {
+        if (!this.isConnected()) {
+          this.reconnectTimer?.scheduleTimeout()
+        }
+      }, CONNECTION_TIMEOUTS.HEARTBEAT_TIMEOUT_FALLBACK)
+      return
+    }
+Line 456: setTimeout(() => {
+        if (!this.isConnected()) {
+          this.reconnectTimer?.scheduleTimeout()
+        }
+      }, CONNECTION_TIMEOUTS.HEARTBEAT_TIMEOUT_FALLBACK)
+Line 466: this.push({
+      topic: 'phoenix',
+      event: 'heartbeat',
+      payload: {},
+      ref: this.pendingHeartbeatRef,
+    })
+Line 492: {
+      this.sendBuffer.forEach((callback) => callback())
+      this.sendBuffer = []
+    }
+Line 493: callback()
+Line 494: this.sendBuffer = []
+Line 523: this.ref.toString()
+Line 531: {
+    let dupChannel = this.channels.find(
+      (c) => c.topic === topic && (c._isJoined() || c._isJoining())
+    )
+    if (dupChannel) {
+      this.log('transport', `leaving duplicate topic "${topic}"`)
+      dupChannel.unsubscribe()
+    }
+  }
+Line 532: let dupChannel = this.channels.find(
+      (c) => c.topic === topic && (c._isJoined() || c._isJoining())
+    )
+Line 573: `${status} ${topic} ${event} ${refString}`.trim()
+Line 648: channel.teardown()
+Line 662: authPromise
+      .then(() => {
+        this.flushSendBuffer()
+      })
+Line 685: {
+    this.heartbeatTimer && clearInterval(this.heartbeatTimer)
+    this.heartbeatTimer = setInterval(() => this.sendHeartbeat(), this.heartbeatIntervalMs)
+  }
+Line 687: this.heartbeatTimer = setInterval(() => this.sendHeartbeat(), this.heartbeatIntervalMs)
+Line 743: Object.keys(params)
+Line 747: const query = new URLSearchParams(params)
+Line 755: {
+      const blob = new Blob([WORKER_SCRIPT], { type: 'application/javascript' })
+      result_url = URL.createObjectURL(blob)
+    }
+Line 756: const blob = new Blob([WORKER_SCRIPT], { type: 'application/javascript' })
+Line 836: {
+      this.stateChangeCallbacks[event].forEach((callback) => {
+        try {
+          callback(data)
+        } catch (e) {
+          this.log('error', `error in ${event} callback`, e)
+        }
+      })
+    }
+Line 837: this.stateChangeCallbacks[event].forEach((callback) => {
+        try {
+          callback(data)
+        } catch (e) {
+          this.log('error', `error in ${event} callback`, e)
+        }
+      })
+Line 839: callback(data)
+Line 854: {
+      setTimeout(async () => {
+        await this._waitForAuthIfNeeded()
+        if (!this.isConnected()) {
+          this.connect()
+        }
+      }, CONNECTION_TIMEOUTS.RECONNECT_DELAY)
+    }
+Line 855: setTimeout(async () => {
+        await this._waitForAuthIfNeeded()
+        if (!this.isConnected()) {
+          this.connect()
+        }
+      }, CONNECTION_TIMEOUTS.RECONNECT_DELAY)
+Line 896: this.encode =
+          options?.encode ??
+          ((payload: JSON, callback: Function) => {
+            return callback(JSON.stringify(payload))
+          })
+Line 899: callback(JSON.stringify(payload))
+Line 902: this.decode =
+          options?.decode ??
+          ((payload: string, callback: Function) => {
+            return callback(JSON.parse(payload))
+          })
+Line 905: callback(JSON.parse(payload))
+Line 909: this.serializer.encode.bind(this.serializer)
+Line 910: this.serializer.decode.bind(this.serializer)
+
+// File: src/RealtimePresence.ts
+// ======================================================================
+Line 6: var PresenceOnLeaveCallback = require("phoenix").PresenceOnLeaveCallback
+Line 7: var RealtimeChannel = require("./RealtimeChannel")
+Line 61: pendingDiffs: RawPresenceDiff[] = []
+Line 92: {
+    const events = opts?.events || {
+      state: 'presence_state',
+      diff: 'presence_diff',
+    }
+
+    this.channel._on(events.state, {}, (newState: RawPresenceState) => {
+      const { onJoin, onLeave, onSync } = this.caller
+
+      this.joinRef = this.channel._joinRef()
+
+      this.state = RealtimePresence.syncState(this.state, newState, onJoin, onLeave)
+
+      this.pendingDiffs.forEach((diff) => {
+        this.state = RealtimePresence.syncDiff(this.state, diff, onJoin, onLeave)
+      })
+
+      this.pendingDiffs = []
+
+      onSync()
+    })
+
+    this.channel._on(events.diff, {}, (diff: RawPresenceDiff) => {
+      const { onJoin, onLeave, onSync } = this.caller
+
+      if (this.inPendingSyncState()) {
+        this.pendingDiffs.push(diff)
+      } else {
+        this.state = RealtimePresence.syncDiff(this.state, diff, onJoin, onLeave)
+
+        onSync()
+      }
+    })
+
+    this.onJoin((key, currentPresences, newPresences) => {
+      this.channel._trigger('presence', {
+        even...
+Line 98: {
+      const { onJoin, onLeave, onSync } = this.caller
+
+      this.joinRef = this.channel._joinRef()
+
+      this.state = RealtimePresence.syncState(this.state, newState, onJoin, onLeave)
+
+      this.pendingDiffs.forEach((diff) => {
+        this.state = RealtimePresence.syncDiff(this.state, diff, onJoin, onLeave)
+      })
+
+      this.pendingDiffs = []
+
+      onSync()
+    }
+Line 106: RealtimePresence.syncDiff(this.state, diff, onJoin, onLeave)
+Line 109: this.pendingDiffs = []
+Line 118: this.pendingDiffs.push(diff)
+Line 120: RealtimePresence.syncDiff(this.state, diff, onJoin, onLeave)
+Line 171: {
+        leaves[key] = presences
+      }
+Line 172: leaves[key] = presences
+Line 176: {
+      const currentPresences: Presence[] = state[key]
+
+      if (currentPresences) {
+        const newPresenceRefs = newPresences.map((m: Presence) => m.presence_ref)
+        const curPresenceRefs = currentPresences.map((m: Presence) => m.presence_ref)
+        const joinedPresences: Presence[] = newPresences.filter(
+          (m: Presence) => curPresenceRefs.indexOf(m.presence_ref) < 0
+        )
+        const leftPresences: Presence[] = currentPresences.filter(
+          (m: Presence) => newPresenceRefs.indexOf(m.presence_ref) < 0
+        )
+
+        if (joinedPresences.length > 0) {
+          joins[key] = joinedPresences
+        }
+
+        if (leftPresences.length > 0) {
+          leaves[key] = leftPresences
+        }
+      } else {
+        joins[key] = newPresences
+      }
+    }
+Line 177: const currentPresences: Presence[] = state[key]
+Line 189: {
+          joins[key] = joinedPresences
+        }
+Line 190: joins[key] = joinedPresences
+Line 193: {
+          leaves[key] = leftPresences
+        }
+Line 194: leaves[key] = leftPresences
+Line 196: {
+        joins[key] = newPresences
+      }
+Line 197: joins[key] = newPresences
+Line 201: this.syncDiff(state, { joins, leaves }, onJoin, onLeave)
+Line 233: {
+      const currentPresences: Presence[] = state[key] ?? []
+      state[key] = this.cloneDeep(newPresences)
+
+      if (currentPresences.length > 0) {
+        const joinedPresenceRefs = state[key].map((m: Presence) => m.presence_ref)
+        const curPresences: Presence[] = currentPresences.filter(
+          (m: Presence) => joinedPresenceRefs.indexOf(m.presence_ref) < 0
+        )
+
+        state[key].unshift(...curPresences)
+      }
+
+      onJoin(key, currentPresences, newPresences)
+    }
+Line 234: const currentPresences: Presence[] = state[key] ?? []
+Line 235: state[key] = this.cloneDeep(newPresences)
+Line 237: {
+        const joinedPresenceRefs = state[key].map((m: Presence) => m.presence_ref)
+        const curPresences: Presence[] = currentPresences.filter(
+          (m: Presence) => joinedPresenceRefs.indexOf(m.presence_ref) < 0
+        )
+
+        state[key].unshift(...curPresences)
+      }
+Line 238: const joinedPresenceRefs = state[key].map((m: Presence) => m.presence_ref)
+Line 243: state[key].unshift(...curPresences)
+Line 249: {
+      let currentPresences: Presence[] = state[key]
+
+      if (!currentPresences) return
+
+      const presenceRefsToRemove = leftPresences.map((m: Presence) => m.presence_ref)
+      currentPresences = currentPresences.filter(
+        (m: Presence) => presenceRefsToRemove.indexOf(m.presence_ref) < 0
+      )
+
+      state[key] = currentPresences
+
+      onLeave(key, currentPresences, leftPresences)
+
+      if (currentPresences.length === 0) delete state[key]
+    }
+Line 250: let currentPresences: Presence[] = state[key]
+Line 259: state[key] = currentPresences
+Line 271: func(key, obj[key])
+Line 302: {
+      const presences = state[key]
+
+      if ('metas' in presences) {
+        newState[key] = presences.metas.map((presence) => {
+          presence['presence_ref'] = presence['phx_ref']
+
+          delete presence['phx_ref']
+          delete presence['phx_ref_prev']
+
+          return presence
+        }) as Presence[]
+      } else {
+        newState[key] = presences
+      }
+
+      return newState
+    }
+Line 303: const presences = state[key]
+Line 305: {
+        newState[key] = presences.metas.map((presence) => {
+          presence['presence_ref'] = presence['phx_ref']
+
+          delete presence['phx_ref']
+          delete presence['phx_ref_prev']
+
+          return presence
+        }) as Presence[]
+      }
+Line 306: newState[key] = presences.metas.map((presence) => {
+          presence['presence_ref'] = presence['phx_ref']
+
+          delete presence['phx_ref']
+          delete presence['phx_ref_prev']
+
+          return presence
+        }) as Presence[]
+Line 307: presence['presence_ref'] = presence['phx_ref']
+Line 309: delete presence['phx_ref']
+Line 310: delete presence['phx_ref_prev']
+Line 314: {
+        newState[key] = presences
+      }
+Line 315: newState[key] = presences
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var RealtimeRemoveChannelResponse = require("./RealtimeClient").RealtimeRemoveChannelResponse
+Line 7: var REALTIME_POSTGRES_CHANGES_LISTEN_EVENT = require("./RealtimeChannel").REALTIME_POSTGRES_CHANGES_LISTEN_EVENT
+Line 20: var REALTIME_PRESENCE_LISTEN_EVENTS = require("./RealtimePresence").REALTIME_PRESENCE_LISTEN_EVENTS
+Line 26: var WebSocketLike = require("./lib/websocket-factory").WebSocketLike
+
+// File: src/lib/constants.ts
+// ======================================================================
+Line 1: var version = require("./version").version
+
+// File: src/lib/push.ts
+// ======================================================================
+Line 1: var DEFAULT_TIMEOUT = require("../lib/constants").DEFAULT_TIMEOUT
+Line 2: var RealtimeChannel = require("../RealtimeChannel")
+Line 33: {
+    this.timeout = timeout
+    this._cancelRefEvent()
+    this.ref = ''
+    this.refEvent = null
+    this.receivedResp = null
+    this.sent = false
+    this.send()
+  }
+Line 40: this.send()
+Line 47: this.startTimeout()
+Line 49: this.channel.socket.push({
+      topic: this.channel.topic,
+      event: this.event,
+      payload: this.payload,
+      ref: this.ref,
+      join_ref: this.channel._joinRef(),
+    })
+Line 64: callback(this.receivedResp?.response)
+Line 67: this.recHooks.push({ status, callback })
+Line 71: {
+    if (this.timeoutTimer) {
+      return
+    }
+    this.ref = this.channel.socket._makeRef()
+    this.refEvent = this.channel._replyEventName(this.ref)
+
+    const callback = (payload: any) => {
+      this._cancelRefEvent()
+      this._cancelTimeout()
+      this.receivedResp = payload
+      this._matchReceive(payload)
+    }
+
+    this.channel._on(this.refEvent, {}, callback)
+
+    this.timeoutTimer = <any>setTimeout(() => {
+      this.trigger('timeout', {})
+    }, this.timeout)
+  }
+Line 87: this.timeoutTimer = <any>setTimeout(() => {
+      this.trigger('timeout', {})
+    }, this.timeout)
+Line 110: clearTimeout(this.timeoutTimer)
+Line 115: h.callback(response)
+
+// File: src/lib/serializer.ts
+// ======================================================================
+Line 20: {
+    if (
+      msg.event === this.BROADCAST_EVENT &&
+      !(msg.payload instanceof ArrayBuffer) &&
+      typeof msg.payload.event === 'string'
+    ) {
+      return callback(
+        this._binaryEncodeUserBroadcastPush(msg as Msg<{ event: string } & { [key: string]: any }>)
+      )
+    }
+
+    let payload = [msg.join_ref, msg.ref, msg.topic, msg.event, msg.payload]
+    return callback(JSON.stringify(payload))
+  }
+Line 26: callback(
+        this._binaryEncodeUserBroadcastPush(msg as Msg<{ event: string } & { [key: string]: any }>)
+      )
+Line 27: this._binaryEncodeUserBroadcastPush(msg as Msg<{ event: string } & { [key: string]: any }>)
+Line 31: let payload = [msg.join_ref, msg.ref, msg.topic, msg.event, msg.payload]
+Line 32: callback(JSON.stringify(payload))
+Line 61: view.setUint8(offset++, this.KINDS.userBroadcastPush)
+Line 62: view.setUint8(offset++, joinRef.length)
+Line 63: view.setUint8(offset++, ref.length)
+Line 64: view.setUint8(offset++, topic.length)
+Line 65: view.setUint8(offset++, userEvent.length)
+Line 66: view.setUint8(offset++, this.BINARY_ENCODING)
+Line 67: Array.from(joinRef, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 68: Array.from(ref, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 69: Array.from(topic, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 70: Array.from(userEvent, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 100: view.setUint8(offset++, this.KINDS.userBroadcastPush)
+Line 101: view.setUint8(offset++, joinRef.length)
+Line 102: view.setUint8(offset++, ref.length)
+Line 103: view.setUint8(offset++, topic.length)
+Line 104: view.setUint8(offset++, userEvent.length)
+Line 105: view.setUint8(offset++, this.JSON_ENCODING)
+Line 106: Array.from(joinRef, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 107: Array.from(ref, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 108: Array.from(topic, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 109: Array.from(userEvent, (char) => view.setUint8(offset++, char.charCodeAt(0)))
+Line 121: callback(result)
+Line 124: {
+      const jsonPayload = JSON.parse(rawPayload)
+      const [join_ref, ref, topic, event, payload] = jsonPayload
+      return callback({ join_ref, ref, topic, event, payload })
+    }
+Line 125: const jsonPayload = JSON.parse(rawPayload)
+Line 126: const [join_ref, ref, topic, event, payload] = jsonPayload
+Line 127: callback({ join_ref, ref, topic, event, payload })
+Line 130: callback({})
+Line 135: view.getUint8(0)
+Line 154: view.getUint8(1)
+Line 155: view.getUint8(2)
+Line 156: view.getUint8(3)
+Line 157: view.getUint8(4)
+Line 168: const parsedPayload =
+      payloadEncoding === this.JSON_ENCODING ? JSON.parse(decoder.decode(payload)) : payload
+Line 178: {
+      data['meta'] = JSON.parse(metadata)
+    }
+Line 179: data['meta'] = JSON.parse(metadata)
+
+// File: src/lib/timer.ts
+// ======================================================================
+Line 13: Timer = src/lib/timer.ts::program:Timer:<init>
+Line 27: clearTimeout(this.timer)
+Line 32: {
+    clearTimeout(this.timer)
+
+    this.timer = <any>setTimeout(
+      () => {
+        this.tries = this.tries + 1
+        this.callback()
+      },
+      this.timerCalc(this.tries + 1)
+    )
+  }
+Line 33: clearTimeout(this.timer)
+Line 35: this.timer = <any>setTimeout(
+      () => {
+        this.tries = this.tries + 1
+        this.callback()
+      },
+      this.timerCalc(this.tries + 1)
+    )
+Line 38: this.callback()
+
+// File: src/lib/transformers.ts
+// ======================================================================
+Line 65: {
+  const skipTypes = options.skipTypes ?? []
+
+  if (!record) {
+    return {}
+  }
+
+  return Object.keys(record).reduce((acc, rec_key) => {
+    acc[rec_key] = convertColumn(rec_key, columns, record, skipTypes)
+    return acc
+  }, {} as Record)
+}
+Line 66: const skipTypes = options.skipTypes ?? []
+Line 72: {
+    acc[rec_key] = convertColumn(rec_key, columns, record, skipTypes)
+    return acc
+  }
+Line 73: acc[rec_key] = convertColumn(rec_key, columns, record, skipTypes)
+Line 97: {
+  const column = columns.find((x) => x.name === columnName)
+  const colType = column?.type
+  const value = record[columnName]
+
+  if (colType && !skipTypes.includes(colType)) {
+    return convertCell(colType, value)
+  }
+
+  return noop(value)
+}
+Line 98: const column = columns.find((x) => x.name === columnName)
+Line 100: const value = record[columnName]
+Line 102: skipTypes.includes(colType)
+Line 106: noop(value)
+Line 140: toNumber(value)
+Line 159: noop(value)
+Line 162: noop(value)
+Line 210: {
+  if (typeof value !== 'string') {
+    return value
+  }
+
+  const lastIdx = value.length - 1
+  const closeBrace = value[lastIdx]
+  const openBrace = value[0]
+
+  // Confirm value is a Postgres array by checking curly brackets
+  if (openBrace === '{' && closeBrace === '}') {
+    let arr
+    const valTrim = value.slice(1, lastIdx)
+
+    // TODO: find a better solution to separate Postgres array data
+    try {
+      arr = JSON.parse('[' + valTrim + ']')
+    } catch (_) {
+      // WARNING: splitting on comma does not cover all edge cases
+      arr = valTrim ? valTrim.split(',') : []
+    }
+
+    return arr.map((val: BaseValue) => convertCell(type, val))
+  }
+
+  return value
+}
+Line 216: const closeBrace = value[lastIdx]
+Line 217: const openBrace = value[0]
+Line 225: {
+      arr = JSON.parse('[' + valTrim + ']')
+    }
+Line 226: arr = JSON.parse('[' + valTrim + ']')
+Line 227: catch (_) {
+      // WARNING: splitting on comma does not cover all edge cases
+      arr = valTrim ? valTrim.split(',') : []
+    }
+Line 229: arr = valTrim ? valTrim.split(',') : []
+
+// File: src/lib/websocket-factory.ts
+// ======================================================================
+Line 95: {
+      // Use dynamic property access to avoid Next.js Edge Runtime static analysis warnings
+      const processVersions = (process as any)['versions']
+      if (processVersions && processVersions['node']) {
+        // Remove 'v' prefix if present and parse the major version
+        const versionString = processVersions['node']
+        const nodeVersion = parseInt(versionString.replace(/^v/, '').split('.')[0])
+
+        // Node.js 22+ should have native WebSocket
+        if (nodeVersion >= 22) {
+          // Check if native WebSocket is available (should be in Node.js 22+)
+          if (typeof globalThis.WebSocket !== 'undefined') {
+            return { type: 'native', constructor: globalThis.WebSocket }
+          }
+          // If not available, user needs to provide it
+          return {
+            type: 'unsupported',
+            error: `Node.js ${nodeVersion} detected but native WebSocket not found.`,
+            workaround: 'Provide a WebSocket implementation via the transport...
+Line 97: const processVersions = (process as any)['versions']
+Line 98: {
+        // Remove 'v' prefix if present and parse the major version
+        const versionString = processVersions['node']
+        const nodeVersion = parseInt(versionString.replace(/^v/, '').split('.')[0])
+
+        // Node.js 22+ should have native WebSocket
+        if (nodeVersion >= 22) {
+          // Check if native WebSocket is available (should be in Node.js 22+)
+          if (typeof globalThis.WebSocket !== 'undefined') {
+            return { type: 'native', constructor: globalThis.WebSocket }
+          }
+          // If not available, user needs to provide it
+          return {
+            type: 'unsupported',
+            error: `Node.js ${nodeVersion} detected but native WebSocket not found.`,
+            workaround: 'Provide a WebSocket implementation via the transport option.',
+          }
+        }
+
+        // Node.js < 22 doesn't have native WebSocket
+        return {
+          type: 'unsupported',
+          error: `Node.js ${nodeVersion} detected without native WebSoc...
+Line 100: const versionString = processVersions['node']
+Line 101: const nodeVersion = parseInt(versionString.replace(/^v/, '').split('.')[0])
+Line 121: _tmp_8.workaround = 'For Node.js < 22, install "ws" package and provide it via the transport option:\n' +
+            'import ws from "ws"\n' +
+            'new RealtimeClient(url, { transport: ws })'

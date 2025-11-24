@@ -1,0 +1,437 @@
+// File: src/authGroth16.ts
+// ======================================================================
+Line 1: var ProvingMethodAlg = require("./proving").ProvingMethodAlg
+Line 2: var Id = require("@iden3/js-iden3-core").Id
+Line 3: var AuthCircuit = require("./common").AuthCircuit
+Line 24: {
+    const outputs: AuthPubSignals = {} as AuthPubSignals;
+    if (pubsignals.length != 3) {
+      throw new Error(`invalid number of Output values expected ${3} got ${pubsignals.length}`);
+    }
+    outputs.challenge = BigInt(pubsignals[0]);
+    outputs.userState = BigInt(pubsignals[1]);
+    outputs.userId = Id.fromBigInt(BigInt(pubsignals[2]));
+
+    return outputs;
+  }
+Line 29: outputs.challenge = BigInt(pubsignals[0])
+Line 30: outputs.userState = BigInt(pubsignals[1])
+Line 31: outputs.userId = Id.fromBigInt(BigInt(pubsignals[2]))
+
+// File: src/authV2Groth16.ts
+// ======================================================================
+Line 1: var Id = require("@iden3/js-iden3-core").Id
+Line 2: var ProvingMethodAlg = require("./proving").ProvingMethodAlg
+Line 3: var AuthV2Circuit = require("./common").AuthV2Circuit
+Line 4: var Hash = require("@iden3/js-merkletree").Hash
+Line 5: var getCurveFromName = require("ffjavascript").getCurveFromName
+Line 45: getCurveFromName(ProvingMethodGroth16AuthV2.curveName)
+Line 56: {
+      userID: Id.fromBigInt(BigInt(pubSignals[0])),
+      challenge: BigInt(pubSignals[1]),
+      GISTRoot: Hash.fromString(pubSignals[2])
+    }
+Line 57: _tmp_2.userID = Id.fromBigInt(BigInt(pubSignals[0]))
+Line 58: _tmp_2.challenge = BigInt(pubSignals[1])
+Line 59: _tmp_2.GISTRoot = Hash.fromString(pubSignals[2])
+
+// File: src/authV3Groth16.ts
+// ======================================================================
+Line 1: var Id = require("@iden3/js-iden3-core").Id
+Line 2: var ProvingMethodAlg = require("./proving").ProvingMethodAlg
+Line 3: var AuthV3_8_32Circuit = require("./common").AuthV3_8_32Circuit
+Line 4: var Hash = require("@iden3/js-merkletree").Hash
+Line 5: var getCurveFromName = require("ffjavascript").getCurveFromName
+Line 46: getCurveFromName(ProvingMethodGroth16AuthV3.curveName)
+Line 57: {
+      userID: Id.fromBigInt(BigInt(pubSignals[0])),
+      challenge: BigInt(pubSignals[1]),
+      GISTRoot: Hash.fromString(pubSignals[2])
+    }
+Line 58: _tmp_3.userID = Id.fromBigInt(BigInt(pubSignals[0]))
+Line 59: _tmp_3.challenge = BigInt(pubSignals[1])
+Line 60: _tmp_3.GISTRoot = Hash.fromString(pubSignals[2])
+
+// File: src/common.ts
+// ======================================================================
+Line 1: var ZKProof = require("./proving").ZKProof
+Line 2: var witnessBuilder = require("./witness_calculator").witnessBuilder
+Line 3: var groth16 = require("snarkjs").groth16
+Line 4: var fromBigEndian = require("@iden3/js-iden3-core").fromBigEndian
+Line 5: var bn254 = require("@noble/curves/bn254").bn254
+Line 42: const parsedData = JSON.parse(jsonString)
+Line 43: witnessCalculator.calculateWTNSBin(parsedData, 0)
+Line 53: _tmp_5.push(bn254.G1.ProjectivePoint)
+Line 57: _tmp_8.push(y0)
+Line 58: G2PP.fromAffine({
+    x: Fp2.fromBigTuple([BigInt(x0), BigInt(y0)]),
+    y: Fp2.fromBigTuple([BigInt(x1), BigInt(y1)])
+  })
+Line 59: _tmp_10.x = Fp2.fromBigTuple([BigInt(x0), BigInt(y0)])
+Line 60: _tmp_10.y = Fp2.fromBigTuple([BigInt(x1), BigInt(y1)])
+Line 75: const vk: Groth16VerificationKey = JSON.parse(textDecoder.decode(verificationKey))
+Line 80: {
+  if (!vk.IC) {
+    throw new Error(`verification file doesn't exist for circuit`);
+  }
+  const { proof, pub_signals } = zkp;
+
+  if (pub_signals.length + 1 !== vk.IC.length) {
+    throw new Error(
+      `Invalid number of public signals, expected ${vk.IC.length - 1} but got ${pub_signals.length}`
+    );
+  }
+
+  let cpub = G1PP.ZERO;
+
+  for (let i = 0; i < pub_signals.length; i++) {
+    // check input inside field
+    if (BigInt(pub_signals[i]) < ZERO_BIGINT || BigInt(pub_signals[i]) >= bn254.G1.CURVE.n) {
+      throw new Error(`Input value is not in the field ${bn254.G1.CURVE.n}`);
+    }
+    // Skip multiplication by 0 since it contributes nothing to the sum
+    if (BigInt(pub_signals[i]) !== ZERO_BIGINT) {
+      const [x, y] = vk.IC[i + 1].map(BigInt);
+      cpub = cpub.add(G1PP.fromAffine({ x, y }).multiply(BigInt(pub_signals[i])));
+    }
+  }
+  cpub = cpub.add(toG1(vk.IC[0]));
+
+  const newRes = bn254.pairingBatch([
+    { g1: toG1(proof.pi_a).negate(), g2: toG2(proof.pi_b) },
+    ...
+Line 100: {
+      const [x, y] = vk.IC[i + 1].map(BigInt);
+      cpub = cpub.add(G1PP.fromAffine({ x, y }).multiply(BigInt(pub_signals[i])));
+    }
+Line 101: const [x, y] = vk.IC[i + 1].map(BigInt)
+Line 102: cpub = cpub.add(G1PP.fromAffine({ x, y }).multiply(BigInt(pub_signals[i])))
+Line 105: cpub = cpub.add(toG1(vk.IC[0]))
+Line 107: bn254.pairingBatch([
+    { g1: toG1(proof.pi_a).negate(), g2: toG2(proof.pi_b) },
+    { g1: cpub, g2: toG2(vk.vk_gamma_2) },
+    { g1: toG1(proof.pi_c), g2: toG2(vk.vk_delta_2) },
+    { g1: toG1(vk.vk_alpha_1), g2: toG2(vk.vk_beta_2) }
+  ])
+Line 108: _tmp_22.push({ g1: toG1(proof.pi_a).negate(), g2: toG2(proof.pi_b) })
+Line 109: _tmp_22.push({ g1: cpub, g2: toG2(vk.vk_gamma_2) })
+Line 110: _tmp_22.push({ g1: toG1(proof.pi_c), g2: toG2(vk.vk_delta_2) })
+Line 111: _tmp_22.push({ g1: toG1(vk.vk_alpha_1), g2: toG2(vk.vk_beta_2) })
+
+// File: src/hash.ts
+// ======================================================================
+Line 1: var fromBigEndian = require("@iden3/js-iden3-core").fromBigEndian
+Line 2: var poseidon = require("@iden3/js-crypto").poseidon
+Line 21: poseidon.hash([m])
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var hash = require("./hash").hash
+Line 2: var Header = require("./jwz").Header
+Line 3: var provingMethodGroth16AuthInstance = require("./authGroth16").provingMethodGroth16AuthInstance
+Line 4: var ProofInputsPreparerHandlerFunc = require("./proving").ProofInputsPreparerHandlerFunc
+Line 13: var provingMethodGroth16AuthV2Instance = require("./authV2Groth16").provingMethodGroth16AuthV2Instance
+Line 14: var Groth16VerificationKey = require("./common").Groth16VerificationKey
+Line 15: var witnessBuilder = require("./witness_calculator").witnessBuilder
+Line 16: var provingMethodGroth16AuthV3_8_32Instance = require("./authV3Groth16").provingMethodGroth16AuthV3_8_32Instance
+
+// File: src/jwz.ts
+// ======================================================================
+Line 1: var hash = require("./hash").hash
+Line 2: var ProofInputsPreparerHandlerFunc = require("./proving").ProofInputsPreparerHandlerFunc
+Line 11: var base64 = require("rfc4648").base64url
+Line 12: var toBigEndian = require("@iden3/js-iden3-core").toBigEndian
+Line 38: {
+    if (!this.payload) {
+      throw new Error('iden3/js-jwz: missing payload in JWZ message');
+    }
+
+    const headers: { [key: string]: unknown } = JSON.parse(
+      new TextDecoder().decode(this.protectedHeaders)
+    );
+    const criticalHeaders = headers[Header.Critical] as string[];
+    criticalHeaders.forEach((key: string) => {
+      if (!headers[key]) {
+        throw new Error(`iden3/js-jwz: header is listed in critical ${key}, but not presented`);
+      }
+    });
+
+    const alg = headers[Header.Alg] as string;
+    const circuitId = headers[Header.CircuitId] as string;
+
+    const method = await getProvingMethod(new ProvingMethodAlg(alg, circuitId));
+    const zkp = JSON.parse(new TextDecoder().decode(this.zkp));
+    const token = new Token(method, new TextDecoder().decode(this.payload));
+    token.alg = alg;
+    token.circuitId = circuitId;
+    token.zkProof = zkp;
+    for (const [key, value] of Object.entries(headers)) {
+      token.setHeader(key, value);
+    }
+
+    retur...
+Line 43: const headers: { [key: string]: unknown } = JSON.parse(
+      new TextDecoder().decode(this.protectedHeaders)
+    )
+Line 46: const criticalHeaders = headers[Header.Critical] as string[]
+Line 53: const alg = headers[Header.Alg] as string
+Line 54: const circuitId = headers[Header.CircuitId] as string
+Line 56: getProvingMethod(new ProvingMethodAlg(alg, circuitId))
+Line 57: const zkp = JSON.parse(new TextDecoder().decode(this.zkp))
+Line 62: _iterator_0.next()
+Line 90: {
+    this.raw.header[key] = value;
+  }
+Line 91: this.raw.header[key] = value
+Line 99: {
+      [Header.Alg]: this.alg,
+      [Header.Critical]: [Header.CircuitId],
+      [Header.CircuitId]: this.circuitId,
+      [Header.Type]: 'JWZ'
+    }
+Line 101: _tmp_16._computed_object_property_1 = [Header.CircuitId]
+Line 111: Token.parseCompact(tokenStr)
+Line 115: {
+    const parts = tokenStr.split('.');
+    if (parts.length != 3) {
+      throw new Error('iden3/js-jwz: compact JWZ format must have three segments');
+    }
+    const rawProtected = base64.parse(parts[0], { loose: true });
+
+    const rawPayload = base64.parse(parts[1], { loose: true });
+
+    const proof = base64.parse(parts[2], { loose: true });
+
+    const raw: IRawJSONWebZeroknowledge = new RawJSONWebZeroknowledge(
+      rawPayload,
+      rawProtected,
+      {},
+      proof
+    );
+
+    return await raw.sanitized();
+  }
+Line 120: const rawProtected = base64.parse(parts[0], { loose: true })
+Line 122: const rawPayload = base64.parse(parts[1], { loose: true })
+Line 124: const proof = base64.parse(parts[2], { loose: true })
+Line 138: const raw: IRawJSONWebZeroknowledge = JSON.parse(tokenStr)
+Line 146: this.serializeHeaders()
+Line 164: this.compactSerialize()
+Line 189: this.serializeHeaders()
+Line 201: hash(messageToProof)
+Line 217: Object.keys(this.raw.header).sort()
+
+// File: src/proving.ts
+// ======================================================================
+Line 43: alg.toString()
+Line 51: alg.toString()
+Line 53: func()
+Line 62: Array.from(provingMethods.keys())
+
+// File: src/witness_calculator.ts
+// ======================================================================
+Line 7: {
+    wasmModule = await WebAssembly.compile(code);
+  }
+Line 8: wasmModule = await WebAssembly.compile(code)
+Line 69: String.fromCharCode(c)
+Line 76: (instance as any).exports.getFieldNumLen32()
+Line 78: {
+      arr[shared_rw_memory_size - 1 - j] = (instance as any).exports.readSharedRWMemory(j);
+    }
+Line 79: arr[shared_rw_memory_size - 1 - j] = (instance as any).exports.readSharedRWMemory(j)
+Line 87: fromArray32(arr).toString()
+Line 100: (this.instance.exports as any).getFieldNumLen32()
+Line 104: {
+      arr[this.n32 - 1 - i] = (this.instance.exports as any).readSharedRWMemory(i);
+    }
+Line 105: arr[this.n32 - 1 - i] = (this.instance.exports as any).readSharedRWMemory(i)
+Line 120: (this.instance.exports as any).init(this.sanityCheck || sanityCheck ? 1 : 0)
+Line 121: Object.keys(input)
+Line 123: {
+      const h = fnvHash(k);
+      const hMSB = parseInt(h.slice(0, 8), 16);
+      const hLSB = parseInt(h.slice(8, 16), 16);
+      const fArr = flatArray(input[k]);
+      const signalSize = (this.instance.exports as any).getInputSignalSize(hMSB, hLSB);
+      if (signalSize < 0) {
+        throw new Error(`Signal ${k} not found\n`);
+      }
+      if (fArr.length < signalSize) {
+        throw new Error(`Not enough values for input signal ${k}\n`);
+      }
+      if (fArr.length > signalSize) {
+        throw new Error(`Too many values for input signal ${k}\n`);
+      }
+      for (let i = 0; i < fArr.length; i++) {
+        const arrFr = toArray32(BigInt(fArr[i]) % this.prime, this.n32);
+        for (let j = 0; j < this.n32; j++) {
+          (this.instance.exports as any).writeSharedRWMemory(j, arrFr[this.n32 - 1 - j]);
+        }
+        try {
+          (this.instance.exports as any).setInputSignal(hMSB, hLSB, i);
+          input_counter++;
+        } catch (err: any) {
+          // conso...
+Line 125: parseInt(h.slice(0, 8), 16)
+Line 126: parseInt(h.slice(8, 16), 16)
+Line 127: const fArr = flatArray(input[k])
+Line 138: {
+        const arrFr = toArray32(BigInt(fArr[i]) % this.prime, this.n32);
+        for (let j = 0; j < this.n32; j++) {
+          (this.instance.exports as any).writeSharedRWMemory(j, arrFr[this.n32 - 1 - j]);
+        }
+        try {
+          (this.instance.exports as any).setInputSignal(hMSB, hLSB, i);
+          input_counter++;
+        } catch (err: any) {
+          // console.log(`After adding signal ${i} of ${k}`)
+          throw new Error(err);
+        }
+      }
+Line 139: const arrFr = toArray32(BigInt(fArr[i]) % this.prime, this.n32)
+Line 140: {
+          (this.instance.exports as any).writeSharedRWMemory(j, arrFr[this.n32 - 1 - j]);
+        }
+Line 141: (this.instance.exports as any).writeSharedRWMemory(j, arrFr[this.n32 - 1 - j])
+Line 152: (this.instance.exports as any).getInputSize()
+Line 154: (
+          this.instance.exports as any
+        ).getInputSize()
+Line 161: {
+    const w = [];
+
+    await this._doCalculateWitness(input, sanityCheck);
+
+    for (let i = 0; i < this.witnessSize; i++) {
+      (this.instance.exports as any).getWitness(i);
+      const arr = new Uint32Array(this.n32);
+      for (let j = 0; j < this.n32; j++) {
+        arr[this.n32 - 1 - j] = (this.instance.exports as any).readSharedRWMemory(j);
+      }
+      w.push(fromArray32(arr));
+    }
+
+    return w;
+  }
+Line 162: const w = []
+Line 169: {
+        arr[this.n32 - 1 - j] = (this.instance.exports as any).readSharedRWMemory(j);
+      }
+Line 170: arr[this.n32 - 1 - j] = (this.instance.exports as any).readSharedRWMemory(j)
+Line 172: w.push(fromArray32(arr))
+Line 186: {
+        buff32[pos + j] = (this.instance.exports as any).readSharedRWMemory(j);
+      }
+Line 187: buff32[pos + j] = (this.instance.exports as any).readSharedRWMemory(j)
+Line 194: {
+    const buff32 = new Uint32Array(this.witnessSize * this.n32 + this.n32 + 11);
+    const buff = new Uint8Array(buff32.buffer);
+    await this._doCalculateWitness(input, sanityCheck);
+
+    //"wtns"
+    buff[0] = 'w'.charCodeAt(0);
+    buff[1] = 't'.charCodeAt(0);
+    buff[2] = 'n'.charCodeAt(0);
+    buff[3] = 's'.charCodeAt(0);
+
+    //version 2
+    buff32[1] = 2;
+
+    //number of sections: 2
+    buff32[2] = 2;
+
+    //id section 1
+    buff32[3] = 1;
+
+    const n8 = this.n32 * 4;
+    //id section 1 length in 64bytes
+    const idSection1length = 8 + n8;
+    const idSection1lengthHex = idSection1length.toString(16);
+    buff32[4] = parseInt(idSection1lengthHex.slice(0, 8), 16);
+    buff32[5] = parseInt(idSection1lengthHex.slice(8, 16), 16);
+
+    //this.n32
+    buff32[6] = n8;
+
+    //prime number
+    this.instance.exports.getRawPrime();
+
+    let pos = 7;
+    for (let j = 0; j < this.n32; j++) {
+      buff32[pos + j] = this.instance.exports.readSharedRWMemory(j);
+    }
+    pos += this....
+Line 200: buff[0] = 'w'.charCodeAt(0)
+Line 201: buff[1] = 't'.charCodeAt(0)
+Line 202: buff[2] = 'n'.charCodeAt(0)
+Line 203: buff[3] = 's'.charCodeAt(0)
+Line 206: buff32[1] = 2
+Line 209: buff32[2] = 2
+Line 212: buff32[3] = 1
+Line 217: idSection1length.toString(16)
+Line 218: buff32[4] = parseInt(idSection1lengthHex.slice(0, 8), 16)
+Line 219: buff32[5] = parseInt(idSection1lengthHex.slice(8, 16), 16)
+Line 222: buff32[6] = n8
+Line 228: {
+      buff32[pos + j] = this.instance.exports.readSharedRWMemory(j);
+    }
+Line 229: buff32[pos + j] = this.instance.exports.readSharedRWMemory(j)
+Line 234: buff32[pos] = this.witnessSize
+Line 238: buff32[pos] = 2
+Line 243: idSection2length.toString(16)
+Line 244: buff32[pos] = parseInt(idSection2lengthHex.slice(0, 8), 16)
+Line 245: buff32[pos + 1] = parseInt(idSection2lengthHex.slice(8, 16), 16)
+Line 250: {
+        buff32[pos + j] = this.instance.exports.readSharedRWMemory(j);
+      }
+Line 251: buff32[pos + j] = this.instance.exports.readSharedRWMemory(j)
+Line 260: {
+  const res = []; //new Uint32Array(size); //has no unshift
+  const radix = BigInt(0x100000000);
+  while (rem) {
+    res.unshift(Number(rem % radix));
+    rem = rem / radix;
+  }
+  if (size) {
+    let i = size - res.length;
+    while (i > 0) {
+      res.unshift(0);
+      i--;
+    }
+  }
+  return res;
+}
+Line 261: const res = []
+Line 281: {
+    res = res * radix + BigInt(arr[i]);
+  }
+Line 282: res = res * radix + BigInt(arr[i])
+Line 287: {
+  const res: any[] = [];
+  fillArray(res, a);
+  return res;
+
+  function fillArray(res: any[], a: any[]) {
+    if (Array.isArray(a)) {
+      for (let i = 0; i < a.length; i++) {
+        fillArray(res, a[i]);
+      }
+    } else {
+      res.push(a);
+    }
+  }
+}
+Line 288: const res: any[] = []
+Line 294: {
+        fillArray(res, a[i]);
+      }
+Line 295: fillArray(res, a[i])
+Line 298: res.push(a)
+Line 306: {
+    hash ^= BigInt(str[i].charCodeAt());
+    hash *= BigInt(0x100000001b3);
+    hash %= uint64_max;
+  }
+Line 307: hash ^= BigInt(str[i].charCodeAt())
+Line 311: hash.toString(16)

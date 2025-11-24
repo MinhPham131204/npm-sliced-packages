@@ -1,0 +1,132 @@
+// File: index.js
+// ======================================================================
+Line 9: {
+    this._bitArrays = []
+    this._data = []
+    this._length = 0
+    this._changedLength = false
+    this._changedData = false
+  }
+Line 10: this._bitArrays = []
+Line 11: this._data = []
+Line 62: {
+      const last = this._data[this._data.length - 1]
+      this._length = last ? last[0] + 1 : 0
+      this._changedLength = false
+    }
+Line 63: const last = this._data[this._data.length - 1]
+Line 64: this._length = last ? last[0] + 1 : 0
+Line 73: iterator(this.get(i), i, this)
+Line 81: {
+      mapped[i] = iterator(this.get(i), i, this)
+      i++
+    }
+Line 82: mapped[i] = iterator(this.get(i), i, this)
+Line 109: {
+    const bytePos = this._bytePosFor(index, noCreate)
+    if (bytePos >= this._bitArrays.length) {
+      return -1
+    }
+    const byte = this._bitArrays[bytePos]
+    const bitPos = index - bytePos * BITS_PER_BYTE
+    const exists = (byte & (1 << bitPos)) > 0
+    if (!exists) {
+      return -1
+    }
+    const previousPopCount = this._bitArrays.slice(0, bytePos).reduce(popCountReduce, 0)
+
+    const mask = ~(0xffffffff << (bitPos + 1))
+    const bytePopCount = popCount(byte & mask)
+    const arrayPos = previousPopCount + bytePopCount - 1
+    return arrayPos
+  }
+Line 114: const byte = this._bitArrays[bytePos]
+Line 123: popCount(byte & mask)
+Line 132: this._bitArrays.push(0)
+Line 137: {
+    const bytePos = this._bytePosFor(index, false)
+    this._bitArrays[bytePos] |= (1 << (index - (bytePos * BITS_PER_BYTE)))
+  }
+Line 139: this._bitArrays[bytePos] |= (1 << (index - (bytePos * BITS_PER_BYTE)))
+Line 142: {
+    const bytePos = this._bytePosFor(index, false)
+    this._bitArrays[bytePos] &= ~(1 << (index - (bytePos * BITS_PER_BYTE)))
+  }
+Line 144: this._bitArrays[bytePos] &= ~(1 << (index - (bytePos * BITS_PER_BYTE)))
+Line 147: {
+    const data =this._data
+    const elem = [index, value]
+    if (needsSort) {
+      this._sortData()
+      data[pos] = elem
+    } else {
+      // new element. just shove it into the array
+      // but be nice about where we shove it
+      // in order to make sorting it later easier
+      if (data.length) {
+        if (data[data.length - 1][0] >= index) {
+          data.push(elem)
+        } else if (data[0][0] <= index) {
+          data.unshift(elem)
+        } else {
+          const randomIndex = Math.round(data.length / 2)
+          this._data = data.slice(0, randomIndex).concat(elem).concat(data.slice(randomIndex))
+        }
+      } else {
+        this._data.push(elem)
+      }
+      this._changedData = true
+      this._changedLength = true
+    }
+  }
+Line 149: const elem = [index, value]
+Line 150: {
+      this._sortData()
+      data[pos] = elem
+    }
+Line 152: data[pos] = elem
+Line 159: data.push(elem)
+Line 167: this._data.push(elem)
+Line 180: this._data.sort(sortInternal)
+Line 186: {
+    const bytes = []
+    let pendingBitsForResultingByte = 8
+    let pendingBitsForNewByte = 0
+    let resultingByte = 0
+    let newByte
+    const pending = this._bitArrays.slice()
+    while (pending.length || pendingBitsForNewByte) {
+      if (pendingBitsForNewByte === 0) {
+        newByte = pending.shift()
+        pendingBitsForNewByte = 7
+      }
+
+      const usingBits = Math.min(pendingBitsForNewByte, pendingBitsForResultingByte)
+      const mask = ~(0b11111111 << usingBits)
+      const masked = newByte & mask
+      resultingByte |= masked << (8 - pendingBitsForResultingByte)
+      newByte = newByte >>> usingBits
+      pendingBitsForNewByte -= usingBits
+      pendingBitsForResultingByte -= usingBits
+
+      if (!pendingBitsForResultingByte || (!pendingBitsForNewByte && !pending.length)) {
+        bytes.push(resultingByte)
+        resultingByte = 0
+        pendingBitsForResultingByte = 8
+      }
+    }
+
+    // remove trailing zeroes
+    for(var i = bytes.length - 1; i > 0; i--) {...
+Line 187: const bytes = []
+Line 208: bytes.push(resultingByte)
+Line 215: {
+      const value = bytes[i]
+      if (value === 0) {
+        bytes.pop()
+      } else {
+        break
+      }
+    }
+Line 216: const value = bytes[i]
+Line 234: popCount(byte)

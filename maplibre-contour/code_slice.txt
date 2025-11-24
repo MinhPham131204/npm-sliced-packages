@@ -1,0 +1,1396 @@
+// File: src/actor.ts
+// ======================================================================
+Line 1: var Timer = require("./performance").Timer
+Line 2: var IsTransferrable = require("./types").IsTransferrable
+Line 3: var withTimeout = require("./utils").withTimeout
+Line 35: Actor = src/actor.ts::program:Actor:<init>
+Line 53: {
+        const cancel = this.cancels[message.id];
+        delete this.cancels[message.id];
+        cancel?.abort();
+      }
+Line 54: const cancel = this.cancels[message.id]
+Line 55: delete this.cancels[message.id]
+Line 57: {
+        const callback = this.callbacks[message.id];
+        delete this.callbacks[message.id];
+        if (callback) {
+          callback(
+            message.error ? new Error(message.error) : undefined,
+            message.response,
+            message.timings,
+          );
+        }
+      }
+Line 58: const callback = this.callbacks[message.id]
+Line 59: delete this.callbacks[message.id]
+Line 61: callback(
+            message.error ? new Error(message.error) : undefined,
+            message.response,
+            message.timings,
+          )
+Line 67: {
+        const timer = new Timer("worker");
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+        const handler: Function = (dispatcher as any)[message.name];
+        const abortController = new AbortController();
+        const request = handler.apply(handler, [
+          ...message.args,
+          abortController,
+          timer,
+        ]);
+        const url = `${message.name}_${message.id}`;
+        if (message.id && request) {
+          this.cancels[message.id] = abortController;
+          try {
+            const response = await request;
+            const transferrables = (response as IsTransferrable)
+              ?.transferrables;
+            this.postMessage(
+              {
+                id: message.id,
+                type: "response",
+                response,
+                timings: timer.finish(url),
+              },
+              transferrables,
+            );
+          } catch (e: any) {
+            this.postMessage({
+            ...
+Line 70: const handler: Function = (dispatcher as any)[message.name]
+Line 73: _tmp_5.push(...message.args)
+Line 74: _tmp_5.push(abortController)
+Line 75: _tmp_5.push(timer)
+Line 78: {
+          this.cancels[message.id] = abortController;
+          try {
+            const response = await request;
+            const transferrables = (response as IsTransferrable)
+              ?.transferrables;
+            this.postMessage(
+              {
+                id: message.id,
+                type: "response",
+                response,
+                timings: timer.finish(url),
+              },
+              transferrables,
+            );
+          } catch (e: any) {
+            this.postMessage({
+              id: message.id,
+              type: "response",
+              error: e?.toString() || "error",
+              timings: timer.finish(url),
+            });
+          }
+          delete this.cancels[message.id];
+        }
+Line 79: this.cancels[message.id] = abortController
+Line 101: delete this.cancels[message.id]
+Line 107: {
+    this.dest.postMessage(message, transferrables || []);
+  }
+Line 108: this.dest.postMessage(message, transferrables || [])
+Line 124: ++id
+Line 125: {
+      this.postMessage(
+        { id: thisId, type: "request", name, args },
+        transferrables,
+      );
+      this.callbacks[thisId] = (error, result, timings) => {
+        timer?.addAll(timings);
+        if (error) reject(error);
+        else resolve(result);
+      };
+    }
+Line 130: this.callbacks[thisId] = (error, result, timings) => {
+        timer?.addAll(timings);
+        if (error) reject(error);
+        else resolve(result);
+      }
+Line 137: {
+      delete this.callbacks[thisId];
+      this.postMessage({ id: thisId, type: "cancel" });
+    }
+Line 138: delete this.callbacks[thisId]
+
+// File: src/cache.ts
+// ======================================================================
+Line 1: var onAbort = require("./utils").onAbort
+Line 35: supplier(key, sharedAbortController)
+Line 49: result.item.then(
+      (r) => r,
+      (e) => {
+        items.delete(key);
+        return Promise.reject(e);
+      },
+    )
+
+// File: src/decode-image.ts
+// ======================================================================
+Line 1: var Actor = require("./actor")
+Line 2: var offscreenCanvasSupported = require("./utils").offscreenCanvasSupported
+Line 8: var MainThreadDispatch = require("./remote-dem-manager").MainThreadDispatch
+Line 9: var Encoding = require("./types").Encoding
+Line 68: {
+        const tmp = data[i];
+        data[i] = data[i + 2];
+        data[i + 2] = tmp;
+      }
+Line 69: const tmp = data[i]
+Line 70: data[i] = data[i + 2]
+Line 71: data[i + 2] = tmp
+Line 124: ((self as any).actor as Actor<MainThreadDispatch>).send(
+    "decodeImage",
+    [],
+    abortController,
+    undefined,
+    blob,
+    encoding,
+  )
+Line 150: offscreenCanvasSupported()
+Line 152: isWorker()
+Line 174: canvasContext.getImageData(0, 0, img.width, img.height)
+Line 189: {
+    data[i / 4] = decoder(input[i], input[i + 1], input[i + 2]);
+  }
+Line 190: data[i / 4] = decoder(input[i], input[i + 1], input[i + 2])
+
+// File: src/dem-source.ts
+// ======================================================================
+Line 1: var LocalDemManager = require("./local-dem-manager").LocalDemManager
+Line 2: var getOptionsForZoom = require("./utils").getOptionsForZoom
+Line 3: var RemoteDemManager = require("./remote-dem-manager")
+Line 4: var GlobalContourTileOptions = require("./types").GlobalContourTileOptions
+Line 10: var WorkerDispatch = require("./worker-dispatch")
+Line 11: var Actor = require("./actor")
+Line 12: var Timer = require("./performance").Timer
+Line 72: v4(requestParameters, abortController)
+        .then(
+          (result) =>
+            arg2(
+              undefined,
+              result.data,
+              result.cacheControl as any,
+              result.expires as any,
+            ),
+          (err) => arg2(err),
+        )
+Line 75: arg2(
+              undefined,
+              result.data,
+              result.cacheControl as any,
+              result.expires as any,
+            )
+Line 81: arg2(err)
+Line 83: arg2(err)
+Line 99: timingCallbacks: Array<(timing: Timing) => void> = [];
+Line 124: {
+    let protocolPrefix = id;
+    let i = 1;
+    while (used.has(protocolPrefix)) {
+      protocolPrefix = id + i++;
+    }
+    used.add(protocolPrefix);
+    this.sharedDemProtocolId = `${protocolPrefix}-shared`;
+    this.contourProtocolId = `${protocolPrefix}-contour`;
+    this.sharedDemProtocolUrl = `${this.sharedDemProtocolId}://{z}/{x}/{y}`;
+    this.contourProtocolUrlBase = `${this.contourProtocolId}://{z}/{x}/{y}`;
+    const ManagerClass = worker ? RemoteDemManager : LocalDemManager;
+    this.manager = new ManagerClass({
+      demUrlPattern: url,
+      cacheSize,
+      encoding,
+      maxzoom,
+      timeoutMs,
+      actor,
+    });
+  }
+Line 148: this.timingCallbacks.push(callback)
+Line 177: {
+    const [, z, x, y] = /\/\/(\d+)\/(\d+)\/(\d+)/.exec(url) || [];
+    return [Number(z), Number(x), Number(y)];
+  }
+Line 178: const [, z, x, y] = /\/\/(\d+)\/(\d+)\/(\d+)/.exec(url) || []
+Line 179: _tmp_25.push(Number(x))
+Line 188: {
+    const [z, x, y] = this.parseUrl(request.url);
+    const timer = new Timer("main");
+    let timing: Timing;
+    try {
+      const data = await this.manager.fetchTile(
+        z,
+        x,
+        y,
+        abortController,
+        timer,
+      );
+      timing = timer.finish(request.url);
+      const arrayBuffer: ArrayBuffer = await data.data.arrayBuffer();
+      return {
+        data: arrayBuffer,
+        cacheControl: data.cacheControl,
+        expires: data.expires,
+      };
+    } catch (error) {
+      timing = timer.error(request.url);
+      throw error;
+    } finally {
+      this.timingCallbacks.forEach((cb) => cb(timing));
+    }
+  }
+Line 189: const [z, x, y] = this.parseUrl(request.url)
+Line 193: const data = await this.manager.fetchTile(
+        z,
+        x,
+        y,
+        abortController,
+        timer,
+      )
+Line 225: {
+      const [z, x, y] = this.parseUrl(request.url);
+      const options = decodeOptions(request.url);
+      const data = await this.manager.fetchContourTile(
+        z,
+        x,
+        y,
+        getOptionsForZoom(options, z),
+        abortController,
+        timer,
+      );
+      timing = timer.finish(request.url);
+      return { data: data.arrayBuffer };
+    }
+Line 226: const [z, x, y] = this.parseUrl(request.url)
+Line 228: const data = await this.manager.fetchContourTile(
+        z,
+        x,
+        y,
+        getOptionsForZoom(options, z),
+        abortController,
+        timer,
+      )
+Line 246: v3compat(this.contourProtocolV4)
+Line 247: v3compat(this.sharedDemProtocolV4)
+
+// File: src/height-tile.ts
+// ======================================================================
+Line 1: var DemTile = require("./types").DemTile
+Line 26: {
+      const value = demTile.data[y * demTile.width + x];
+      return defaultIsValid(value) ? value : NaN;
+    }
+Line 27: const value = demTile.data[y * demTile.width + x]
+Line 40: {
+    if (neighbors.length !== 9) {
+      throw new Error("Must include a tile plus 8 neighbors");
+    }
+    const mainTile = neighbors[4];
+    if (!mainTile) {
+      return undefined;
+    }
+    const width = mainTile.width;
+    const height = mainTile.height;
+    return new HeightTile(width, height, (x, y) => {
+      let gridIdx = 0;
+      if (y < 0) {
+        y += height;
+      } else if (y < height) {
+        gridIdx += 3;
+      } else {
+        y -= height;
+        gridIdx += 6;
+      }
+      if (x < 0) {
+        x += width;
+      } else if (x < width) {
+        gridIdx += 1;
+      } else {
+        x -= width;
+        gridIdx += 2;
+      }
+      const grid = neighbors[gridIdx];
+      return grid ? grid.get(x, y) : NaN;
+    });
+  }
+Line 44: const mainTile = neighbors[4]
+Line 50: {
+      let gridIdx = 0;
+      if (y < 0) {
+        y += height;
+      } else if (y < height) {
+        gridIdx += 3;
+      } else {
+        y -= height;
+        gridIdx += 6;
+      }
+      if (x < 0) {
+        x += width;
+      } else if (x < width) {
+        gridIdx += 1;
+      } else {
+        x -= width;
+        gridIdx += 2;
+      }
+      const grid = neighbors[gridIdx];
+      return grid ? grid.get(x, y) : NaN;
+    }
+Line 68: const grid = neighbors[gridIdx]
+Line 108: lerp(a, b, fx)
+Line 109: lerp(c, d, fx)
+Line 110: lerp(top, bottom, fy)
+Line 156: {
+        data[idx++] = this.get(x, y);
+      }
+Line 157: data[idx++] = this.get(x, y)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var generateIsolines = require("./isolines")
+Line 2: var DemSource = require("./dem-source").DemSource
+Line 3: var decodeParsedImage = require("./decode-image").decodeParsedImage
+Line 4: var LocalDemManager = require("./local-dem-manager").LocalDemManager
+Line 5: var CONFIG = require("./config")
+Line 6: var HeightTile = require("./height-tile").HeightTile
+
+// File: src/isolines.ts
+// ======================================================================
+Line 19: var HeightTile = require("./height-tile").HeightTile
+Line 26: {
+    this.start = start;
+    this.end = end;
+    this.points = [];
+    this.append = this.append.bind(this);
+    this.prepend = this.prepend.bind(this);
+  }
+Line 29: this.points = []
+Line 30: this.append.bind(this)
+Line 31: this.prepend.bind(this)
+Line 35: this.points.push(Math.round(x), Math.round(y))
+Line 51: this.points.push(...other.points)
+Line 60: const CASES: [number, number][][][] = [
+  [],
+  [
+    [
+      [1, 2],
+      [0, 1],
+    ],
+  ],
+  [
+    [
+      [2, 1],
+      [1, 2],
+    ],
+  ],
+  [
+    [
+      [2, 1],
+      [0, 1],
+    ],
+  ],
+  [
+    [
+      [1, 0],
+      [2, 1],
+    ],
+  ],
+  [
+    [
+      [1, 2],
+      [0, 1],
+    ],
+    [
+      [1, 0],
+      [2, 1],
+    ],
+  ],
+  [
+    [
+      [1, 0],
+      [1, 2],
+    ],
+  ],
+  [
+    [
+      [1, 0],
+      [0, 1],
+    ],
+  ],
+  [
+    [
+      [0, 1],
+      [1, 0],
+    ],
+  ],
+  [
+    [
+      [1, 2],
+      [1, 0],
+    ],
+  ],
+  [
+    [
+      [0, 1],
+      [1, 0],
+    ],
+    [
+      [2, 1],
+      [1, 2],
+    ],
+  ],
+  [
+    [
+      [2, 1],
+      [1, 0],
+    ],
+  ],
+  [
+    [
+      [0, 1],
+      [2, 1],
+    ],
+  ],
+  [
+    [
+      [1, 2],
+      [2, 1],
+    ],
+  ],
+  [
+    [
+      [0, 1],
+      [1, 2],
+    ],
+  ],
+  [],
+]
+Line 61: _tmp_5.push(__ecma.Array.factory())
+Line 62: _tmp_5.push([
+    [
+      [1, 2],
+      [0, 1],
+    ],
+  ])
+Line 63: _tmp_6.push([
+      [1, 2],
+      [0, 1],
+    ])
+Line 64: _tmp_7.push([1, 2])
+Line 65: _tmp_7.push([0, 1])
+Line 68: _tmp_5.push([
+    [
+      [2, 1],
+      [1, 2],
+    ],
+  ])
+Line 69: _tmp_10.push([
+      [2, 1],
+      [1, 2],
+    ])
+Line 70: _tmp_11.push([2, 1])
+Line 71: _tmp_11.push([1, 2])
+Line 74: _tmp_5.push([
+    [
+      [2, 1],
+      [0, 1],
+    ],
+  ])
+Line 75: _tmp_14.push([
+      [2, 1],
+      [0, 1],
+    ])
+Line 76: _tmp_15.push([2, 1])
+Line 77: _tmp_15.push([0, 1])
+Line 80: _tmp_5.push([
+    [
+      [1, 0],
+      [2, 1],
+    ],
+  ])
+Line 81: _tmp_18.push([
+      [1, 0],
+      [2, 1],
+    ])
+Line 82: _tmp_19.push([1, 0])
+Line 83: _tmp_19.push([2, 1])
+Line 86: _tmp_5.push([
+    [
+      [1, 2],
+      [0, 1],
+    ],
+    [
+      [1, 0],
+      [2, 1],
+    ],
+  ])
+Line 87: _tmp_22.push([
+      [1, 2],
+      [0, 1],
+    ])
+Line 88: _tmp_23.push([1, 2])
+Line 89: _tmp_23.push([0, 1])
+Line 91: _tmp_22.push([
+      [1, 0],
+      [2, 1],
+    ])
+Line 92: _tmp_26.push([1, 0])
+Line 93: _tmp_26.push([2, 1])
+Line 96: _tmp_5.push([
+    [
+      [1, 0],
+      [1, 2],
+    ],
+  ])
+Line 97: _tmp_29.push([
+      [1, 0],
+      [1, 2],
+    ])
+Line 98: _tmp_30.push([1, 0])
+Line 99: _tmp_30.push([1, 2])
+Line 102: _tmp_5.push([
+    [
+      [1, 0],
+      [0, 1],
+    ],
+  ])
+Line 103: _tmp_33.push([
+      [1, 0],
+      [0, 1],
+    ])
+Line 104: _tmp_34.push([1, 0])
+Line 105: _tmp_34.push([0, 1])
+Line 108: _tmp_5.push([
+    [
+      [0, 1],
+      [1, 0],
+    ],
+  ])
+Line 109: _tmp_37.push([
+      [0, 1],
+      [1, 0],
+    ])
+Line 110: _tmp_38.push([0, 1])
+Line 111: _tmp_38.push([1, 0])
+Line 114: _tmp_5.push([
+    [
+      [1, 2],
+      [1, 0],
+    ],
+  ])
+Line 115: _tmp_41.push([
+      [1, 2],
+      [1, 0],
+    ])
+Line 116: _tmp_42.push([1, 2])
+Line 117: _tmp_42.push([1, 0])
+Line 120: _tmp_5.push([
+    [
+      [0, 1],
+      [1, 0],
+    ],
+    [
+      [2, 1],
+      [1, 2],
+    ],
+  ])
+Line 121: _tmp_45.push([
+      [0, 1],
+      [1, 0],
+    ])
+Line 122: _tmp_46.push([0, 1])
+Line 123: _tmp_46.push([1, 0])
+Line 125: _tmp_45.push([
+      [2, 1],
+      [1, 2],
+    ])
+Line 126: _tmp_49.push([2, 1])
+Line 127: _tmp_49.push([1, 2])
+Line 130: _tmp_5.push([
+    [
+      [2, 1],
+      [1, 0],
+    ],
+  ])
+Line 131: _tmp_52.push([
+      [2, 1],
+      [1, 0],
+    ])
+Line 132: _tmp_53.push([2, 1])
+Line 133: _tmp_53.push([1, 0])
+Line 136: _tmp_5.push([
+    [
+      [0, 1],
+      [2, 1],
+    ],
+  ])
+Line 137: _tmp_56.push([
+      [0, 1],
+      [2, 1],
+    ])
+Line 138: _tmp_57.push([0, 1])
+Line 139: _tmp_57.push([2, 1])
+Line 142: _tmp_5.push([
+    [
+      [1, 2],
+      [2, 1],
+    ],
+  ])
+Line 143: _tmp_60.push([
+      [1, 2],
+      [2, 1],
+    ])
+Line 144: _tmp_61.push([1, 2])
+Line 145: _tmp_61.push([2, 1])
+Line 148: _tmp_5.push([
+    [
+      [0, 1],
+      [1, 2],
+    ],
+  ])
+Line 149: _tmp_64.push([
+      [0, 1],
+      [1, 2],
+    ])
+Line 150: _tmp_65.push([0, 1])
+Line 151: _tmp_65.push([1, 2])
+Line 154: _tmp_5.push(__ecma.Array.factory())
+Line 157: {
+  x = x * 2 + point[0];
+  y = y * 2 + point[1];
+  return x + y * (width + 1) * 2;
+}
+Line 158: x = x * 2 + point[0]
+Line 159: y = y * 2 + point[1]
+Line 182: {
+  if (!interval) {
+    return {};
+  }
+  const multiplier = extent / (tile.width - 1);
+  let tld: number, trd: number, bld: number, brd: number;
+  let r: number, c: number;
+  const segments: { [ele: string]: number[][] } = {};
+  const fragmentByStartByLevel: Map<number, Map<number, Fragment>> = new Map();
+  const fragmentByEndByLevel: Map<number, Map<number, Fragment>> = new Map();
+
+  function interpolate(
+    point: [number, number],
+    threshold: number,
+    accept: (x: number, y: number) => void,
+  ) {
+    if (point[0] === 0) {
+      // left
+      accept(
+        multiplier * (c - 1),
+        multiplier * (r - ratio(bld, threshold, tld)),
+      );
+    } else if (point[0] === 2) {
+      // right
+      accept(multiplier * c, multiplier * (r - ratio(brd, threshold, trd)));
+    } else if (point[1] === 0) {
+      // top
+      accept(
+        multiplier * (c - ratio(trd, threshold, tld)),
+        multiplier * (r - 1),
+      );
+    } else {
+      // bottom
+      accept(multiplier * (c...
+Line 189: const segments: { [ele: string]: number[][] } = {}
+Line 241: Math.ceil(min / interval)
+Line 243: {
+        const tl = tld > threshold;
+        const tr = trd > threshold;
+        const bl = bld > threshold;
+        const br = brd > threshold;
+        for (const segment of CASES[
+          (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0)
+        ]) {
+          let fragmentByStart = fragmentByStartByLevel.get(threshold);
+          if (!fragmentByStart)
+            fragmentByStartByLevel.set(
+              threshold,
+              (fragmentByStart = new Map()),
+            );
+          let fragmentByEnd = fragmentByEndByLevel.get(threshold);
+          if (!fragmentByEnd)
+            fragmentByEndByLevel.set(threshold, (fragmentByEnd = new Map()));
+          const start = segment[0];
+          const end = segment[1];
+          const startIndex = index(tile.width, c, r, start);
+          const endIndex = index(tile.width, c, r, end);
+          let f, g;
+
+          if ((f = fragmentByEnd.get(startIndex))) {
+            fragmentByEnd.delete(startIndex);
+            if ((g = f...
+Line 248: for (const segment of CASES[
+          (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0)
+        ]) {
+          let fragmentByStart = fragmentByStartByLevel.get(threshold);
+          if (!fragmentByStart)
+            fragmentByStartByLevel.set(
+              threshold,
+              (fragmentByStart = new Map()),
+            );
+          let fragmentByEnd = fragmentByEndByLevel.get(threshold);
+          if (!fragmentByEnd)
+            fragmentByEndByLevel.set(threshold, (fragmentByEnd = new Map()));
+          const start = segment[0];
+          const end = segment[1];
+          const startIndex = index(tile.width, c, r, start);
+          const endIndex = index(tile.width, c, r, end);
+          let f, g;
+
+          if ((f = fragmentByEnd.get(startIndex))) {
+            fragmentByEnd.delete(startIndex);
+            if ((g = fragmentByStart.get(endIndex))) {
+              fragmentByStart.delete(endIndex);
+              if (f === g) {
+                // closing a ring
+          ...
+Line 250: {
+          let fragmentByStart = fragmentByStartByLevel.get(threshold);
+          if (!fragmentByStart)
+            fragmentByStartByLevel.set(
+              threshold,
+              (fragmentByStart = new Map()),
+            );
+          let fragmentByEnd = fragmentByEndByLevel.get(threshold);
+          if (!fragmentByEnd)
+            fragmentByEndByLevel.set(threshold, (fragmentByEnd = new Map()));
+          const start = segment[0];
+          const end = segment[1];
+          const startIndex = index(tile.width, c, r, start);
+          const endIndex = index(tile.width, c, r, end);
+          let f, g;
+
+          if ((f = fragmentByEnd.get(startIndex))) {
+            fragmentByEnd.delete(startIndex);
+            if ((g = fragmentByStart.get(endIndex))) {
+              fragmentByStart.delete(endIndex);
+              if (f === g) {
+                // closing a ring
+                interpolate(end, threshold, f.append);
+                if (!f.isEmpty()) {
+                  let list ...
+Line 260: const start = segment[0]
+Line 261: const end = segment[1]
+Line 273: {
+                  let list = segments[threshold];
+                  if (!list) {
+                    segments[threshold] = list = [];
+                  }
+                  list.push(f.lineString());
+                }
+Line 274: let list = segments[threshold]
+Line 275: {
+                    segments[threshold] = list = [];
+                  }
+Line 276: segments[threshold] = list = []
+Line 278: list.push(f.lineString())
+Line 308: for (const [level, fragmentByStart] of fragmentByStartByLevel.entries()) {
+    let list: number[][] | null = null;
+    for (const value of fragmentByStart.values()) {
+      if (!value.isEmpty()) {
+        if (list == null) {
+          list = segments[level] || (segments[level] = []);
+        }
+        list.push(value.lineString());
+      }
+    }
+  }
+Line 309: let list: number[][] | null = null
+Line 310: _iterator_2.next()
+Line 312: {
+          list = segments[level] || (segments[level] = []);
+        }
+Line 313: list = segments[level] || (segments[level] = [])
+Line 315: list.push(value.lineString())
+
+// File: src/local-dem-manager.ts
+// ======================================================================
+Line 1: var AsyncCache = require("./cache")
+Line 2: var defaultDecodeImage = require("./decode-image")
+Line 3: var HeightTile = require("./height-tile").HeightTile
+Line 4: var generateIsolines = require("./isolines")
+Line 5: var encodeIndividualOptions = require("./utils").encodeIndividualOptions
+Line 6: var DemManagerInitizlizationParameters = require("./types").DemManagerInitizlizationParameters
+Line 17: var GeomType = require("./vtpbf").GeomType
+Line 18: var Timer = require("./performance").Timer
+Line 27: const response = await fetch(url, options)
+Line 32: response.blob()
+Line 73: z.toString()
+Line 74: x.toString()
+Line 75: y.toString()
+Line 81: const mark = timer?.marker("fetch")
+Line 84: mark?.()
+Line 101: z.toString()
+Line 102: x.toString()
+Line 103: y.toString()
+Line 110: const response = await self.fetchTile(
+          z,
+          x,
+          y,
+          childAbortController,
+          timer,
+        )
+Line 125: mark?.()
+Line 146: const tile = await this.fetchAndParseTile(
+      zoom,
+      newX,
+      newY,
+      abortController,
+      timer,
+    )
+Line 164: {
+    const {
+      levels,
+      multiplier = 1,
+      buffer = 1,
+      extent = 4096,
+      contourLayer = "contours",
+      elevationKey = "ele",
+      levelKey = "level",
+      subsampleBelow = 100,
+    } = options;
+
+    // no levels means less than min zoom with levels specified
+    if (!levels || levels.length === 0) {
+      return Promise.resolve({ arrayBuffer: new ArrayBuffer(0) });
+    }
+    const key = [z, x, y, encodeIndividualOptions(options)].join("/");
+    return this.contourCache.get(
+      key,
+      async (_, childAbortController) => {
+        const max = 1 << z;
+        const neighborPromises: (Promise<HeightTile> | undefined)[] = [];
+        for (let iy = y - 1; iy <= y + 1; iy++) {
+          for (let ix = x - 1; ix <= x + 1; ix++) {
+            neighborPromises.push(
+              iy < 0 || iy >= max
+                ? undefined
+                : this.fetchDem(
+                    z,
+                    (ix + max) % max,
+                    iy,
+                  ...
+Line 180: const key = [z, x, y, encodeIndividualOptions(options)].join("/")
+Line 183: {
+        const max = 1 << z;
+        const neighborPromises: (Promise<HeightTile> | undefined)[] = [];
+        for (let iy = y - 1; iy <= y + 1; iy++) {
+          for (let ix = x - 1; ix <= x + 1; ix++) {
+            neighborPromises.push(
+              iy < 0 || iy >= max
+                ? undefined
+                : this.fetchDem(
+                    z,
+                    (ix + max) % max,
+                    iy,
+                    options,
+                    childAbortController,
+                    timer,
+                  ),
+            );
+          }
+        }
+        const neighbors = await Promise.all(neighborPromises);
+        let virtualTile = HeightTile.combineNeighbors(neighbors);
+        if (!virtualTile || isAborted(childAbortController)) {
+          return { arrayBuffer: new Uint8Array().buffer };
+        }
+        const mark = timer?.marker("isoline");
+
+        if (virtualTile.width >= subsampleBelow) {
+          virtualTile = virtualTile.materialize(2);
+        ...
+Line 185: const neighborPromises: (Promise<HeightTile> | undefined)[] = []
+Line 186: iy++
+Line 187: ix++
+Line 188: neighborPromises.push(
+              iy < 0 || iy >= max
+                ? undefined
+                : this.fetchDem(
+                    z,
+                    (ix + max) % max,
+                    iy,
+                    options,
+                    childAbortController,
+                    timer,
+                  ),
+            )
+Line 191: this.fetchDem(
+                    z,
+                    (ix + max) % max,
+                    iy,
+                    options,
+                    childAbortController,
+                    timer,
+                  )
+Line 203: HeightTile.combineNeighbors(neighbors)
+Line 222: const isolines = generateIsolines(
+          levels[0],
+          virtualTile,
+          extent,
+          buffer,
+        )
+Line 223: levels[0]
+Line 229: mark?.()
+Line 230: encodeVectorTile({
+          extent,
+          layers: {
+            [contourLayer]: {
+              features: Object.entries(isolines).map(([eleString, geom]) => {
+                const ele = Number(eleString);
+                return {
+                  type: GeomType.LINESTRING,
+                  geometry: geom,
+                  properties: {
+                    [elevationKey]: ele,
+                    [levelKey]: Math.max(
+                      ...levels.map((l, i) => (ele % l === 0 ? i : 0)),
+                    ),
+                  },
+                };
+              }),
+            },
+          },
+        })
+Line 250: mark?.()
+
+// File: src/performance.ts
+// ======================================================================
+Line 1: var TimingCategory = require("./types").TimingCategory
+Line 20: {
+  const result: T[] = [];
+  for (const list of input) {
+    result.push(...list);
+  }
+  return result;
+}
+Line 21: const result: T[] = []
+Line 22: _iterator_0.next()
+Line 23: result.push(...list)
+Line 30: marks: { [key in TimingCategory]?: number[][] } = {};
+Line 31: urls: string[] = [];
+Line 32: fetched: string[] = [];
+Line 33: resources: PerformanceResourceTiming[] = [];
+Line 37: {
+    this.markFinish = this.marker(name);
+  }
+Line 42: {
+      const all = this.marks[type] || [];
+      const max = Math.max(...all.map((ns) => Math.max(...ns)));
+      const min = Math.min(...all.map((ns) => Math.min(...ns)));
+      return Number.isFinite(max) ? max - min : undefined;
+    }
+Line 43: const all = this.marks[type] || []
+Line 46: Number.isFinite(max)
+Line 49: const fetch = get("fetch")
+Line 57: _tmp_8.resources = [
+        ...this.resources,
+        ...flatten(this.fetched.map(getResourceTiming)),
+      ]
+Line 58: _tmp_9.push(...this.resources)
+Line 59: _tmp_9.push(...flatten(this.fetched.map(getResourceTiming)))
+Line 62: _tmp_8.fetch = fetch
+Line 65: _tmp_8.wait = duration - (fetch || 0) - (decode || 0) - (process || 0)
+Line 69: {
+    if (!this.marks[category]) {
+      this.marks[category] = [];
+    }
+    const marks = [now()];
+    this.marks[category]?.push(marks);
+    return () => marks.push(now());
+  }
+Line 70: {
+      this.marks[category] = [];
+    }
+Line 71: this.marks[category] = []
+Line 73: const marks = [now()]
+Line 74: this.marks[category]?.push(marks)
+Line 75: marks.push(now())
+Line 79: this.urls.push(url)
+Line 84: (_tmp_15 = this.fetched)
+Line 85: (_tmp_16 = this.fetched)
+Line 91: for (const category in timings.marks) {
+      const key = category as TimingCategory;
+      const ourList = this.marks[key] || (this.marks[key] = []);
+      ourList.push(
+        ...(timings.marks[key]?.map((ns) => ns.map((n) => n + offset)) || []),
+      );
+    }
+Line 93: const ourList = this.marks[key] || (this.marks[key] = [])
+Line 94: ourList.push(
+        ...(timings.marks[key]?.map((ns) => ns.map((n) => n + offset)) || []),
+      )
+Line 95: ...(timings.marks[key]?.map((ns) => ns.map((n) => n + offset)) || [])
+Line 98: this.resources.push(
+      ...timings.resources.map((rt) => applyOffset(rt, offset)),
+    )
+Line 105: {
+  const result: { [_: string]: number } = {};
+  for (const key in obj) {
+    if (obj[key] !== 0 && startOrEnd.test(key)) {
+      result[key] = Number(obj[key]) + offset;
+    } else {
+      result[key] = obj[key];
+    }
+  }
+  return result as any as PerformanceResourceTiming;
+}
+Line 106: const result: { [_: string]: number } = {}
+Line 107: _iterator_1.next()
+Line 108: {
+      result[key] = Number(obj[key]) + offset;
+    }
+Line 109: result[key] = Number(obj[key]) + offset
+Line 110: {
+      result[key] = obj[key];
+    }
+Line 111: result[key] = obj[key]
+
+// File: src/remote-dem-manager.ts
+// ======================================================================
+Line 1: var Actor = require("./actor")
+Line 2: var CONFIG = require("./config")
+Line 3: var WorkerDispatch = require("./worker-dispatch")
+Line 4: var decodeImage = require("./decode-image")
+Line 5: var Timer = require("./performance").Timer
+Line 6: var DemManagerInitizlizationParameters = require("./types").DemManagerInitizlizationParameters
+Line 15: var prepareDemTile = require("./utils").prepareDemTile
+Line 45: {
+    const managerId = (this.managerId = ++id);
+    this.actor = options.actor || defaultActor();
+    this.loaded = this.actor.send(
+      "init",
+      [],
+      new AbortController(),
+      undefined,
+      {
+        ...options,
+        managerId,
+      },
+    );
+  }
+Line 46: ++id
+Line 47: defaultActor()
+Line 48: this.loaded = this.actor.send(
+      "init",
+      [],
+      new AbortController(),
+      undefined,
+      {
+        ...options,
+        managerId,
+      },
+    )
+Line 67: this.actor.send(
+      "fetchTile",
+      [],
+      abortController,
+      timer,
+      this.managerId,
+      z,
+      x,
+      y,
+    )
+Line 84: this.actor.send(
+      "fetchAndParseTile",
+      [],
+      abortController,
+      timer,
+      this.managerId,
+      z,
+      x,
+      y,
+    )
+Line 102: this.actor.send(
+      "fetchContourTile",
+      [],
+      abortController,
+      timer,
+      this.managerId,
+      z,
+      x,
+      y,
+      options,
+    )
+
+// File: src/setup-jest.ts
+// ======================================================================
+Line 1: var whatwg-fetch = require("whatwg-fetch")
+
+// File: src/types.ts
+// ======================================================================
+Line 1: var Actor = require("./actor")
+Line 2: var Timer = require("./performance").Timer
+Line 3: var WorkerDispatch = require("./worker-dispatch")
+Line 143: exports.GetTileFunction = GetTileFunction
+Line 148: exports.DecodeImageFunction = DecodeImageFunction
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var IndividualContourTileOptions = require("./types").IndividualContourTileOptions
+Line 10: {
+  const entries = Object.entries(object);
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return entries;
+}
+Line 12: entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+Line 19: sortedEntries(thresholds)
+    .map(([key, value]) =>
+      [key, ...(typeof value === "number" ? [value] : value)].join("*"),
+    )
+    .join("~")
+Line 21: [key, ...(typeof value === "number" ? [value] : value)].join("*")
+Line 33: _tmp_8.push(values)
+Line 41: sortedEntries({ thresholds: encodeThresholds(thresholds), ...rest })
+    .map(
+      ([key, value]) =>
+        `${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
+    )
+    .join("&")
+Line 54: {
+        const parts = part.split("=").map(decodeURIComponent);
+        const k = parts[0] as keyof GlobalContourTileOptions;
+        let v: any = parts[1];
+        switch (k) {
+          case "thresholds":
+            v = decodeThresholds(v);
+            break;
+          case "extent":
+          case "multiplier":
+          case "overzoom":
+          case "buffer":
+            v = Number(v);
+        }
+        return [k, v];
+      }
+Line 55: const parts = part.split("=").map(decodeURIComponent)
+Line 56: const k = parts[0] as keyof GlobalContourTileOptions
+Line 57: let v: any = parts[1]
+Line 60: decodeThresholds(v)
+Line 68: _tmp_15.push(v)
+Line 76: sortedEntries(options)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join(",")
+Line 84: {
+  const { thresholds, ...rest } = options;
+
+  let levels: number[] = [];
+  let maxLessThanOrEqualTo: number = -Infinity;
+
+  Object.entries(thresholds).forEach(([zString, value]) => {
+    const z = Number(zString);
+    if (z <= zoom && z > maxLessThanOrEqualTo) {
+      maxLessThanOrEqualTo = z;
+      levels = typeof value === "number" ? [value] : value;
+    }
+  });
+
+  return {
+    levels,
+    ...rest,
+  };
+}
+Line 87: let levels: number[] = []
+Line 92: {
+      maxLessThanOrEqualTo = z;
+      levels = typeof value === "number" ? [value] : value;
+    }
+Line 94: levels = typeof value === "number" ? [value] : value
+Line 114: promise.then(({ data, ...rest }) => {
+    let newData = data;
+    if (copy) {
+      newData = new Float32Array(data.length);
+      newData.set(data);
+    }
+    return { ...rest, data: newData, transferrables: [newData.buffer] };
+  })
+Line 120: _tmp_28.push(newData.buffer)
+Line 127: promise.then(({ arrayBuffer }) => {
+    const clone = copy(arrayBuffer);
+    return {
+      arrayBuffer: clone,
+      transferrables: [clone],
+    };
+  })
+Line 128: copy(arrayBuffer)
+Line 129: {
+      arrayBuffer: clone,
+      transferrables: [clone],
+    }
+Line 131: _tmp_29.transferrables = [clone]
+Line 156: offscreenCanvasSupported()
+Line 164: context.fillRect(i % size, Math.floor(i / size), 1, 1)
+Line 166: context.getImageData(0, 0, size, size)
+Line 184: {
+  let reject: (error: Error) => void = () => {};
+  const timeout = setTimeout(() => {
+    reject(new Error("timed out"));
+    abortController?.abort();
+  }, timeoutMs);
+  onAbort(abortController, () => {
+    reject(new Error("aborted"));
+    clearTimeout(timeout);
+  });
+  const cancelPromise: Promise<any> = new Promise((_, rej) => {
+    reject = rej;
+  });
+  return Promise.race([
+    cancelPromise,
+    value.finally(() => clearTimeout(timeout)),
+  ]);
+}
+Line 186: const timeout = setTimeout(() => {
+    reject(new Error("timed out"));
+    abortController?.abort();
+  }, timeoutMs)
+Line 192: clearTimeout(timeout)
+Line 197: Promise.race([
+    cancelPromise,
+    value.finally(() => clearTimeout(timeout)),
+  ])
+Line 198: _tmp_38.push(cancelPromise)
+Line 199: _tmp_38.push(value.finally(() => clearTimeout(timeout)))
+
+// File: src/vtpbf.ts
+// ======================================================================
+Line 27: var Pbf = require("pbf")
+Line 67: for (const id in tile.layers) {
+    const layer = tile.layers[id];
+    if (!layer.extent) {
+      layer.extent = tile.extent;
+    }
+    pbf.writeMessage(3, writeLayer, { ...layer, id });
+  }
+Line 68: const layer = tile.layers[id]
+Line 72: pbf.writeMessage(3, writeLayer, { ...layer, id })
+Line 79: pbf.writeVarintField(15, 2)
+Line 80: pbf.writeStringField(1, layer.id || "")
+Line 81: pbf.writeVarintField(5, layer.extent || 4096)
+Line 90: _iterator_0.next()
+Line 92: pbf.writeMessage(2, writeFeature, context)
+Line 95: _iterator_1.next()
+Line 96: pbf.writeStringField(3, key)
+Line 99: _iterator_2.next()
+Line 100: pbf.writeMessage(4, writeValue, value)
+Line 108: pbf.writeMessage(2, writeProperties, context)
+Line 109: pbf.writeVarintField(3, feature.type)
+Line 110: pbf.writeMessage(4, writeGeometry, feature)
+Line 121: for (const key in feature.properties) {
+    let value = feature.properties[key];
+
+    let keyIndex = keycache[key];
+    if (value === null) continue; // don't encode null value properties
+
+    if (typeof keyIndex === "undefined") {
+      keys.push(key);
+      keyIndex = keys.length - 1;
+      keycache[key] = keyIndex;
+    }
+    pbf.writeVarint(keyIndex);
+
+    const type = typeof value;
+    if (type !== "string" && type !== "boolean" && type !== "number") {
+      value = JSON.stringify(value);
+    }
+    const valueKey = `${type}:${value}`;
+    let valueIndex = valuecache[valueKey];
+    if (typeof valueIndex === "undefined") {
+      values.push(value);
+      valueIndex = values.length - 1;
+      valuecache[valueKey] = valueIndex;
+    }
+    pbf.writeVarint(valueIndex);
+  }
+Line 122: let value = feature.properties[key]
+Line 124: let keyIndex = keycache[key]
+Line 127: {
+      keys.push(key);
+      keyIndex = keys.length - 1;
+      keycache[key] = keyIndex;
+    }
+Line 128: keys.push(key)
+Line 130: keycache[key] = keyIndex
+Line 139: let valueIndex = valuecache[valueKey]
+Line 140: {
+      values.push(value);
+      valueIndex = values.length - 1;
+      valuecache[valueKey] = valueIndex;
+    }
+Line 141: values.push(value)
+Line 143: valuecache[valueKey] = valueIndex
+Line 163: _iterator_4.next()
+Line 172: {
+      if (i === 1 && type !== 1) {
+        pbf.writeVarint(command(2, lineCount - 1)); // lineto
+      }
+      const dx = ring[i * 2] - x;
+      const dy = ring[i * 2 + 1] - y;
+      pbf.writeVarint(zigzag(dx));
+      pbf.writeVarint(zigzag(dy));
+      x += dx;
+      y += dy;
+    }
+Line 176: const dx = ring[i * 2] - x
+Line 177: const dy = ring[i * 2 + 1] - y
+Line 192: pbf.writeStringField(1, value)
+Line 197: pbf.writeDoubleField(3, value)
+Line 201: pbf.writeVarintField(5, value)
+
+// File: src/worker-dispatch.ts
+// ======================================================================
+Line 1: var LocalDemManager = require("./local-dem-manager").LocalDemManager
+Line 2: var Timer = require("./performance").Timer
+Line 3: var IndividualContourTileOptions = require("./types").IndividualContourTileOptions
+Line 10: var prepareContourTile = require("./utils").prepareContourTile
+Line 22: {
+    this.managers[message.managerId] = new LocalDemManager(message);
+    return Promise.resolve();
+  }
+Line 23: this.managers[message.managerId] = new LocalDemManager(message)
+Line 46: prepareDemTile(
+      this.managers[managerId]?.fetchAndParseTile(
+        z,
+        x,
+        y,
+        abortController,
+        timer,
+      ) || noManager(managerId),
+      true,
+    )
+Line 47: this.managers[managerId]?.fetchAndParseTile(
+        z,
+        x,
+        y,
+        abortController,
+        timer,
+      ) || noManager(managerId)
+Line 66: prepareContourTile(
+      this.managers[managerId]?.fetchContourTile(
+        z,
+        x,
+        y,
+        options,
+        abortController,
+        timer,
+      ) || noManager(managerId),
+    )
+Line 67: this.managers[managerId]?.fetchContourTile(
+        z,
+        x,
+        y,
+        options,
+        abortController,
+        timer,
+      ) || noManager(managerId)
+
+// File: src/worker.ts
+// ======================================================================
+Line 1: var Actor = require("./actor")
+Line 2: var MainThreadDispatch = require("./remote-dem-manager").MainThreadDispatch
+Line 3: var WorkerDispatch = require("./worker-dispatch")

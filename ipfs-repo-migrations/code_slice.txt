@@ -1,0 +1,1411 @@
+// File: src/index.js
+// ======================================================================
+Line 3: var defaultMigrations = require("./migrations/index.js")
+Line 4: var repoVersion = require("./repo/version.js")
+Line 5: var Errors = require("./errors.js")
+Line 6: var wrapBackends = require("./utils.js").wrapBackends
+Line 7: var debug = require("debug")
+Line 69: wrapBackends(backends)
+Line 87: repoOptions.repoLock.lock(path)
+Line 91: _iterator_1.next()
+Line 172: wrapBackends(backends)
+Line 189: repoOptions.repoLock.lock(path)
+Line 197: _iterator_2.next()
+Line 253: _iterator_0.next()
+
+// File: src/migrations/index.js
+// ======================================================================
+Line 1: var migration8 = require("./migration-8/index.js").migration
+Line 2: var migration9 = require("./migration-9/index.js").migration
+Line 3: var migration10 = require("./migration-10/index.js").migration
+Line 4: var migration11 = require("./migration-11/index.js").migration
+Line 5: var migration12 = require("./migration-12/index.js").migration
+Line 20: _tmp_1.push(Object.assign({ version: 1 }, emptyMigration))
+Line 21: _tmp_1.push(Object.assign({ version: 2 }, emptyMigration))
+Line 22: _tmp_1.push(Object.assign({ version: 3 }, emptyMigration))
+Line 23: _tmp_1.push(Object.assign({ version: 4 }, emptyMigration))
+Line 24: _tmp_1.push(Object.assign({ version: 5 }, emptyMigration))
+Line 25: _tmp_1.push(Object.assign({ version: 6 }, emptyMigration))
+Line 26: _tmp_1.push(Object.assign({ version: 7 }, emptyMigration))
+Line 27: _tmp_1.push(migration8)
+Line 28: _tmp_1.push(migration9)
+Line 29: _tmp_1.push(migration10)
+Line 30: _tmp_1.push(migration11)
+Line 31: _tmp_1.push(migration12)
+
+// File: src/migrations/migration-10/index.js
+// ======================================================================
+Line 2: var findLevelJs = require("../../utils.js").findLevelJs
+Line 3: var fromString = require("uint8arrays/from-string").fromString
+Line 4: var toString = require("uint8arrays/to-string").toString
+Line 39: _tmp_0.push({ type: 'del', key: key })
+Line 40: _tmp_0.push({ type: 'put', key: fromString(key), value: value })
+Line 44: withEach(db, upgrade)
+Line 69: _tmp_3.push({ type: 'del', key: key })
+Line 70: _tmp_3.push({ type: 'put', key: toString(key), value: value })
+Line 74: withEach(db, downgrade)
+Line 116: _iterator_0.next()
+Line 117: store.open()
+Line 164: next(error || transaction.error || new Error('aborted by user'))
+Line 165: next()
+Line 167: {
+      const op = operations[index++]
+      const key = op.key
+      let req
+
+      try {
+        req = op.type === 'del' ? store.delete(key) : store.put(op.value, key)
+      } catch (/** @type {any} */ err) {
+        error = err
+        transaction.abort()
+        return
+      }
+
+      if (index < operations.length) {
+        req.onsuccess = loop
+      }
+    }
+Line 168: const op = operations[index++]
+Line 185: loop()
+Line 189: db.iterator()
+Line 197: next()
+Line 206: {
+          /**
+           * @param {Error | undefined} err2
+           */
+          const handleEnd = (err2) => {
+            if (err2) {
+              reject(err2)
+              return
+            }
+
+            resolve()
+          }
+
+          it.end(handleEnd)
+
+          return
+        }
+Line 219: it.end(handleEnd)
+Line 227: it.next(handleNext)
+
+// File: src/migrations/migration-11/index.js
+// ======================================================================
+Line 2: var Key = require("interface-datastore/key").Key
+Line 13: backends.root.open()
+Line 14: backends.datastore.open()
+Line 35: backends.root.open()
+Line 36: backends.datastore.open()
+
+// File: src/migrations/migration-12/index.js
+// ======================================================================
+Line 1: var $protobuf = require("protobufjs/minimal.js")
+Line 2: var Key = require("interface-datastore/key").Key
+Line 3: var Protocols = require("./pb/proto-book.js").Protocols
+Line 4: var Addresses = require("./pb/address-book.js").Addresses
+Line 5: var Peer = require("./pb/peer.js").Peer
+Line 6: var Envelope = require("./pb/envelope.js").Envelope
+Line 7: var PeerRecord = require("./pb/peer-record.js").PeerRecord
+Line 8: var multiaddr = require("@multiformats/multiaddr").multiaddr
+Line 18: {
+  onProgress(0, 'Storing each peerstore key under a single datastore key')
+
+  await backends.datastore.open()
+
+  /** @type {Record<string, any>} */
+  const peers = {}
+  /** @type {Key[]} */
+  const keys = []
+
+  for await (const { key, value } of backends.datastore.query({
+    prefix: '/peers'
+  })) {
+    keys.push(key)
+    const keyStr = key.toString()
+    const [, prefix, type, peerId, metadataKey] = keyStr.split('/')
+
+    if (prefix !== 'peers') {
+      continue
+    }
+
+    if (!['protos', 'addrs', 'metadata', 'keys'].includes(type)) {
+      continue
+    }
+
+    if (!peerId) {
+      continue
+    }
+
+    peers[peerId] = peers[peerId] || {
+      addresses: [],
+      protocols: [],
+      metadata: []
+    }
+
+    if (type === 'protos') {
+      const protos = Protocols.decode(value)
+
+      peers[peerId].protocols = protos.protocols.sort()
+    } else if (type === 'addrs') {
+      const addrs = Addresses.decode(value)
+
+      peers[peerId].addresses = addrs.addrs.sort((a, b) => {
+        re...
+Line 21: backends.datastore.open()
+Line 26: const keys = []
+Line 28: for await (const { key, value } of backends.datastore.query({
+    prefix: '/peers'
+  })) {
+    keys.push(key)
+    const keyStr = key.toString()
+    const [, prefix, type, peerId, metadataKey] = keyStr.split('/')
+
+    if (prefix !== 'peers') {
+      continue
+    }
+
+    if (!['protos', 'addrs', 'metadata', 'keys'].includes(type)) {
+      continue
+    }
+
+    if (!peerId) {
+      continue
+    }
+
+    peers[peerId] = peers[peerId] || {
+      addresses: [],
+      protocols: [],
+      metadata: []
+    }
+
+    if (type === 'protos') {
+      const protos = Protocols.decode(value)
+
+      peers[peerId].protocols = protos.protocols.sort()
+    } else if (type === 'addrs') {
+      const addrs = Addresses.decode(value)
+
+      peers[peerId].addresses = addrs.addrs.sort((a, b) => {
+        return multiaddr(a.multiaddr).toString().localeCompare(multiaddr(b.multiaddr).toString())
+      })
+
+      if (addrs.certifiedRecord && addrs.certifiedRecord.raw) {
+        peers[peerId].peerRecordEnvelope = addrs.ce...
+Line 30: {
+    keys.push(key)
+    const keyStr = key.toString()
+    const [, prefix, type, peerId, metadataKey] = keyStr.split('/')
+
+    if (prefix !== 'peers') {
+      continue
+    }
+
+    if (!['protos', 'addrs', 'metadata', 'keys'].includes(type)) {
+      continue
+    }
+
+    if (!peerId) {
+      continue
+    }
+
+    peers[peerId] = peers[peerId] || {
+      addresses: [],
+      protocols: [],
+      metadata: []
+    }
+
+    if (type === 'protos') {
+      const protos = Protocols.decode(value)
+
+      peers[peerId].protocols = protos.protocols.sort()
+    } else if (type === 'addrs') {
+      const addrs = Addresses.decode(value)
+
+      peers[peerId].addresses = addrs.addrs.sort((a, b) => {
+        return multiaddr(a.multiaddr).toString().localeCompare(multiaddr(b.multiaddr).toString())
+      })
+
+      if (addrs.certifiedRecord && addrs.certifiedRecord.raw) {
+        peers[peerId].peerRecordEnvelope = addrs.certifiedRecord.raw
+      }
+    } else if (type === 'metadata') {
+      peers[peerId].metad...
+Line 31: keys.push(key)
+Line 32: key.toString()
+Line 33: const [, prefix, type, peerId, metadataKey] = keyStr.split('/')
+Line 39: ['protos', 'addrs', 'metadata', 'keys'].includes(type)
+Line 47: peers[peerId] = peers[peerId] || {
+      addresses: [],
+      protocols: [],
+      metadata: []
+    }
+Line 53: {
+      const protos = Protocols.decode(value)
+
+      peers[peerId].protocols = protos.protocols.sort()
+    }
+Line 56: peers[peerId].protocols = protos.protocols.sort()
+Line 57: {
+      const addrs = Addresses.decode(value)
+
+      peers[peerId].addresses = addrs.addrs.sort((a, b) => {
+        return multiaddr(a.multiaddr).toString().localeCompare(multiaddr(b.multiaddr).toString())
+      })
+
+      if (addrs.certifiedRecord && addrs.certifiedRecord.raw) {
+        peers[peerId].peerRecordEnvelope = addrs.certifiedRecord.raw
+      }
+    }
+Line 60: peers[peerId].addresses = addrs.addrs.sort((a, b) => {
+        return multiaddr(a.multiaddr).toString().localeCompare(multiaddr(b.multiaddr).toString())
+      })
+Line 61: multiaddr(b.multiaddr).toString()
+Line 64: {
+        peers[peerId].peerRecordEnvelope = addrs.certifiedRecord.raw
+      }
+Line 65: peers[peerId].peerRecordEnvelope = addrs.certifiedRecord.raw
+Line 67: {
+      peers[peerId].metadata.push({ key: metadataKey, value })
+    }
+Line 68: peers[peerId].metadata.push({ key: metadataKey, value })
+Line 69: {
+      peers[peerId].pubKey = value
+    }
+Line 70: peers[peerId].pubKey = value
+Line 76: _iterator_1.next()
+Line 82: for (const peerId of Object.keys(peers)) {
+    const peer = peers[peerId]
+    peer.metadata = peer.metadata.sort((/** @type {{ key: string }} */ a, /** @type {{ key: string }} */ b) => a.key.localeCompare(b.key))
+
+    const data = Peer.encode(peer).finish()
+
+    await backends.datastore.put(new Key(`/peers/${peerId}`), data)
+  }
+Line 83: const peer = peers[peerId]
+Line 84: peer.metadata.sort((/** @type {{ key: string }} */ a, /** @type {{ key: string }} */ b) => a.key.localeCompare(b.key))
+Line 100: {
+  onProgress(0, 'Storing each peerstore key under a multiple datastore keys')
+
+  await backends.datastore.open()
+
+  /** @type {Record<string, any>} */
+  const peers = {}
+  /** @type {Key[]} */
+  const keys = []
+
+  for await (const { key, value } of backends.datastore.query({
+    prefix: '/peers'
+  })) {
+    keys.push(key)
+    const keyStr = key.toString()
+
+    const [, , peerId] = keyStr.split('/')
+
+    peers[peerId] = Peer.decode(value)
+  }
+
+  onProgress(33, 'Read peer data from store')
+
+  for (const key of keys) {
+    await backends.datastore.delete(key)
+  }
+
+  onProgress(66, 'Removed existing peer data from store')
+
+  for (const [peerId, peer] of Object.entries(peers)) {
+    if (peer.protocols && peer.protocols.length > 0) {
+      await backends.datastore.put(new Key(`/peers/protos/${peerId}`), Protocols.encode({
+        protocols: peer.protocols
+      }).finish())
+    }
+
+    if (peer.addresses && peer.addresses.length > 0) {
+      const peerRecordEnvelope = peer.peerRecordEnve...
+Line 103: backends.datastore.open()
+Line 108: const keys = []
+Line 110: for await (const { key, value } of backends.datastore.query({
+    prefix: '/peers'
+  })) {
+    keys.push(key)
+    const keyStr = key.toString()
+
+    const [, , peerId] = keyStr.split('/')
+
+    peers[peerId] = Peer.decode(value)
+  }
+Line 112: {
+    keys.push(key)
+    const keyStr = key.toString()
+
+    const [, , peerId] = keyStr.split('/')
+
+    peers[peerId] = Peer.decode(value)
+  }
+Line 113: keys.push(key)
+Line 114: key.toString()
+Line 116: const [, , peerId] = keyStr.split('/')
+Line 118: peers[peerId] = Peer.decode(value)
+Line 123: _iterator_4.next()
+Line 129: _iterator_5.next()
+Line 157: _iterator_6.next()
+
+// File: src/migrations/migration-12/pb/address-book.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 28: {
+        this.addrs = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+Line 29: this.addrs = []
+Line 31: Object.keys(p)
+Line 66: w.uint32(10).fork()
+Line 68: Object.hasOwnProperty.call(m, "certifiedRecord")
+Line 69: w.uint32(18).fork()
+Line 94: m.addrs.push($root.Addresses.Address.decode(r, r.uint32()))
+Line 100: r.skipType(t & 7)
+Line 119: {
+            if (!Array.isArray(d.addrs))
+                throw TypeError(".Addresses.addrs: array expected");
+            m.addrs = [];
+            for (var i = 0; i < d.addrs.length; ++i) {
+                if (typeof d.addrs[i] !== "object")
+                    throw TypeError(".Addresses.addrs: object expected");
+                m.addrs[i] = $root.Addresses.Address.fromObject(d.addrs[i]);
+            }
+        }
+Line 122: m.addrs = []
+Line 123: {
+                if (typeof d.addrs[i] !== "object")
+                    throw TypeError(".Addresses.addrs: object expected");
+                m.addrs[i] = $root.Addresses.Address.fromObject(d.addrs[i]);
+            }
+Line 126: m.addrs[i] = $root.Addresses.Address.fromObject(d.addrs[i])
+Line 150: {
+            d.addrs = [];
+        }
+Line 151: d.addrs = []
+Line 156: {
+            d.addrs = [];
+            for (var j = 0; j < m.addrs.length; ++j) {
+                d.addrs[j] = $root.Addresses.Address.toObject(m.addrs[j], o);
+            }
+        }
+Line 157: d.addrs = []
+Line 158: {
+                d.addrs[j] = $root.Addresses.Address.toObject(m.addrs[j], o);
+            }
+Line 159: d.addrs[j] = $root.Addresses.Address.toObject(m.addrs[j], o)
+Line 163: $root.Addresses.CertifiedRecord.toObject(m.certifiedRecord, o)
+Line 176: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 179: {
+
+        /**
+         * Properties of an Address.
+         * @memberof Addresses
+         * @interface IAddress
+         * @property {Uint8Array|null} [multiaddr] Address multiaddr
+         * @property {boolean|null} [isCertified] Address isCertified
+         */
+
+        /**
+         * Constructs a new Address.
+         * @memberof Addresses
+         * @classdesc Represents an Address.
+         * @implements IAddress
+         * @constructor
+         * @param {Addresses.IAddress=} [p] Properties to set
+         */
+        function Address(p) {
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * Address multiaddr.
+         * @member {Uint8Array} multiaddr
+         * @memberof Addresses.Address
+         * @instance
+         */
+        Address.prototype.multiaddr = $util.newBuffer([]);
+
+        /**
+         * Address isCert...
+Line 199: Object.keys(p)
+Line 210: Address.prototype.multiaddr = $util.newBuffer([])
+Line 229: Object.defineProperty(Address.prototype, "_isCertified", {
+            get: $util.oneOfGetter($oneOfFields = ["isCertified"]),
+            set: $util.oneOfSetter($oneOfFields)
+        })
+Line 230: _tmp_20.get = $util.oneOfGetter($oneOfFields = ["isCertified"])
+Line 246: Object.hasOwnProperty.call(m, "multiaddr")
+Line 248: Object.hasOwnProperty.call(m, "isCertified")
+Line 249: w.uint32(16).bool(m.isCertified)
+Line 275: r.bool()
+Line 278: r.skipType(t & 7)
+Line 325: {
+                    d.multiaddr = [];
+                    if (o.bytes !== Array)
+                        d.multiaddr = $util.newBuffer(d.multiaddr);
+                }
+Line 326: d.multiaddr = []
+Line 332: Array.prototype.slice.call(m.multiaddr)
+Line 350: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 356: {
+
+        /**
+         * Properties of a CertifiedRecord.
+         * @memberof Addresses
+         * @interface ICertifiedRecord
+         * @property {number|null} [seq] CertifiedRecord seq
+         * @property {Uint8Array|null} [raw] CertifiedRecord raw
+         */
+
+        /**
+         * Constructs a new CertifiedRecord.
+         * @memberof Addresses
+         * @classdesc Represents a CertifiedRecord.
+         * @implements ICertifiedRecord
+         * @constructor
+         * @param {Addresses.ICertifiedRecord=} [p] Properties to set
+         */
+        function CertifiedRecord(p) {
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * CertifiedRecord seq.
+         * @member {number} seq
+         * @memberof Addresses.CertifiedRecord
+         * @instance
+         */
+        CertifiedRecord.prototype.seq = $util.Long ? $ut...
+Line 376: Object.keys(p)
+Line 387: $util.Long.fromBits(0,0,true)
+Line 395: CertifiedRecord.prototype.raw = $util.newBuffer([])
+Line 409: Object.hasOwnProperty.call(m, "seq")
+Line 411: Object.hasOwnProperty.call(m, "raw")
+Line 441: r.skipType(t & 7)
+Line 464: parseInt(d.seq, 10)
+Line 468: new $util.LongBits(d.seq.low >>> 0, d.seq.high >>> 0).toNumber(true)
+Line 495: n.toNumber()
+Line 500: {
+                    d.raw = [];
+                    if (o.bytes !== Array)
+                        d.raw = $util.newBuffer(d.raw);
+                }
+Line 501: d.raw = []
+Line 510: new $util.LongBits(m.seq.low >>> 0, m.seq.high >>> 0).toNumber(true)
+Line 513: Array.prototype.slice.call(m.raw)
+Line 526: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-12/pb/envelope.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 10: {
+
+    /**
+     * Properties of an Envelope.
+     * @exports IEnvelope
+     * @interface IEnvelope
+     * @property {Uint8Array|null} [publicKey] Envelope publicKey
+     * @property {Uint8Array|null} [payloadType] Envelope payloadType
+     * @property {Uint8Array|null} [payload] Envelope payload
+     * @property {Uint8Array|null} [signature] Envelope signature
+     */
+
+    /**
+     * Constructs a new Envelope.
+     * @exports Envelope
+     * @classdesc Represents an Envelope.
+     * @implements IEnvelope
+     * @constructor
+     * @param {IEnvelope=} [p] Properties to set
+     */
+    function Envelope(p) {
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * Envelope publicKey.
+     * @member {Uint8Array} publicKey
+     * @memberof Envelope
+     * @instance
+     */
+    Envelope.prototype.publicKey = $util.newBuffer([]);
+
+    /**
+     * Envelope paylo...
+Line 32: Object.keys(p)
+Line 43: Envelope.prototype.publicKey = $util.newBuffer([])
+Line 51: Envelope.prototype.payloadType = $util.newBuffer([])
+Line 59: Envelope.prototype.payload = $util.newBuffer([])
+Line 67: Envelope.prototype.signature = $util.newBuffer([])
+Line 81: Object.hasOwnProperty.call(m, "publicKey")
+Line 83: Object.hasOwnProperty.call(m, "payloadType")
+Line 85: Object.hasOwnProperty.call(m, "payload")
+Line 87: Object.hasOwnProperty.call(m, "signature")
+Line 123: r.skipType(t & 7)
+Line 185: {
+                d.publicKey = [];
+                if (o.bytes !== Array)
+                    d.publicKey = $util.newBuffer(d.publicKey);
+            }
+Line 186: d.publicKey = []
+Line 192: {
+                d.payloadType = [];
+                if (o.bytes !== Array)
+                    d.payloadType = $util.newBuffer(d.payloadType);
+            }
+Line 193: d.payloadType = []
+Line 199: {
+                d.payload = [];
+                if (o.bytes !== Array)
+                    d.payload = $util.newBuffer(d.payload);
+            }
+Line 200: d.payload = []
+Line 206: {
+                d.signature = [];
+                if (o.bytes !== Array)
+                    d.signature = $util.newBuffer(d.signature);
+            }
+Line 207: d.signature = []
+Line 213: Array.prototype.slice.call(m.publicKey)
+Line 216: Array.prototype.slice.call(m.payloadType)
+Line 219: Array.prototype.slice.call(m.payload)
+Line 222: Array.prototype.slice.call(m.signature)
+Line 235: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-12/pb/peer-record.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 10: {
+
+    /**
+     * Properties of a PeerRecord.
+     * @exports IPeerRecord
+     * @interface IPeerRecord
+     * @property {Uint8Array|null} [peerId] PeerRecord peerId
+     * @property {number|null} [seq] PeerRecord seq
+     * @property {Array.<PeerRecord.IAddressInfo>|null} [addresses] PeerRecord addresses
+     */
+
+    /**
+     * Constructs a new PeerRecord.
+     * @exports PeerRecord
+     * @classdesc Represents a PeerRecord.
+     * @implements IPeerRecord
+     * @constructor
+     * @param {IPeerRecord=} [p] Properties to set
+     */
+    function PeerRecord(p) {
+        this.addresses = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * PeerRecord peerId.
+     * @member {Uint8Array} peerId
+     * @memberof PeerRecord
+     * @instance
+     */
+    PeerRecord.prototype.peerId = $util.newBuffer([]);
+
+    /**
+     * PeerRecord seq.
+     * @member {n...
+Line 29: {
+        this.addresses = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+Line 30: this.addresses = []
+Line 32: Object.keys(p)
+Line 43: PeerRecord.prototype.peerId = $util.newBuffer([])
+Line 51: $util.Long.fromBits(0,0,true)
+Line 73: Object.hasOwnProperty.call(m, "peerId")
+Line 75: Object.hasOwnProperty.call(m, "seq")
+Line 79: w.uint32(26).fork()
+Line 111: m.addresses.push($root.PeerRecord.AddressInfo.decode(r, r.uint32()))
+Line 114: r.skipType(t & 7)
+Line 143: parseInt(d.seq, 10)
+Line 147: new $util.LongBits(d.seq.low >>> 0, d.seq.high >>> 0).toNumber(true)
+Line 149: {
+            if (!Array.isArray(d.addresses))
+                throw TypeError(".PeerRecord.addresses: array expected");
+            m.addresses = [];
+            for (var i = 0; i < d.addresses.length; ++i) {
+                if (typeof d.addresses[i] !== "object")
+                    throw TypeError(".PeerRecord.addresses: object expected");
+                m.addresses[i] = $root.PeerRecord.AddressInfo.fromObject(d.addresses[i]);
+            }
+        }
+Line 152: m.addresses = []
+Line 153: {
+                if (typeof d.addresses[i] !== "object")
+                    throw TypeError(".PeerRecord.addresses: object expected");
+                m.addresses[i] = $root.PeerRecord.AddressInfo.fromObject(d.addresses[i]);
+            }
+Line 156: m.addresses[i] = $root.PeerRecord.AddressInfo.fromObject(d.addresses[i])
+Line 175: {
+            d.addresses = [];
+        }
+Line 176: d.addresses = []
+Line 181: {
+                d.peerId = [];
+                if (o.bytes !== Array)
+                    d.peerId = $util.newBuffer(d.peerId);
+            }
+Line 182: d.peerId = []
+Line 188: n.toNumber()
+Line 193: Array.prototype.slice.call(m.peerId)
+Line 199: new $util.LongBits(m.seq.low >>> 0, m.seq.high >>> 0).toNumber(true)
+Line 201: {
+            d.addresses = [];
+            for (var j = 0; j < m.addresses.length; ++j) {
+                d.addresses[j] = $root.PeerRecord.AddressInfo.toObject(m.addresses[j], o);
+            }
+        }
+Line 202: d.addresses = []
+Line 203: {
+                d.addresses[j] = $root.PeerRecord.AddressInfo.toObject(m.addresses[j], o);
+            }
+Line 204: d.addresses[j] = $root.PeerRecord.AddressInfo.toObject(m.addresses[j], o)
+Line 218: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 221: {
+
+        /**
+         * Properties of an AddressInfo.
+         * @memberof PeerRecord
+         * @interface IAddressInfo
+         * @property {Uint8Array|null} [multiaddr] AddressInfo multiaddr
+         */
+
+        /**
+         * Constructs a new AddressInfo.
+         * @memberof PeerRecord
+         * @classdesc Represents an AddressInfo.
+         * @implements IAddressInfo
+         * @constructor
+         * @param {PeerRecord.IAddressInfo=} [p] Properties to set
+         */
+        function AddressInfo(p) {
+            if (p)
+                for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                    if (p[ks[i]] != null)
+                        this[ks[i]] = p[ks[i]];
+        }
+
+        /**
+         * AddressInfo multiaddr.
+         * @member {Uint8Array} multiaddr
+         * @memberof PeerRecord.AddressInfo
+         * @instance
+         */
+        AddressInfo.prototype.multiaddr = $util.newBuffer([]);
+
+        /**
+         * Encodes the specified AddressInfo me...
+Line 240: Object.keys(p)
+Line 251: AddressInfo.prototype.multiaddr = $util.newBuffer([])
+Line 265: Object.hasOwnProperty.call(m, "multiaddr")
+Line 292: r.skipType(t & 7)
+Line 336: {
+                    d.multiaddr = [];
+                    if (o.bytes !== Array)
+                        d.multiaddr = $util.newBuffer(d.multiaddr);
+                }
+Line 337: d.multiaddr = []
+Line 343: Array.prototype.slice.call(m.multiaddr)
+Line 356: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-12/pb/peer.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 10: {
+
+    /**
+     * Properties of a Peer.
+     * @exports IPeer
+     * @interface IPeer
+     * @property {Array.<IAddress>|null} [addresses] Peer addresses
+     * @property {Array.<string>|null} [protocols] Peer protocols
+     * @property {Array.<IMetadata>|null} [metadata] Peer metadata
+     * @property {Uint8Array|null} [pubKey] Peer pubKey
+     * @property {Uint8Array|null} [peerRecordEnvelope] Peer peerRecordEnvelope
+     */
+
+    /**
+     * Constructs a new Peer.
+     * @exports Peer
+     * @classdesc Represents a Peer.
+     * @implements IPeer
+     * @constructor
+     * @param {IPeer=} [p] Properties to set
+     */
+    function Peer(p) {
+        this.addresses = [];
+        this.protocols = [];
+        this.metadata = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * Peer addresses.
+     * @member {Array.<IAddress>} addresses
+     * @member...
+Line 31: {
+        this.addresses = [];
+        this.protocols = [];
+        this.metadata = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+Line 32: this.addresses = []
+Line 33: this.protocols = []
+Line 34: this.metadata = []
+Line 36: Object.keys(p)
+Line 90: Object.defineProperty(Peer.prototype, "_pubKey", {
+        get: $util.oneOfGetter($oneOfFields = ["pubKey"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 91: _tmp_1.get = $util.oneOfGetter($oneOfFields = ["pubKey"])
+Line 101: Object.defineProperty(Peer.prototype, "_peerRecordEnvelope", {
+        get: $util.oneOfGetter($oneOfFields = ["peerRecordEnvelope"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 102: _tmp_3.get = $util.oneOfGetter($oneOfFields = ["peerRecordEnvelope"])
+Line 120: w.uint32(10).fork()
+Line 128: w.uint32(26).fork()
+Line 130: Object.hasOwnProperty.call(m, "pubKey")
+Line 132: Object.hasOwnProperty.call(m, "peerRecordEnvelope")
+Line 158: m.addresses.push($root.Address.decode(r, r.uint32()))
+Line 163: m.protocols.push(r.string())
+Line 168: m.metadata.push($root.Metadata.decode(r, r.uint32()))
+Line 177: r.skipType(t & 7)
+Line 196: {
+            if (!Array.isArray(d.addresses))
+                throw TypeError(".Peer.addresses: array expected");
+            m.addresses = [];
+            for (var i = 0; i < d.addresses.length; ++i) {
+                if (typeof d.addresses[i] !== "object")
+                    throw TypeError(".Peer.addresses: object expected");
+                m.addresses[i] = $root.Address.fromObject(d.addresses[i]);
+            }
+        }
+Line 199: m.addresses = []
+Line 200: {
+                if (typeof d.addresses[i] !== "object")
+                    throw TypeError(".Peer.addresses: object expected");
+                m.addresses[i] = $root.Address.fromObject(d.addresses[i]);
+            }
+Line 203: m.addresses[i] = $root.Address.fromObject(d.addresses[i])
+Line 206: {
+            if (!Array.isArray(d.protocols))
+                throw TypeError(".Peer.protocols: array expected");
+            m.protocols = [];
+            for (var i = 0; i < d.protocols.length; ++i) {
+                m.protocols[i] = String(d.protocols[i]);
+            }
+        }
+Line 209: m.protocols = []
+Line 210: {
+                m.protocols[i] = String(d.protocols[i]);
+            }
+Line 211: m.protocols[i] = String(d.protocols[i])
+Line 214: {
+            if (!Array.isArray(d.metadata))
+                throw TypeError(".Peer.metadata: array expected");
+            m.metadata = [];
+            for (var i = 0; i < d.metadata.length; ++i) {
+                if (typeof d.metadata[i] !== "object")
+                    throw TypeError(".Peer.metadata: object expected");
+                m.metadata[i] = $root.Metadata.fromObject(d.metadata[i]);
+            }
+        }
+Line 217: m.metadata = []
+Line 218: {
+                if (typeof d.metadata[i] !== "object")
+                    throw TypeError(".Peer.metadata: object expected");
+                m.metadata[i] = $root.Metadata.fromObject(d.metadata[i]);
+            }
+Line 221: m.metadata[i] = $root.Metadata.fromObject(d.metadata[i])
+Line 252: {
+            d.addresses = [];
+            d.protocols = [];
+            d.metadata = [];
+        }
+Line 253: d.addresses = []
+Line 254: d.protocols = []
+Line 255: d.metadata = []
+Line 257: {
+            d.addresses = [];
+            for (var j = 0; j < m.addresses.length; ++j) {
+                d.addresses[j] = $root.Address.toObject(m.addresses[j], o);
+            }
+        }
+Line 258: d.addresses = []
+Line 259: {
+                d.addresses[j] = $root.Address.toObject(m.addresses[j], o);
+            }
+Line 260: d.addresses[j] = $root.Address.toObject(m.addresses[j], o)
+Line 263: {
+            d.protocols = [];
+            for (var j = 0; j < m.protocols.length; ++j) {
+                d.protocols[j] = m.protocols[j];
+            }
+        }
+Line 264: d.protocols = []
+Line 265: {
+                d.protocols[j] = m.protocols[j];
+            }
+Line 266: d.protocols[j] = m.protocols[j]
+Line 269: {
+            d.metadata = [];
+            for (var j = 0; j < m.metadata.length; ++j) {
+                d.metadata[j] = $root.Metadata.toObject(m.metadata[j], o);
+            }
+        }
+Line 270: d.metadata = []
+Line 271: {
+                d.metadata[j] = $root.Metadata.toObject(m.metadata[j], o);
+            }
+Line 272: d.metadata[j] = $root.Metadata.toObject(m.metadata[j], o)
+Line 276: Array.prototype.slice.call(m.pubKey)
+Line 281: Array.prototype.slice.call(m.peerRecordEnvelope)
+Line 296: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 302: {
+
+    /**
+     * Properties of an Address.
+     * @exports IAddress
+     * @interface IAddress
+     * @property {Uint8Array|null} [multiaddr] Address multiaddr
+     * @property {boolean|null} [isCertified] Address isCertified
+     */
+
+    /**
+     * Constructs a new Address.
+     * @exports Address
+     * @classdesc Represents an Address.
+     * @implements IAddress
+     * @constructor
+     * @param {IAddress=} [p] Properties to set
+     */
+    function Address(p) {
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * Address multiaddr.
+     * @member {Uint8Array} multiaddr
+     * @memberof Address
+     * @instance
+     */
+    Address.prototype.multiaddr = $util.newBuffer([]);
+
+    /**
+     * Address isCertified.
+     * @member {boolean|null|undefined} isCertified
+     * @memberof Address
+     * @instance
+     */
+    Address.prototype.isCertified = ...
+Line 322: Object.keys(p)
+Line 333: Address.prototype.multiaddr = $util.newBuffer([])
+Line 352: Object.defineProperty(Address.prototype, "_isCertified", {
+        get: $util.oneOfGetter($oneOfFields = ["isCertified"]),
+        set: $util.oneOfSetter($oneOfFields)
+    })
+Line 353: _tmp_38.get = $util.oneOfGetter($oneOfFields = ["isCertified"])
+Line 369: Object.hasOwnProperty.call(m, "multiaddr")
+Line 371: Object.hasOwnProperty.call(m, "isCertified")
+Line 372: w.uint32(16).bool(m.isCertified)
+Line 398: r.bool()
+Line 401: r.skipType(t & 7)
+Line 448: {
+                d.multiaddr = [];
+                if (o.bytes !== Array)
+                    d.multiaddr = $util.newBuffer(d.multiaddr);
+            }
+Line 449: d.multiaddr = []
+Line 455: Array.prototype.slice.call(m.multiaddr)
+Line 473: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+Line 479: {
+
+    /**
+     * Properties of a Metadata.
+     * @exports IMetadata
+     * @interface IMetadata
+     * @property {string|null} [key] Metadata key
+     * @property {Uint8Array|null} [value] Metadata value
+     */
+
+    /**
+     * Constructs a new Metadata.
+     * @exports Metadata
+     * @classdesc Represents a Metadata.
+     * @implements IMetadata
+     * @constructor
+     * @param {IMetadata=} [p] Properties to set
+     */
+    function Metadata(p) {
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+
+    /**
+     * Metadata key.
+     * @member {string} key
+     * @memberof Metadata
+     * @instance
+     */
+    Metadata.prototype.key = "";
+
+    /**
+     * Metadata value.
+     * @member {Uint8Array} value
+     * @memberof Metadata
+     * @instance
+     */
+    Metadata.prototype.value = $util.newBuffer([]);
+
+    /**
+     * Encodes the specified Metadata message. Do...
+Line 499: Object.keys(p)
+Line 518: Metadata.prototype.value = $util.newBuffer([])
+Line 532: Object.hasOwnProperty.call(m, "key")
+Line 534: Object.hasOwnProperty.call(m, "value")
+Line 564: r.skipType(t & 7)
+Line 612: {
+                d.value = [];
+                if (o.bytes !== Array)
+                    d.value = $util.newBuffer(d.value);
+            }
+Line 613: d.value = []
+Line 622: Array.prototype.slice.call(m.value)
+Line 635: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-12/pb/proto-book.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 27: {
+        this.protocols = [];
+        if (p)
+            for (var ks = Object.keys(p), i = 0; i < ks.length; ++i)
+                if (p[ks[i]] != null)
+                    this[ks[i]] = p[ks[i]];
+    }
+Line 28: this.protocols = []
+Line 30: Object.keys(p)
+Line 83: m.protocols.push(r.string())
+Line 86: r.skipType(t & 7)
+Line 105: {
+            if (!Array.isArray(d.protocols))
+                throw TypeError(".Protocols.protocols: array expected");
+            m.protocols = [];
+            for (var i = 0; i < d.protocols.length; ++i) {
+                m.protocols[i] = String(d.protocols[i]);
+            }
+        }
+Line 108: m.protocols = []
+Line 109: {
+                m.protocols[i] = String(d.protocols[i]);
+            }
+Line 110: m.protocols[i] = String(d.protocols[i])
+Line 129: {
+            d.protocols = [];
+        }
+Line 130: d.protocols = []
+Line 132: {
+            d.protocols = [];
+            for (var j = 0; j < m.protocols.length; ++j) {
+                d.protocols[j] = m.protocols[j];
+            }
+        }
+Line 133: d.protocols = []
+Line 134: {
+                d.protocols[j] = m.protocols[j];
+            }
+Line 135: d.protocols[j] = m.protocols[j]
+Line 149: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-8/index.js
+// ======================================================================
+Line 2: var CID = require("multiformats/cid").CID
+Line 3: var Key = require("interface-datastore/key").Key
+Line 4: var debug = require("debug")
+Line 5: var length = require("it-length")
+Line 6: var base32 = require("multiformats/bases/base32").base32
+Line 7: var raw = require("multiformats/codecs/raw")
+Line 8: var mhd = require("multiformats/hashes/digest")
+Line 34: key.toString()
+Line 54: key.toString()
+Line 58: CID.createV1(raw.code, digest)
+Line 73: blockstore.open()
+Line 77: const blockCount = await length(unwrapped.queryKeys({
+    filters: [(key) => {
+      const newKey = keyFunction(key)
+
+      return newKey.toString() !== key.toString()
+    }]
+  }))
+Line 78: _tmp_9.filters = [(key) => {
+      const newKey = keyFunction(key)
+
+      return newKey.toString() !== key.toString()
+    }]
+Line 79: const newKey = keyFunction(key)
+Line 81: newKey.toString()
+Line 85: {
+    let counter = 0
+
+    for await (const block of unwrapped.query({})) {
+      const newKey = keyFunction(block.key)
+
+      // If the Key is base32 CIDv0 then there's nothing to do
+      if (newKey.toString() !== block.key.toString()) {
+        counter += 1
+        log(`Migrating Block from ${block.key} to ${newKey}`, await unwrapped.has(block.key))
+
+        await unwrapped.delete(block.key)
+        await unwrapped.put(newKey, block.value)
+
+        onProgress((counter / blockCount) * 100, `Migrated Block from ${block.key} to ${newKey}`)
+      }
+    }
+  }
+Line 88: for await (const block of unwrapped.query({})) {
+      const newKey = keyFunction(block.key)
+
+      // If the Key is base32 CIDv0 then there's nothing to do
+      if (newKey.toString() !== block.key.toString()) {
+        counter += 1
+        log(`Migrating Block from ${block.key} to ${newKey}`, await unwrapped.has(block.key))
+
+        await unwrapped.delete(block.key)
+        await unwrapped.put(newKey, block.value)
+
+        onProgress((counter / blockCount) * 100, `Migrated Block from ${block.key} to ${newKey}`)
+      }
+    }
+Line 89: const newKey = keyFunction(block.key)
+Line 92: block.key.toString()
+
+// File: src/migrations/migration-9/index.js
+// ======================================================================
+Line 2: var CID = require("multiformats/cid").CID
+Line 3: var dagPb = require("@ipld/dag-pb")
+Line 4: var cbor = require("cborg")
+Line 5: var pinset = require("./pin-set.js")
+Line 6: var PIN_DS_KEY = require("./utils.js").PIN_DS_KEY
+Line 7: var length = require("it-length")
+Line 8: var sha256 = require("multiformats/hashes/sha2").sha256
+Line 9: var mhd = require("multiformats/hashes/digest")
+Line 10: var base32 = require("multiformats/bases/base32").base32
+Line 38: _iterator_0.next()
+Line 54: cidToKey(cid)
+Line 59: _iterator_1.next()
+Line 75: cidToKey(cid)
+Line 90: {
+  const recursivePins = []
+  const directPins = []
+  let counter = 0
+  const pinCount = await length(pinstore.queryKeys({}))
+
+  for await (const { key, value } of pinstore.query({})) {
+    counter++
+    const pin = cbor.decode(value)
+    const cid = CID.create(
+      pin.version || 0,
+      pin.codec || dagPb.code,
+      mhd.decode(base32.decode('b' + key.toString().toLowerCase().split('/').pop()))
+    )
+
+    if (pin.depth === 0) {
+      onProgress((counter / pinCount) * 100, `Reverted direct pin ${cid}`)
+
+      directPins.push(cid)
+    } else {
+      onProgress((counter / pinCount) * 100, `Reverted recursive pin ${cid}`)
+
+      recursivePins.push(cid)
+    }
+  }
+
+  onProgress(100, 'Updating pin root')
+  const pinRoot = {
+    Links: [
+      await pinset.storeSet(blockstore, PinTypes.direct, directPins),
+      await pinset.storeSet(blockstore, PinTypes.recursive, recursivePins)
+    ]
+  }
+  const buf = dagPb.encode(pinRoot)
+  const digest = await sha256.digest(buf)
+  const cid = CID....
+Line 91: const recursivePins = []
+Line 92: const directPins = []
+Line 96: for await (const { key, value } of pinstore.query({})) {
+    counter++
+    const pin = cbor.decode(value)
+    const cid = CID.create(
+      pin.version || 0,
+      pin.codec || dagPb.code,
+      mhd.decode(base32.decode('b' + key.toString().toLowerCase().split('/').pop()))
+    )
+
+    if (pin.depth === 0) {
+      onProgress((counter / pinCount) * 100, `Reverted direct pin ${cid}`)
+
+      directPins.push(cid)
+    } else {
+      onProgress((counter / pinCount) * 100, `Reverted recursive pin ${cid}`)
+
+      recursivePins.push(cid)
+    }
+  }
+Line 102: key.toString()
+Line 108: directPins.push(cid)
+Line 112: recursivePins.push(cid)
+Line 119: _tmp_8.push(await pinset.storeSet(blockstore, PinTypes.direct, directPins))
+Line 120: _tmp_8.push(await pinset.storeSet(blockstore, PinTypes.recursive, recursivePins))
+Line 125: CID.createV0(digest)
+Line 141: blockstore.open()
+Line 142: datastore.open()
+Line 143: pinstore.open()
+
+// File: src/migrations/migration-9/pin-set.js
+// ======================================================================
+Line 2: var CID = require("multiformats/cid").CID
+Line 3: var ipfs = require("./pin.js").ipfs
+Line 5: var fnv1a = require("fnv1a")
+Line 6: var varint = require("varint")
+Line 7: var dagPb = require("@ipld/dag-pb")
+Line 8: var DEFAULT_FANOUT = require("./utils.js").DEFAULT_FANOUT
+Line 9: var uint8ArrayConcat = require("uint8arrays/concat").concat
+Line 10: var uint8ArrayCompare = require("uint8arrays/compare").compare
+Line 11: var uint8ArrayToString = require("uint8arrays/to-string").toString
+Line 12: var uint8ArrayFromString = require("uint8arrays/from-string").fromString
+Line 13: var sha256 = require("multiformats/hashes/sha2").sha256
+Line 51: PinSet.toObject(PinSet.decode(hdrSlice), {
+    defaults: false,
+    arrays: true,
+    longs: Number,
+    objects: false
+  })
+Line 76: {
+  const buffer = new Uint8Array(4)
+  const dataView = new DataView(buffer.buffer)
+  dataView.setUint32(0, seed, true)
+  const encodedKey = uint8ArrayFromString(key.toString())
+  const data = uint8ArrayConcat([buffer, encodedKey], buffer.byteLength + encodedKey.byteLength)
+
+  return fnv1a(uint8ArrayToString(data))
+}
+Line 80: uint8ArrayFromString(key.toString())
+Line 81: const data = uint8ArrayConcat([buffer, encodedKey], buffer.byteLength + encodedKey.byteLength)
+Line 95: _iterator_0.next()
+Line 122: {
+  const link = rootNode.Links.find(l => l.Name === name)
+
+  if (!link) {
+    throw new Error('No link found with name ' + name)
+  }
+
+  const buf = await blockstore.get(link.Hash)
+  const node = dagPb.decode(buf)
+
+  yield * walkItems(blockstore, node)
+}
+Line 123: const link = rootNode.Links.find(l => l.Name === name)
+Line 146: {
+    const pbHeader = PinSet.encode({
+      version: 1,
+      fanout: DEFAULT_FANOUT,
+      seed: depth
+    }).finish()
+
+    const header = varint.encode(pbHeader.length)
+    const headerBuf = uint8ArrayConcat([header, pbHeader])
+    const fanoutLinks = []
+
+    for (let i = 0; i < DEFAULT_FANOUT; i++) {
+      fanoutLinks.push({
+        Name: '',
+        Tsize: 1,
+        Hash: EMPTY_KEY
+      })
+    }
+
+    if (pins.length <= MAX_ITEMS) {
+      const nodes = pins
+        .map(item => {
+          return ({
+            link: {
+              Name: '',
+              Tsize: 1,
+              Hash: item.key
+            },
+            data: item.data || new Uint8Array()
+          })
+        })
+        // sorting makes any ordering of `pins` produce the same DAGNode
+        .sort((a, b) => {
+          return uint8ArrayCompare(a.link.Hash.bytes, b.link.Hash.bytes)
+        })
+
+      const rootLinks = fanoutLinks.concat(nodes.map(item => item.link))
+      const rootData = uint8ArrayConcat([head...
+Line 154: const headerBuf = uint8ArrayConcat([header, pbHeader])
+Line 155: const fanoutLinks = []
+Line 158: fanoutLinks.push({
+        Name: '',
+        Tsize: 1,
+        Hash: EMPTY_KEY
+      })
+Line 165: {
+      const nodes = pins
+        .map(item => {
+          return ({
+            link: {
+              Name: '',
+              Tsize: 1,
+              Hash: item.key
+            },
+            data: item.data || new Uint8Array()
+          })
+        })
+        // sorting makes any ordering of `pins` produce the same DAGNode
+        .sort((a, b) => {
+          return uint8ArrayCompare(a.link.Hash.bytes, b.link.Hash.bytes)
+        })
+
+      const rootLinks = fanoutLinks.concat(nodes.map(item => item.link))
+      const rootData = uint8ArrayConcat([headerBuf, ...nodes.map(item => item.data)])
+
+      return {
+        Data: rootData,
+        Links: rootLinks
+      }
+    }
+Line 166: pins
+        .map(item => {
+          return ({
+            link: {
+              Name: '',
+              Tsize: 1,
+              Hash: item.key
+            },
+            data: item.data || new Uint8Array()
+          })
+        })
+        // sorting makes any ordering of `pins` produce the same DAGNode
+        .sort((a, b) => {
+          return uint8ArrayCompare(a.link.Hash.bytes, b.link.Hash.bytes)
+        })
+Line 183: const rootData = uint8ArrayConcat([headerBuf, ...nodes.map(item => item.data)])
+Line 201: {
+        const n = hash(depth, pin.key) % DEFAULT_FANOUT
+        // @ts-ignore
+        bins[n] = n in bins ? bins[n].concat([pin]) : [pin]
+        return bins
+      }
+Line 202: hash(depth, pin.key)
+Line 204: bins[n] = n in bins ? bins[n].concat([pin]) : [pin]
+Line 209: _iterator_1.next()
+Line 227: {
+      const buf = dagPb.encode(child)
+      const digest = await sha256.digest(buf)
+      const cid = CID.createV0(digest)
+
+      await blockstore.put(cid, buf)
+
+      const size = child.Links.reduce((acc, curr) => acc + (curr.Tsize || 0), 0) + buf.length
+
+      fanoutLinks[binIdx] = {
+        Name: '',
+        Tsize: size,
+        Hash: cid
+      }
+    }
+Line 230: CID.createV0(digest)
+Line 236: fanoutLinks[binIdx] = {
+        Name: '',
+        Tsize: size,
+        Hash: cid
+      }
+Line 258: CID.createV0(digest)
+
+// File: src/migrations/migration-9/pin.js
+// ======================================================================
+Line 2: var $protobuf = require("protobufjs/minimal.js")
+Line 49: Object.keys(p)
+Line 90: Object.hasOwnProperty.call(m, "version")
+Line 92: Object.hasOwnProperty.call(m, "fanout")
+Line 94: Object.hasOwnProperty.call(m, "seed")
+Line 127: r.skipType(t & 7)
+Line 196: this.constructor.toObject(this, $protobuf.util.toJSONOptions)
+
+// File: src/migrations/migration-9/utils.js
+// ======================================================================
+Line 2: var Key = require("interface-datastore/key").Key
+Line 3: var base32 = require("multiformats/bases/base32").base32
+Line 4: var CID = require("multiformats/cid").CID
+
+// File: src/repo/init.js
+// ======================================================================
+Line 2: var debug = require("debug")
+Line 3: var VERSION_KEY = require("../utils.js").VERSION_KEY
+Line 4: var MissingRepoOptionsError = require("../errors.js").MissingRepoOptionsError
+Line 19: root.open()
+
+// File: src/repo/version.js
+// ======================================================================
+Line 2: var isRepoInitialized = require("./init.js").isRepoInitialized
+Line 3: var NotInitializedRepoError = require("../errors.js").NotInitializedRepoError
+Line 4: var VERSION_KEY = require("../utils.js").VERSION_KEY
+Line 5: var uint8ArrayFromString = require("uint8arrays/from-string").fromString
+Line 6: var uint8ArrayToString = require("uint8arrays/to-string").toString
+Line 21: store.open()
+Line 24: parseInt(uint8ArrayToString(await store.get(VERSION_KEY)))
+Line 42: store.open()
+Line 43: uint8ArrayFromString(String(version))
+
+// File: src/types.ts
+// ======================================================================
+Line 1: var Datastore = require("interface-datastore").Datastore
+Line 2: var Blockstore = require("interface-blockstore").Blockstore
+
+// File: src/utils.js
+// ======================================================================
+Line 2: var Key = require("interface-datastore/key").Key
+Line 3: var notFoundError = require("datastore-core/errors").notFoundError
+Line 60: key.toString()
+Line 94: key.toString()
+Line 113: store.get.bind(store)
+Line 114: store.has.bind(store)

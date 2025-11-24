@@ -1,0 +1,4655 @@
+// File: main.js
+// ======================================================================
+Line 3: module.exports = require('./src/PublicApi')
+
+// File: src/Aggregation.js
+// ======================================================================
+Line 3: const BasicColumn = require('./BasicColumn')
+Line 4: const AggregationColumn = require('./AggregationColumn')
+Line 5: const AggregationExpression = require('./AggregationExpression')
+Line 6: const PropertiesPicker = require('./PropertiesPicker')
+Line 7: const AggregationCallRuntime = require('./AggregationCallRuntime')
+Line 8: const DataRow = require('./DataRow')
+Line 9: const AsyncUtils = require('./AsyncUtils')
+Line 21: {
+		this.runtimeContext = runtimeContext;
+		this.expressions = expressions;
+		this.lastRow = null;
+
+		this.aggregationCallRuntimes = [];
+
+		const aggregations = this.runtimeContext[this.runtimeContext.aggregationsPropertyName];
+
+		for (const expression of this.expressions) {
+			if (!(expression instanceof AggregationExpression)) {
+				continue;
+			}
+
+			for (const ac of expression.aggregationCalls) {
+				const state = new AggregationCallRuntime(preparingContext, runtimeContext, ac);
+
+				this.aggregationCallRuntimes.push(state);
+
+				aggregations[ac.node.id] = state.result.bind(state);
+			}
+		}
+
+		const basicResultSetsMap = new Map;
+		const aggregationResultSetsMap = new Map;
+
+		for (const expression of this.expressions) {
+			if (expression instanceof AggregationColumn) {
+				aggregationResultSetsMap.set(expression.alias, expression.result);
+			} else if (expression instanceof BasicColumn) {
+				basicResultSetsMap.set(expression.alias, expression.valueSource());
+			}
+		}
+
+		this.bas...
+Line 26: this.aggregationCallRuntimes = []
+Line 28: const aggregations = this.runtimeContext[this.runtimeContext.aggregationsPropertyName]
+Line 30: _iterator_0.next()
+Line 35: for (const ac of expression.aggregationCalls) {
+				const state = new AggregationCallRuntime(preparingContext, runtimeContext, ac);
+
+				this.aggregationCallRuntimes.push(state);
+
+				aggregations[ac.node.id] = state.result.bind(state);
+			}
+Line 38: this.aggregationCallRuntimes.push(state)
+Line 40: aggregations[ac.node.id] = state.result.bind(state)
+Line 47: _iterator_2.next()
+Line 61: _iterator_3.next()
+Line 62: call.instance.init()
+Line 97: {
+					row[DataRow.AGGREGATION_CACHE_PROPERTY][call.call.node.id] = result;
+					done();
+				}
+Line 98: row[DataRow.AGGREGATION_CACHE_PROPERTY][call.call.node.id] = result
+Line 99: done()
+Line 112: _iterator_4.next()
+
+// File: src/AggregationCall.js
+// ======================================================================
+Line 3: AggregationCall = src/AggregationCall.js::program:AggregationCall:<init>
+Line 16: this.args = node.args.values.map(sqlToJs.nodeToFunction.bind(sqlToJs))
+
+// File: src/AggregationCallRuntime.js
+// ======================================================================
+Line 24: done()
+Line 33: done(this.instance.resultSync())
+
+// File: src/AggregationColumn.js
+// ======================================================================
+Line 3: const AggregationExpression = require('./AggregationExpression')
+
+// File: src/AggregationExpression.js
+// ======================================================================
+Line 3: const SqlNodes = require('./sql/Nodes')
+Line 4: const BasicExpression = require('./BasicExpression')
+Line 5: const AggregationFunction = require('./AggregationFunction')
+Line 6: const AggregationCall = require('./AggregationCall')
+Line 7: const SqlLogicError = require('./error/SqlLogicError')
+Line 8: const ExpressionAnalyser = require('./ExpressionAnalyser')
+Line 10: AggregationExpression = src/AggregationExpression.js::program:AggregationExpression:<init>
+Line 25: this.result = preparingContext.sqlToJs.nodeToFunction(expression)
+Line 33: {
+		const calls = [];
+		const sqlToJs = this.preparingContext.sqlToJs;
+
+		const nodes = this.expression.childNodesRecursive().concat([this.expression]);
+
+		for (const node of nodes) {
+			if (!(node instanceof SqlNodes.Call)) {
+				continue;
+			}
+
+			const func = this.preparingContext.functionsMap.need(node.function.getFragments());
+
+			if (!(func.prototype instanceof AggregationFunction)) {
+				continue;
+			}
+
+			for (const arg of node.args.values) {
+				if (this.expressionAnalyser.isAggregationExpression(arg)) {
+					throw new SqlLogicError('Nested aggregation function is not alowed');
+				}
+			}
+
+			calls.push(new AggregationCall(sqlToJs, node, func));
+		}
+
+		return calls;
+	}
+Line 34: const calls = []
+Line 37: const nodes = this.expression.childNodesRecursive().concat([this.expression])
+Line 39: _iterator_0.next()
+Line 44: this.preparingContext.functionsMap.need(node.function.getFragments())
+Line 50: _iterator_1.next()
+Line 56: calls.push(new AggregationCall(sqlToJs, node, func))
+
+// File: src/AggregationFunction.js
+// ======================================================================
+Line 3: const ImplementationRequired = require('./error/ImplementationRequired')
+Line 43: module.exports = AggregationFunction
+
+// File: src/AggregationFunctionAsync.js
+// ======================================================================
+Line 3: const AggregationFunction = require('./AggregationFunction')
+Line 4: const ImplementationRequired = require('./error/ImplementationRequired')
+Line 29: module.exports = AggregationFunctionAsync
+
+// File: src/AggregationFunctionSync.js
+// ======================================================================
+Line 3: const AggregationFunction = require('./AggregationFunction')
+Line 4: const ImplementationRequired = require('./error/ImplementationRequired')
+Line 28: module.exports = AggregationFunctionSync
+
+// File: src/Aliaser.js
+// ======================================================================
+Line 3: const ComplexIdentsMap = require('./ComplexIdentsMap')
+Line 4: const BasicColumn = require('./BasicColumn')
+Line 5: const Nodes = require('./sql/Nodes')
+Line 18: _iterator_0.next()
+Line 38: node.getFragments()
+
+// File: src/AsyncUtils.js
+// ======================================================================
+Line 25: next()
+Line 31: {
+			const elt = array[offset];
+
+			offset++;
+
+			cbWasCalled = false;
+			asyncExpected = false;
+
+			eachCb(elt, nextCb);
+
+			if (!cbWasCalled) {
+				asyncExpected = true;
+
+				// callback is async, waiting for nextCb() call
+
+				return;
+			}
+		}
+Line 32: const elt = array[offset]
+Line 34: offset++
+Line 55: next()
+
+// File: src/BasicColumn.js
+// ======================================================================
+Line 3: const BasicExpression = require('./BasicExpression')
+
+// File: src/BasicExpression.js
+// ======================================================================
+Line 3: const SqlNodes = require('./sql/Nodes')
+Line 4: const DataRow = require('./DataRow')
+Line 38: this.expression.getFragments()
+
+// File: src/BasicFunction.js
+// ======================================================================
+Line 3: const ImplementationRequired = require('./error/ImplementationRequired')
+Line 4: const SqlFunctionArgumentError = require('./error/SqlFunctionArgumentError')
+Line 31: module.exports = BasicFunction
+
+// File: src/Binder.js
+// ======================================================================
+Line 3: const ProgramError = require('./error/ProgramError')
+Line 4: const Nodes = require('./sql/Nodes')
+Line 47: {
+		if (!(values instanceof Array)) {
+			throw new ProgramError('must be an array');
+		}
+
+		const nodes = [];
+
+		for (const i in values) {
+			try {
+				nodes.push(Binder._scalarValueToAst(values[i]));
+			} catch (e) {
+				throw new ProgramError('value at offset #' + i + ': ' + e.message);
+			}
+		}
+
+		return new Nodes.ExpressionsList(nodes);
+	}
+Line 52: const nodes = []
+Line 54: _iterator_0.next()
+Line 55: {
+				nodes.push(Binder._scalarValueToAst(values[i]));
+			}
+Line 56: nodes.push(Binder._scalarValueToAst(values[i]))
+Line 72: {
+		let ast = null;
+
+		try {
+			if (Binder._isListIdent(ident)) {
+				ast = Binder._listValuesToAst(value);
+			} else {
+				ast = Binder._scalarValueToAst(value);
+			}
+		} catch (e) {
+			throw new ProgramError('Bind ' + ident + ': ' + e.message);
+		}
+
+		if (ident in this.binds) {
+			throw new ProgramError('Duplicate bind base name: ' + ident);
+		}
+
+		this.binds[ident] = ast;
+	}
+Line 89: this.binds[ident] = ast
+
+// File: src/Collator.js
+// ======================================================================
+Line 3: const DataType = require('./DataType')
+Line 4: const NumberUtils = require('./NumberUtils')
+Line 5: const STRING = require('./sqlFunctions/basic/STRING')
+Line 91: {
+		const s = STRING.prototype.call([value]);
+
+		return s;
+	}
+Line 92: const s = STRING.prototype.call([value])
+
+// File: src/ColumnsAnalyser.js
+// ======================================================================
+Line 3: const SqlNodes = require('./sql/Nodes')
+Line 4: const BasicColumn = require('./BasicColumn')
+Line 5: const AggregationColumn = require('./AggregationColumn')
+Line 6: const SqlLogicError = require('./error/SqlLogicError')
+Line 7: const BasicExpression = require('./BasicExpression')
+Line 8: const ExpressionAnalyser = require('./ExpressionAnalyser')
+Line 9: const AggregationExpression = require('./AggregationExpression')
+Line 34: _iterator_0.next()
+Line 68: column.alias.getFragments()
+Line 74: {
+				alias = column.expression.getFragments().slice();
+				alias[0] = '@';
+			}
+Line 75: column.expression.getFragments()
+Line 76: alias[0] = '@'
+Line 80: {
+			alias = ['@', column.expressionSqlString];
+		}
+Line 81: alias = ['@', column.expressionSqlString]
+
+// File: src/ComplexIdentsMap.js
+// ======================================================================
+Line 3: const AlreadyExists = require('./error/AlreadyExists')
+Line 4: const NotFound = require('./error/NotFound')
+Line 27: {
+		const key = this._key(path);
+
+		if (this.map[key]) {
+			throw new AlreadyExists('ident ', path.join('.'));
+		}
+
+		this.map[key] = object;
+	}
+Line 31: path.join('.')
+Line 34: this.map[key] = object
+Line 47: path.join('.')
+Line 55: _iterator_0.next()
+Line 56: _tmp_3.push(this._unkey(k))
+
+// File: src/DataProvider.js
+// ======================================================================
+Line 3: const DataSource = require('./DataSource')
+Line 4: const DataSourceRead = require('./dataSource/DataSourceRead')
+Line 5: const ProgramError = require('./error/ProgramError')
+Line 6: const JlTransformsChain = require('./stream/JlTransformsChain')
+Line 25: {
+		const chain = this.dataSourceAnalyzer.createCallChain(tableNode.source);
+		const streamsChain = this.createStreamsChain(chain);
+		const stream = this.createResultStream(streamsChain);
+
+		const resolvedAlias = streamsChain[streamsChain.length - 1].alias;
+		const alias = (tableNode.alias && tableNode.alias.name) || resolvedAlias;
+
+		return new DataSource(stream, alias);
+	}
+Line 30: const resolvedAlias = streamsChain[streamsChain.length - 1].alias
+Line 42: {
+		if (start instanceof DataSourceRead) {
+			return [this.createStream(start.desc, start.location, start.options)];
+		}
+
+		const source = this.createStreamsChain(start.input);
+
+		const transform = this.createStream(start.desc, source[source.length - 1], start.options);
+
+		return source.concat([transform]);
+	}
+Line 44: _tmp_2.push(this.createStream(start.desc, start.location, start.options))
+Line 49: const transform = this.createStream(start.desc, source[source.length - 1], start.options)
+Line 51: _tmp_3.push(transform)
+Line 60: {
+		if (!streamsChain.length) {
+			throw new ProgramError('Empty streams chain');
+		}
+
+		var end = streamsChain[0].stream;
+
+		for (let i = 1; i < streamsChain.length; i++) {
+			end = end.pipe(streamsChain[i].stream);
+		}
+
+		return end;
+	}
+Line 65: var end = streamsChain[0].stream
+Line 67: {
+			end = end.pipe(streamsChain[i].stream);
+		}
+Line 68: end = end.pipe(streamsChain[i].stream)
+Line 83: desc.createStream(source, options)
+Line 85: {
+			const chain = [];
+			let alias = null;
+
+			for (const ds of s) {
+				const dss = this.ensureDataSource(ds);
+
+				chain.push(dss.stream);
+
+				if (dss.alias !== null && dss.alias !== undefined) {
+					alias = dss.alias;
+				}
+			}
+
+			s = new DataSource(new JlTransformsChain(chain), alias);
+		}
+Line 86: const chain = []
+Line 89: _iterator_0.next()
+Line 90: this.ensureDataSource(ds)
+Line 92: chain.push(dss.stream)
+Line 102: this.ensureDataSource(s)
+
+// File: src/DataSourceApiResolver.js
+// ======================================================================
+Line 3: const DataSourceResolver = require('./DataSourceResolver')
+Line 4: const ComplexIdentsMap = require('./ComplexIdentsMap')
+Line 42: {
+		if (!pathFragments.length) {
+			return null;
+		}
+
+		const last = pathFragments[pathFragments.length - 1];
+
+		if (/^[a-z_][a-z0-9_]*$/i.test(last)) {
+			return last;
+		}
+
+		return null;
+	}
+Line 47: const last = pathFragments[pathFragments.length - 1]
+Line 49: /^[a-z_][a-z0-9_]*$/i.test(last)
+
+// File: src/DataSourceResolver.js
+// ======================================================================
+Line 3: const DataSource = require('./DataSource')
+Line 4: const ImplementationRequired = require('./error/ImplementationRequired')
+Line 5: const JlTransformsChain = require('./stream/JlTransformsChain')
+Line 6: const JsonSplitter = require('./stream/JsonSplitter')
+Line 7: const ChunkJoiner = require('./stream/ChunkJoiner')
+Line 8: const JsonParser = require('./stream/JsonParser')
+Line 32: _tmp_1.push(stream)
+Line 33: _tmp_1.push(new ChunkJoiner)
+Line 39: _tmp_5.push(stream)
+Line 40: _tmp_5.push(new JsonSplitter)
+Line 41: _tmp_5.push(new JsonParser)
+
+// File: src/DataSourceResolversPool.js
+// ======================================================================
+Line 3: const DataSource = require('./DataSource')
+Line 8: {
+		this.resolvers = [];
+	}
+Line 9: this.resolvers = []
+Line 19: this.resolvers.push(resolver)
+Line 29: _iterator_0.next()
+Line 36: resolver.extractAlias(pathFragments)
+Line 50: _iterator_1.next()
+Line 51: resolver.extractAlias(pathFragments)
+
+// File: src/DeepCloner.js
+// ======================================================================
+Line 56: for (const k in object) {
+			copy[k] = DeepCloner.clone(object[k]);
+		}
+Line 57: copy[k] = DeepCloner.clone(object[k])
+
+// File: src/Engine.js
+// ======================================================================
+Line 3: const SqlParser = require('./sql/Parser')
+Line 4: const SqlNodes = require('./sql/Nodes')
+Line 5: const SqlToJs = require('./SqlToJs')
+Line 7: const PreparingContext = require('./PreparingContext')
+Line 8: const RuntimeContext = require('./RuntimeContext')
+Line 9: const FunctionsMap = require('./FunctionsMap')
+Line 11: const DataSourceNotFound = require('./error/DataSourceNotFound')
+Line 13: const PublicApiOptions = require('./PublicApiOptions')
+Line 14: const DataSource = require('./DataSource')
+Line 15: const DataSourceApiResolver = require('./DataSourceApiResolver')
+Line 16: const DataSourceResolversPool = require('./DataSourceResolversPool')
+Line 17: const DataProvider = require('./DataProvider')
+Line 18: const DataSourceAnalyzer = require('./dataSource/DataSourceAnalyzer')
+Line 19: const DataFunctionsRegistry = require('./dataSource/DataFunctionsRegistry')
+Line 20: const DataFunctionDescription = require('./dataSource/DataFunctionDescription')
+Line 22: const Select = require('./Select')
+Line 23: const Insert = require('./Insert')
+Line 24: const Update = require('./Update')
+Line 26: const path = require('path')
+Line 28: Engine = src/Engine.js::program:Engine:<init>
+Line 37: this.functionsMap = this.createFunctionsMap()
+Line 95: _iterator_0.next()
+Line 102: const dataFunctionsRegistry = new DataFunctionsRegistry()
+Line 120: for (const ft in this.options.dataFunctions) {
+			const map = this.options.dataFunctions[ft];
+
+			for (const name in map) {
+				dataFunctionsRegistry.add(map[name]);
+			}
+		}
+Line 121: const map = this.options.dataFunctions[ft]
+Line 123: for (const name in map) {
+				dataFunctionsRegistry.add(map[name]);
+			}
+Line 124: dataFunctionsRegistry.add(map[name])
+Line 128: const dataSourceAnalyzer = new DataSourceAnalyzer(
+			sqlToJs,
+			dataFunctionsRegistry,
+			this.options.dataFunctionsDefaults.read,
+			this.options.dataFunctionsDefaults.transform
+		)
+Line 142: {
+		const map = new FunctionsMap;
+
+		// Generated by
+		// ls */*.js | awk '{print "\t\tmap.add([path.parse('\''"$1"'\'').name], require('\''./sqlFunctions/"$1"'\''));"}'
+
+		map.add([path.parse('aggregation/AVG.js').name], require('./sqlFunctions/aggregation/AVG.js'));
+		map.add([path.parse('aggregation/COUNT.js').name], require('./sqlFunctions/aggregation/COUNT.js'));
+		map.add([path.parse('aggregation/COUNT_DISTINCT.js').name], require('./sqlFunctions/aggregation/COUNT_DISTINCT.js'));
+		map.add([path.parse('aggregation/MAX.js').name], require('./sqlFunctions/aggregation/MAX.js'));
+		map.add([path.parse('aggregation/MIN.js').name], require('./sqlFunctions/aggregation/MIN.js'));
+		map.add([path.parse('aggregation/SUM.js').name], require('./sqlFunctions/aggregation/SUM.js'));
+		map.add([path.parse('basic/CEIL.js').name], require('./sqlFunctions/basic/CEIL.js'));
+		map.add([path.parse('basic/COALESCE.js').name], require('./sqlFunctions/basic/COALESCE.js'));
+		map.add([path.parse('basic...
+Line 143: const map = new FunctionsMap
+Line 148: map.add([path.parse('aggregation/AVG.js').name], require('./sqlFunctions/aggregation/AVG.js'))
+Line 149: map.add([path.parse('aggregation/COUNT.js').name], require('./sqlFunctions/aggregation/COUNT.js'))
+Line 150: map.add([path.parse('aggregation/COUNT_DISTINCT.js').name], require('./sqlFunctions/aggregation/COUNT_DISTINCT.js'))
+Line 151: map.add([path.parse('aggregation/MAX.js').name], require('./sqlFunctions/aggregation/MAX.js'))
+Line 152: map.add([path.parse('aggregation/MIN.js').name], require('./sqlFunctions/aggregation/MIN.js'))
+Line 153: map.add([path.parse('aggregation/SUM.js').name], require('./sqlFunctions/aggregation/SUM.js'))
+Line 154: map.add([path.parse('basic/CEIL.js').name], require('./sqlFunctions/basic/CEIL.js'))
+Line 155: map.add([path.parse('basic/COALESCE.js').name], require('./sqlFunctions/basic/COALESCE.js'))
+Line 156: map.add([path.parse('basic/CONCAT.js').name], require('./sqlFunctions/basic/CONCAT.js'))
+Line 157: map.add([path.parse('basic/DATE.js').name], require('./sqlFunctions/basic/DATE.js'))
+Line 158: map.add([path.parse('basic/FLOOR.js').name], require('./sqlFunctions/basic/FLOOR.js'))
+Line 159: map.add([path.parse('basic/FROM_UNIXTIME.js').name], require('./sqlFunctions/basic/FROM_UNIXTIME.js'))
+Line 160: map.add([path.parse('basic/IF.js').name], require('./sqlFunctions/basic/IF.js'))
+Line 161: map.add([path.parse('basic/NOW.js').name], require('./sqlFunctions/basic/NOW.js'))
+Line 162: map.add([path.parse('basic/NUMBER.js').name], require('./sqlFunctions/basic/NUMBER.js'))
+Line 163: map.add([path.parse('basic/RAND.js').name], require('./sqlFunctions/basic/RAND.js'))
+Line 164: map.add([path.parse('basic/ROUND.js').name], require('./sqlFunctions/basic/ROUND.js'))
+Line 165: map.add([path.parse('basic/STRING.js').name], require('./sqlFunctions/basic/STRING.js'))
+Line 166: map.add([path.parse('basic/UNIX_TIMESTAMP.js').name], require('./sqlFunctions/basic/UNIX_TIMESTAMP.js'))
+
+// File: src/Explainer.js
+// ======================================================================
+Line 3: const JlTransformsChain = require('./stream/JlTransformsChain')
+Line 18: {
+			explain.childs = [];
+
+			for (const child of stream.streams) {
+				explain.childs.push(this._createItemsByTransform(child));
+			}
+		}
+Line 19: explain.childs = []
+Line 21: _iterator_0.next()
+Line 22: explain.childs.push(this._createItemsByTransform(child))
+
+// File: src/ExpressionAnalyser.js
+// ======================================================================
+Line 3: const SqlNodes = require('./sql/Nodes')
+Line 4: const AggregationFunction = require('./AggregationFunction')
+Line 5: const DataType = require('./DataType')
+Line 22: this.preparingContext.functionsMap.need(call.function.getFragments())
+Line 50: new Map([
+			[SqlNodes.BinaryArithmeticOperation, DataType.NUMBER],
+			[SqlNodes.UnaryArithmeticOperation, DataType.NUMBER],
+			[SqlNodes.Number, DataType.NUMBER],
+
+			[SqlNodes.String, DataType.STRING],
+
+			[SqlNodes.LogicalOperation, DataType.BOOL],
+			[SqlNodes.UnaryLogicalOperation, DataType.BOOL],
+			[SqlNodes.ComparisonOperation, DataType.BOOL],
+		])
+Line 51: _tmp_3.push([SqlNodes.BinaryArithmeticOperation, DataType.NUMBER])
+Line 52: _tmp_3.push([SqlNodes.UnaryArithmeticOperation, DataType.NUMBER])
+Line 53: _tmp_3.push([SqlNodes.Number, DataType.NUMBER])
+Line 55: _tmp_3.push([SqlNodes.String, DataType.STRING])
+Line 57: _tmp_3.push([SqlNodes.LogicalOperation, DataType.BOOL])
+Line 58: _tmp_3.push([SqlNodes.UnaryLogicalOperation, DataType.BOOL])
+Line 59: _tmp_3.push([SqlNodes.ComparisonOperation, DataType.BOOL])
+Line 62: _iterator_0.next()
+Line 73: this.preparingContext.functionsMap.need(expression.function.getFragments())
+Line 75: func.dataType()
+Line 89: _tmp_13.push(expression.getFragments()[0])
+Line 94: _iterator_1.next()
+Line 95: for (const name of this.extractUsedSources(child)) {
+				used[name] = true;
+			}
+Line 96: used[name] = true
+Line 100: Object.keys(used)
+
+// File: src/FunctionsMap.js
+// ======================================================================
+Line 3: const ComplexIdentsMap = require('./ComplexIdentsMap')
+Line 13: module.exports = FunctionsMap
+
+// File: src/Insert.js
+// ======================================================================
+Line 3: const Append = require('./stream/Append')
+Line 4: const DataRow = require('./DataRow')
+Line 26: {
+		const dummyRow = new DataRow({});
+		const rows = [];
+
+		for (const exp of this.ast.rows) {
+			rows.push(this.preparingContext.sqlToJs.nodeToFunction(exp)(dummyRow));
+		}
+
+		return new Append(rows);
+	}
+Line 28: const rows = []
+Line 30: _iterator_0.next()
+Line 31: rows.push(this.preparingContext.sqlToJs.nodeToFunction(exp)(dummyRow))
+
+// File: src/Join.js
+// ======================================================================
+Line 3: const Nodes = require('./sql/Nodes')
+Line 4: const SqlNotSupported = require('./error/SqlNotSupported')
+Line 5: const ExpressionAnalyser = require('./ExpressionAnalyser')
+Line 18: {
+		this.type = type;
+		this.preparingContext = preparingContext;
+		this.joiningDataSource = joiningSourceStream;
+		this.joiningDataSourceName = joiningSourceStream.alias;
+		this.ast = ast;
+
+		this.joiningDataSourceSortingsColumns = [];
+		this.mainDataSourceSortingsColumns = [];
+
+		this.parseAst(ast);
+	}
+Line 25: this.joiningDataSourceSortingsColumns = []
+Line 26: this.mainDataSourceSortingsColumns = []
+Line 28: this.parseAst(ast)
+Line 37: {
+		if (ast instanceof Nodes.Brackets) {
+			this.parseAst(ast.expression);
+
+			return;
+		}
+
+		if (!(ast instanceof Nodes.ComparisonOperation)) {
+			throw new SqlNotSupported('Only basic JOIN ON expression is supported: @source1.field1 = @source2.field2');
+		}
+
+		if (ast.operator !== '=') {
+			throw new SqlNotSupported('Only operator = is supported yet in JOIN ON');
+		}
+
+		const expressionAnalyser = new ExpressionAnalyser(this.preparingContext);
+		const usedLeft = expressionAnalyser.extractUsedSources(ast.left);
+		const usedRight = expressionAnalyser.extractUsedSources(ast.right);
+
+		const sortingJoining = [];
+		const sortingMain = [];
+
+		if (usedLeft.includes(this.joiningDataSourceName)) {
+			if (usedRight.includes(this.joiningDataSourceName) || usedLeft.length > 1) {
+				throw new SqlNotSupported('Only basic JOIN ON expression is supported: @source1.field1 = @source2.field2');
+			}
+
+			sortingJoining.push(ast.left);
+			sortingMain.push(ast.right);
+
+		} else if (usedRight.includes(t...
+Line 39: this.parseAst(ast.expression)
+Line 56: const sortingJoining = []
+Line 57: const sortingMain = []
+Line 59: usedLeft.includes(this.joiningDataSourceName)
+Line 60: usedRight.includes(this.joiningDataSourceName)
+Line 64: sortingJoining.push(ast.left)
+Line 65: sortingMain.push(ast.right)
+Line 67: usedRight.includes(this.joiningDataSourceName)
+Line 68: usedLeft.includes(this.joiningDataSourceName)
+Line 72: sortingJoining.push(ast.right)
+Line 73: sortingMain.push(ast.left)
+
+// File: src/JoinOptions.js
+// ======================================================================
+Line 3: const ProgramError = require('./error/ProgramError')
+Line 18: for (const k in options) {
+			if (!this.hasOwnProperty(k)) {
+				throw new ProgramError('Unknown Join option: ' + k);
+			}
+
+			this[k] = options[k];
+		}
+Line 23: this[k] = options[k]
+
+// File: src/NumberUtils.js
+// ======================================================================
+Line 30: {
+		const m = string.match(/^(-|)(?:([0-9]*)(?:\.([0-9]+))?)[eE]([-+]?[0-9]+)/);
+
+		if (!m) {
+			return string;
+		}
+
+		const [, sign, int, float, exp] = m;
+
+		if (int.length !== 1 || int[0] === '0') {
+			// v8 не генерит такого сам
+			throw new Error('not supported');
+		}
+
+		const dotPosition = (+exp) + 1;
+		const digits = int + (float === undefined ? '' : float);
+
+		if (dotPosition >= digits.length) {
+			return sign + digits + '0'.repeat(dotPosition - digits.length);
+		} else if (dotPosition < 0) {
+			return sign + '0.' + '0'.repeat(-dotPosition) + digits;
+		} else if (dotPosition === 0) {
+			return sign + '0.' + digits;
+		} else {
+			return sign + digits.substr(0, dotPosition) + '.' + digits.substr(dotPosition);
+		}
+	}
+Line 31: const m = string.match(/^(-|)(?:([0-9]*)(?:\.([0-9]+))?)[eE]([-+]?[0-9]+)/)
+Line 37: const [, sign, int, float, exp] = m
+Line 44: +exp
+
+// File: src/Order.js
+// ======================================================================
+Line 3: Order = src/Order.js::program:Order:<init>
+Line 14: this.valueFunction = valueFunction
+
+// File: src/PreparingContext.js
+// ======================================================================
+Line 3: const PublicApiOptions = require('./PublicApiOptions')
+
+// File: src/PropertiesPicker.js
+// ======================================================================
+Line 51: _iterator_0.next()
+Line 54: {
+				env.functions.push(source);
+				getter = 'env.functions[' + (env.functions.length - 1) + '](row)';
+			}
+Line 55: env.functions.push(source)
+Line 56: getter = 'env.functions[' + (env.functions.length - 1) + '](row)'
+Line 64: for (const i in path) {
+				const p = path[i];
+
+				code += '\tif (typeof(' + v + ') !== "object" || ' + v + ' === null) {\n';
+				code += '\t\tcontinue;\n';
+				code += '\t}';
+
+				if (i < path.length - 1) {
+					code += 'else if (!(' + JSON.stringify(p) + ' in ' + v + ')) {\n';
+					code += '\t\t' + v + '[' + JSON.stringify(p) + '] = {};\n';
+					code += '\t}';
+				}
+
+				code += '\n\n';
+
+				v += '[' + JSON.stringify(p) + ']';
+			}
+Line 65: const p = path[i]
+Line 71: {
+					code += 'else if (!(' + JSON.stringify(p) + ' in ' + v + ')) {\n';
+					code += '\t\t' + v + '[' + JSON.stringify(p) + '] = {};\n';
+					code += '\t}';
+				}
+Line 73: code += '\t\t' + v + '[' + JSON.stringify(p) + '] = {};\n'
+Line 79: v += '[' + JSON.stringify(p) + ']'
+Line 89: (new Function('env', 'row', 'to', code)).bind(undefined, env)
+Line 98: {
+		const env = {
+			functions: []
+		};
+
+		const resultObject = {};
+
+		for (const [path, source] of paths) {
+			if (typeof(source) === 'function') {
+				env.functions.push(source);
+				PropertiesPicker._objectSetProperty(
+					path,
+					resultObject,
+					'env.functions[' + (env.functions.length - 1) + '](row)'
+				);
+			} else {
+				PropertiesPicker._objectSetProperty(path, resultObject, PropertiesPicker._compileGetterCode(source));
+			}
+		}
+
+		const genObjectLiteral = (val) => {
+			const lines = [];
+
+			for (const k in val) {
+				const v = val[k];
+
+				if (typeof(v) === 'string') {
+					continue;
+				}
+
+				const code = genObjectLiteral(v);
+				const indentedCode = code.replace(/\n(.+)/g, '\n\t$1');
+
+				lines.push('\t' + JSON.stringify(k) + ': ' + indentedCode);
+			}
+
+			return '{\n' + lines.join(',\n') + '\n}';
+		};
+
+		const genPropertiesAssigns = (prefix, path, val, tmpVar) => {
+			const lines = [];
+
+			for (const k in val) {
+				const v = val[k];
+				const propIdent = prefix ...
+Line 105: _iterator_2.next()
+Line 106: {
+				env.functions.push(source);
+				PropertiesPicker._objectSetProperty(
+					path,
+					resultObject,
+					'env.functions[' + (env.functions.length - 1) + '](row)'
+				);
+			}
+Line 107: env.functions.push(source)
+Line 108: PropertiesPicker._objectSetProperty(
+					path,
+					resultObject,
+					'env.functions[' + (env.functions.length - 1) + '](row)'
+				)
+Line 111: 'env.functions[' + (env.functions.length - 1) + '](row)'
+Line 118: {
+			const lines = [];
+
+			for (const k in val) {
+				const v = val[k];
+
+				if (typeof(v) === 'string') {
+					continue;
+				}
+
+				const code = genObjectLiteral(v);
+				const indentedCode = code.replace(/\n(.+)/g, '\n\t$1');
+
+				lines.push('\t' + JSON.stringify(k) + ': ' + indentedCode);
+			}
+
+			return '{\n' + lines.join(',\n') + '\n}';
+		}
+Line 119: const lines = []
+Line 121: for (const k in val) {
+				const v = val[k];
+
+				if (typeof(v) === 'string') {
+					continue;
+				}
+
+				const code = genObjectLiteral(v);
+				const indentedCode = code.replace(/\n(.+)/g, '\n\t$1');
+
+				lines.push('\t' + JSON.stringify(k) + ': ' + indentedCode);
+			}
+Line 122: const v = val[k]
+Line 128: genObjectLiteral(v)
+Line 131: lines.push('\t' + JSON.stringify(k) + ': ' + indentedCode)
+Line 134: lines.join(',\n')
+Line 137: {
+			const lines = [];
+
+			for (const k in val) {
+				const v = val[k];
+				const propIdent = prefix + '[' + JSON.stringify(k) + ']';
+
+				if (typeof(v) !== 'string') {
+					lines.push(...genPropertiesAssigns(propIdent, path.concat([k]), v, tmpVar));
+					continue;
+				}
+
+				let code = tmpVar + ' = ' + v + ';\n';
+
+				code += 'if (' + tmpVar + ' !== undefined) {\n';
+				code += '\t' + propIdent + ' = tmp;\n';
+				code += '}\n';
+
+				lines.push(code);
+			}
+
+			return lines;
+		}
+Line 138: const lines = []
+Line 140: for (const k in val) {
+				const v = val[k];
+				const propIdent = prefix + '[' + JSON.stringify(k) + ']';
+
+				if (typeof(v) !== 'string') {
+					lines.push(...genPropertiesAssigns(propIdent, path.concat([k]), v, tmpVar));
+					continue;
+				}
+
+				let code = tmpVar + ' = ' + v + ';\n';
+
+				code += 'if (' + tmpVar + ' !== undefined) {\n';
+				code += '\t' + propIdent + ' = tmp;\n';
+				code += '}\n';
+
+				lines.push(code);
+			}
+Line 141: const v = val[k]
+Line 142: const propIdent = prefix + '[' + JSON.stringify(k) + ']'
+Line 144: {
+					lines.push(...genPropertiesAssigns(propIdent, path.concat([k]), v, tmpVar));
+					continue;
+				}
+Line 145: lines.push(...genPropertiesAssigns(propIdent, path.concat([k]), v, tmpVar))
+Line 155: lines.push(code)
+Line 161: genObjectLiteral(resultObject)
+Line 164: code += genPropertiesAssigns('result', [], resultObject, 'tmp').join('\n') + '\n'
+Line 167: (new Function('env', 'row', code)).bind(undefined, env)
+Line 176: {
+		var levels = [];
+		var rel = 'row';
+
+		for (let i = 0; i < path.length - 1; i++) {
+			const fragment = path[i];
+
+			rel += '[' + JSON.stringify(fragment) + ']';
+			levels.push('(' + rel + ' || undefined)');
+		}
+
+		levels.push(rel + '[' + JSON.stringify(path[path.length - 1]) + ']');
+
+		if (levels.length > 1) {
+			return '(' + levels.join(' && ') + ')';
+		} else {
+			return levels[0];
+		}
+	}
+Line 177: var levels = []
+Line 180: {
+			const fragment = path[i];
+
+			rel += '[' + JSON.stringify(fragment) + ']';
+			levels.push('(' + rel + ' || undefined)');
+		}
+Line 181: const fragment = path[i]
+Line 183: rel += '[' + JSON.stringify(fragment) + ']'
+Line 184: levels.push('(' + rel + ' || undefined)')
+Line 187: levels.push(rel + '[' + JSON.stringify(path[path.length - 1]) + ']')
+Line 190: levels.join(' && ')
+Line 206: {
+			const seg = path[pathOffset];
+
+			if (pathOffset >= path.length - 1) {
+				obj[seg] = value;
+
+				return true;
+			}
+
+			var childObject;
+
+			if (seg in obj) {
+				childObject = obj[seg];
+			} else {
+				childObject = {};
+			}
+
+			if (typeof(childObject) !== 'object' || childObject === null) {
+				return false;
+			}
+
+			const found = deepSet(path, pathOffset + 1, childObject, value);
+
+			if (found) {
+				obj[seg] = childObject;
+			}
+
+			return found;
+		}
+Line 207: const seg = path[pathOffset]
+Line 209: {
+				obj[seg] = value;
+
+				return true;
+			}
+Line 210: obj[seg] = value
+Line 217: {
+				childObject = obj[seg];
+			}
+Line 218: childObject = obj[seg]
+Line 229: {
+				obj[seg] = childObject;
+			}
+Line 230: obj[seg] = childObject
+
+// File: src/PublicApi.js
+// ======================================================================
+Line 3: const Engine = require('./Engine')
+Line 4: const PublicSelect = require('./public/PublicSelect')
+Line 5: const PublicApiOptions = require('./PublicApiOptions')
+Line 6: const DataSourceApiResolver = require('./DataSourceApiResolver')
+Line 7: const Explainer = require('./Explainer')
+Line 46: PublicApi.DataSourceResolver = require('./DataSourceResolver')
+Line 47: PublicApi.DataSource = require('./DataSource')
+Line 49: PublicApi.exceptions = {
+	JlException: require('./error/JlException'),
+	SqlFunctionArgumentError: require('./error/SqlFunctionArgumentError'),
+	SqlLogicError: require('./error/SqlLogicError'),
+	SqlNotSupported: require('./error/SqlNotSupported'),
+	JsonParsingError: require('./error/JsonParsingError'),
+	DataSourceNotFound: require('./error/DataSourceNotFound')
+}
+Line 50: _tmp_7.JlException = require('./error/JlException')
+Line 51: _tmp_7.SqlFunctionArgumentError = require('./error/SqlFunctionArgumentError')
+Line 52: _tmp_7.SqlLogicError = require('./error/SqlLogicError')
+Line 53: _tmp_7.SqlNotSupported = require('./error/SqlNotSupported')
+Line 54: _tmp_7.JsonParsingError = require('./error/JsonParsingError')
+Line 55: _tmp_7.DataSourceNotFound = require('./error/DataSourceNotFound')
+Line 58: PublicApi.version = require('../package.json').version
+
+// File: src/PublicApiOptions.js
+// ======================================================================
+Line 3: const assert = require('assert')
+Line 4: const SortOptions = require('./SortOptions')
+Line 5: const JoinOptions = require('./JoinOptions')
+Line 6: const DataSource = require('./DataSource')
+Line 7: const ProgramError = require('./error/ProgramError')
+Line 8: const DataFunctionDescription = require('./dataSource/DataFunctionDescription')
+Line 10: PublicApiOptions = src/PublicApiOptions.js::program:PublicApiOptions:<init>
+Line 13: {
+		this.tmpDir = null;
+		this.forceInMemory = undefined;
+		this.sortOptions = null;
+		this.joinOptions = null;
+		this.dataSourceResolvers = [];
+		this.dataFunctions = {
+			read: {},
+			transform: {}
+		};
+
+		this.dataFunctionsDefaults = {
+			read: 'INTERNAL',
+			transform: null
+		};
+
+		for (const k in options) {
+			if (!this.hasOwnProperty(k)) {
+				throw new ProgramError('Unknown API option: ' + k);
+			}
+
+			this[k] = options[k];
+		}
+
+		for (const name in this.dataFunctions.read) {
+			const decl = this.dataFunctions.read[name];
+
+			this.dataFunctions.read[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_READ,
+				name,
+				decl
+			);
+		}
+
+		for (const name in this.dataFunctions.transform) {
+			const decl = this.dataFunctions.transform[name];
+
+			this.dataFunctions.transform[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_TRANSFORM,
+				name,
+				decl
+			);
+		}
+
+		if (!options.sortOptions)...
+Line 18: this.dataSourceResolvers = []
+Line 29: for (const k in options) {
+			if (!this.hasOwnProperty(k)) {
+				throw new ProgramError('Unknown API option: ' + k);
+			}
+
+			this[k] = options[k];
+		}
+Line 34: this[k] = options[k]
+Line 37: for (const name in this.dataFunctions.read) {
+			const decl = this.dataFunctions.read[name];
+
+			this.dataFunctions.read[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_READ,
+				name,
+				decl
+			);
+		}
+Line 38: const decl = this.dataFunctions.read[name]
+Line 40: this.dataFunctions.read[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_READ,
+				name,
+				decl
+			)
+Line 47: for (const name in this.dataFunctions.transform) {
+			const decl = this.dataFunctions.transform[name];
+
+			this.dataFunctions.transform[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_TRANSFORM,
+				name,
+				decl
+			);
+		}
+Line 48: const decl = this.dataFunctions.transform[name]
+Line 50: this.dataFunctions.transform[name] = PublicApiOptions.dataFunctionDeclarationToDescription(
+				DataFunctionDescription.TYPE_TRANSFORM,
+				name,
+				decl
+			)
+Line 115: desc = new DataFunctionDescription(type, name, decl, inputType, outputType)
+Line 136: desc = new DataFunctionDescription(type, name, decl.ctor, decl.inputType || null, decl.outputType)
+
+// File: src/Quoter.js
+// ======================================================================
+Line 14: Quoter.unescape(stringWoQuotes)
+Line 37: Quoter.unescape(stringWoQuotes)
+Line 62: for (const char in customEscapes) {
+			specialChars[char] = customEscapes[char];
+		}
+Line 63: specialChars[char] = customEscapes[char]
+Line 71: _iterator_1.next()
+Line 76: {
+						unescapedString += specialChars[char](char, position - 1);
+					}
+Line 77: unescapedString += specialChars[char](char, position - 1)
+Line 78: {
+						unescapedString += specialChars[char];
+					}
+Line 79: unescapedString += specialChars[char]
+
+// File: src/RegexpUtils.js
+// ======================================================================
+Line 3: const RegexpInfo = require('./RegexpInfo')
+Line 4: const RegexpSyntaxError = require('./error/RegexpSyntaxError')
+Line 15: {
+		const m = string.match(/^\/((?:\\.|[^\\/])*)\/([a-z]*)$/i);
+
+		if (!m) {
+			throw new RegexpSyntaxError(string);
+		}
+
+		let source = m[1];
+		const flags = m[2];
+
+		if (source === '') {
+			// avoid comment-like regex `//`
+			source = '(?:)';
+		}
+
+		try {
+			const regexp = new RegExp(source, flags);
+
+			return new RegexpInfo(source, flags, regexp);
+		} catch (e) {
+			throw new RegexpSyntaxError(e.message + ': ' + string);
+		}
+	}
+Line 16: const m = string.match(/^\/((?:\\.|[^\\/])*)\/([a-z]*)$/i)
+Line 22: let source = m[1]
+Line 23: const flags = m[2]
+
+// File: src/RuntimeContext.js
+// ======================================================================
+Line 3: const BasicFunction = require('./BasicFunction')
+Line 4: const ProgramError = require('./error/ProgramError')
+Line 6: RuntimeContext = src/RuntimeContext.js::program:RuntimeContext:<init>
+Line 16: this.basicFunctionsPropertyName = 'basicFunctions'
+Line 21: for (const [path, func] of functionsMap) {
+			if (path.length > 1) {
+				throw new ProgramError('Multilevel names for functions is not supported');
+			}
+
+			if (!(func.prototype instanceof BasicFunction)) {
+				continue;
+			}
+
+			const f = new func;
+
+			this.basicFunctions[path[0]] = f.call.bind(f);
+		}
+Line 32: this.basicFunctions[path[0]] = f.call.bind(f)
+
+// File: src/Select.js
+// ======================================================================
+Line 3: const ColumnsAnalyser = require('./ColumnsAnalyser')
+Line 4: const Aliaser = require('./Aliaser')
+Line 5: const Sorter = require('./stream/Sorter')
+Line 6: const Filter = require('./stream/Filter')
+Line 7: const Joiner = require('./stream/Joiner')
+Line 8: const PropertiesPickerTransformer = require('./stream/PropertiesPickerTransformer')
+Line 9: const Groupper = require('./stream/Groupper')
+Line 10: const Order = require('./Order')
+Line 11: const Terminator = require('./stream/Terminator')
+Line 12: const Join = require('./Join')
+Line 13: const Mutator = require('./stream/Mutator')
+Line 14: const Aggregation = require('./Aggregation')
+Line 15: const AggregationExpression = require('./AggregationExpression')
+Line 16: const JlTransformsChain = require('./stream/JlTransformsChain')
+Line 17: const DataRow = require('./DataRow')
+Line 18: const DataSource = require('./DataSource')
+Line 19: const DataType = require('./DataType')
+Line 20: const Nodes = require('./sql/Nodes')
+Line 21: const ExpressionAnalyser = require('./ExpressionAnalyser')
+Line 23: const SqlNotSupported = require('./error/SqlNotSupported')
+Line 24: const SqlLogicError = require('./error/SqlLogicError')
+Line 25: const NotSupported = require('./error/NotSupported')
+Line 26: const DataSourceNotFound = require('./error/DataSourceNotFound')
+Line 37: {
+		const ast = queryAst.clone();
+
+		if (ast.limit) {
+			throw new SqlNotSupported('LIMIT is not supported yet');
+		}
+
+		if (ast.distinct && ast.groups.length) {
+			throw new SqlNotSupported('SELECT DISTINCT and GROUP BY');
+		}
+
+		/**
+		 * @type {DataProvider}
+		 */
+		this.dataProvider = dataProvider;
+
+		/**
+		 * @type {PreparingContext}
+		 */
+		this.preparingContext = preparingContext;
+
+		this.expressionAnalyser = new ExpressionAnalyser(this.preparingContext);
+
+		/**
+		 * @type {PreparingContext}
+		 */
+		this.runtimeContext = runtimeContext;
+		this.sqlToJs = preparingContext.sqlToJs;
+		this.ast = ast;
+
+		const columnsAnalyser = new ColumnsAnalyser(preparingContext);
+
+		this.columns = columnsAnalyser.analyseColumns(ast.columns);
+
+		const aliaser = new Aliaser(this.columns);
+
+		if (ast.where) {
+			aliaser.expandInplace(ast.where);
+		}
+
+		if (ast.groups) {
+			for (const group of ast.groups) {
+				aliaser.expandInplace(group);
+			}
+		}
+
+		if (this.ast.where && columnsAnalyser.expressio...
+Line 78: _iterator_0.next()
+Line 87: this.expressions = []
+Line 89: _iterator_1.next()
+Line 90: this.expressions.push(column)
+Line 93: _iterator_2.next()
+Line 94: this.expressions.push(columnsAnalyser.analyseExpression(order.expression))
+Line 98: this.expressions.push(columnsAnalyser.analyseExpression(this.ast.having))
+Line 118: this.createSorterInstance(orders)
+Line 157: tableAst.source.getFragments()
+Line 171: {
+		const joins = [];
+
+		for (const joinAst of this.ast.joins) {
+			let joinType;
+
+			if (joinAst instanceof Nodes.LeftJoin) {
+				joinType = Join.LEFT;
+			} else if (joinAst instanceof Nodes.InnerJoin) {
+				joinType = Join.INNER;
+			} else {
+				throw new SqlNotSupported('INNER ans LEFT JOINs only supported yet');
+			}
+
+			const dataSource = this.resolveDataSource(joinAst.table);
+
+			if (dataSource.alias === null || dataSource.alias === undefined) {
+				throw new SqlLogicError('Tables must have an alias');
+			}
+
+			joins.push(new Join(
+				joinType,
+				this.preparingContext,
+				dataSource,
+				joinAst.expression
+			));
+		}
+
+		return joins;
+	}
+Line 172: const joins = []
+Line 174: _iterator_3.next()
+Line 191: joins.push(new Join(
+				joinType,
+				this.preparingContext,
+				dataSource,
+				joinAst.expression
+			))
+Line 213: const orders = ordersOrGroups.map(item => {
+			const valueFunc = this.sqlToJs.nodeToFunction(item.expression);
+			const direction = item.direction === 'DESC' ? Order.DIRECTION_DESC : Order.DIRECTION_ASC;
+
+			const dataType = this.expressionAnalyser.determineExpressionDataType(item.expression);
+
+			return new Order(valueFunc, direction, dataType === DataType.MIXED ? DataType.STRING : dataType);
+		})
+Line 214: const valueFunc = this.sqlToJs.nodeToFunction(item.expression)
+Line 231: _iterator_4.next()
+Line 255: {
+		const groupper = this.createGroupper();
+
+		if (!groupper) {
+			return null;
+		}
+
+		if (this.ast.distinct) {
+			const sorter = this.createSorterInstance(this.orders(this.ast.columns));
+
+			const chain = new JlTransformsChain([sorter, groupper]);
+
+			return chain;
+		}
+
+		if (!this.ast.groups.length) {
+			// implicit GROUP BY
+			return groupper;
+		}
+
+		// make pre-sorting
+		const sorter = this.createSorterInstance(this.orders(this.ast.groups));
+
+		const chain = new JlTransformsChain([sorter, groupper]);
+
+		return chain;
+	}
+Line 262: {
+			const sorter = this.createSorterInstance(this.orders(this.ast.columns));
+
+			const chain = new JlTransformsChain([sorter, groupper]);
+
+			return chain;
+		}
+Line 263: this.createSorterInstance(this.orders(this.ast.columns))
+Line 265: const chain = new JlTransformsChain([sorter, groupper])
+Line 276: this.createSorterInstance(this.orders(this.ast.groups))
+Line 278: const chain = new JlTransformsChain([sorter, groupper])
+Line 290: {
+			throw new NotSupported('Only Equi Join is supported: ON @joined.field = [@main.]field');
+		}
+Line 291: throw new NotSupported('Only Equi Join is supported: ON @joined.field = [@main.]field');
+Line 294: {
+			const s = {};
+
+			s[join.joiningDataSourceName] = row;
+
+			return new DataRow(s);
+		}
+Line 297: s[join.joiningDataSourceName] = row
+Line 302: this.createSorterInstance(this.orders(
+			join.joiningDataSourceSortingsColumns.map(e => new Nodes.Brackets(e))
+		))
+Line 306: this.createSorterInstance(this.orders(
+			join.mainDataSourceSortingsColumns.map(e => new Nodes.Brackets(e))
+		))
+Line 310: const joiner = new Joiner(
+			this.preparingContext,
+			join,
+			this.sqlToJs.nodeToFunction(join.mainDataSourceSortingsColumns[0]),
+			mainSorter,
+			this.sqlToJs.nodeToFunction(join.joiningDataSourceSortingsColumns[0]),
+			new JlTransformsChain([join.joiningDataSource.stream, joiningWrapper, joiningSorter])
+		)
+Line 313: this.sqlToJs.nodeToFunction(join.mainDataSourceSortingsColumns[0])
+Line 315: this.sqlToJs.nodeToFunction(join.joiningDataSourceSortingsColumns[0])
+Line 316: _tmp_41.push(join.joiningDataSource.stream)
+Line 320: _tmp_42.push(mainSorter)
+Line 321: _tmp_42.push(new Terminator)
+Line 322: _tmp_42.push(joiner)
+Line 330: {
+		const pipeline = [];
+
+		if (this.ast.table) {
+			// FROM clause
+			if (this.ast.table.alias) {
+				throw new SqlNotSupported('Data source in FROM should not have an alias');
+			}
+
+			const mainDataSource = this.resolveDataSource(this.ast.table);
+
+			pipeline.push(new Terminator);
+			pipeline.push(mainDataSource.stream);
+		}
+
+		pipeline.push(new Mutator(DataRow.wrap));
+
+		const joins = this.joins();
+
+		for (const join of joins) {
+			pipeline.push(...this.joinerPipeline(join));
+		}
+
+		const filter = this.filter();
+
+		if (filter) {
+			pipeline.push(filter);
+		}
+
+		const groupper = this.groupper();
+
+		if (groupper) {
+			pipeline.push(groupper);
+		} else if (this.columns.size) {
+			/*
+			 * группировщик сам создаёт строки с нужными полями, поэтому вычленение
+			 * полей нужно только для безгруппировочных запросов
+			 */
+			const m = new Map;
+
+			for (const [path, column] of this.columns) {
+				m.set(path, column.valueSource());
+			}
+
+			pipeline.push(new PropertiesPickerTransformer(m...
+Line 331: const pipeline = []
+Line 341: pipeline.push(new Terminator)
+Line 342: pipeline.push(mainDataSource.stream)
+Line 345: pipeline.push(new Mutator(DataRow.wrap))
+Line 349: _iterator_5.next()
+Line 350: pipeline.push(...this.joinerPipeline(join))
+Line 356: pipeline.push(filter)
+Line 359: this.groupper()
+Line 362: pipeline.push(groupper)
+Line 370: _iterator_6.next()
+Line 374: pipeline.push(new PropertiesPickerTransformer(m, this.ast.allColumns))
+Line 380: pipeline.push(having)
+Line 386: pipeline.push(sorter)
+Line 389: pipeline.push(
+			new Mutator(row => {
+				return row.sources[DataSource.DEFAULT_NAME] || {};
+			})
+		)
+Line 408: keyGenerators = this.ast.columns.map(c => this.sqlToJs.nodeToFunction(c.expression))
+Line 425: keyGenerators = this.ast.groups.map(g => this.sqlToJs.nodeToFunction(g.expression))
+Line 430: {
+			keyGeneratorCb = keyGenerators[0];
+		}
+Line 431: keyGeneratorCb = keyGenerators[0]
+
+// File: src/SortOptions.js
+// ======================================================================
+Line 3: const ProgramError = require('./error/ProgramError')
+Line 8: {
+		this.path = 'sort';
+		this.unique = false;
+		this.numeric = false;
+		this.reverse = false;
+		this.stable = false;
+		this.merge = false;
+		this.ignoreCase = false;
+		this.sortByHash = false;
+		this.tmpDir = null;
+		this.bufferSize = 64 * 1024 * 1024;
+		this.separator = '\t';
+		this.threads = null;
+		this.keys = [];
+
+		this.inMemoryBufferSize = 16000;
+		this.forceInMemory = undefined;
+
+		for (const k in options) {
+			if (!this.hasOwnProperty(k)) {
+				throw new ProgramError('Unknown option: ' + k);
+			}
+
+			this[k] = options[k];
+		}
+	}
+Line 21: this.keys = []
+Line 26: for (const k in options) {
+			if (!this.hasOwnProperty(k)) {
+				throw new ProgramError('Unknown option: ' + k);
+			}
+
+			this[k] = options[k];
+		}
+Line 31: this[k] = options[k]
+
+// File: src/SqlToJs.js
+// ======================================================================
+Line 3: const AggregationFunction = require('./AggregationFunction')
+Line 4: const SqlToJsHelpers = require('./SqlToJsHelpers')
+Line 5: const RegexpUtils = require('./RegexpUtils')
+Line 6: const RuntimeContext = require('./RuntimeContext')
+Line 7: const FunctionsMap = require('./FunctionsMap')
+Line 9: const ProgramError = require('./error/ProgramError')
+Line 11: SqlToJs = src/SqlToJs.js::program:SqlToJs:<init>
+Line 19: runtimeContext = runtimeContext === void 0 ? new RuntimeContext(new FunctionsMap) : runtimeContext
+Line 24: this.basicFunctionsPropertyName = 'this.' + this.runtimeContext.basicFunctionsPropertyName
+Line 43: node.type()
+Line 61: (new Function(
+			['_helpers', this.rowArgumentName],
+			'return ' + this.nodeToCode(node)
+		)).bind(this.runtimeContext, this.helpers)
+Line 62: _tmp_7.push(this.rowArgumentName)
+Line 78: {
+		/*
+		 * SQL: `a`.`b`.`c`
+		 * JS: ((item.a || undefined) && (item.a.b || undefined) && item.a.b.c)
+		 */
+		if (columnIdent.expandedAlias) {
+			return this.nodeToCode(columnIdent.expandedAlias);
+		}
+
+		var levels = [];
+		var rel = this.rowVarName;
+		const frags = columnIdent.getFragments();
+
+		for (let i = 0; i < frags.length - 1; i++) {
+			const fragment = frags[i];
+
+			rel += '[' + JSON.stringify(fragment) + ']';
+			levels.push('(' + rel + ' || undefined)');
+		}
+
+		levels.push(rel + '[' + JSON.stringify(frags[frags.length - 1]) + ']');
+
+		if (levels.length > 1) {
+			return '(' + levels.join(' && ') + ')';
+		} else {
+			return levels[0];
+		}
+
+	}
+Line 87: var levels = []
+Line 89: columnIdent.getFragments()
+Line 91: {
+			const fragment = frags[i];
+
+			rel += '[' + JSON.stringify(fragment) + ']';
+			levels.push('(' + rel + ' || undefined)');
+		}
+Line 92: const fragment = frags[i]
+Line 94: rel += '[' + JSON.stringify(fragment) + ']'
+Line 95: levels.push('(' + rel + ' || undefined)')
+Line 98: levels.push(rel + '[' + JSON.stringify(frags[frags.length - 1]) + ']')
+Line 101: levels.join(' && ')
+Line 112: functionIdent.getFragments()
+				.map(s => s.toUpperCase())
+				.map(JSON.stringify)
+				.join('][')
+Line 122: call.function.getFragments()
+Line 124: {
+			/*
+			 * Результат агрегирующей функции берётс из закешированного значения,
+			 * а кеш генерится в Aggregation
+			 */
+			const nodeKey = JSON.stringify(call.id);
+
+			const code = this.aggregationCacheVarName + '[' + nodeKey + ']';
+
+			return code;
+		}
+Line 131: const code = this.aggregationCacheVarName + '[' + nodeKey + ']'
+Line 186: binary.right.deepType()
+Line 206: _iterator_0.next()
+Line 242: comp.left.deepType()
+Line 248: comp.right.deepType()
+Line 263: {
+		var operatorsMapping = {
+			and: '&&',
+			or: '||'
+		};
+
+		const operator = operatorsMapping[comp.operator.toLowerCase()] || comp.operator;
+
+		return '!!(' + this.nodeToCode(comp.left) + ' ' + operator + ' ' + this.nodeToCode(comp.right) + ')';
+	}
+Line 269: const operator = operatorsMapping[comp.operator.toLowerCase()] || comp.operator
+Line 276: expressionsList.values.map(this.nodeToCode.bind(this)).join(', ')
+Line 300: {
+		const itemsCode = [];
+
+		for (const k in exp.map) {
+			itemsCode.push(JSON.stringify(k) + ': ' + this.nodeToCode(exp.map[k]));
+		}
+
+		return '{' + itemsCode.join(', ') + '}';
+	}
+Line 301: const itemsCode = []
+Line 303: for (const k in exp.map) {
+			itemsCode.push(JSON.stringify(k) + ': ' + this.nodeToCode(exp.map[k]));
+		}
+Line 304: itemsCode.push(JSON.stringify(k) + ': ' + this.nodeToCode(exp.map[k]))
+Line 307: itemsCode.join(', ')
+Line 311: {
+		const itemsCode = [];
+
+		for (const item of exp.items) {
+			itemsCode.push(this.nodeToCode(item));
+		}
+
+		return '[' + itemsCode.join(', ') + ']';
+	}
+Line 312: const itemsCode = []
+Line 314: _iterator_2.next()
+Line 315: itemsCode.push(this.nodeToCode(item))
+Line 318: itemsCode.join(', ')
+Line 328: exp.right.deepType()
+Line 333: this.nodeToCode(exp.left).toString()
+Line 352: exp.right.deepType()
+
+// File: src/SqlToJsDateHelper.js
+// ======================================================================
+Line 3: const Interval = require('./sql/nodes/Interval')
+Line 4: const ProgramError = require('./error/ProgramError')
+Line 59: date.setMonth(date.getMonth() + intervalSize)
+Line 65: date.setHours(date.getHours() + intervalSize)
+
+// File: src/SqlToJsHelpers.js
+// ======================================================================
+Line 3: const SqlToJsDateHelper = require('./SqlToJsDateHelper')
+Line 4: const SqlToJsOperatorsHelper = require('./SqlToJsOperatorsHelper')
+
+// File: src/SqlToJsOperatorsHelper.js
+// ======================================================================
+Line 3: const Quoter = require('./Quoter')
+Line 4: const RegexpUtils = require('./RegexpUtils')
+Line 17: _iterator_0.next()
+Line 44: {
+			const seg = likeString.substr(lastPos, position);
+			const regexSeg = this._regexEscapeString(seg).replace(/%/g, '[\\s\\S]*').replace(/_/g, '[\\s\\S]') + chr;
+
+			lastPos = position + 2;
+
+			regex += regexSeg;
+
+			return ''; // результат тут не важен
+		}
+Line 46: const regexSeg = this._regexEscapeString(seg).replace(/%/g, '[\\s\\S]*').replace(/_/g, '[\\s\\S]') + chr
+Line 60: Quoter.unescape(likeString, quoting)
+Line 62: nextRegexSegment('', likeString.length)
+Line 83: this.likeCompileRegex(likeString, caseSensitive)
+Line 85: re.test('' + value)
+Line 96: RegexpUtils.parseRegexp(regexpString).regexp.test(value)
+
+// File: src/Update.js
+// ======================================================================
+Line 3: const ExpressionAnalyser = require('./ExpressionAnalyser')
+Line 4: const BasicColumn = require('./BasicColumn')
+Line 5: const PropertiesPickerTransformer = require('./stream/PropertiesPickerTransformer')
+Line 6: const Mutator = require('./stream/Mutator')
+Line 7: const DataRow = require('./DataRow')
+Line 8: const DataSource = require('./DataSource')
+Line 9: const JlTransformsChain = require('./stream/JlTransformsChain')
+Line 10: const SqlLogicError = require('./error/SqlLogicError')
+Line 29: _iterator_0.next()
+Line 46: {
+		const filter = this.ast.where ? this.preparingContext.sqlToJs.nodeToFunction(this.ast.where) : null;
+		const pipeline = [new Mutator(DataRow.wrap)];
+
+		const m = new Map;
+
+		for (const s of this.ast.sets) {
+			m.set(
+				s.columnIdent.getFragments(),
+				(new BasicColumn(this.preparingContext, s.columnIdent, s.expression)).valueSource()
+			);
+		}
+
+		pipeline.push(new PropertiesPickerTransformer(m, true, filter));
+
+		pipeline.push(
+			new Mutator(row => {
+				return row.sources[DataSource.DEFAULT_NAME] || {};
+			})
+		);
+
+		return new JlTransformsChain(pipeline);
+	}
+Line 47: const filter = this.ast.where ? this.preparingContext.sqlToJs.nodeToFunction(this.ast.where) : null
+Line 48: const pipeline = [new Mutator(DataRow.wrap)]
+Line 52: _iterator_1.next()
+Line 54: s.columnIdent.getFragments()
+Line 59: pipeline.push(new PropertiesPickerTransformer(m, true, filter))
+Line 61: pipeline.push(
+			new Mutator(row => {
+				return row.sources[DataSource.DEFAULT_NAME] || {};
+			})
+		)
+
+// File: src/dataSource/DataFunctionDescription.js
+// ======================================================================
+Line 3: const ProgramError = require('../error/ProgramError')
+Line 4: const DataSource = require('../DataSource')
+Line 6: DataFunctionDescription = src/dataSource/DataFunctionDescription.js::program:DataFunctionDescription:<init>
+Line 45: ctor(input, options)
+Line 64: module.exports = DataFunctionDescription
+
+// File: src/dataSource/DataFunctionsRegistry.js
+// ======================================================================
+Line 3: const ComplexIdentsMap = require('../ComplexIdentsMap')
+Line 16: {
+		this.map.add([desc.name], desc);
+	}
+Line 17: this.map.add([desc.name], desc)
+Line 26: this.map.need(name instanceof Array ? name : [name])
+Line 36: _tmp_6.push(name)
+Line 40: module.exports = DataFunctionsRegistry
+
+// File: src/dataSource/DataSourceAnalyzer.js
+// ======================================================================
+Line 3: const SqlNodes = require('../sql/Nodes')
+Line 4: const SqlLogicError = require('../error/SqlLogicError')
+Line 5: const DataSourceRead = require('./DataSourceRead')
+Line 6: const DataSourceTransform = require('./DataSourceTransform')
+Line 7: const DataSource = require('../DataSource')
+Line 8: const TypeMismatch = require('../error/TypeMismatch')
+Line 9: const ProgramError = require('../error/ProgramError')
+Line 11: DataSourceAnalyzer = src/dataSource/DataSourceAnalyzer.js::program:DataSourceAnalyzer:<init>
+Line 22: (_tmp_0 = dataFunctionRegistry.need(defaultRead))
+Line 28: const defaultTransformDesc = dataFunctionRegistry.need(defaultTransform)
+Line 44: this.dataFunctionRegistry = dataFunctionRegistry
+Line 62: expression.type()
+Line 65: const desc = this.dataFunctionRegistry.need(expression.function.fragments)
+Line 131: const desc = this.dataFunctionRegistry.need(name)
+Line 133: {
+			const p = [];
+
+			for (const fragment of location) {
+				if (fragment instanceof SqlNodes.BindingIdent) {
+					p.push(fragment.binded);
+				} else {
+					p.push(fragment);
+				}
+			}
+
+			return new DataSourceRead(desc, p, options);
+		}
+Line 134: const p = []
+Line 136: _iterator_0.next()
+Line 138: p.push(fragment.binded)
+Line 140: p.push(fragment)
+Line 173: const desc = this.dataFunctionRegistry.need(name)
+Line 203: const options = this.sqlToJs.nodeToFunction(optionsNode)()
+
+// File: src/error/AlreadyExists.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/ChildProcessError.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/DataSourceNotFound.js
+// ======================================================================
+Line 3: const NotFound = require('./NotFound')
+Line 9: pathFragments.join('.')
+
+// File: src/error/ImplementationRequired.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/JsonParsingError.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/NotFound.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/NotSupported.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/ProgramError.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/RegexpSyntaxError.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/SqlFunctionArgumentError.js
+// ======================================================================
+Line 3: const SqlLogicError = require('./SqlLogicError')
+Line 10: module.exports = SqlFunctionArgumentError
+
+// File: src/error/SqlLogicError.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/SqlNotSupported.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/error/TypeMismatch.js
+// ======================================================================
+Line 3: const JlException = require('./JlException')
+
+// File: src/external/CutWrapper.js
+// ======================================================================
+Line 3: const ChildProcessError = require('../error/ChildProcessError')
+Line 5: CutWrapper = src/external/CutWrapper.js::program:CutWrapper:<init>
+Line 14: {
+		const cmd = 'cut';
+		const args = ['-d', columnSeparator, '-f', columnsDef];
+
+		const p = require('child_process').spawn(
+			cmd,
+			args,
+			{
+				stdio: [
+					'pipe',
+					'pipe',
+					process.stderr
+				]
+			}
+		);
+
+		p.on('close', (code, signal) => {
+			if (code !== 0) {
+				throw new ChildProcessError(cmd, args, code, signal);
+			}
+		});
+
+		this.process = p;
+		this.stdin = p.stdin;
+		this.stdout = p.stdout;
+	}
+Line 16: const args = ['-d', columnSeparator, '-f', columnsDef]
+Line 18: const p = require('child_process').spawn(
+			cmd,
+			args,
+			{
+				stdio: [
+					'pipe',
+					'pipe',
+					process.stderr
+				]
+			}
+		)
+Line 23: _tmp_3.push("pipe")
+Line 24: _tmp_3.push("pipe")
+Line 25: _tmp_3.push(process.stderr)
+
+// File: src/external/WcWrapper.js
+// ======================================================================
+Line 3: const ChildProcessError = require('../error/ChildProcessError')
+Line 5: WcWrapper = src/external/WcWrapper.js::program:WcWrapper:<init>
+Line 8: {
+		const cmd = 'wc';
+		const args = ['-l'];
+
+		const p = require('child_process').spawn(
+			cmd,
+			args,
+			{
+				stdio: [
+					'pipe',
+					'pipe',
+					process.stderr
+				]
+			}
+		);
+
+		p.on('close', (code, signal) => {
+			if (code !== 0) {
+				throw new ChildProcessError(cmd, args, code, signal);
+			}
+		});
+
+		this.process = p;
+		this.stdin = p.stdin;
+		this.stdout = p.stdout;
+	}
+Line 10: const args = ['-l']
+Line 12: const p = require('child_process').spawn(
+			cmd,
+			args,
+			{
+				stdio: [
+					'pipe',
+					'pipe',
+					process.stderr
+				]
+			}
+		)
+Line 17: _tmp_3.push("pipe")
+Line 18: _tmp_3.push("pipe")
+Line 19: _tmp_3.push(process.stderr)
+
+// File: src/external/sort/SortInputTransform.js
+// ======================================================================
+Line 3: const Transform = require('stream').Transform
+Line 4: const Collator = require('../../Collator')
+Line 32: for (const row of chunk) {
+			const columnValues = [];
+
+			for (const order of this.orders) {
+				const key = Collator.generateSortKey(order.dataType, order.valueFunction(row));
+
+				columnValues.push(key);
+			}
+
+			output += columnValues.join(this.columnSeparator) + this.columnSeparator + JSON.stringify(row) + '\n';
+		}
+Line 33: const columnValues = []
+Line 35: _iterator_1.next()
+Line 36: const key = Collator.generateSortKey(order.dataType, order.valueFunction(row))
+Line 38: columnValues.push(key)
+Line 41: columnValues.join(this.columnSeparator)
+Line 45: this.push(output)
+
+// File: src/external/sort/SortWrapper.js
+// ======================================================================
+Line 3: const ChildProcessError = require('../../error/ChildProcessError')
+Line 11: {
+		var sortCmd = options.path || 'sort';
+
+		var argsHash = {
+			'-u': !!options.unique,
+			'-n': !!options.numeric,
+			'-r': !!options.reverse,
+			'-s': !!options.stable,
+			'-m': !!options.merge,
+			'-i': !!options.ignoreCase,
+			'-R': !!options.sortByHash,
+			'-T': options.tmpDir,
+			'-S': options.bufferSize ? options.bufferSize + 'b' : null,
+			'-t': options.separator,
+			'--parallel': options.threads,
+	//		'--compress-program': options.compress
+		};
+
+		const args = [];
+
+		for (const opt in argsHash) {
+			const optval = argsHash[opt];
+
+			if (optval === null || optval === undefined || optval === false) {
+				continue;
+			}
+
+			if (optval === true) {
+				args.push(opt);
+			} else {
+				args.push(opt);
+				args.push(optval.toString());
+			}
+		}
+
+		if (options.keys) {
+			for (const keydef of options.keys) {
+				args.push('-k');
+				args.push(keydef);
+			}
+		}
+
+		const p = this._runSimple(
+			sortCmd,
+			args
+		);
+
+		p.on('close', function(code, signal) {
+			if (code !== 0) {
+				th...
+Line 29: const args = []
+Line 31: for (const opt in argsHash) {
+			const optval = argsHash[opt];
+
+			if (optval === null || optval === undefined || optval === false) {
+				continue;
+			}
+
+			if (optval === true) {
+				args.push(opt);
+			} else {
+				args.push(opt);
+				args.push(optval.toString());
+			}
+		}
+Line 32: const optval = argsHash[opt]
+Line 39: args.push(opt)
+Line 41: args.push(opt)
+Line 42: args.push(optval.toString())
+Line 47: _iterator_1.next()
+Line 48: args.push('-k')
+Line 49: args.push(keydef)
+Line 70: {
+		const options = {
+			stdio: [
+				'pipe',
+				'pipe',
+				process.stderr
+			],
+			env: {
+				LC_ALL: 'C'
+			}
+		};
+
+		var p = require('child_process').spawn(
+			cmd,
+			args,
+			options
+		);
+
+		return p;
+	}
+Line 73: _tmp_3.push("pipe")
+Line 74: _tmp_3.push("pipe")
+Line 75: _tmp_3.push(process.stderr)
+Line 82: var p = require('child_process').spawn(
+			cmd,
+			args,
+			options
+		)
+
+// File: src/json/JsonBorderExplorer.js
+// ======================================================================
+Line 9: {
+		this.stack = [];
+
+		this.nextCharEscaped = false;
+
+		this.buf = null;
+		this.off = null;
+
+		this.pushedEarnedValue = null;
+
+		this.objectState = null;
+		this.arrayState = null;
+
+		this.earningInProgress = false;
+		this.keywordRemaining = 0;
+	}
+Line 10: this.stack = []
+Line 60: this.stack.join(', ')
+Line 67: {
+		var chr = this.buf[this.off];
+
+		this.off++;
+
+		/* eslint-disable indent, no-unreachable */
+		switch (chr) {
+			case 0x22: // '"'
+				return JsonBorderExplorer.TYPE_STRING;
+			break;
+			case 0x7b: // '{'
+				this.objectState = null;
+
+				return JsonBorderExplorer.TYPE_OBJECT;
+			break;
+			case 0x5b: // '['
+				this.arrayState = null;
+
+				return JsonBorderExplorer.TYPE_ARRAY;
+			break;
+			case 0x6e: // 'n'
+				this.keywordRemaining = 3;
+
+				return JsonBorderExplorer.TYPE_NULL;
+			break;
+			case 0x74: // 't'
+				this.keywordRemaining = 3;
+
+				return JsonBorderExplorer.TYPE_TRUE;
+			break;
+			case 0x66: // 'f'
+				this.keywordRemaining = 4;
+
+				return JsonBorderExplorer.TYPE_FALSE;
+			break;
+			default:
+				// numbers
+				if ((chr >= 0x30 && chr <= 0x39) || chr === 0x2d) { // '0' - '9', '-'
+					return JsonBorderExplorer.TYPE_NUMBER;
+				}
+		}
+		/* eslint-enable indent, no-unreachable */
+
+		throw new Error("Unexpected character: " + String.fromCharCode(chr));
+	}
+Line 68: var chr = this.buf[this.off]
+Line 110: String.fromCharCode(chr)
+Line 127: {
+			type = this.stack[this.stack.length - 1];
+		}
+Line 128: type = this.stack[this.stack.length - 1]
+Line 135: this.earnType()
+Line 197: {
+			if (this.nextCharEscaped) {
+				this.nextCharEscaped = false;
+				continue;
+			}
+
+			var chr = this.buf[this.off];
+
+			if (chr === 0x22) { // '"'
+				this.off++;
+
+				return true;
+			}
+
+			if (chr === 0x5c) { // '\'
+				this.nextCharEscaped = true;
+			}
+		}
+Line 203: var chr = this.buf[this.off]
+Line 236: {
+			const chr = this.buf[this.off];
+
+			if (!((chr >= 0x30 && chr <= 0x39) || chr === 0x2d || chr === 0x2b || chr === 0x2e || chr === 0x45 || chr === 0x65)) { // '0' - '9', '-', 'E', 'e'
+				return true;
+			}
+		}
+Line 237: const chr = this.buf[this.off]
+Line 392: {
+			const chr = this.buf[this.off];
+
+			if (!(chr === 0x20 || chr === 0x09 || chr === 0x0a || chr === 0x0d)) {
+				return true;
+			}
+		}
+Line 393: const chr = this.buf[this.off]
+
+// File: src/public/PublicSelect.js
+// ======================================================================
+Line 3: const JlTransform = require('../stream/JlTransform')
+Line 4: const JlPassThrough = require('../stream/JlPassThrough')
+Line 5: const JlTransformsChain = require('../stream/JlTransformsChain')
+Line 7: const JsonParser = require('../stream/JsonParser')
+Line 8: const JsonSplitter = require('../stream/JsonSplitter')
+Line 9: const ChunkJoiner = require('../stream/ChunkJoiner')
+Line 11: const PublicSelectFrom = require('./PublicSelectFrom')
+Line 13: const Binder = require('../Binder')
+Line 38: this.binder.bind(ident, value)
+Line 60: {
+		const chain = [new JsonSplitter, new JsonParser];
+
+		if (stream) {
+			chain.unshift(stream);
+		}
+
+		const input = new JlTransformsChain(chain);
+
+		return this._selectFrom(input);
+	}
+Line 61: const chain = [new JsonSplitter, new JsonParser]
+Line 77: {
+		const stream = new JlPassThrough(JlTransform.ARRAYS_OF_OBJECTS, JlTransform.ARRAYS_OF_OBJECTS);
+
+		stream.end();
+
+		return this._selectFrom(stream);
+	}
+Line 80: stream.end()
+Line 94: {
+			input = new JlTransformsChain([stream, input]);
+		}
+Line 95: input = new JlTransformsChain([stream, input])
+Line 107: {
+		const stream = new JlPassThrough(JlTransform.ARRAYS_OF_OBJECTS, JlTransform.ARRAYS_OF_OBJECTS);
+
+		stream.end(array);
+
+		return this._selectFrom(stream);
+	}
+Line 110: stream.end(array)
+
+// File: src/public/PublicSelectFrom.js
+// ======================================================================
+Line 3: const JlTransform = require('../stream/JlTransform')
+Line 4: const JlTransformsChain = require('../stream/JlTransformsChain')
+Line 5: const JlPassThrough = require('../stream/JlPassThrough')
+Line 7: const JsonStringifier = require('../stream/JsonStringifier')
+Line 8: const LinesJoiner = require('../stream/LinesJoiner')
+Line 9: const ChunkSplitter = require('../stream/ChunkSplitter')
+Line 11: const DataSource = require('../DataSource')
+Line 13: const JsonParser = require('../stream/JsonParser')
+Line 14: const JsonSplitter = require('../stream/JsonSplitter')
+Line 15: const ChunkJoiner = require('../stream/ChunkJoiner')
+Line 17: const ProgramError = require('../error/ProgramError')
+Line 36: _tmp_0.push(this.inputStream)
+Line 37: _tmp_0.push(this.select.stream())
+Line 38: _tmp_0.push(new ChunkSplitter)
+Line 42: stream.push(stream)
+Line 56: _tmp_4.push(this.inputStream)
+Line 57: _tmp_4.push(this.select.stream())
+Line 58: _tmp_4.push(new JsonStringifier)
+Line 59: _tmp_4.push(new LinesJoiner)
+Line 63: chain.push(outputStream)
+Line 77: {
+		if (typeof(cb) !== 'function') {
+			throw new ProgramError('Function argument expected');
+		}
+
+		const output = this.toObjectsStream();
+		const objects = [];
+
+		output.on('data', function(object) {
+			objects.push(object);
+		});
+
+		output.on('end', function() {
+			cb(objects);
+		});
+
+		return output;
+	}
+Line 83: const objects = []
+Line 86: objects.push(object)
+Line 103: {
+		const stream = new JlPassThrough(JlTransform.ARRAYS_OF_OBJECTS, JlTransform.ARRAYS_OF_OBJECTS);
+
+		stream.end(array);
+
+		this.publicSelect.dataSourceApiResolver.addDataSource(this._path(location), new DataSource(stream));
+
+		return this;
+	}
+Line 106: stream.end(array)
+Line 120: {
+		const chain = new JlTransformsChain([stream, new JsonSplitter, new JsonParser]);
+
+		this.publicSelect.dataSourceApiResolver.addDataSource(
+			this._path(location),
+			new DataSource(chain)
+		);
+
+		return this;
+	}
+Line 121: const chain = new JlTransformsChain([stream, new JsonSplitter, new JsonParser])
+Line 141: stream.pipe(new ChunkJoiner)
+Line 154: _tmp_22.push(location)
+
+// File: src/sql/Node.js
+// ======================================================================
+Line 3: const util = require('util')
+Line 4: const ImplementationRequired = require('../error/ImplementationRequired')
+Line 29: this.type()
+Line 36: _iterator_0.next()
+Line 37: {
+				obj[k] = this[k];
+			}
+Line 38: obj[k] = this[k]
+Line 42: this.type()
+Line 44: {
+			const color = util.inspect.colors[util.inspect.styles.special][0];
+
+			type = '\x1b[' + color + 'm' + type + '\x1b[0m';
+		}
+Line 45: const color = util.inspect.colors[util.inspect.styles.special][0]
+Line 58: this.type()
+Line 65: _iterator_1.next()
+Line 77: {
+		const nodes = [];
+
+		this.eachChildNodeRecursive(f => {
+			nodes.push(f);
+		});
+
+		return nodes;
+	}
+Line 78: const nodes = []
+Line 81: nodes.push(f)
+Line 109: for (const name in value) {
+						copy[name] = clone(value[name]);
+					}
+Line 110: copy[name] = clone(value[name])
+Line 122: for (const k in this) {
+			copy[k] = clone(this[k]);
+		}
+Line 123: copy[k] = clone(this[k])
+
+// File: src/sql/Nodes.js
+// ======================================================================
+Line 4: exports['Array'] = require('./nodes/Array.js')
+Line 5: exports['BetweenOperation'] = require('./nodes/BetweenOperation.js')
+Line 6: exports['BinaryArithmeticOperation'] = require('./nodes/BinaryArithmeticOperation.js')
+Line 7: exports['BinaryOperation'] = require('./nodes/BinaryOperation.js')
+Line 8: exports['BindingIdent'] = require('./nodes/BindingIdent.js')
+Line 9: exports['BindingIdentList'] = require('./nodes/BindingIdentList.js')
+Line 10: exports['BindingValueList'] = require('./nodes/BindingValueList.js')
+Line 11: exports['BindingValueScalar'] = require('./nodes/BindingValueScalar.js')
+Line 12: exports['Boolean'] = require('./nodes/Boolean.js')
+Line 13: exports['Brackets'] = require('./nodes/Brackets.js')
+Line 14: exports['Call'] = require('./nodes/Call.js')
+Line 15: exports['Column'] = require('./nodes/Column.js')
+Line 16: exports['ColumnIdent'] = require('./nodes/ColumnIdent.js')
+Line 17: exports['ComparisonOperation'] = require('./nodes/ComparisonOperation.js')
+Line 18: exports['ComplexIdent'] = require('./nodes/ComplexIdent.js')
+Line 19: exports['DataSourceCall'] = require('./nodes/DataSourceCall.js')
+Line 20: exports['DataSourceIdent'] = require('./nodes/DataSourceIdent.js')
+Line 21: exports['Delete'] = require('./nodes/Delete.js')
+Line 22: exports['ExpressionsList'] = require('./nodes/ExpressionsList.js')
+Line 23: exports['FunctionIdent'] = require('./nodes/FunctionIdent.js')
+Line 24: exports['GroupBy'] = require('./nodes/GroupBy.js')
+Line 25: exports['Ident'] = require('./nodes/Ident.js')
+Line 26: exports['InnerJoin'] = require('./nodes/InnerJoin.js')
+Line 27: exports['Insert'] = require('./nodes/Insert.js')
+Line 28: exports['Interval'] = require('./nodes/Interval.js')
+Line 29: exports['IntervalOperation'] = require('./nodes/IntervalOperation.js')
+Line 30: exports['IsOperation'] = require('./nodes/IsOperation.js')
+Line 31: exports['LeftJoin'] = require('./nodes/LeftJoin.js')
+Line 32: exports['LikeOperation'] = require('./nodes/LikeOperation.js')
+Line 33: exports['Limit'] = require('./nodes/Limit.js')
+Line 34: exports['LogicalOperation'] = require('./nodes/LogicalOperation.js')
+Line 35: exports['Map'] = require('./nodes/Map.js')
+Line 36: exports['Null'] = require('./nodes/Null.js')
+Line 37: exports['Number'] = require('./nodes/Number.js')
+Line 38: exports['OrderBy'] = require('./nodes/OrderBy.js')
+Line 39: exports['RegexpOperation'] = require('./nodes/RegexpOperation.js')
+Line 40: exports['Select'] = require('./nodes/Select.js')
+Line 41: exports['StrictIn'] = require('./nodes/StrictIn.js')
+Line 42: exports['String'] = require('./nodes/String.js')
+Line 43: exports['Table'] = require('./nodes/Table.js')
+Line 44: exports['TableAlias'] = require('./nodes/TableAlias.js')
+Line 45: exports['TableLocation'] = require('./nodes/TableLocation.js')
+Line 46: exports['UnaryArithmeticOperation'] = require('./nodes/UnaryArithmeticOperation.js')
+Line 47: exports['UnaryLogicalOperation'] = require('./nodes/UnaryLogicalOperation.js')
+Line 48: exports['UnaryOperation'] = require('./nodes/UnaryOperation.js')
+Line 49: exports['UnstrictIn'] = require('./nodes/UnstrictIn.js')
+Line 50: exports['Update'] = require('./nodes/Update.js')
+Line 51: exports['UpdateSet'] = require('./nodes/UpdateSet.js')
+
+// File: src/sql/Parser.js
+// ======================================================================
+Line 74: {
+var o=function(k,v,o,l){for(o=o||{},l=k.length;l--;o[k[l]]=v);return o},$V0=[1,60],$V1=[1,61],$V2=[1,62],$V3=[1,63],$V4=[1,64],$V5=[1,65],$V6=[1,66],$V7=[1,67],$V8=[1,68],$V9=[1,69],$Va=[1,70],$Vb=[1,71],$Vc=[1,72],$Vd=[1,73],$Ve=[1,74],$Vf=[1,75],$Vg=[1,76],$Vh=[1,77],$Vi=[1,78],$Vj=[1,79],$Vk=[1,80],$Vl=[1,81],$Vm=[1,82],$Vn=[1,83],$Vo=[1,84],$Vp=[1,85],$Vq=[1,86],$Vr=[1,87],$Vs=[1,88],$Vt=[1,89],$Vu=[1,90],$Vv=[1,91],$Vw=[1,92],$Vx=[1,93],$Vy=[1,94],$Vz=[1,95],$VA=[1,96],$VB=[1,97],$VC=[1,98],$VD=[1,52],$VE=[1,49],$VF=[1,50],$VG=[1,44],$VH=[1,99],$VI=[1,53],$VJ=[1,101],$VK=[1,100],$VL=[1,55],$VM=[1,56],$VN=[1,57],$VO=[1,41],$VP=[1,43],$VQ=[1,34],$VR=[1,35],$VS=[1,36],$VT=[1,40],$VU=[1,103],$VV=[5,25],$VW=[5,21,25],$VX=[5,21,24,25],$VY=[5,21,22,24,25],$VZ=[5,20,21,22,24,25],$V_=[5,20,21,22,24,25,29,30,31],$V$=[10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,50,52,53,56,58,63,68,71,76,77,78,82,84,86,92,93,102,10...
+Line 75: var o=function(k,v,o,l){for(o=o||{},l=k.length;l--;o[k[l]]=v);return o},$V0=[1,60],$V1=[1,61],$V2=[1,62],$V3=[1,63],$V4=[1,64],$V5=[1,65],$V6=[1,66],$V7=[1,67],$V8=[1,68],$V9=[1,69],$Va=[1,70],$Vb=[1,71],$Vc=[1,72],$Vd=[1,73],$Ve=[1,74],$Vf=[1,75],$Vg=[1,76],$Vh=[1,77],$Vi=[1,78],$Vj=[1,79],$Vk=[1,80],$Vl=[1,81],$Vm=[1,82],$Vn=[1,83],$Vo=[1,84],$Vp=[1,85],$Vq=[1,86],$Vr=[1,87],$Vs=[1,88],$Vt=[1,89],$Vu=[1,90],$Vv=[1,91],$Vw=[1,92],$Vx=[1,93],$Vy=[1,94],$Vz=[1,95],$VA=[1,96],$VB=[1,97],$VC=[1,98],$VD=[1,52],$VE=[1,49],$VF=[1,50],$VG=[1,44],$VH=[1,99],$VI=[1,53],$VJ=[1,101],$VK=[1,100],$VL=[1,55],$VM=[1,56],$VN=[1,57],$VO=[1,41],$VP=[1,43],$VQ=[1,34],$VR=[1,35],$VS=[1,36],$VT=[1,40],$VU=[1,103],$VV=[5,25],$VW=[5,21,25],$VX=[5,21,24,25],$VY=[5,21,22,24,25],$VZ=[5,20,21,22,24,25],$V_=[5,20,21,22,24,25,29,30,31],$V$=[10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,50,52,53,56,58,63,68,71,76,77,78,82,84,86,92,93,102,103]...
+Line 76: var parser = {trace: function trace() { },
+yy: {},
+symbols_: {"error":2,"queries":3,"insert":4,"EOF":5,"delete":6,"select":7,"update":8,"keywords":9,"SELECT":10,"DELETE":11,"INSERT":12,"UPDATE":13,"SET":14,"FROM":15,"STRICT":16,"IN":17,"AND":18,"OR":19,"WHERE":20,"ORDER":21,"GROUP":22,"BY":23,"HAVING":24,"LIMIT":25,"OFFSET":26,"ASC":27,"DESC":28,"JOIN":29,"LEFT":30,"INNER":31,"INTERVAL":32,"YEAR":33,"MONTH":34,"DAY":35,"HOUR":36,"MINUTE":37,"SECOND":38,"LIKE":39,"ILIKE":40,"REGEXP":41,"NOT":42,"IS_KEYWORD":43,"STRING_KEYWORD":44,"NUMBER_KEYWORD":45,"BOOL_KEYWORD":46,"OBJECT_KEYWORD":47,"ARRAY_KEYWORD":48,"dataSourceIdent":49,"DATA_SOURCE_IDENT":50,"ident":51,"IDENT":52,"BINDING_IDENT":53,"complexIdent":54,".":55,"BINDING_IDENT_LIST":56,"number":57,"NUMBER":58,"intervalUnit":59,"interval":60,"expression":61,"jsonObjectItem":62,"STRING":63,":":64,"jsonObjectItems":65,",":66,"jsonObject":67,"{":68,"}":69,"jsonArray":70,"[":71,"expressionsList":72,"]":73,"jsonValue":74,"scalarConst":75,"NUL...
+Line 78: _tmp_134.symbols_ = {"error":2,"queries":3,"insert":4,"EOF":5,"delete":6,"select":7,"update":8,"keywords":9,"SELECT":10,"DELETE":11,"INSERT":12,"UPDATE":13,"SET":14,"FROM":15,"STRICT":16,"IN":17,"AND":18,"OR":19,"WHERE":20,"ORDER":21,"GROUP":22,"BY":23,"HAVING":24,"LIMIT":25,"OFFSET":26,"ASC":27,"DESC":28,"JOIN":29,"LEFT":30,"INNER":31,"INTERVAL":32,"YEAR":33,"MONTH":34,"DAY":35,"HOUR":36,"MINUTE":37,"SECOND":38,"LIKE":39,"ILIKE":40,"REGEXP":41,"NOT":42,"IS_KEYWORD":43,"STRING_KEYWORD":44,"NUMBER_KEYWORD":45,"BOOL_KEYWORD":46,"OBJECT_KEYWORD":47,"ARRAY_KEYWORD":48,"dataSourceIdent":49,"DATA_SOURCE_IDENT":50,"ident":51,"IDENT":52,"BINDING_IDENT":53,"complexIdent":54,".":55,"BINDING_IDENT_LIST":56,"number":57,"NUMBER":58,"intervalUnit":59,"interval":60,"expression":61,"jsonObjectItem":62,"STRING":63,":":64,"jsonObjectItems":65,",":66,"jsonObject":67,"{":68,"}":69,"jsonArray":70,"[":71,"expressionsList":72,"]":73,"jsonValue":74,"scalarConst":75,"NULL":76,"TRUE":77,"FALSE":78,"const":79,"predicate":80,"cal...
+Line 79: _tmp_134.terminals_ = {2:"error",5:"EOF",10:"SELECT",11:"DELETE",12:"INSERT",13:"UPDATE",14:"SET",15:"FROM",16:"STRICT",17:"IN",18:"AND",19:"OR",20:"WHERE",21:"ORDER",22:"GROUP",23:"BY",24:"HAVING",25:"LIMIT",26:"OFFSET",27:"ASC",28:"DESC",29:"JOIN",30:"LEFT",31:"INNER",32:"INTERVAL",33:"YEAR",34:"MONTH",35:"DAY",36:"HOUR",37:"MINUTE",38:"SECOND",39:"LIKE",40:"ILIKE",41:"REGEXP",42:"NOT",43:"IS_KEYWORD",44:"STRING_KEYWORD",45:"NUMBER_KEYWORD",46:"BOOL_KEYWORD",47:"OBJECT_KEYWORD",48:"ARRAY_KEYWORD",50:"DATA_SOURCE_IDENT",52:"IDENT",53:"BINDING_IDENT",55:".",56:"BINDING_IDENT_LIST",58:"NUMBER",63:"STRING",64:":",66:",",68:"{",69:"}",71:"[",73:"]",76:"NULL",77:"TRUE",78:"FALSE",82:"(",83:")",84:"COUNT",85:"DISTINCT",86:"*",90:"%",91:"/",92:"+",93:"-",94:"=",95:"!==",96:"===",97:"!=",98:">",99:">=",100:"<",101:"<=",102:"!",103:"BINDING_VALUE_SCALAR",104:"BETWEEN",105:"BINDING_VALUE_LIST",107:"AS",112:"VALUES",119:"ON",132:"NUMERIC"}
+Line 80: _tmp_134.productions_ = [0,[3,2],[3,2],[3,2],[3,2],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[9,1],[49,1],[51,1],[51,1],[51,1],[54,3],[54,3],[54,1],[54,1],[54,1],[57,1],[59,1],[59,1],[59,1],[59,1],[59,1],[59,1],[60,3],[60,3],[62,3],[62,3],[65,1],[65,3],[67,3],[67,2],[70,3],[70,2],[74,1],[74,1],[75,1],[75,1],[75,1],[75,1],[75,1],[79,1],[79,1],[61,1],[61,3],[61,3],[81,4],[81,3],[81,4],[81,5],[81,4],[81,1],[87,1],[87,1],[87,1],[87,1],[87,1],[88,3],[88,3],[88,4],[88,4],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,3],[89,2],[89,2],[89,2],[89,6],[89,7],[89,5],[89,6],[89,1],[89,1],[89,1],[89,1],[89,3],[89,3],[89,3],[89,4],[89,4],[89,3],[89,4],[89,1],[80,5],[80,6],[80,1],[72,3],[72,3],[72,1],[72,1],[106,3],[106,3],[106,1],[108,3],[108,1],[109,2],[109,1],[110,1],[111,2],[113,1...
+Line 85: switch (yystate) {
+case 1: case 2: case 3: case 4:
+ return $$[$0-1]; 
+break;
+case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: case 33: case 34: case 35: case 36: case 37: case 38: case 39: case 40: case 41: case 42: case 43: case 88: case 89: case 90: case 91: case 92: case 119: case 130: case 196:
+ this.$ = $$[$0] 
+break;
+case 44:
+ this.$ = new Nodes.DataSourceIdent($$[$0]) 
+break;
+case 45: case 47:
+ this.$ = new Nodes.Ident($$[$0]); 
+break;
+case 46:
+ this.$ = new Nodes.BindingIdent($$[$0]); 
+break;
+case 48:
+ $$[$0-2].addFragment($$[$0]); this.$ = $$[$0-2]; 
+break;
+case 49:
+ $$[$0-2].addFragment(new Nodes.BindingIdentList($$[$0])); this.$ = $$[$0-2]; 
+break;
+case 50:
+ this.$ = new Nodes.ComplexIdent(['@', new Nodes.BindingIdentList($$[$0])]); 
+break;
+case 51:
+ this.$ = new Nodes.ComplexI...
+Line 90: this.$ = $$[$0]
+Line 93: this.$ = new Nodes.DataSourceIdent($$[$0])
+Line 96: this.$ = new Nodes.Ident($$[$0])
+Line 99: this.$ = new Nodes.BindingIdent($$[$0])
+Line 102: $$[$0-2].addFragment($$[$0])
+Line 105: $$[$0-2].addFragment(new Nodes.BindingIdentList($$[$0]))
+Line 108: this.$ = new Nodes.ComplexIdent(['@', new Nodes.BindingIdentList($$[$0])])
+Line 111: this.$ = new Nodes.ComplexIdent(['@', $$[$0]])
+Line 114: this.$ = new Nodes.ComplexIdent([$$[$0].name])
+Line 117: this.$ = new Nodes.Number($$[$0])
+Line 138: this.$.add($$[$0-1], $$[$0])
+Line 141: this.$.add($$[$0-1], $$[$0])
+Line 144: this.$ = {key: (new Nodes.String($$[$0-2])).value, value: $$[$0]}
+Line 147: this.$ = {key: $$[$0-2].name, value: $$[$0]}
+Line 150: this.$[$$[$0].key] = $$[$0].value
+Line 153: this.$[$$[$0].key] = $$[$0].value
+Line 156: this.$ = new Nodes.Map($$[$0-1])
+Line 162: this.$ = new Nodes.Array($$[$0-1].values)
+Line 165: this.$ = new Nodes.Array([])
+Line 168: this.$ = $$[$0]
+Line 171: this.$ = new Nodes.String($$[$0])
+Line 183: this.$ = new Nodes.LogicalOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 186: this.$ = new Nodes.Call(new Nodes.FunctionIdent($$[$0-3]), $$[$0-1])
+Line 189: this.$ = new Nodes.Call(new Nodes.FunctionIdent($$[$0-2]))
+Line 192: this.$ = new Nodes.Call(new Nodes.FunctionIdent(new Nodes.ComplexIdent(['@', $$[$0-3]])), new Nodes.ExpressionsList([$$[$0-1]]))
+Line 195: this.$ = new Nodes.Call(new Nodes.FunctionIdent(new Nodes.ComplexIdent(['@', 'COUNT_DISTINCT'])), new Nodes.ExpressionsList([$$[$0-1]]))
+Line 198: this.$ = new Nodes.Call(new Nodes.FunctionIdent(new Nodes.ComplexIdent(['@', $$[$0-3]])))
+Line 201: this.$ = new Nodes.ColumnIdent(['@', $$[$0]])
+Line 204: this.$ = new Nodes.IsOperation($$[$0-2], $$[$0])
+Line 207: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.IsOperation($$[$0-3], $$[$0]))
+Line 210: this.$ = new Nodes.BinaryArithmeticOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 213: this.$ = new Nodes.IntervalOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 216: this.$ = new Nodes.ComparisonOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 219: this.$ = new Nodes.UnaryArithmeticOperation($$[$0-1], $$[$0])
+Line 222: this.$ = new Nodes.UnaryLogicalOperation($$[$0-1], $$[$0])
+Line 225: this.$ = new Nodes.StrictIn($$[$0-5], $$[$0-1])
+Line 228: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.StrictIn($$[$0-6], $$[$0-1]))
+Line 231: this.$ = new Nodes.UnstrictIn($$[$0-4], $$[$0-1])
+Line 234: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.UnstrictIn($$[$0-5], $$[$0-1]))
+Line 237: this.$ = Nodes.ColumnIdent.fromComplexIdent($$[$0])
+Line 240: this.$ = new Nodes.BindingValueScalar($$[$0])
+Line 243: this.$ = new Nodes.Brackets($$[$0-1])
+Line 246: this.$ = new Nodes.LikeOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 249: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.LikeOperation($$[$0-1], $$[$0-3], $$[$0]))
+Line 252: this.$ = new Nodes.RegexpOperation($$[$0-1], $$[$0-2], $$[$0])
+Line 255: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.RegexpOperation($$[$0-1], $$[$0-3], $$[$0]))
+Line 258: this.$ = new Nodes.BetweenOperation($$[$0-4], $$[$0-2], $$[$0])
+Line 261: this.$ = new Nodes.UnaryLogicalOperation('!', new Nodes.BetweenOperation($$[$0-5], $$[$0-2], $$[$0]))
+Line 264: $$[$0-2].push($$[$0])
+Line 267: $$[$0-2].push(new Nodes.BindingValueList($$[$0]))
+Line 270: this.$ = new Nodes.ExpressionsList([new Nodes.BindingValueList($$[$0])])
+Line 273: this.$ = new Nodes.ExpressionsList([$$[$0]])
+Line 276: this.$ = new Nodes.Column($$[$0-2], $$[$0])
+Line 279: this.$ = new Nodes.Column($$[$0-2], new Nodes.ColumnIdent(['@', $$[$0]]))
+Line 282: var sql = yy.lexer[JL_JISON_INPUT_SYMBOL].slice(this._$.range[0], this._$.range[1])
+Line 285: this.$ = $$[$0-2].concat($$[$0])
+Line 288: _tmp_433.push($$[$0])
+Line 306: $$[$0-1].columns = $$[$0]
+Line 309: $$[$0-3].allColumns = true
+Line 312: $$[$0-1].allColumns = true
+Line 315: this.$ = new Nodes.Table($$[$0])
+Line 318: this.$ = new Nodes.Table($$[$0-2], new Nodes.TableAlias($$[$0]))
+Line 321: this.$ = new Nodes.TableLocation($$[$0])
+Line 324: this.$ = new Nodes.TableLocation(new Nodes.ComplexIdent([$$[$0]]))
+Line 327: this.$ = new Nodes.DataSourceCall(new Nodes.FunctionIdent($$[$0-2]))
+Line 330: this.$ = new Nodes.DataSourceCall(new Nodes.FunctionIdent($$[$0-3]), $$[$0-1])
+Line 333: this.$ = new Nodes.DataSourceCall(new Nodes.FunctionIdent($$[$0-5]), $$[$0-3], $$[$0-1])
+Line 336: $$[$0-2].table = $$[$0]
+Line 339: $$[$0].table = null
+Line 342: this.$ = new Nodes.InnerJoin($$[$0-2], $$[$0])
+Line 345: this.$ = new Nodes.LeftJoin($$[$0-2], $$[$0])
+Line 348: this.$.join($$[$0])
+Line 351: this.$.where = $$[$0]
+Line 354: this.$ = new Nodes.Insert([$$[$0]])
+Line 357: this.$.push($$[$0])
+Line 360: this.$.sets.push(new Nodes.UpdateSet($$[$0-2], $$[$0]))
+Line 363: this.$.sets.push(new Nodes.UpdateSet($$[$0-2], $$[$0]))
+Line 366: this.$ = new Nodes.GroupBy($$[$0])
+Line 369: $$[$0-3].groups = $$[$0]
+Line 372: $$[$0-2].having = $$[$0]
+Line 375: this.$ = new Nodes.OrderBy($$[$0-1], $$[$0])
+Line 378: this.$ = new Nodes.OrderBy($$[$0])
+Line 381: this.$ = new Nodes.OrderBy($$[$0-2], $$[$0], $$[$0-1])
+Line 384: this.$ = new Nodes.OrderBy($$[$0-1], 'ASC', $$[$0])
+Line 387: $$[$0-3].orders = $$[$0]
+Line 390: $$[$0-4].setLimit($$[$0].value, $$[$0-2].value)
+Line 393: $$[$0-4].setLimit($$[$0-2].value, $$[$0].value)
+Line 396: $$[$0-2].setLimit($$[$0].value)
+Line 400: _tmp_134.table = [{3:1,4:2,6:3,7:4,8:5,10:[1,25],11:[1,15],12:[1,14],13:[1,19],109:24,110:11,111:10,113:17,114:23,117:22,120:21,122:20,123:7,124:6,125:13,126:9,129:18,130:16,134:12,135:8},{1:[3]},{5:[1,26]},{5:[1,27]},{5:[1,28]},{5:[1,29]},{5:[2,199],66:[1,30]},{5:[2,198]},{5:[2,197]},{5:[2,200]},{9:51,10:$V0,11:$V1,12:$V2,13:$V3,14:$V4,15:$V5,16:$V6,17:$V7,18:$V8,19:$V9,20:$Va,21:$Vb,22:$Vc,23:$Vd,24:$Ve,25:$Vf,26:$Vg,27:$Vh,28:$Vi,29:$Vj,30:$Vk,31:$Vl,32:$Vm,33:$Vn,34:$Vo,35:$Vp,36:$Vq,37:$Vr,38:$Vs,39:$Vt,40:$Vu,41:$Vv,42:$Vw,43:$Vx,44:$Vy,45:$Vz,46:$VA,47:$VB,48:$VC,49:46,50:$VD,51:45,52:$VE,53:$VF,54:38,56:$VG,57:54,58:$VH,61:31,63:$VI,67:59,68:$VJ,70:58,71:$VK,74:48,75:47,76:$VL,77:$VM,78:$VN,79:39,80:32,81:37,82:$VO,84:$VP,88:42,89:33,92:$VQ,93:$VR,102:$VS,103:$VT},{5:[2,169],20:$VU,121:102},{5:[2,196],25:[1,104]},{5:[2,175],20:$VU,66:[1,106],121:105},{112:[1,107]},o([5,20],[2,145]),o($VV,[2,192],{21:[1,108]}),{14:[1,109]},o($VW,[2,182],{24:[1,110]}),{14:[2,147]},o($VX,[2,180],{22:[1,111]}),o...
+Line 401: _tmp_134.defaultActions = {7:[2,198],8:[2,197],9:[2,200],19:[2,147],26:[2,1],27:[2,2],28:[2,3],29:[2,4],102:[2,168],105:[2,174],274:[2,193],275:[2,194]}
+Line 415: {
+    var self = this, stack = [0], tstack = [], vstack = [null], lstack = [], table = this.table, yytext = '', yylineno = 0, yyleng = 0, recovering = 0, TERROR = 2, EOF = 1;
+    var args = lstack.slice.call(arguments, 1);
+    var lexer = Object.create(this.lexer);
+    var sharedState = { yy: {} };
+    for (var k in this.yy) {
+        if (Object.prototype.hasOwnProperty.call(this.yy, k)) {
+            sharedState.yy[k] = this.yy[k];
+        }
+    }
+    lexer.setInput(input, sharedState.yy);
+    sharedState.yy.lexer = lexer;
+    sharedState.yy.parser = this;
+    if (typeof lexer.yylloc == 'undefined') {
+        lexer.yylloc = {};
+    }
+    var yyloc = lexer.yylloc;
+    lstack.push(yyloc);
+    var ranges = lexer.options && lexer.options.ranges;
+    if (typeof sharedState.yy.parseError === 'function') {
+        this.parseError = sharedState.yy.parseError;
+    } else {
+        this.parseError = Object.getPrototypeOf(this).parseError;
+    }
+    function popStack(n) {
+        stack.length...
+Line 416: var self = this, stack = [0], tstack = [], vstack = [null], lstack = [], table = this.table, yytext = '', yylineno = 0, yyleng = 0, recovering = 0, TERROR = 2, EOF = 1;
+Line 417: lstack.slice.call(arguments, 1)
+Line 420: _iterator_0.next()
+Line 421: {
+            sharedState.yy[k] = this.yy[k];
+        }
+Line 422: sharedState.yy[k] = this.yy[k]
+Line 425: lexer.setInput(input, sharedState.yy)
+Line 432: lstack.push(yyloc)
+Line 448: {
+                token = self.symbols_[token] || token;
+            }
+Line 449: token = self.symbols_[token] || token
+Line 454: {
+        state = stack[stack.length - 1];
+        if (this.defaultActions[state]) {
+            action = this.defaultActions[state];
+        } else {
+            if (symbol === null || typeof symbol == 'undefined') {
+                symbol = lex();
+            }
+            action = table[state] && table[state][symbol];
+        }
+                    if (typeof action === 'undefined' || !action.length || !action[0]) {
+                var errStr = '';
+                expected = [];
+                for (p in table[state]) {
+                    if (this.terminals_[p] && p > TERROR) {
+                        expected.push('\'' + this.terminals_[p] + '\'');
+                    }
+                }
+                if (lexer.showPosition) {
+                    errStr = 'Parse error on line ' + (yylineno + 1) + ':\n' + lexer.showPosition() + '\nExpecting ' + expected.join(', ') + ', got \'' + (this.terminals_[symbol] || symbol) + '\'';
+                } else {
+                    errStr = 'P...
+Line 455: state = stack[stack.length - 1]
+Line 456: {
+            action = this.defaultActions[state];
+        }
+Line 457: action = this.defaultActions[state]
+Line 458: {
+            if (symbol === null || typeof symbol == 'undefined') {
+                symbol = lex();
+            }
+            action = table[state] && table[state][symbol];
+        }
+Line 462: action = table[state] && table[state][symbol]
+Line 464: {
+                var errStr = '';
+                expected = [];
+                for (p in table[state]) {
+                    if (this.terminals_[p] && p > TERROR) {
+                        expected.push('\'' + this.terminals_[p] + '\'');
+                    }
+                }
+                if (lexer.showPosition) {
+                    errStr = 'Parse error on line ' + (yylineno + 1) + ':\n' + lexer.showPosition() + '\nExpecting ' + expected.join(', ') + ', got \'' + (this.terminals_[symbol] || symbol) + '\'';
+                } else {
+                    errStr = 'Parse error on line ' + (yylineno + 1) + ': Unexpected ' + (symbol == EOF ? 'end of input' : '\'' + (this.terminals_[symbol] || symbol) + '\'');
+                }
+                this.parseError(errStr, {
+                    text: lexer.match,
+                    token: this.terminals_[symbol] || symbol,
+                    line: lexer.yylineno,
+                    loc: yyloc,
+                    expected: expected
+  ...
+Line 466: expected = []
+Line 467: for (p in table[state]) {
+                    if (this.terminals_[p] && p > TERROR) {
+                        expected.push('\'' + this.terminals_[p] + '\'');
+                    }
+                }
+Line 468: {
+                        expected.push('\'' + this.terminals_[p] + '\'');
+                    }
+Line 469: expected.push('\'' + this.terminals_[p] + '\'')
+Line 472: {
+                    errStr = 'Parse error on line ' + (yylineno + 1) + ':\n' + lexer.showPosition() + '\nExpecting ' + expected.join(', ') + ', got \'' + (this.terminals_[symbol] || symbol) + '\'';
+                }
+Line 473: errStr = 'Parse error on line ' + (yylineno + 1) + ':\n' + lexer.showPosition() + '\nExpecting ' + expected.join(', ') + ', got \'' + (this.terminals_[symbol] || symbol) + '\''
+Line 474: {
+                    errStr = 'Parse error on line ' + (yylineno + 1) + ': Unexpected ' + (symbol == EOF ? 'end of input' : '\'' + (this.terminals_[symbol] || symbol) + '\'');
+                }
+Line 475: errStr = 'Parse error on line ' + (yylineno + 1) + ': Unexpected ' + (symbol == EOF ? 'end of input' : '\'' + (this.terminals_[symbol] || symbol) + '\'')
+Line 477: this.parseError(errStr, {
+                    text: lexer.match,
+                    token: this.terminals_[symbol] || symbol,
+                    line: lexer.yylineno,
+                    loc: yyloc,
+                    expected: expected
+                })
+Line 479: _tmp_980.token = this.terminals_[symbol] || symbol
+Line 488: switch (action[0]) {
+        case 1:
+            stack.push(symbol);
+            vstack.push(lexer.yytext);
+            lstack.push(lexer.yylloc);
+            stack.push(action[1]);
+            symbol = null;
+            if (!preErrorSymbol) {
+                yyleng = lexer.yyleng;
+                yytext = lexer.yytext;
+                yylineno = lexer.yylineno;
+                yyloc = lexer.yylloc;
+                if (recovering > 0) {
+                    recovering--;
+                }
+            } else {
+                symbol = preErrorSymbol;
+                preErrorSymbol = null;
+            }
+            break;
+        case 2:
+            len = this.productions_[action[1]][1];
+            yyval.$ = vstack[vstack.length - len];
+            yyval._$ = {
+                first_line: lstack[lstack.length - (len || 1)].first_line,
+                last_line: lstack[lstack.length - 1].last_line,
+                first_column: lstack[lstack.length - (len || 1)].first_column,
+         ...
+Line 490: stack.push(symbol)
+Line 491: vstack.push(lexer.yytext)
+Line 492: lstack.push(lexer.yylloc)
+Line 493: stack.push(action[1])
+Line 509: len = this.productions_[action[1]][1]
+Line 510: yyval.$ = vstack[vstack.length - len]
+Line 511: yyval._$ = {
+                first_line: lstack[lstack.length - (len || 1)].first_line,
+                last_line: lstack[lstack.length - 1].last_line,
+                first_column: lstack[lstack.length - (len || 1)].first_column,
+                last_column: lstack[lstack.length - 1].last_column
+            }
+Line 512: _tmp_982.first_line = lstack[lstack.length - (len || 1)].first_line
+Line 513: _tmp_982.last_line = lstack[lstack.length - 1].last_line
+Line 514: _tmp_982.first_column = lstack[lstack.length - (len || 1)].first_column
+Line 515: _tmp_982.last_column = lstack[lstack.length - 1].last_column
+Line 517: {
+                yyval._$.range = [
+                    lstack[lstack.length - (len || 1)].range[0],
+                    lstack[lstack.length - 1].range[1]
+                ];
+            }
+Line 518: yyval._$.range = [
+                    lstack[lstack.length - (len || 1)].range[0],
+                    lstack[lstack.length - 1].range[1]
+                ]
+Line 519: _tmp_983.push(lstack[lstack.length - (len || 1)].range[0])
+Line 520: _tmp_983.push(lstack[lstack.length - 1].range[1])
+Line 523: (_tmp_985 = [
+                yytext,
+                yyleng,
+                yylineno,
+                sharedState.yy,
+                action[1],
+                vstack,
+                lstack
+            ]).concat
+Line 524: _tmp_986.push(yytext)
+Line 525: _tmp_986.push(yyleng)
+Line 526: _tmp_986.push(yylineno)
+Line 527: _tmp_986.push(sharedState.yy)
+Line 528: _tmp_986.push(action[1])
+Line 529: _tmp_986.push(vstack)
+Line 530: _tmp_986.push(lstack)
+Line 540: stack.push(this.productions_[action[1]][0])
+Line 541: vstack.push(yyval.$)
+Line 542: lstack.push(yyval._$)
+Line 543: newState = table[stack[stack.length - 2]][stack[stack.length - 1]]
+Line 544: stack.push(newState)
+Line 553: const Nodes = require('./Nodes.js')
+Line 556: {
+var lexer = ({
+
+EOF:1,
+
+parseError:function parseError(str, hash) {
+        if (this.yy.parser) {
+            this.yy.parser.parseError(str, hash);
+        } else {
+            throw new Error(str);
+        }
+    },
+
+// resets the lexer, sets new input
+setInput:function (input, yy) {
+        this.yy = yy || this.yy || {};
+        this._input = input;
+        this._more = this._backtrack = this.done = false;
+        this.yylineno = this.yyleng = 0;
+        this.yytext = this.matched = this.match = '';
+        this.conditionStack = ['INITIAL'];
+        this.yylloc = {
+            first_line: 1,
+            first_column: 0,
+            last_line: 1,
+            last_column: 0
+        };
+        if (this.options.ranges) {
+            this.yylloc.range = [0,0];
+        }
+        this.offset = 0;
+        return this;
+    },
+
+// consumes and returns one char from the input
+input:function () {
+        var ch = this._input[0];
+        this.yytext += ch;
+        this.yyleng++;
+        this....
+Line 557: var lexer = ({
+
+EOF:1,
+
+parseError:function parseError(str, hash) {
+        if (this.yy.parser) {
+            this.yy.parser.parseError(str, hash);
+        } else {
+            throw new Error(str);
+        }
+    },
+
+// resets the lexer, sets new input
+setInput:function (input, yy) {
+        this.yy = yy || this.yy || {};
+        this._input = input;
+        this._more = this._backtrack = this.done = false;
+        this.yylineno = this.yyleng = 0;
+        this.yytext = this.matched = this.match = '';
+        this.conditionStack = ['INITIAL'];
+        this.yylloc = {
+            first_line: 1,
+            first_column: 0,
+            last_line: 1,
+            last_column: 0
+        };
+        if (this.options.ranges) {
+            this.yylloc.range = [0,0];
+        }
+        this.offset = 0;
+        return this;
+    },
+
+// consumes and returns one char from the input
+input:function () {
+        var ch = this._input[0];
+        this.yytext += ch;
+        this.yyleng++;
+        this.offset...
+Line 570: {
+        this.yy = yy || this.yy || {};
+        this._input = input;
+        this._more = this._backtrack = this.done = false;
+        this.yylineno = this.yyleng = 0;
+        this.yytext = this.matched = this.match = '';
+        this.conditionStack = ['INITIAL'];
+        this.yylloc = {
+            first_line: 1,
+            first_column: 0,
+            last_line: 1,
+            last_column: 0
+        };
+        if (this.options.ranges) {
+            this.yylloc.range = [0,0];
+        }
+        this.offset = 0;
+        return this;
+    }
+Line 576: this.conditionStack = ['INITIAL']
+Line 583: {
+            this.yylloc.range = [0,0];
+        }
+Line 584: this.yylloc.range = [0,0]
+Line 591: {
+        var ch = this._input[0];
+        this.yytext += ch;
+        this.yyleng++;
+        this.offset++;
+        this.match += ch;
+        this.matched += ch;
+        var lines = ch.match(/(?:\r\n?|\n).*/g);
+        if (lines) {
+            this.yylineno++;
+            this.yylloc.last_line++;
+        } else {
+            this.yylloc.last_column++;
+        }
+        if (this.options.ranges) {
+            this.yylloc.range[1]++;
+        }
+
+        this._input = this._input.slice(1);
+        return ch;
+    }
+Line 592: var ch = this._input[0]
+Line 605: {
+            this.yylloc.range[1]++;
+        }
+Line 606: this.yylloc.range[1]++
+Line 614: {
+        var len = ch.length;
+        var lines = ch.split(/(?:\r\n?|\n)/g);
+
+        this._input = ch + this._input;
+        this.yytext = this.yytext.substr(0, this.yytext.length - len);
+        //this.yyleng -= len;
+        this.offset -= len;
+        var oldLines = this.match.split(/(?:\r\n?|\n)/g);
+        this.match = this.match.substr(0, this.match.length - 1);
+        this.matched = this.matched.substr(0, this.matched.length - 1);
+
+        if (lines.length - 1) {
+            this.yylineno -= lines.length - 1;
+        }
+        var r = this.yylloc.range;
+
+        this.yylloc = {
+            first_line: this.yylloc.first_line,
+            last_line: this.yylineno + 1,
+            first_column: this.yylloc.first_column,
+            last_column: lines ?
+                (lines.length === oldLines.length ? this.yylloc.first_column : 0)
+                 + oldLines[oldLines.length - lines.length].length - lines[0].length :
+              this.yylloc.first_column - len
+        };
+
+  ...
+Line 631: this.yylloc = {
+            first_line: this.yylloc.first_line,
+            last_line: this.yylineno + 1,
+            first_column: this.yylloc.first_column,
+            last_column: lines ?
+                (lines.length === oldLines.length ? this.yylloc.first_column : 0)
+                 + oldLines[oldLines.length - lines.length].length - lines[0].length :
+              this.yylloc.first_column - len
+        }
+Line 635: _tmp_999.last_column = lines ? (lines.length === oldLines.length ? this.yylloc.first_column : 0)
+                 + oldLines[oldLines.length - lines.length].length - lines[0].length : this.yylloc.first_column - len
+Line 636: (lines.length === oldLines.length ? this.yylloc.first_column : 0)
+                 + oldLines[oldLines.length - lines.length].length - lines[0].length
+Line 637: oldLines[oldLines.length - lines.length].length
+Line 641: {
+            this.yylloc.range = [r[0], r[0] + this.yyleng - len];
+        }
+Line 642: this.yylloc.range = [r[0], r[0] + this.yyleng - len]
+Line 659: this.showPosition()
+Line 692: new Array(pre.length + 1).join("-")
+Line 697: {
+        var token,
+            lines,
+            backup;
+
+        if (this.options.backtrack_lexer) {
+            // save context
+            backup = {
+                yylineno: this.yylineno,
+                yylloc: {
+                    first_line: this.yylloc.first_line,
+                    last_line: this.last_line,
+                    first_column: this.yylloc.first_column,
+                    last_column: this.yylloc.last_column
+                },
+                yytext: this.yytext,
+                match: this.match,
+                matches: this.matches,
+                matched: this.matched,
+                yyleng: this.yyleng,
+                offset: this.offset,
+                _more: this._more,
+                _input: this._input,
+                yy: this.yy,
+                conditionStack: this.conditionStack.slice(0),
+                done: this.done
+            };
+            if (this.options.ranges) {
+                backup.yylloc.range = this.yylloc.range.slice(...
+Line 729: lines = match[0].match(/(?:\r\n?|\n).*/g)
+Line 733: this.yylloc = {
+            first_line: this.yylloc.last_line,
+            last_line: this.yylineno + 1,
+            first_column: this.yylloc.last_column,
+            last_column: lines ?
+                         lines[lines.length - 1].length - lines[lines.length - 1].match(/\r?\n?/)[0].length :
+                         this.yylloc.last_column + match[0].length
+        }
+Line 737: _tmp_1014.last_column = lines ? lines[lines.length - 1].length - lines[lines.length - 1].match(/\r?\n?/)[0].length : this.yylloc.last_column + match[0].length
+Line 738: lines[lines.length - 1].length - lines[lines.length - 1].match(/\r?\n?/)[0].length
+Line 739: this.yylloc.last_column + match[0].length
+Line 741: this.yytext += match[0]
+Line 742: this.match += match[0]
+Line 745: {
+            this.yylloc.range = [this.offset, this.offset += this.yyleng];
+        }
+Line 746: this.yylloc.range = [this.offset, this.offset += this.yyleng]
+Line 750: this._input = this._input.slice(match[0].length)
+Line 751: this.matched += match[0]
+Line 752: token = this.performAction.call(this, this.yy, this, indexed_rule, this.conditionStack[this.conditionStack.length - 1])
+Line 760: for (var k in backup) {
+                this[k] = backup[k];
+            }
+Line 761: this[k] = backup[k]
+Line 786: {
+            tempMatch = this._input.match(this.rules[rules[i]]);
+            if (tempMatch && (!match || tempMatch[0].length > match[0].length)) {
+                match = tempMatch;
+                index = i;
+                if (this.options.backtrack_lexer) {
+                    token = this.test_match(tempMatch, rules[i]);
+                    if (token !== false) {
+                        return token;
+                    } else if (this._backtrack) {
+                        match = false;
+                        continue; // rule action called reject() implying a rule MISmatch.
+                    } else {
+                        // else: this is a lexer rule which consumes input without producing a token (e.g. whitespace)
+                        return false;
+                    }
+                } else if (!this.options.flex) {
+                    break;
+                }
+            }
+        }
+Line 787: tempMatch = this._input.match(this.rules[rules[i]])
+Line 791: {
+                    token = this.test_match(tempMatch, rules[i]);
+                    if (token !== false) {
+                        return token;
+                    } else if (this._backtrack) {
+                        match = false;
+                        continue; // rule action called reject() implying a rule MISmatch.
+                    } else {
+                        // else: this is a lexer rule which consumes input without producing a token (e.g. whitespace)
+                        return false;
+                    }
+                }
+Line 792: token = this.test_match(tempMatch, rules[i])
+Line 807: {
+            token = this.test_match(match, rules[index]);
+            if (token !== false) {
+                return token;
+            }
+            // else: this is a lexer rule which consumes input without producing a token (e.g. whitespace)
+            return false;
+        }
+Line 808: token = this.test_match(match, rules[index])
+Line 818: this.showPosition()
+Line 828: this.next()
+Line 838: this.conditionStack.push(condition)
+Line 881: {
+	yy.lexer[JL_JISON_INPUT_SYMBOL] = this.matches.input;
+}
+Line 882: yy.lexer[JL_JISON_INPUT_SYMBOL] = this.matches.input
+Line 1065: _tmp_987.rules = [/^(?:\s+)/i,/^(?:SELECT\b)/i,/^(?:DELETE\b)/i,/^(?:INSERT\b)/i,/^(?:VALUES\b)/i,/^(?:UPDATE\b)/i,/^(?:,)/i,/^(?:NULL\b)/i,/^(?:TRUE\b)/i,/^(?:FALSE\b)/i,/^(?:IS\b)/i,/^(?:STRING\b)/i,/^(?:NUMBER\b)/i,/^(?:BOOL\b)/i,/^(?:BOOLEAN\b)/i,/^(?:OBJECT\b)/i,/^(?:ARRAY\b)/i,/^(?:NOT\b)/i,/^(?:FROM\b)/i,/^(?:DISTINCT\b)/i,/^(?:NUMERIC\b)/i,/^(?:WHERE\b)/i,/^(?:ORDER\b)/i,/^(?:GROUP\b)/i,/^(?:BY\b)/i,/^(?:HAVING\b)/i,/^(?:COUNT\b)/i,/^(?:LIMIT\b)/i,/^(?:OFFSET\b)/i,/^(?:LEFT\b)/i,/^(?:INNER\b)/i,/^(?:SET\b)/i,/^(?:INTERVAL\b)/i,/^(?:YEAR\b)/i,/^(?:MONTH\b)/i,/^(?:DAY\b)/i,/^(?:HOUR\b)/i,/^(?:MINUTE\b)/i,/^(?:SECOND\b)/i,/^(?:LIKE\b)/i,/^(?:ILIKE\b)/i,/^(?:REGEXP\b)/i,/^(?:BETWEEN\b)/i,/^(?:"(\\.|[^\\"])*")/i,/^(?:'(\\.|[^\\'])*')/i,/^(?:[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?)/i,/^(?::[a-z_][a-z0-9_]*)/i,/^(?:::[a-z_][a-z0-9_]*)/i,/^(?:\{:[a-z_][a-z0-9_]*\})/i,/^(?:\{::[a-z_][a-z0-9_]*\})/i,/^(?:AS\b)/i,/^(?:ASC\b)/i,/^(?:DESC\b)/i,/^(?:STRICT\b)/i,/^(?:IN\b)/i,/^(?:ON\b)/i,/^(?:JOIN\b)/i,/^(?...
+Line 1066: _tmp_987.conditions = {"INITIAL":{"rules":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87],"inclusive":true}}
+Line 1083: {
+    if (!args[1]) {
+        console.log('Usage: '+args[0]+' FILE');
+        process.exit(1);
+    }
+    var source = require('fs').readFileSync(require('path').normalize(args[1]), "utf8");
+    return exports.parser.parse(source);
+}
+Line 1084: {
+        console.log('Usage: '+args[0]+' FILE');
+        process.exit(1);
+    }
+Line 1085: console.log('Usage: '+args[0]+' FILE')
+Line 1086: process.exit(1)
+Line 1088: var source = require('fs').readFileSync(require('path').normalize(args[1]), "utf8")
+Line 1092: exports.main(process.argv.slice(1))
+
+// File: src/sql/nodes/Array.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/BetweenOperation.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 18: _tmp_0.push(this.left)
+
+// File: src/sql/nodes/BinaryArithmeticOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/BinaryOperation.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 18: _tmp_0.push(this.right)
+
+// File: src/sql/nodes/BindingIdent.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/BindingIdentList.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/BindingValueList.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 22: _tmp_0.push(this.ast)
+
+// File: src/sql/nodes/BindingValueScalar.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 22: _tmp_0.push(this.ast)
+
+// File: src/sql/nodes/Boolean.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/Brackets.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 16: _tmp_0.push(this.expression)
+Line 21: this.expression.deepType()
+
+// File: src/sql/nodes/Call.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 4: const Nodes = require('../Nodes')
+Line 8: args = args === void 0 ? new Nodes.ExpressionsList([]) : args
+Line 9: {
+		super();
+
+		this.function = functionIdent;
+		this.args = args;
+	}
+Line 18: _tmp_2.push(this.function)
+
+// File: src/sql/nodes/Column.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 18: _tmp_0.push(this.expression)
+
+// File: src/sql/nodes/ColumnIdent.js
+// ======================================================================
+Line 3: const ComplexIdent = require('./ComplexIdent')
+Line 15: {
+		const ident = new this.prototype.constructor([]);
+
+		ident.fragments = complexIdent.fragments.slice(0);
+
+		return ident;
+	}
+Line 16: const ident = new this.prototype.constructor([])
+
+// File: src/sql/nodes/ComparisonOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/ComplexIdent.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 4: const BindingIdent = require('./BindingIdent')
+Line 5: const Ident = require('./Ident')
+Line 6: const BindingIdentList = require('./BindingIdentList')
+Line 7: const ProgramError = require('../../error/ProgramError')
+Line 12: {
+		super();
+
+		this.fragments = [];
+
+		for (const fragment of fragments) {
+			this.addFragment(fragment);
+		}
+	}
+Line 15: this.fragments = []
+Line 17: _iterator_0.next()
+Line 25: this.fragments.push(fragment)
+Line 27: this.fragments.push(fragment.name)
+Line 29: this.fragments.push(Ident._unquote(fragment))
+Line 34: {
+		const strings = [];
+
+		for (const f of this.fragments) {
+			if (f instanceof BindingIdent) {
+				const binded = f.binded;
+
+				if (binded === null) {
+					throw new ProgramError('Binds not expanded');
+				}
+
+				strings.push(binded);
+			} else if (f instanceof BindingIdentList) {
+				const binded = f.binded;
+
+				if (binded === null) {
+					throw new ProgramError('Binds not expanded');
+				}
+
+				strings.push(...binded);
+			} else {
+				strings.push(f);
+			}
+		}
+
+		return strings;
+	}
+Line 35: const strings = []
+Line 37: _iterator_1.next()
+Line 45: strings.push(binded)
+Line 53: strings.push(...binded)
+Line 55: strings.push(f)
+Line 63: {
+		const childs = [];
+
+		for (const f of this.fragments) {
+			if (typeof(f) === 'object' && f !== null) {
+				childs.push(f);
+			}
+		}
+
+		return childs;
+	}
+Line 64: const childs = []
+Line 66: _iterator_2.next()
+Line 68: childs.push(f)
+
+// File: src/sql/nodes/DataSourceCall.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 18: _tmp_1.push(this.function)
+
+// File: src/sql/nodes/DataSourceIdent.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/Delete.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 8: {
+		super();
+
+		this.table = null;
+		this.joins = [];
+		this.where = null;
+	}
+Line 12: this.joins = []
+Line 18: this.joins.push(join)
+Line 23: this.joins.concat(
+			[this.table, this.where].filter(o => o !== null)
+		)
+Line 24: [this.table, this.where].filter(o => o !== null)
+
+// File: src/sql/nodes/ExpressionsList.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 16: this.values.push(value)
+
+// File: src/sql/nodes/FunctionIdent.js
+// ======================================================================
+Line 3: const ComplexIdent = require('./ComplexIdent')
+Line 8: {
+		super([]);
+		this.fragments = complexIdent.fragments.slice(1);
+	}
+Line 9: super([])
+Line 14: module.exports = FunctionIdent
+
+// File: src/sql/nodes/GroupBy.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 16: _tmp_0.push(this.expression)
+
+// File: src/sql/nodes/Ident.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 4: const Quoter = require('../../Quoter')
+
+// File: src/sql/nodes/InnerJoin.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_0.push(this.expression)
+
+// File: src/sql/nodes/Insert.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 16: this.rows.push(row)
+
+// File: src/sql/nodes/Interval.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 8: {
+		super();
+
+		this.deltas = [];
+	}
+Line 11: this.deltas = []
+Line 16: this.deltas.push({expression, unit})
+Line 20: {
+		const childs = [];
+
+		for (const d of this.deltas) {
+			childs.push(d.expression);
+		}
+
+		return childs;
+	}
+Line 21: const childs = []
+Line 23: _iterator_0.next()
+Line 24: childs.push(d.expression)
+
+// File: src/sql/nodes/IntervalOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/IsOperation.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 21: _tmp_0.push(this.left)
+
+// File: src/sql/nodes/LeftJoin.js
+// ======================================================================
+Line 3: const InnerJoin = require('./InnerJoin')
+
+// File: src/sql/nodes/LikeOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/Limit.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/LogicalOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/Map.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 15: {
+		const values = [];
+
+		for (const k in this.map) {
+			values.push(this.map[k]);
+		}
+
+		return values;
+	}
+Line 16: const values = []
+Line 18: for (const k in this.map) {
+			values.push(this.map[k]);
+		}
+Line 19: values.push(this.map[k])
+
+// File: src/sql/nodes/Null.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/Number.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/OrderBy.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 18: _tmp_0.push(this.expression)
+
+// File: src/sql/nodes/RegexpOperation.js
+// ======================================================================
+Line 3: const BinaryOperation = require('./BinaryOperation')
+
+// File: src/sql/nodes/Select.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 4: const Limit = require('./Limit')
+Line 9: {
+		super();
+
+		this.allColumns = false;
+		this.columns = [];
+		this.table = null;
+		this.joins = [];
+		this.where = null;
+		this.groups = [];
+		this.having = null;
+		this.orders = [];
+		this.limit = null;
+		this.distinct = false;
+	}
+Line 13: this.columns = []
+Line 15: this.joins = []
+Line 17: this.groups = []
+Line 19: this.orders = []
+Line 26: this.joins.push(join)
+Line 46: this.columns.concat(
+			this.joins,
+			this.groups,
+			this.orders,
+			[this.table, this.where, this.having, this.limit].filter(o => o !== null)
+		)
+Line 50: [this.table, this.where, this.having, this.limit].filter(o => o !== null)
+
+// File: src/sql/nodes/StrictIn.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_1.push(this.needle)
+
+// File: src/sql/nodes/String.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 4: const Quoter = require('../../Quoter')
+
+// File: src/sql/nodes/Table.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_0.push(this.source)
+
+// File: src/sql/nodes/TableAlias.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+
+// File: src/sql/nodes/TableLocation.js
+// ======================================================================
+Line 3: const ComplexIdent = require('./ComplexIdent')
+Line 8: {
+		super([]);
+
+		const fragments = complexIdent.fragments.slice();
+		const source = fragments.shift();
+
+		if (source !== '@') {
+			throw new Error('Invalid table location');
+		}
+
+		this.fragments = fragments;
+	}
+Line 9: super([])
+
+// File: src/sql/nodes/UnaryArithmeticOperation.js
+// ======================================================================
+Line 3: const UnaryOperation = require('./UnaryOperation')
+
+// File: src/sql/nodes/UnaryLogicalOperation.js
+// ======================================================================
+Line 3: const UnaryOperation = require('./UnaryOperation')
+
+// File: src/sql/nodes/UnaryOperation.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_0.push(this.right)
+
+// File: src/sql/nodes/UnstrictIn.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_1.push(this.needle)
+
+// File: src/sql/nodes/Update.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 8: {
+		super();
+
+		this.sets = [];
+		this.where = null;
+	}
+Line 11: this.sets = []
+Line 17: _tmp_1.push(this.where)
+
+// File: src/sql/nodes/UpdateSet.js
+// ======================================================================
+Line 3: const Node = require('../Node')
+Line 17: _tmp_0.push(this.columnIdent)
+
+// File: src/sqlFunctions/aggregation/AVG.js
+// ======================================================================
+Line 3: const AggregationFunctionSync = require('../../AggregationFunctionSync')
+Line 4: const DataType = require('../../DataType')
+Line 20: {
+		const v = parseFloat(args[0]);
+
+		if (isNaN(v)) {
+			return;
+		}
+
+		this.sum += v;
+		this.count++;
+	}
+Line 21: const v = parseFloat(args[0])
+
+// File: src/sqlFunctions/aggregation/COUNT.js
+// ======================================================================
+Line 3: const AggregationFunctionSync = require('../../AggregationFunctionSync')
+Line 4: const DataType = require('../../DataType')
+
+// File: src/sqlFunctions/aggregation/COUNT_DISTINCT.js
+// ======================================================================
+Line 3: const AggregationFunctionAsync = require('../../AggregationFunctionAsync')
+Line 4: const DataType = require('../../DataType')
+Line 5: const Collator = require('../../Collator')
+Line 6: const SortWrapper = require('../../external/sort/SortWrapper')
+Line 7: const WcWrapper = require('../../external/WcWrapper')
+Line 8: const EventEmitter = require('events')
+Line 24: sort.stdout.pipe(wc.stdin)
+Line 32: wc.stdout.once('end', () => {
+			const count = parseInt(linesCountString, 10);
+
+			this.emit('end', count);
+		})
+Line 33: parseInt(linesCountString, 10)
+Line 35: this.emit('end', count)
+Line 42: {
+		let chunk = '';
+
+		for (const [key] of keysMap) {
+			chunk += key + '\n';
+		}
+
+		this.sort.stdin.write(chunk, cb);
+	}
+Line 45: _iterator_0.next()
+Line 49: this.sort.stdin.write(chunk, cb)
+Line 53: {
+		this.once('end', cb);
+		this.sort.stdin.end();
+	}
+Line 54: this.once('end', cb)
+Line 55: this.sort.stdin.end()
+Line 91: {
+		if (args[0] === undefined || args[0] === null) {
+			done();
+
+			return;
+		}
+
+		this.keys.set(Collator.generateGroupKey(DataType.MIXED, args[0]), 1);
+
+		if (this.keys.size > this.maxKeysInMemory) {
+			this._externalUniqueCounter().pushMap(this.keys, done);
+			this.keys.clear();
+		} else {
+			done();
+		}
+	}
+Line 93: done()
+Line 98: this.keys.set(Collator.generateGroupKey(DataType.MIXED, args[0]), 1)
+Line 104: done()
+Line 111: done(this.keys.size)
+
+// File: src/sqlFunctions/aggregation/MAX.js
+// ======================================================================
+Line 3: const AggregationFunctionSync = require('../../AggregationFunctionSync')
+Line 4: const DataType = require('../../DataType')
+Line 31: {
+			this.max = args[0];
+		}
+Line 32: this.max = args[0]
+Line 33: {
+			this.max = args[0] > this.max ? args[0] : this.max;
+		}
+Line 34: this.max = args[0] > this.max ? args[0] : this.max
+
+// File: src/sqlFunctions/aggregation/MIN.js
+// ======================================================================
+Line 3: const AggregationFunctionSync = require('../../AggregationFunctionSync')
+Line 4: const DataType = require('../../DataType')
+Line 24: {
+			this.min = args[0];
+		}
+Line 25: this.min = args[0]
+Line 26: {
+			this.min = args[0] < this.min ? args[0] : this.min;
+		}
+Line 27: this.min = args[0] < this.min ? args[0] : this.min
+
+// File: src/sqlFunctions/aggregation/SUM.js
+// ======================================================================
+Line 3: const AggregationFunctionSync = require('../../AggregationFunctionSync')
+Line 4: const DataType = require('../../DataType')
+Line 19: {
+		const v = parseFloat(args[0]);
+
+		if (isNaN(v)) {
+			return;
+		}
+
+		this.sum += v;
+	}
+Line 20: const v = parseFloat(args[0])
+
+// File: src/sqlFunctions/basic/CEIL.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 14: {
+		this.needArgumentsCount(args, 1);
+
+		const r = Math.ceil(args[0]);
+
+		return isNaN(r) ? null : r;
+	}
+Line 17: const r = Math.ceil(args[0])
+
+// File: src/sqlFunctions/basic/COALESCE.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 17: _iterator_0.next()
+
+// File: src/sqlFunctions/basic/CONCAT.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 5: const STRING = require('./STRING')
+Line 16: STRING.prototype.call([arg])
+Line 21: args.map(this._stringify).join('')
+
+// File: src/sqlFunctions/basic/DATE.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 17: {
+			if (typeof(args[0]) !== 'number' && typeof(args[0]) !== 'string') {
+				return null;
+			}
+
+			now = new Date(args[0]);
+		}
+Line 22: now = new Date(args[0])
+Line 30: (100 + now.getMonth() + 1).toString()
+Line 31: (100 + now.getDate()).toString()
+
+// File: src/sqlFunctions/basic/FLOOR.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 14: {
+		this.needArgumentsCount(args, 1);
+
+		const r = Math.floor(args[0]);
+
+		return isNaN(r) ? null : r;
+	}
+Line 17: const r = Math.floor(args[0])
+
+// File: src/sqlFunctions/basic/FROM_UNIXTIME.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 14: {
+		this.needArgumentsCount(args, 1);
+
+		const ts = parseInt(args[0], 0);
+
+		if (isNaN(ts)) {
+			return null;
+		}
+
+		return new Date(ts * 1000);
+	}
+Line 17: const ts = parseInt(args[0], 0)
+
+// File: src/sqlFunctions/basic/IF.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+
+// File: src/sqlFunctions/basic/NOW.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+
+// File: src/sqlFunctions/basic/NUMBER.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 14: {
+		this.needArgumentsCount(args, 1);
+
+		if (typeof(args[0]) === 'object') {
+			return null;
+		}
+
+		const v = parseFloat(args[0]);
+
+		return isNaN(v) ? null : v;
+	}
+Line 21: const v = parseFloat(args[0])
+
+// File: src/sqlFunctions/basic/RAND.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+
+// File: src/sqlFunctions/basic/ROUND.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 14: {
+		this.needArgumentsCount(args, 1);
+
+		const r = Math.round(args[0]);
+
+		return isNaN(r) ? null : r;
+	}
+Line 17: const r = Math.round(args[0])
+
+// File: src/sqlFunctions/basic/STRING.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 5: const NumberUtils = require('../../NumberUtils')
+Line 15: {
+		this.needArgumentsCount(args, 1);
+
+		const value = args[0];
+
+		var result;
+
+		/* eslint-disable indent, no-unreachable */
+		switch (typeof(value)) {
+			case 'string':
+				result = value;
+			break;
+			case 'number':
+				result = NumberUtils.toDecString(value);
+			break;
+			case 'boolean':
+				result = value ? 'true' : 'false';
+			break;
+			case 'undefined':
+				result = '';
+			break;
+			default:
+				if (value === null) {
+					result = 'null';
+				} else {
+					result = '[object Object]';
+				}
+			break;
+		}
+		/* eslint-enable indent, no-unreachable */
+
+		return result;
+	}
+Line 18: const value = args[0]
+Line 39: {
+					result = '[object Object]';
+				}
+Line 40: result = '[object Object]'
+
+// File: src/sqlFunctions/basic/UNIX_TIMESTAMP.js
+// ======================================================================
+Line 3: const BasicFunction = require('../../BasicFunction')
+Line 4: const DataType = require('../../DataType')
+Line 17: {
+			now = new Date(args[0]);
+		}
+Line 18: now = new Date(args[0])
+
+// File: src/stream/Append.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 16: this.push(objects)
+Line 23: this.push(this.tail)
+
+// File: src/stream/ChunkJoiner.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 8: {
+		super(JlTransform.OBJECTS, JlTransform.ARRAYS_OF_OBJECTS);
+
+		this.chunkMaxSize = chunkMaxSize;
+		this.chunk = [];
+	}
+Line 12: this.chunk = []
+Line 17: this.chunk.push(object)
+Line 19: {
+			this.push(this.chunk);
+			this.chunk = [];
+		}
+Line 20: this.push(this.chunk)
+Line 21: this.chunk = []
+Line 28: {
+		this.push(this.chunk);
+		this.chunk = [];
+
+		cb();
+	}
+Line 29: this.push(this.chunk)
+Line 30: this.chunk = []
+
+// File: src/stream/ChunkSplitter.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 14: {
+			this.push(chunk[i]);
+		}
+Line 15: this.push(chunk[i])
+
+// File: src/stream/Filter.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 15: {
+		var result = [];
+
+		for (let i = 0; i < chunk.length; i++) {
+			if (this.filter(chunk[i])) {
+				result.push(chunk[i]);
+			}
+		}
+
+		if (result.length) {
+			this.push(result);
+		}
+
+		cb();
+	}
+Line 16: var result = []
+Line 19: {
+				result.push(chunk[i]);
+			}
+Line 20: result.push(chunk[i])
+Line 25: this.push(result)
+
+// File: src/stream/Groupper.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const AsyncUtils = require('../AsyncUtils')
+Line 5: const Collator = require('../Collator')
+Line 6: const DataType = require('../DataType')
+Line 26: Collator.generateGroupKey(DataType.STRING, key)
+Line 51: {
+						this.push([result]);
+						this.aggregation.deinit();
+
+						this.aggregation.init();
+						this.aggregation.update(row, done);
+					}
+Line 52: this.push([result])
+Line 55: this.aggregation.init()
+Line 65: this.aggregation.init()
+Line 75: {
+				this.push([result]);
+				this.aggregation.deinit();
+
+				cb();
+			}
+Line 76: this.push([result])
+
+// File: src/stream/JlPassThrough.js
+// ======================================================================
+Line 3: const PassThrough = require('stream').PassThrough
+
+// File: src/stream/JlTransform.js
+// ======================================================================
+Line 3: const Transform = require('stream').Transform
+
+// File: src/stream/JlTransformsChain.js
+// ======================================================================
+Line 3: const Transform = require('stream').Transform
+Line 4: const JlTransform = require('./JlTransform')
+Line 9: {
+		super({
+			objectMode: true,
+			highWaterMark: 1
+		});
+
+		this.inputType = JlTransform.ANY;
+		this.outputType = JlTransform.ANY;
+
+		this.streams = [];
+		this.firstStream = null;
+		this.lastStream = null;
+
+		if (streams) {
+			this.init(streams);
+		}
+	}
+Line 18: this.streams = []
+Line 23: this.init(streams)
+Line 28: {
+		this.streams = streams;
+		this.firstStream = streams[0];
+		this.lastStream = streams[streams.length - 1];
+
+		this.lastStream.on('end', () => {
+			this.push(null);
+		});
+
+		// workaround for process.stdout, which has special handle of on('data')
+		if (this.lastStream !== process.stdout) {
+			this.lastStream.on('data', (d) => {
+				if (!this.push(d)) {
+					this.lastStream.pause();
+				}
+			});
+		}
+
+		for (let i = 0; i < streams.length - 1; i++) {
+			if (streams[i].isTerminator || streams[i + 1].isTerminator) {
+				continue;
+			}
+
+			streams[i].on('error', e => {
+				this.emit('error', e);
+			});
+
+			streams[i].pipe(streams[i + 1]);
+		}
+
+		this.lastStream.on('error', (e) => {
+			this.emit('error', e);
+		});
+	}
+Line 30: this.firstStream = streams[0]
+Line 31: this.lastStream = streams[streams.length - 1]
+Line 34: this.push(null)
+Line 40: this.push(d)
+Line 46: {
+			if (streams[i].isTerminator || streams[i + 1].isTerminator) {
+				continue;
+			}
+
+			streams[i].on('error', e => {
+				this.emit('error', e);
+			});
+
+			streams[i].pipe(streams[i + 1]);
+		}
+Line 51: streams[i].on('error', e => {
+				this.emit('error', e);
+			})
+Line 52: this.emit('error', e)
+Line 55: streams[i].pipe(streams[i + 1])
+Line 59: this.emit('error', e)
+Line 64: {
+		this.firstStream.write(chunk, encoding, callback);
+	}
+Line 65: this.firstStream.write(chunk, encoding, callback)
+Line 69: {
+		this.lastStream.once('end', cb);
+		this.firstStream.end();
+	}
+Line 70: this.lastStream.once('end', cb)
+Line 71: this.firstStream.end()
+Line 78: this.lastStream.isPaused()
+
+// File: src/stream/Joiner.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const Readable = require('stream').Readable
+Line 5: const Join = require('../Join')
+Line 6: const EventEmitter = require('events')
+Line 7: const ReadWriteTmpFileStream = require('./ReadWriteTmpFileStream')
+Line 8: const DeepCloner = require('../DeepCloner')
+Line 10: const JsonParser = require('./JsonParser')
+Line 11: const LinesSplitter = require('./LinesSplitter')
+Line 13: const ProgramError = require('../error/ProgramError')
+Line 14: const NotSupported = require('../error/NotSupported')
+Line 16: const Collator = require('../Collator')
+Line 17: const DataType = require('../DataType')
+Line 52: this.emit('error', err)
+Line 56: this.emit('error', err)
+Line 62: Collator.generateGroupKey(DataType.STRING, this.mainValueCb(row))
+Line 67: Collator.generateGroupKey(DataType.STRING, this.joiningValueCb(row))
+Line 72: this.mainBuffer.head(mainRow => {
+			const nextMainRow = (cb) => {
+				this.mainBuffer.next();
+
+				if (!this.currentKeyBuffer.isEmpty()) {
+					this.startFlushKeyBuffer(cb);
+				} else if (this.join.type === Join.LEFT) {
+					cb([mainRow]);
+				} else {
+					this.readNextChunk(cb);
+				}
+			};
+
+			if (!mainRow) {
+				cb(null);
+
+				return;
+			}
+
+			const mainKey = this.mainKey(mainRow);
+
+			if (this.currentKeyMainRow !== mainRow) {
+				this.currentKeyMainRow = mainRow;
+
+				if (this.currentKey === mainKey) {
+					nextMainRow(cb);
+
+					return;
+				}
+
+				this.currentKey = mainKey;
+				this.currentKeyBuffer.clear();
+			}
+
+			const continueJoining = (cb) => {
+				this.joiningBuffer.head((joiningRow) => {
+					if (!joiningRow) {
+						nextMainRow(cb);
+
+						return;
+					}
+
+					const joiningKey = this.joiningKey(joiningRow);
+
+					if (mainKey === joiningKey) {
+						this.currentKeyBuffer.push(joiningRow, () => {
+							this.joiningBuffer.next();
+							setImmediate(() => continueJoin...
+Line 74: this.mainBuffer.next()
+Line 78: {
+					cb([mainRow]);
+				}
+Line 79: _tmp_7.push(mainRow)
+Line 107: this.joiningBuffer.head((joiningRow) => {
+					if (!joiningRow) {
+						nextMainRow(cb);
+
+						return;
+					}
+
+					const joiningKey = this.joiningKey(joiningRow);
+
+					if (mainKey === joiningKey) {
+						this.currentKeyBuffer.push(joiningRow, () => {
+							this.joiningBuffer.next();
+							setImmediate(() => continueJoining(cb));
+						});
+
+					} else if (mainKey < joiningKey) {
+
+						nextMainRow(cb);
+					} else { // mainKey > joiningKey
+						this.joiningBuffer.next();
+
+						setImmediate(() => continueJoining(cb));
+					}
+				})
+Line 117: this.currentKeyBuffer.push(joiningRow, () => {
+							this.joiningBuffer.next();
+							setImmediate(() => continueJoining(cb));
+						})
+Line 118: this.joiningBuffer.next()
+Line 119: setImmediate(() => continueJoining(cb))
+Line 126: this.joiningBuffer.next()
+Line 128: setImmediate(() => continueJoining(cb))
+Line 139: setImmediate(() => {
+			if (this.keyBufferFlusher) {
+				this.flushKeyBufferChunk(cb);
+			} else {
+				this.popOutput(cb);
+			}
+		})
+Line 151: this.push(rows)
+Line 184: {
+		super();
+
+		this.stream = readableStream;
+		this.maxSize = maxSize;
+		this.items = [];
+		this.offset = 0;
+
+		this.streamEnded = false;
+		this.ended = false;
+
+		this.itemHandler = null;
+
+		this.stream.on('end', () => {
+			this.streamEnded = true;
+
+			if (this.itemHandler) {
+				const itemHandler = this.itemHandler;
+
+				this.itemHandler = null;
+
+				this.head(itemHandler);
+			}
+		});
+
+		this.stream.on('data', data => {
+			if (this.isEmpty()) {
+				this.offset = 0;
+				this.items = data;
+			}
+
+			if (this.items.length > this.maxSize) {
+				this.stream.pause();
+			}
+
+			if (this.itemHandler) {
+				const itemHandler = this.itemHandler;
+
+				this.itemHandler = null;
+
+				this.head(itemHandler);
+			}
+		});
+	}
+Line 189: this.items = []
+Line 205: this.head(itemHandler)
+Line 224: this.head(itemHandler)
+Line 242: {
+			cb(this.items[this.offset]);
+		}
+Line 243: cb(this.items[this.offset])
+Line 257: setImmediate(() => {
+					this.emit('end');
+				})
+Line 258: this.emit('end')
+Line 286: {
+		if (!preparingContext) {
+			throw new Error();
+		}
+
+		this.preparingContext = preparingContext;
+		this.items = [];
+		this.maxInMemorySize = preparingContext.options.joinOptions.maxKeysInMemory;
+		this.forceInMemory = preparingContext.options.joinOptions.forceInMemory;
+
+		this.fileStorage = null;
+	}
+Line 292: this.items = []
+Line 307: this.items.push(item)
+Line 317: {
+		this.fileStorage.write(row, cb);
+	}
+Line 318: this.fileStorage.write(row, cb)
+Line 322: {
+		const tmpdir = this.preparingContext.options.joinOptions.tmpDir || require('os').tmpdir();
+
+		this.fileStorage = new Joiner.KeyBufferFileStorage(tmpdir, this.items);
+		this.items = [];
+		this.fileStorage.once('create', cb);
+	}
+Line 323: const tmpdir = this.preparingContext.options.joinOptions.tmpDir || require('os').tmpdir()
+Line 326: this.items = []
+Line 327: this.fileStorage.once('create', cb)
+Line 331: {
+		this.items = [];
+
+		if (this.fileStorage) {
+			this.fileStorage.closeSync();
+			this.fileStorage = null;
+		}
+	}
+Line 332: this.items = []
+Line 361: this.fileStorage.createReadStream()
+Line 379: stream.once('data', (rows) => {
+				stream.endHandler = null;
+				cb(rows, stream);
+			})
+Line 414: this.file.once('open', () => {
+			this.file.write(items.map(JSON.stringify).join('\n') + '\n', err => {
+				if (err) {
+					throw err;
+				}
+
+				this.emit('create');
+			});
+		})
+Line 415: this.file.write(items.map(JSON.stringify).join('\n') + '\n', err => {
+				if (err) {
+					throw err;
+				}
+
+				this.emit('create');
+			})
+Line 420: this.emit('create')
+Line 426: {
+		this.file.write(JSON.stringify(row) + '\n', cb);
+	}
+Line 427: this.file.write(JSON.stringify(row) + '\n', cb)
+Line 432: this.file.createReadStream().pipe(new LinesSplitter).pipe(new JsonParser)
+Line 453: {
+		const chunk = [];
+
+		for (; this.offset < this.items.length; this.offset++) {
+			const joiningRow = this.items[this.offset];
+
+			chunk.push(this.mergeRows(this.mainRow, joiningRow));
+
+			if (chunk.length >= this.chunkSize) {
+				break;
+			}
+		}
+
+		if (!chunk.length) {
+			cb(null);
+
+			return;
+		}
+
+		cb(chunk);
+	}
+Line 454: const chunk = []
+Line 456: {
+			const joiningRow = this.items[this.offset];
+
+			chunk.push(this.mergeRows(this.mainRow, joiningRow));
+
+			if (chunk.length >= this.chunkSize) {
+				break;
+			}
+		}
+Line 457: const joiningRow = this.items[this.offset]
+Line 459: chunk.push(this.mergeRows(this.mainRow, joiningRow))
+Line 476: {
+		const merged = DeepCloner.clone(mainRow);
+
+		merged.sources[this.joiningSourceName] = joiningRow.sources[this.joiningSourceName];
+
+		return merged;
+	}
+Line 479: merged.sources[this.joiningSourceName] = joiningRow.sources[this.joiningSourceName]
+Line 498: {
+		const chunk = [];
+
+		const popNext = () => {
+			this.keyBuffer.read(this.lastOffset, (joiningRows, offset) => {
+				this.lastOffset = offset;
+
+				if (!joiningRows) {
+					if (chunk.length) {
+						cb(chunk);
+					} else {
+						cb(null);
+					}
+
+					return;
+				}
+
+				for (const joiningRow of joiningRows) {
+					chunk.push(this.mergeRows(this.mainRow, joiningRow));
+				}
+
+				if (chunk.length >= this.chunkSize) {
+					cb(chunk);
+
+					return;
+				}
+
+				setImmediate(popNext);
+			});
+		};
+
+		popNext();
+	}
+Line 499: const chunk = []
+Line 502: this.keyBuffer.read(this.lastOffset, (joiningRows, offset) => {
+				this.lastOffset = offset;
+
+				if (!joiningRows) {
+					if (chunk.length) {
+						cb(chunk);
+					} else {
+						cb(null);
+					}
+
+					return;
+				}
+
+				for (const joiningRow of joiningRows) {
+					chunk.push(this.mergeRows(this.mainRow, joiningRow));
+				}
+
+				if (chunk.length >= this.chunkSize) {
+					cb(chunk);
+
+					return;
+				}
+
+				setImmediate(popNext);
+			})
+Line 515: _iterator_0.next()
+Line 516: chunk.push(this.mergeRows(this.mainRow, joiningRow))
+Line 525: setImmediate(popNext)
+Line 533: {
+		const merged = DeepCloner.clone(mainRow);
+
+		merged.sources[this.joiningSourceName] = joiningRow.sources[this.joiningSourceName];
+
+		return merged;
+	}
+Line 536: merged.sources[this.joiningSourceName] = joiningRow.sources[this.joiningSourceName]
+
+// File: src/stream/JsonParser.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const JsonParsingError = require('../error/JsonParsingError')
+Line 14: {
+		var parsed = [];
+
+		for (var i = 0; i < chunk.length; i++) {
+			const json = chunk[i];
+
+			try {
+				parsed.push(JSON.parse(' ' + json));
+			} catch (e) {
+				if (/^\s+$/.test(json)) {
+					continue;
+				}
+
+				this.emit('error', new JsonParsingError(e.message, chunk[i]));
+			}
+		}
+
+		if (parsed.length) {
+			this.push(parsed);
+		}
+
+		cb();
+	}
+Line 15: var parsed = []
+Line 17: {
+			const json = chunk[i];
+
+			try {
+				parsed.push(JSON.parse(' ' + json));
+			} catch (e) {
+				if (/^\s+$/.test(json)) {
+					continue;
+				}
+
+				this.emit('error', new JsonParsingError(e.message, chunk[i]));
+			}
+		}
+Line 18: const json = chunk[i]
+Line 21: parsed.push(JSON.parse(' ' + json))
+Line 22: catch (e) {
+				if (/^\s+$/.test(json)) {
+					continue;
+				}
+
+				this.emit('error', new JsonParsingError(e.message, chunk[i]));
+			}
+Line 23: /^\s+$/.test(json)
+Line 27: this.emit('error', new JsonParsingError(e.message, chunk[i]))
+Line 32: this.push(parsed)
+
+// File: src/stream/JsonSplitter.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const JsonBorderExplorer = require('../json/JsonBorderExplorer')
+Line 9: {
+		super(JlTransform.RAW, JlTransform.ARRAYS_OF_OBJECTS);
+
+		this.head = [];
+		this.explorer = new JsonBorderExplorer;
+	}
+Line 12: this.head = []
+Line 17: {
+		var off = 0;
+		var lastOff = 0;
+
+		const jsons = [];
+
+		while ((off = this.explorer.write(buf, off)) !== -1) {
+			if (this.head.length) {
+				// нашли конец объекта, который начался в прошлых чанках
+				this.head.push(buf.slice(0, off));
+
+				jsons.push([Buffer.concat(this.head).toString()]);
+
+				this.head = [];
+				lastOff = off;
+
+				continue;
+			}
+
+			const json = buf.toString('utf8', lastOff, off);
+
+			jsons.push(json);
+
+			lastOff = off;
+		}
+
+		this.head.push(buf.slice(lastOff));
+
+		if (jsons.length) {
+			this.push(jsons);
+		}
+
+		cb();
+	}
+Line 21: const jsons = []
+Line 24: {
+				// нашли конец объекта, который начался в прошлых чанках
+				this.head.push(buf.slice(0, off));
+
+				jsons.push([Buffer.concat(this.head).toString()]);
+
+				this.head = [];
+				lastOff = off;
+
+				continue;
+			}
+Line 26: this.head.push(buf.slice(0, off))
+Line 28: jsons.push([Buffer.concat(this.head).toString()])
+Line 30: this.head = []
+Line 36: buf.toString('utf8', lastOff, off)
+Line 38: jsons.push(json)
+Line 43: this.head.push(buf.slice(lastOff))
+Line 46: this.push(jsons)
+Line 53: {
+		const off = this.explorer.end();
+
+		if (off === -1) {
+			cb();
+
+			return;
+		}
+
+		if (this.head.length) {
+			this.push([Buffer.concat(this.head).toString()]);
+			this.head = [];
+		}
+
+		cb();
+	}
+Line 54: const off = this.explorer.end()
+Line 62: {
+			this.push([Buffer.concat(this.head).toString()]);
+			this.head = [];
+		}
+Line 63: this.push([Buffer.concat(this.head).toString()])
+Line 64: this.head = []
+
+// File: src/stream/JsonStringifier.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 13: {
+		var jsons = [];
+
+		for (var i = 0; i < chunk.length; i++) {
+			jsons.push(JSON.stringify(chunk[i]));
+		}
+
+		this.push(jsons);
+
+		cb();
+	}
+Line 14: var jsons = []
+Line 16: {
+			jsons.push(JSON.stringify(chunk[i]));
+		}
+Line 17: jsons.push(JSON.stringify(chunk[i]))
+Line 20: this.push(jsons)
+
+// File: src/stream/LinesJoiner.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 16: this.push(chunk.join(this.glue) + this.glue)
+
+// File: src/stream/LinesSplitter.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 18: {
+		const lastLineBreakPos = chunk.lastIndexOf(this.endingCode);
+
+		if (lastLineBreakPos === -1) {
+			if (this.tail.length) {
+				this.tail = Buffer.concat([this.tail, chunk]);
+			} else {
+				this.tail = chunk;
+			}
+
+			cb();
+
+			return;
+		}
+
+		const chunkWoTail = chunk.slice(0, lastLineBreakPos);
+		const body = Buffer.concat([this.tail, chunkWoTail]).toString();
+
+		this.tail = chunk.slice(lastLineBreakPos + 1);
+
+		const lines = body.split(this.ending);
+
+		const bucket = [];
+
+		for (const line of lines) {
+			if (line.length) {
+				bucket.push(line);
+			}
+		}
+
+		if (bucket.length) {
+			this.push(bucket);
+		}
+
+		cb();
+	}
+Line 22: {
+				this.tail = Buffer.concat([this.tail, chunk]);
+			}
+Line 23: this.tail = Buffer.concat([this.tail, chunk])
+Line 34: const body = Buffer.concat([this.tail, chunkWoTail]).toString()
+Line 40: const bucket = []
+Line 42: _iterator_0.next()
+Line 44: bucket.push(line)
+Line 49: this.push(bucket)
+Line 57: {
+			this.push([this.tail]);
+			this.tail = '';
+		}
+Line 58: this.push([this.tail])
+
+// File: src/stream/Mutator.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 15: {
+		var result = [];
+
+		for (const row of chunk) {
+			result.push(this.func(row));
+		}
+
+		this.push(result);
+
+		cb();
+	}
+Line 16: var result = []
+Line 18: _iterator_0.next()
+Line 19: result.push(this.func(row))
+Line 22: this.push(result)
+
+// File: src/stream/PropertiesPickerTransformer.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const PropertiesPicker = require('../PropertiesPicker')
+Line 5: const DataRow = require('../DataRow')
+Line 6: const DeepCloner = require('../DeepCloner')
+Line 20: {
+		var result = [];
+
+		for (let i = 0; i < chunk.length; i++) {
+			const row = chunk[i];
+
+			if (this.updateIfCb && !this.updateIfCb(row)) {
+				result.push(row);
+				continue;
+			}
+
+			if (this.makeClone) {
+				const dest = DeepCloner.clone(row);
+
+				this.propertiesPicker.mergeProperties(row, dest.sources);
+
+				result.push(dest);
+			} else {
+				const dest = new DataRow(null);
+
+				dest.sources = this.propertiesPicker.sliceProperties(row);
+
+				result.push(dest);
+			}
+		}
+
+		this.push(result);
+
+		cb();
+	}
+Line 21: var result = []
+Line 23: {
+			const row = chunk[i];
+
+			if (this.updateIfCb && !this.updateIfCb(row)) {
+				result.push(row);
+				continue;
+			}
+
+			if (this.makeClone) {
+				const dest = DeepCloner.clone(row);
+
+				this.propertiesPicker.mergeProperties(row, dest.sources);
+
+				result.push(dest);
+			} else {
+				const dest = new DataRow(null);
+
+				dest.sources = this.propertiesPicker.sliceProperties(row);
+
+				result.push(dest);
+			}
+		}
+Line 24: const row = chunk[i]
+Line 27: result.push(row)
+Line 36: result.push(dest)
+Line 42: result.push(dest)
+Line 46: this.push(result)
+
+// File: src/stream/ReadWriteTmpFileStream.js
+// ======================================================================
+Line 3: const os = require('os')
+Line 4: const crypto = require('crypto')
+Line 5: const path = require('path')
+Line 6: const fs = require('fs')
+Line 7: const EventEmitter = require('events')
+Line 19: fs.open(p, 'wx+', 0, (err, fd) => {
+			if (err) {
+				this.emit('error', err);
+
+				return;
+			}
+
+			fs.unlink(p, (err) => {
+				if (err) {
+					this.emit('error', err);
+
+					return;
+				}
+
+				this.fd = fd;
+
+				this.emit('open', this.fd);
+			});
+		})
+Line 21: this.emit('error', err)
+Line 28: this.emit('error', err)
+Line 35: this.emit('open', this.fd)
+Line 41: {
+		fs.write(this.fd, buffer, (err) => {
+			if (cb) {
+				cb(err);
+			} else if (err) {
+				this.emit('error', err);
+			}
+		});
+	}
+Line 42: fs.write(this.fd, buffer, (err) => {
+			if (cb) {
+				cb(err);
+			} else if (err) {
+				this.emit('error', err);
+			}
+		})
+Line 46: this.emit('error', err)
+Line 53: fs.createReadStream('/nonexistent', {
+			fd: this.fd,
+			start: 0,
+			autoClose: false
+		})
+Line 68: const name = prefix + crypto.randomBytes(16).toString('hex')
+Line 69: path.join(dir, name)
+
+// File: src/stream/Sorter.js
+// ======================================================================
+Line 3: const SorterInMemory = require('./SorterInMemory')
+Line 4: const SorterExternal = require('./SorterExternal')
+Line 5: const JlTransform = require('./JlTransform')
+Line 33: this._onStreamData.bind(this)
+Line 34: this._onStreamEnd.bind(this)
+Line 39: this.push(data)
+Line 52: {
+		const external = new SorterExternal(this.orders, this.options);
+		const inMemoryBuffer = this.inMemory.buffer();
+
+		this.inMemory.clear();
+		this._handleStream(external);
+		this.inMemory = null;
+		this.external = external;
+
+		external.write(inMemoryBuffer, null, cb);
+	}
+Line 61: external.write(inMemoryBuffer, null, cb)
+Line 66: {
+			this.inMemory.write(chunk);
+
+			if (!this.options.forceInMemory && this.inMemory.bufferSize() > this.options.inMemoryBufferSize) {
+				this._convertToExternal(cb);
+			} else {
+				cb();
+			}
+		}
+Line 67: this.inMemory.write(chunk)
+Line 74: {
+			this.external.write(chunk, encoding, cb);
+		}
+Line 75: this.external.write(chunk, encoding, cb)
+Line 81: {
+			this.inMemory.end();
+		}
+Line 82: this.inMemory.end()
+Line 83: {
+			this.external.end();
+		}
+Line 84: this.external.end()
+Line 94: this.stream.isPaused()
+
+// File: src/stream/SorterExternal.js
+// ======================================================================
+Line 3: const JlTransformsChain = require('./JlTransformsChain')
+Line 4: const Order = require('../Order')
+Line 5: const SortWrapper = require('../external/sort/SortWrapper')
+Line 6: const CutWrapper = require('../external/CutWrapper')
+Line 7: const SortInputTransform = require('../external/sort/SortInputTransform')
+Line 8: const LinesSplitter = require('./LinesSplitter')
+Line 9: const JsonParser = require('./JsonParser')
+Line 10: const Terminator = require('./Terminator')
+Line 11: const DataType = require('../DataType')
+Line 13: const ProgramError = require('../error/ProgramError')
+Line 44: sort.stdout.pipe(cut.stdin)
+Line 46: this.init([
+			preparedSortInput,
+			sort.stdin,
+			new Terminator,
+			cut.stdout,
+			new LinesSplitter,
+			new JsonParser
+		])
+Line 47: _tmp_5.push(preparedSortInput)
+Line 48: _tmp_5.push(sort.stdin)
+Line 49: _tmp_5.push(new Terminator)
+Line 50: _tmp_5.push(cut.stdout)
+Line 51: _tmp_5.push(new LinesSplitter)
+Line 52: _tmp_5.push(new JsonParser)
+Line 57: {
+		const keys = [];
+
+		for (const i in orders) {
+			const order = orders[i];
+			const dataType = order.dataType;
+
+			const sn = parseInt(i, 10) + 1;
+			let def = sn + ',' + sn;
+
+			if (order.direction === Order.DIRECTION_DESC) {
+				def += 'r';
+			}
+
+			if (dataType === DataType.NUMBER) {
+				def += 'n';
+			}
+
+			keys.push(def);
+		}
+
+		return keys;
+	}
+Line 58: const keys = []
+Line 60: for (const i in orders) {
+			const order = orders[i];
+			const dataType = order.dataType;
+
+			const sn = parseInt(i, 10) + 1;
+			let def = sn + ',' + sn;
+
+			if (order.direction === Order.DIRECTION_DESC) {
+				def += 'r';
+			}
+
+			if (dataType === DataType.NUMBER) {
+				def += 'n';
+			}
+
+			keys.push(def);
+		}
+Line 61: const order = orders[i]
+Line 64: parseInt(i, 10)
+Line 75: keys.push(def)
+
+// File: src/stream/SorterInMemory.js
+// ======================================================================
+Line 3: const JlTransform = require('./JlTransform')
+Line 4: const Order = require('../Order')
+Line 5: const Collator = require('../Collator')
+Line 7: const ProgramError = require('../error/ProgramError')
+Line 16: {
+		if (!orders.length) {
+			throw new ProgramError('Empty orders');
+		}
+
+		super(JlTransform.ARRAYS_OF_OBJECTS, JlTransform.ARRAYS_OF_OBJECTS);
+
+		this.orders = orders;
+		this.objects = [];
+	}
+Line 24: this.objects = []
+Line 38: {
+		this.objects = [];
+	}
+Line 39: this.objects = []
+Line 44: {
+			this.objects.push(chunk[i]);
+		}
+Line 45: this.objects.push(chunk[i])
+Line 52: {
+		this.objects.sort(this.sortingFunction());
+
+		this.push(this.objects);
+		this.objects = [];
+
+		cb();
+	}
+Line 53: this.objects.sort(this.sortingFunction())
+Line 55: this.push(this.objects)
+Line 56: this.objects = []
+Line 64: {
+				const order = this.orders[i];
+				const direction = order.direction === Order.DIRECTION_DESC ? -1 : 1;
+
+				const key1 = order.valueFunction(row1);
+				const key2 = order.valueFunction(row2);
+
+				const diff = Collator.compareSortKeys(order.dataType, key1, key2);
+
+				if (diff) {
+					return direction * diff;
+				}
+			}
+Line 65: const order = this.orders[i]
+Line 68: const key1 = order.valueFunction(row1)
+Line 69: const key2 = order.valueFunction(row2)
+
+// File: src/stream/Terminator.js
+// ======================================================================
+Line 3: const Writable = require('stream').Writable

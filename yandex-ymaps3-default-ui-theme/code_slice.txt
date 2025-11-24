@@ -1,0 +1,338 @@
+// File: postcss.config.js
+// ======================================================================
+Line 2: {
+        plugins: ['postcss-nested', 'autoprefixer']
+    }
+Line 3: _tmp_0.plugins = ['postcss-nested', 'autoprefixer']
+
+// File: tools/icons/fetch-colors.ts
+// ======================================================================
+Line 1: var FigmaApi = require("figma-api").Api
+Line 25: {
+    const personalAccessToken: string | undefined = process.env.FIGMA_API_TOKEN;
+    const fileId: string | undefined = process.env.FIGMA_FILE_ID;
+
+    if (!personalAccessToken) {
+        throw new Error('No Figma access token found in environment variable FIGMA_API_TOKEN');
+    }
+    if (!fileId) {
+        throw new Error('No Figma file id found in environment variable FIGMA_FILE_ID');
+    }
+
+    const api = new FigmaApi({personalAccessToken});
+    const file = await api.getFile(fileId);
+    const canvas = file.document.children.find((child) => child.name === CANVAS_NAME) as Node<'CANVAS'>;
+    const rubricsPalette = canvas.children.find((child) => child.name === PALETTE_NAME) as Node<'GROUP'>;
+    const rubrics = rubricsPalette.children.filter(({name}) => !name.includes('fallback')) as Node<'GROUP'>[];
+
+    const rubricColors = rubrics.reduce((rubricColors, {name, children}) => {
+        const colors = children as Node<'RECTANGLE'>[];
+
+        const primaryDay = colors.find((col...
+Line 38: const canvas = file.document.children.find((child) => child.name === CANVAS_NAME) as Node<'CANVAS'>
+Line 39: const rubricsPalette = canvas.children.find((child) => child.name === PALETTE_NAME) as Node<'GROUP'>
+Line 40: const rubrics = rubricsPalette.children.filter(({name}) => !name.includes('fallback')) as Node<'GROUP'>[]
+Line 42: const rubricColors = rubrics.reduce((rubricColors, {name, children}) => {
+        const colors = children as Node<'RECTANGLE'>[];
+
+        const primaryDay = colors.find((color) => color.name === PRIMARY_DAY)?.fills[0].color;
+        const primaryNight = colors.find((color) => color.name === PRIMARY_NIGHT)?.fills[0].color;
+
+        if (primaryDay === undefined || primaryNight === undefined) {
+            return rubricColors;
+        }
+
+        return rubricColors.concat({
+            rubricName: name,
+            primaryDay: rgbaToHex(primaryDay),
+            primaryNight: rgbaToHex(primaryNight)
+        });
+    }, [] as RubricColors[])
+Line 43: const colors = children as Node<'RECTANGLE'>[]
+Line 45: const primaryDay = colors.find((color) => color.name === PRIMARY_DAY)?.fills[0].color
+Line 46: const primaryNight = colors.find((color) => color.name === PRIMARY_NIGHT)?.fills[0].color
+Line 57: [] as RubricColors[]
+Line 64: const colors = Array.from(dayNightColorsMap.entries()).map(([day, night]) => ({day, night}))
+Line 76: c.toString(16).padStart(2, '0')
+
+// File: tools/icons/fetch-icons.ts
+// ======================================================================
+Line 1: var isNodeType = require("figma-api").isNodeType
+Line 2: var GetImageResult = require("figma-api/lib/api-types").GetImageResult
+Line 3: var lodashChunk = require("lodash/chunk")
+Line 17: _tmp_0.push(24)
+Line 24: _tmp_2.push("en")
+Line 33: function fetchFigmaIcons = async function fetchFigmaIcons(): Promise<IconDescriptionWithLink[]> {
+    const personalAccessToken: string | undefined = process.env.FIGMA_API_TOKEN;
+    const fileId: string | undefined = process.env.FIGMA_FILE_ID;
+
+    if (!personalAccessToken) {
+        throw new Error('No Figma access token found in environment variable FIGMA_API_TOKEN');
+    }
+    if (!fileId) {
+        throw new Error('No Figma file id found in environment variable FIGMA_FILE_ID');
+    }
+
+    const api = new FigmaApi({personalAccessToken});
+    const components = await getComponents(fileId, CANVAS_NAME, api);
+    const iconDescriptions = getIconDescriptions(components, AVAILABLE_SIZES);
+    const imageLinks = await getImageLinks(iconDescriptions, fileId, api);
+    return imageLinks;
+}
+Line 58: {
+    const file = await api.getFile(fileId);
+
+    const canvas = file.document.children.find((child) => child.name === canvasName) as Node<'CANVAS'>;
+    if (!canvas) {
+        throw new Error(`Canvas "${canvasName}" not found!`);
+    }
+
+    return canvas.children.reduce((components, child) => {
+        if (!isNodeType(child, 'GROUP')) {
+            return components;
+        }
+        const newComponents = child.children.filter((child) => isNodeType(child, 'INSTANCE')) as Node<'COMPONENT'>[];
+        return components.concat(newComponents);
+    }, [] as Node<'COMPONENT'>[]);
+}
+Line 61: const canvas = file.document.children.find((child) => child.name === canvasName) as Node<'CANVAS'>
+Line 66: canvas.children.reduce((components, child) => {
+        if (!isNodeType(child, 'GROUP')) {
+            return components;
+        }
+        const newComponents = child.children.filter((child) => isNodeType(child, 'INSTANCE')) as Node<'COMPONENT'>[];
+        return components.concat(newComponents);
+    }, [] as Node<'COMPONENT'>[])
+Line 70: const newComponents = child.children.filter((child) => isNodeType(child, 'INSTANCE')) as Node<'COMPONENT'>[]
+Line 72: [] as Node<'COMPONENT'>[]
+Line 97: RUBRIC_FALLBACK_REGEXP.test(component.name)
+Line 121: api.getImage(fileId, {
+                ids: chunk.map((icon) => icon.componentId).join(','),
+                scale: IMAGE_SCALE,
+                format: 'svg'
+            })
+Line 122: chunk.map((icon) => icon.componentId).join(',')
+Line 145: {
+        const link = links.images[description.componentId];
+        if (link) {
+            return descriptionsWithLink.concat({...description, link});
+        }
+        return descriptionsWithLink;
+    }
+Line 146: const link = links.images[description.componentId]
+Line 159: {
+    const regionMatch = REGION_CODE_REGEXP.exec(componentName);
+    if (regionMatch === null) {
+        return false;
+    }
+    const [, regionCode] = regionMatch;
+    const uppercaseCode = regionCode.toUpperCase();
+    return INTL_REGION_CODES.of(uppercaseCode) !== uppercaseCode;
+}
+Line 160: const regionMatch = REGION_CODE_REGEXP.exec(componentName)
+Line 164: const [, regionCode] = regionMatch
+Line 175: {
+    const sizeMatch = SIZE_REGEXP.exec(componentName);
+    if (sizeMatch === null) {
+        return false;
+    }
+    const [, rawSize] = sizeMatch;
+    const size = rawSize ? Number(rawSize) : undefined;
+    return availableSizes.includes(size as number);
+}
+Line 176: const sizeMatch = SIZE_REGEXP.exec(componentName)
+Line 180: const [, rawSize] = sizeMatch
+Line 182: availableSizes.includes(size as number)
+
+// File: tools/icons/generate-colors.ts
+// ======================================================================
+Line 1: var fs = require("fs/promises")
+Line 2: var path = require("path")
+Line 3: var prettierFormat = require("../utils/prettier-format").prettierFormat
+Line 4: var FetchedColors = require("./fetch-colors").FetchedColors
+Line 5: var SRC_ICONS_PATH = require("./paths").SRC_ICONS_PATH
+Line 9: _tmp_0.push("darkblue")
+Line 10: _tmp_0.push("white")
+Line 11: _tmp_0.push("lavender")
+Line 12: _tmp_0.push("brightgreen")
+Line 13: _tmp_0.push("tulip")
+Line 14: _tmp_0.push("pink")
+Line 15: _tmp_0.push("brightlilac")
+Line 16: _tmp_0.push("red")
+Line 17: _tmp_0.push("silver")
+Line 18: _tmp_0.push("brightblue")
+Line 19: _tmp_0.push("lightblue")
+Line 20: _tmp_0.push("blue")
+Line 21: _tmp_0.push("lightgreen")
+Line 22: _tmp_0.push("green")
+Line 23: _tmp_0.push("orange")
+Line 24: _tmp_0.push("crayola")
+Line 28: const colorsObjectValues = fetchedColors.colors.map(({day, night}, i) => {
+        return `${colorNames[i]}:{day:'${day}',night:'${night}'},`;
+    })
+Line 34: colorsObjectValues.join('\n')
+Line 39: path.join(SRC_ICONS_PATH, 'icon-colors.generated.ts')
+
+// File: tools/icons/generate-docs.ts
+// ======================================================================
+Line 1: var existsSync = require("fs").existsSync
+Line 2: var fs = require("fs/promises")
+Line 3: var path = require("path")
+Line 4: var prettierFormat = require("../utils/prettier-format").prettierFormat
+Line 5: var STATIC_ICONS_PATH = require("./paths").STATIC_ICONS_PATH
+Line 16: iconNames
+        .map((name) => {
+            const normalFileName = `${name}_24.svg`;
+
+            const normalAbsolutePath = path.join(STATIC_ICONS_PATH, normalFileName);
+
+            const normalRelativePath = `../static/icons/${normalFileName}`;
+
+            const normalIcon = existsSync(normalAbsolutePath) ? `![${name}](${normalRelativePath})` : `none`;
+
+            return `| ${name} | ${normalIcon} |`;
+        })
+        .join('\n')
+Line 17: {
+            const normalFileName = `${name}_24.svg`;
+
+            const normalAbsolutePath = path.join(STATIC_ICONS_PATH, normalFileName);
+
+            const normalRelativePath = `../static/icons/${normalFileName}`;
+
+            const normalIcon = existsSync(normalAbsolutePath) ? `![${name}](${normalRelativePath})` : `none`;
+
+            return `| ${name} | ${normalIcon} |`;
+        }
+Line 20: path.join(STATIC_ICONS_PATH, normalFileName)
+Line 24: const normalIcon = existsSync(normalAbsolutePath) ? `![${name}](${normalRelativePath})` : `none`
+Line 30: path.join(DOCS_FILE_PATH, 'icons.generated.md')
+
+// File: tools/icons/generate-imports.ts
+// ======================================================================
+Line 1: var fs = require("fs/promises")
+Line 2: var path = require("path")
+Line 3: var prettierFormat = require("../utils/prettier-format").prettierFormat
+Line 4: var IconDescription = require("./fetch-icons").IconDescription
+Line 5: var SRC_ICONS_PATH = require("./paths").SRC_ICONS_PATH
+Line 7: const WARNING = `/** Don't edit manually. Generated by script: ./tools/icons/generate-imports.ts */`
+Line 10: const importList = iconsDescription
+        .map((description) => `import ${description.name} from '../../static/icons/${description.name}.svg'`)
+        .join('\n')
+Line 14: iconNames
+        .map((iconName) => {
+            const normalIcon = iconsDescription.find((description) => description.name === `${iconName}_24`);
+            return `${iconName}:${normalIcon?.name ?? 'null'},`;
+        })
+        .join('\n')
+Line 15: {
+            const normalIcon = iconsDescription.find((description) => description.name === `${iconName}_24`);
+            return `${iconName}:${normalIcon?.name ?? 'null'},`;
+        }
+Line 16: const normalIcon = iconsDescription.find((description) => description.name === `${iconName}_24`)
+Line 21: const fileContent = `
+    ${WARNING}
+    ${importList}
+    
+    import type {Icons} from './types';
+    export const icons: Icons = {
+        ${iconNamesObject}
+    }`
+Line 30: path.join(SRC_ICONS_PATH, 'icons.generated.ts')
+
+// File: tools/icons/generate-types.ts
+// ======================================================================
+Line 1: var fs = require("fs/promises")
+Line 2: var path = require("path")
+Line 3: var prettierFormat = require("../utils/prettier-format").prettierFormat
+Line 4: var SRC_ICONS_PATH = require("./paths").SRC_ICONS_PATH
+Line 10: iconNames.map((name) => `| '${name}'`).join('\n')
+Line 13: path.join(SRC_ICONS_PATH, 'icon-name.generated.ts')
+
+// File: tools/icons/get-image-files.ts
+// ======================================================================
+Line 1: var got = require("got")
+Line 2: var optimize = require("svgo").optimize
+Line 3: var IconDescriptionWithLink = require("./fetch-icons").IconDescriptionWithLink
+Line 25: iconsWithData.reduce((icons, currentIcon) => {
+        const iconDataString = currentIcon.data.toString();
+        if (iconDataString.match(ERROR_COLOR_REGEXP) || iconDataString.match(FILL_OPACITY_REGEXP)) {
+            return icons;
+        }
+        const replacedFillColorIconData = iconDataString.replace(FILL_COLOR_REGEXP, 'fill="currentColor"');
+        const optimizedIcon = optimize(replacedFillColorIconData);
+        return icons.concat({...currentIcon, data: Buffer.from(optimizedIcon.data)});
+    }, [] as IconDescriptionWithData[])
+Line 26: currentIcon.data.toString()
+Line 31: optimize(replacedFillColorIconData)
+Line 32: Buffer.from(optimizedIcon.data)
+Line 33: [] as IconDescriptionWithData[]
+Line 45: const file = await fetchFile(icon.link)
+
+// File: tools/icons/get-uniq-names.ts
+// ======================================================================
+Line 1: var uniq = require("lodash").uniq
+Line 2: var IconDescription = require("./fetch-icons").IconDescription
+Line 5: uniq(icons.map(({name}) => name.replace(SIZE_REGEXP, ''))).sort()
+
+// File: tools/icons/local.ts
+// ======================================================================
+Line 1: var fs = require("fs/promises")
+Line 2: var path = require("path")
+Line 3: var IconDescriptionWithData = require("./get-image-files").IconDescriptionWithData
+Line 4: var STATIC_ICONS_PATH = require("./paths").STATIC_ICONS_PATH
+Line 11: const currentFilenames = await fs.readdir(STATIC_ICONS_PATH)
+Line 30: path.join(STATIC_ICONS_PATH, `${icon.name}.svg`)
+Line 39: path.join(STATIC_ICONS_PATH, `${icon.name}.svg`)
+
+// File: tools/icons/paths.ts
+// ======================================================================
+Line 1: var path = require("path")
+Line 3: path.join(__dirname, '../../')
+Line 4: path.join(BASE_DIR, 'static/icons')
+Line 5: path.join(BASE_DIR, 'src/icons')
+Line 6: path.join(BASE_DIR, 'docs')
+
+// File: tools/icons/update-icons.ts
+// ======================================================================
+Line 1: var intersectionBy = require("lodash").intersectionBy
+Line 2: var fetchFigmaIcons = require("./fetch-icons").fetchFigmaIcons
+Line 3: var deleteLocalFiles = require("./local").deleteLocalFiles
+Line 4: var downloadAndTransform = require("./get-image-files").downloadAndTransform
+Line 5: var Spinner = require("nanospinner").Spinner
+Line 9: const figmaIcons = await fetchFigmaIcons()
+Line 15: downloadAndTransform(figmaIcons)
+Line 18: updateLocalFiles(iconsWithData)
+Line 21: differenceBy(localIcons, existingLocalIcons, (d) => d.name)
+Line 24: deleteLocalFiles(iconsToDelete)
+Line 26: iconsWithData
+        .map(({componentId, name}) => ({componentId, name}))
+        .sort((a, b) => a.name.localeCompare(b.name))
+
+// File: tools/scripts/sync-colors.ts
+// ======================================================================
+Line 1: var createSpinner = require("nanospinner").createSpinner
+Line 2: var fetchFigmaColors = require("../icons/fetch-colors").fetchFigmaColors
+Line 3: var generateColorsFile = require("../icons/generate-colors").generateColorsFile
+Line 11: const fetchedColors = await fetchFigmaColors()
+Line 18: error.toString()
+Line 22: main()
+Line 23: process.exit(1)
+
+// File: tools/scripts/sync-icons.ts
+// ======================================================================
+Line 1: var createSpinner = require("nanospinner").createSpinner
+Line 2: var generateIconsDocsList = require("../icons/generate-docs").generateIconsDocsList
+Line 3: var generateImports = require("../icons/generate-imports").generateImports
+Line 4: var generateIconsTypes = require("../icons/generate-types").generateIconsTypes
+Line 5: var getUniqNames = require("../icons/get-uniq-names").getUniqNames
+Line 6: var updateIcons = require("../icons/update-icons").updateIcons
+Line 14: getUniqNames(iconsDescription)
+Line 19: _tmp_2.text = "Generating a file with import icons svg"
+Line 27: error.toString()
+Line 31: main()
+Line 32: process.exit(1)
+
+// File: tools/utils/prettier-format.ts
+// ======================================================================
+Line 1: var prettier = require("prettier")

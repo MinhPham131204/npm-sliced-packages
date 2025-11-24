@@ -1,0 +1,587 @@
+// File: index.js
+// ======================================================================
+Line 1: const Signal = require('signals')
+Line 2: const DataController = require('./modules/data/DataController')
+Line 3: const EventDispatcher = require('./modules/listeners/EventDispatcher')
+Line 4: const MiddlewareController = require('./modules/MiddlewareController')
+Line 6: _tmp_38 = require('./modules/listeners/ListenerClasses')
+Line 7: {
+    const me = this;
+    const dataController = new DataController({});
+    const eventDispatcher = new EventDispatcher({ maxFrequence: 50 });
+    eventDispatcher.setMethodToGetValue(dataController.get);
+
+    this.onClear = new Signal();
+    const timeoutData = new Map()
+    let queueMessages2save = [];
+    this.middleware = new MiddlewareController()
+    let paused = false;
+    const info = {
+        started: new Date(),
+        stats: {
+            gets: 0,
+            sets: 0,
+            listeners: 0,
+            clear: 0,
+            delete: 0,
+            reset: 0,
+            message: 0,
+            garbageTic: 0,
+            garbageDeletes: 0
+        }
+    };
+    this.getInfo = () => {
+        return info;
+    }
+
+    dataController.onChange.add((changes) => {
+
+        for (let i in changes) {
+            eventDispatcher.setChange(changes[i].path, changes[i].value);
+        }
+        eventDispatcher.dispatchNow();
+    });
+
+
+    this.cle...
+Line 15: let queueMessages2save = []
+Line 38: for (let i in changes) {
+            eventDispatcher.setChange(changes[i].path, changes[i].value);
+        }
+Line 39: eventDispatcher.setChange(changes[i].path, changes[i].value)
+Line 49: this.onClear.dispatch()
+Line 61: dataController.validateData(path)
+Line 117: queueMessages2save.push({ path, value, id: info.stats.message, reset })
+Line 172: {
+            if (timeoutSeconds > 3) {
+                let d = new Date()
+                d.setSeconds(d.getSeconds() + timeoutSeconds)
+                if (!earlyCheck) {
+                    earlyCheck = d;
+                    clearInterval(timeoutIntervalId)
+                    timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0);
+                    return
+                }
+                if (d < earlyCheck) {
+                    clearInterval(timeoutIntervalId)
+                    timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0);
+                    return;
+                }
+            }
+            clearInterval(timeoutIntervalId)
+            clearInterval(timeoutCheckId)
+            timeoutCheckId = setInterval(garbageCollector, 1000)
+        }
+Line 176: {
+                    earlyCheck = d;
+                    clearInterval(timeoutIntervalId)
+                    timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0);
+                    return
+                }
+Line 179: timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0)
+Line 182: {
+                    clearInterval(timeoutIntervalId)
+                    timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0);
+                    return;
+                }
+Line 184: timeoutIntervalId = setTimeout(startCheck, (timeoutSeconds - 1) * 1000, 0)
+Line 190: timeoutCheckId = setInterval(garbageCollector, 1000)
+Line 216: getListenerCacheByClient(listenerClient)
+Line 237: normalizeListenerObj(ob)
+Line 238: isRestricted(ob, listenerClient)
+Line 262: callback(value, pathInfo)
+Line 279: eventDispatcher.getListeners()
+Line 291: result.paths.push(path)
+Line 295: {
+                let clientKey = i;
+                //console.log(v,i) ;
+                if (!result.clients.hasOwnProperty(clientKey)) {
+                    result.totalClients++;
+                    result.clients[clientKey] = {
+                        name: v.listenerClient.clientName,
+                        totalListeners: 0,
+                        paths: []
+                    }
+                }
+                if (result.clients[clientKey].paths.indexOf(path) < 0) {
+                    result.clients[clientKey].paths.push(path);
+                }
+                result.clients[clientKey].totalListeners = result.clients[clientKey].paths.length;
+            }
+Line 298: {
+                    result.totalClients++;
+                    result.clients[clientKey] = {
+                        name: v.listenerClient.clientName,
+                        totalListeners: 0,
+                        paths: []
+                    }
+                }
+Line 300: result.clients[clientKey] = {
+                        name: v.listenerClient.clientName,
+                        totalListeners: 0,
+                        paths: []
+                    }
+Line 306: {
+                    result.clients[clientKey].paths.push(path);
+                }
+Line 307: result.clients[clientKey].paths.push(path)
+Line 309: result.clients[clientKey].totalListeners = result.clients[clientKey].paths.length
+Line 323: getListenerCacheByClient(listenerClient)
+Line 337: {
+        if (queueMessages2save.length > 0) {
+            let oldestMessage = queueMessages2save.shift();
+            let metod = (oldestMessage.reset) ? me.reset : me.set;
+            metod(oldestMessage.path, oldestMessage.value, false).then((r) => {
+                setTimeout(saveMessagesQueue, 100);
+            }).catch((er) => {
+                console.log("saveMessageQueue error ", er);
+                setTimeout(saveMessagesQueue, 100);
+            });
+            return;
+        }
+        setTimeout(saveMessagesQueue, 500);
+    }
+Line 341: metod(oldestMessage.path, oldestMessage.value, false).then((r) => {
+                setTimeout(saveMessagesQueue, 100);
+            })
+Line 342: setTimeout(saveMessagesQueue, 100)
+Line 343: {
+                console.log("saveMessageQueue error ", er);
+                setTimeout(saveMessagesQueue, 100);
+            }
+Line 345: setTimeout(saveMessagesQueue, 100)
+Line 349: setTimeout(saveMessagesQueue, 500)
+
+// File: modules/MiddlewareController.js
+// ======================================================================
+Line 1: const Middleware = require('@manga-js/middleware')
+Line 34: middlewares.dispatch("getInfo", value)
+Line 37: middlewares.dispatch("get|"+path, value)
+Line 40: middlewares.dispatch("set|"+path, value)
+Line 43: middlewares.dispatch("reset|"+path, value)
+Line 46: middlewares.dispatch("delete|"+path, value)
+Line 49: middlewares.dispatch("addListener|"+path, value)
+Line 53: middlewares.dispatch("save|"+path, value)
+Line 57: middlewares.dispatch("read|"+path, value)
+
+// File: modules/data/DataBind.js
+// ======================================================================
+Line 1: const smsObj = require('../utils/smsObject')
+Line 2: _tmp_0 = require("object-merge-advanced")
+Line 4: _tmp_1 = require("deep-object-diff")
+Line 14: smsObj.isObject( oldData )
+Line 18: Object.keys(changes)
+
+// File: modules/data/DataController.js
+// ======================================================================
+Line 2: const DataHolder = require('./DataHolder')
+Line 4: const Signal = require('signals')
+Line 6: const DataBind = require('./DataBind')
+Line 22: me.validate(key, value)
+Line 35: holder.delete(path).then((changed) => {
+            if (dispatchEvent) {
+                this.onChange.dispatch([{ path: path, value: null }])
+            }
+            return { success: true, message: "path " + path + " DELETED  with success " }
+
+        })
+Line 36: {
+                this.onChange.dispatch([{ path: path, value: null }])
+            }
+Line 37: this.onChange.dispatch([{ path: path, value: null }])
+Line 44: e.toString()
+Line 70: binder.bind(key, value).then((changed) => {
+            if (dispatchEvent && changed.length > 0) {
+                this.onChange.dispatch(changed)
+            }
+            result.message = "path " + key + " updated with values ";
+            return result;
+        })
+Line 72: this.onChange.dispatch(changed)
+Line 79: e.toString()
+Line 94: holder.reset(key, value).then((changed) => {
+            if (dispatchEvent) {
+                this.onChange.dispatch([{ path: key, value }])
+            }
+            result.message = "path " + key + " updated with values ";
+            return result;
+        })
+Line 95: {
+                this.onChange.dispatch([{ path: key, value }])
+            }
+Line 96: this.onChange.dispatch([{ path: key, value }])
+Line 103: e.toString()
+
+// File: modules/data/DataHolder.js
+// ======================================================================
+Line 1: _tmp_4 = require('object-merge-advanced')
+Line 2: const smsObj = require('../utils/smsObject')
+Line 16: {
+                const res = [];
+                const big = inputArg1.length > inputArg2.length ? inputArg1.length : inputArg2.length;
+                for (let i = 0; i < big; i++) {
+
+                    if (typeof inputArg2[i] != 'undefined') {
+                        if (typeof inputArg1[i] != 'undefined') {
+                            res[i] = mergeAdvanced(inputArg1[i], inputArg2[i], mergeOptions)
+                        } else {
+                            res[i] = inputArg2[i];
+                        }
+                    } else if (typeof inputArg1[i] != 'undefined') {
+                        res[i] = inputArg1[i];
+                    }
+                }
+                return res;
+            }
+Line 17: const res = []
+Line 22: {
+                            res[i] = mergeAdvanced(inputArg1[i], inputArg2[i], mergeOptions)
+                        }
+Line 23: res[i] = mergeAdvanced(inputArg1[i], inputArg2[i], mergeOptions)
+Line 24: {
+                            res[i] = inputArg2[i];
+                        }
+Line 25: res[i] = inputArg2[i]
+Line 27: {
+                        res[i] = inputArg1[i];
+                    }
+Line 28: res[i] = inputArg1[i]
+Line 48: pathList.join(".")
+Line 60: Object.keys(obj)
+
+// File: modules/listeners/EventDispatcher.js
+// ======================================================================
+Line 1: const ListenerChecker = require('./ListenerChecker')
+Line 12: Array.from(listeners.values())
+Line 13: for (var i in listenerInfos) {
+                var info = listenerInfos[i];
+                let ioClient = info.ioClient;
+                let method = info.info?.handler?.method;
+
+                ioClient.emit(method, val, (result) => {
+                    //console.log("chegou");
+                })
+            }
+Line 14: var info = listenerInfos[i]
+Line 18: ioClient.emit(method, val, (result) => {
+                    //console.log("chegou");
+                })
+Line 27: methodToGetValue(path).then((res) => {
+                    doDispatchNow(path, { value: res, fromCascade: value.fromCascade });
+                })
+Line 49: Array.from(listeners.values())
+Line 50: for (var i in listenerInfos) {
+            var info = listenerInfos[i];
+            let ioClient = info.ioClient;
+            if (info.info.listener.cascade === false && fromCascade) {
+                //não quer saber de mudanças cascade ( recursivo pra dentro ).
+                continue;
+            }
+
+            let method = info.info.handler.method;
+            var val = value.value;
+
+            if (info.info.listener.updateMode == "onChangeLength") {
+                var currentLenth = getLength(val);
+                if (info.info.listener.lastLength == currentLenth) {
+                    continue;
+                }
+                info.info.listener.lastLength = currentLenth;
+            }
+            ioClient.emit(method, val, (result) => {
+                //console.log("chegou");
+            })
+        }
+Line 51: var info = listenerInfos[i]
+Line 68: ioClient.emit(method, val, (result) => {
+                //console.log("chegou");
+            })
+Line 81: Object.keys(thing)
+Line 106: methodToGetValue(path).then((v) => {
+                //Salva o length atual para na hora de disparar usar como comparação
+                completeInfo.info.listener.lastLength = getLength(v);
+            })
+Line 167: addPathListeners(completeInfo, isMessage)
+Line 169: addListenerPaths(completeInfo, isMessage)
+
+// File: modules/listeners/ListenerChecker.js
+// ======================================================================
+Line 1: const Signal = require('signals')
+Line 72: me.onDispatchEvent.dispatch( path, value )
+Line 88: me.onDispatchMessageEvent.dispatch( path, value )
+Line 102: setPathHasChange ( path, value, false )
+Line 108: pathArray.join(".")
+Line 109: setPathHasChange ( partialPath, null, true )
+
+// File: modules/listeners/ListenerClasses.js
+// ======================================================================
+Line 17: _tmp_2.push("onChange")
+Line 18: _tmp_2.push("onSet")
+Line 19: _tmp_2.push("onInterval")
+Line 20: _tmp_2.push("onChangeLength")
+Line 32: this.registerListener(path, callback)
+Line 41: callbackResult.then(callback)
+Line 46: callback(value)
+
+// File: modules/utils/sms/injecData.js
+// ======================================================================
+Line 5: {
+        var index = nodes.shift();
+        if(!obj.hasOwnProperty(index) || ( obj[index] == null && nodes.length > 0 )  ){
+            obj[index] = {};
+        }
+        
+        if(obj.hasOwnProperty(index) && nodes.length == 0){
+            obj[index] = value;
+            return;
+        }
+        
+        drillDown(obj[index]);
+        return ;
+
+    }
+Line 7: {
+            obj[index] = {};
+        }
+Line 8: obj[index] = {}
+Line 11: {
+            obj[index] = value;
+            return;
+        }
+Line 12: obj[index] = value
+Line 16: drillDown(obj[index])
+
+// File: modules/utils/sms/objectDataFromPath.js
+// ======================================================================
+Line 10: {
+            obj = obj[node];
+            if( nodes.length == 0 ){
+                return obj;
+            }
+            return this.drillDown()
+        }
+Line 11: obj = obj[node]
+
+// File: modules/utils/sms/objectNormalize.js
+// ======================================================================
+Line 3: Object.keys(obj)
+Line 4: for (k in keys) {
+            var key = keys[k];
+            if ((Object.keys(obj[key]).length === 0)) {
+                obj[key] = {
+                    _val: obj[key]
+                };
+            } else {
+                obj[key] = this.drillDown(obj[key]);
+            }
+        }
+Line 5: var key = keys[k]
+Line 6: {
+                obj[key] = {
+                    _val: obj[key]
+                };
+            }
+Line 7: obj[key] = {
+                    _val: obj[key]
+                }
+Line 8: _tmp_0._val = obj[key]
+Line 10: {
+                obj[key] = this.drillDown(obj[key]);
+            }
+Line 11: obj[key] = this.drillDown(obj[key])
+
+// File: modules/utils/sms/string2Object.js
+// ======================================================================
+Line 1: {
+    var numberRegex = /\.([0-9]+)$|\.([0-9]+)\./igm;
+    
+
+    var objFromString =(keys, value)=>{
+        
+        var depthIndexes = keys.split(".");
+        var depth = depthIndexes.length - 1;
+        var regex = /([a-zA-Z-_0-9]+)(\.?)/gm;
+        keys = keys.replace(regex, '"$1":{');
+        var closure = new Array(depth)
+        keys += `}` + closure.fill('}', 0, depth).join('');
+        
+        keys = `{${keys}}`
+
+        try{
+            var data = JSON.parse(keys);
+        }catch(e){
+            console.log( 'BIG ERROR MF:' + path );
+            console.log( keys )
+        }
+        let pointer = data;
+        while( depthIndexes.length-1 >0 ){
+            pointer = pointer[depthIndexes.shift()];
+        }
+        pointer[depthIndexes.shift()] = value;
+        return (data);
+    }
+
+    var getArrVal =  (path, finalValue)=>{
+        var x = path.search(numberRegex);    
+        var initialPath = path.substring(0,x);
+
+
+        var strIndex...
+Line 2: var numberRegex = /\.([0-9]+)$|\.([0-9]+)\./igm
+Line 5: {
+        
+        var depthIndexes = keys.split(".");
+        var depth = depthIndexes.length - 1;
+        var regex = /([a-zA-Z-_0-9]+)(\.?)/gm;
+        keys = keys.replace(regex, '"$1":{');
+        var closure = new Array(depth)
+        keys += `}` + closure.fill('}', 0, depth).join('');
+        
+        keys = `{${keys}}`
+
+        try{
+            var data = JSON.parse(keys);
+        }catch(e){
+            console.log( 'BIG ERROR MF:' + path );
+            console.log( keys )
+        }
+        let pointer = data;
+        while( depthIndexes.length-1 >0 ){
+            pointer = pointer[depthIndexes.shift()];
+        }
+        pointer[depthIndexes.shift()] = value;
+        return (data);
+    }
+Line 9: var regex = /([a-zA-Z-_0-9]+)(\.?)/gm
+Line 12: closure.fill('}', 0, depth).join('')
+Line 17: var data = JSON.parse(keys)
+Line 23: {
+            pointer = pointer[depthIndexes.shift()];
+        }
+Line 24: pointer = pointer[depthIndexes.shift()]
+Line 26: pointer[depthIndexes.shift()] = value
+Line 30: {
+        var x = path.search(numberRegex);    
+        var initialPath = path.substring(0,x);
+
+
+        var strIndex = path.match(/[0-9]+/)
+
+        var arrIndex = parseInt(strIndex );
+        var value = [];
+        var arrValue = path.substring(x + strIndex[0].length+2  ,path.length);
+        
+
+        if( arrValue.search(numberRegex) >= 0 ){
+            arrValue = getArrVal( arrValue, finalValue )
+            value[arrIndex] = arrValue;
+            return  objFromString( initialPath, value );
+        }
+
+        if( arrValue.length == 0){
+            value[arrIndex] = finalValue;
+            return  objFromString( initialPath, value );
+        }
+
+        arrValue = objFromString( arrValue, finalValue );    
+        value[arrIndex] = arrValue;
+        return  objFromString( initialPath, value );
+            
+        
+    }
+Line 35: var strIndex = path.match(/[0-9]+/)
+Line 37: parseInt(strIndex )
+Line 38: var value = []
+Line 39: var arrValue = path.substring(x + strIndex[0].length+2  ,path.length)
+Line 42: {
+            arrValue = getArrVal( arrValue, finalValue )
+            value[arrIndex] = arrValue;
+            return  objFromString( initialPath, value );
+        }
+Line 44: value[arrIndex] = arrValue
+Line 48: {
+            value[arrIndex] = finalValue;
+            return  objFromString( initialPath, value );
+        }
+Line 49: value[arrIndex] = finalValue
+Line 54: value[arrIndex] = arrValue
+
+// File: modules/utils/smsObject.js
+// ======================================================================
+Line 11: {
+
+    var list = []
+    this.append = (path, value)=>{
+        list.push({path,value});
+    }
+    this.drillDown = (refObj, path)=>{
+        var keys = Object.keys( refObj );
+        for( var k in keys ){
+            var key = keys[k];
+            if( isObject(refObj[key]) ){
+
+                this.drillDown( refObj[key], `${path}.${key}` );
+            }else{
+                this.append( `${path}.${key}`, refObj[key]);
+            }
+        }
+    }
+    if( !isObject(object) ){
+        this.append( prepend, object );
+        return list;
+    }
+    this.drillDown( object, prepend );
+
+    return list;
+
+}
+Line 13: var list = []
+Line 15: list.push({path,value})
+Line 18: Object.keys( refObj )
+Line 19: for( var k in keys ){
+            var key = keys[k];
+            if( isObject(refObj[key]) ){
+
+                this.drillDown( refObj[key], `${path}.${key}` );
+            }else{
+                this.append( `${path}.${key}`, refObj[key]);
+            }
+        }
+Line 20: var key = keys[k]
+Line 21: {
+
+                this.drillDown( refObj[key], `${path}.${key}` );
+            }
+Line 23: this.drillDown( refObj[key], `${path}.${key}` )
+Line 24: {
+                this.append( `${path}.${key}`, refObj[key]);
+            }
+Line 25: this.append( `${path}.${key}`, refObj[key])
+Line 29: isObject(object)
+Line 46: {
+            obj = obj[node];
+            if( nodes.length == 0 ){
+                delete obj[removeNode];
+                return originalObj;
+            }
+            return this.drillDown()
+        }
+Line 47: obj = obj[node]
+Line 48: {
+                delete obj[removeNode];
+                return originalObj;
+            }
+Line 49: delete obj[removeNode]
+Line 64: module.exports = {
+    delete:removeNode,
+    isObject,
+    inject:require('./sms/injecData'),
+    fromString:require('./sms/string2Object'),
+    normalize:require('./sms/objectNormalize'),
+    extract:require('./sms/objectDataFromPath'),
+    data2list
+}
+Line 67: _tmp_1.inject = require('./sms/injecData')
+Line 68: _tmp_1.fromString = require('./sms/string2Object')
+Line 69: _tmp_1.normalize = require('./sms/objectNormalize')
+Line 70: _tmp_1.extract = require('./sms/objectDataFromPath')

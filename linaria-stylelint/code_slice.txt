@@ -1,0 +1,384 @@
+// File: esm/index.js
+// ======================================================================
+Line 1: export default {
+  processors: [require.resolve('./preprocessor')],
+  syntax: 'scss',
+  rules: {
+    'property-no-vendor-prefix': true,
+    'string-no-newline': true,
+    'value-no-vendor-prefix': true,
+    'no-empty-source': null,
+    'no-extra-semicolons': null
+  }
+};
+Line 2: _tmp_0.processors = [require.resolve('./preprocessor')]
+
+// File: esm/preprocessor.js
+// ======================================================================
+Line 1: var stripAnsi = require("node:util").stripVTControlCharacters
+Line 2: var asyncResolveFallback = require("@wyw-in-js/shared").asyncResolveFallback
+Line 3: var transform = require("@wyw-in-js/transform").transform
+Line 9: {
+      let result;
+      const transformServices = {
+        options: {
+          filename
+        }
+      };
+      try {
+        result = await transform(transformServices, input, asyncResolveFallback);
+        cache[filename] = undefined;
+        errors[filename] = undefined;
+        offsets[filename] = [];
+      } catch (e) {
+        cache[filename] = undefined;
+        offsets[filename] = undefined;
+        errors[filename] = e;
+
+        // Ignore parse errors here
+        // We handle it separately
+        return '';
+      }
+      const {
+        rules,
+        replacements
+      } = result;
+      if (!rules) {
+        return '';
+      }
+
+      // Construct a CSS-ish file from the unprocessed style rules
+      let generatedLineNumber = 1;
+      const cssText = Object.values(rules).map(rule => {
+        const ruleText = `.${rule.className} {${rule.cssText}}`;
+        if (rule.start && 'line' in rule.start) {
+          offsets[filename]?.push({
+            generated: {
+         ...
+Line 16: {
+        result = await transform(transformServices, input, asyncResolveFallback);
+        cache[filename] = undefined;
+        errors[filename] = undefined;
+        offsets[filename] = [];
+      }
+Line 18: cache[filename] = undefined
+Line 19: errors[filename] = undefined
+Line 20: offsets[filename] = []
+Line 21: catch (e) {
+        cache[filename] = undefined;
+        offsets[filename] = undefined;
+        errors[filename] = e;
+
+        // Ignore parse errors here
+        // We handle it separately
+        return '';
+      }
+Line 22: cache[filename] = undefined
+Line 23: offsets[filename] = undefined
+Line 24: errors[filename] = e
+Line 40: Object.values(rules).map(rule => {
+        const ruleText = `.${rule.className} {${rule.cssText}}`;
+        if (rule.start && 'line' in rule.start) {
+          offsets[filename]?.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          });
+          generatedLineNumber += 1;
+        }
+        generatedLineNumber += ruleText.split('\n').length + 2;
+        return ruleText;
+      }).join('\n\n')
+Line 42: {
+          offsets[filename]?.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          });
+          generatedLineNumber += 1;
+        }
+Line 43: offsets[filename]?.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          })
+Line 58: cache[filename] = replacements
+Line 59: offsets[filename] = offsets[filename]?.reverse()
+Line 62: {
+      const error = errors[filename];
+      const replacements = cache[filename];
+      const sourceMap = offsets[filename];
+      if (sourceMap) {
+        // eslint-disable-next-line no-param-reassign
+        result.warnings = result.warnings.map(warning => {
+          const offset = sourceMap.find(o => o.generated.line <= warning.line);
+          if (offset) {
+            // eslint-disable-next-line no-param-reassign
+            warning.line += offset.original.line - offset.generated.line;
+          }
+          return warning;
+        });
+      }
+      if (error) {
+        // Babel adds this to the error message
+        const prefix = `${filename}: `;
+        let message = stripAnsi(error.message.startsWith(prefix) ? error.message.replace(prefix, '') : error.message);
+        let {
+          loc
+        } = error;
+        if (!loc) {
+          // If the error doesn't have location info, try to find it from the code frame
+          const line = message.split('\n').find(l => l.sta...
+Line 63: const error = errors[filename]
+Line 64: const replacements = cache[filename]
+Line 65: const sourceMap = offsets[filename]
+Line 68: {
+          const offset = sourceMap.find(o => o.generated.line <= warning.line);
+          if (offset) {
+            // eslint-disable-next-line no-param-reassign
+            warning.line += offset.original.line - offset.generated.line;
+          }
+          return warning;
+        }
+Line 69: const offset = sourceMap.find(o => o.generated.line <= warning.line)
+Line 84: {
+          // If the error doesn't have location info, try to find it from the code frame
+          const line = message.split('\n').find(l => l.startsWith('>'));
+          const column = message.split('\n').find(l => l.includes('^'));
+          if (line && column) {
+            loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            };
+          }
+        }
+Line 86: const line = message.split('\n').find(l => l.startsWith('>'))
+Line 87: const column = message.split('\n').find(l => l.includes('^'))
+Line 88: {
+            loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            };
+          }
+Line 89: loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            }
+Line 90: _tmp_18.line = Number(line.replace(/^> /, '').split('|')[0].trim())
+Line 91: _tmp_18.column = column.replace(/[^|]+\|\s/, '').length
+Line 98: message.replace(/^>?\s+\d?\s\|.*$/gm, '').trim()
+Line 103: result.warnings.push({
+          rule: error.code || error.name,
+          text: message,
+          line: loc ? loc.line : 0,
+          column: loc ? loc.column : 0,
+          severity: 'error'
+        })
+
+// File: lib/index.js
+// ======================================================================
+Line 7: var _default = exports.default = {
+  processors: [require.resolve('./preprocessor')],
+  syntax: 'scss',
+  rules: {
+    'property-no-vendor-prefix': true,
+    'string-no-newline': true,
+    'value-no-vendor-prefix': true,
+    'no-empty-source': null,
+    'no-extra-semicolons': null
+  }
+}
+Line 8: _tmp_1.processors = [require.resolve('./preprocessor')]
+
+// File: lib/preprocessor.js
+// ======================================================================
+Line 7: var _nodeUtil = require("node:util")
+Line 8: var _shared = require("@wyw-in-js/shared")
+Line 9: var _transform = require("@wyw-in-js/transform")
+Line 15: {
+      var _offsets$filename2;
+      let result;
+      const transformServices = {
+        options: {
+          filename
+        }
+      };
+      try {
+        result = await (0, _transform.transform)(transformServices, input, _shared.asyncResolveFallback);
+        cache[filename] = undefined;
+        errors[filename] = undefined;
+        offsets[filename] = [];
+      } catch (e) {
+        cache[filename] = undefined;
+        offsets[filename] = undefined;
+        errors[filename] = e;
+
+        // Ignore parse errors here
+        // We handle it separately
+        return '';
+      }
+      const {
+        rules,
+        replacements
+      } = result;
+      if (!rules) {
+        return '';
+      }
+
+      // Construct a CSS-ish file from the unprocessed style rules
+      let generatedLineNumber = 1;
+      const cssText = Object.values(rules).map(rule => {
+        const ruleText = `.${rule.className} {${rule.cssText}}`;
+        if (rule.start && 'line' in rule.start) {
+          var _o...
+Line 23: {
+        result = await (0, _transform.transform)(transformServices, input, _shared.asyncResolveFallback);
+        cache[filename] = undefined;
+        errors[filename] = undefined;
+        offsets[filename] = [];
+      }
+Line 25: cache[filename] = undefined
+Line 26: errors[filename] = undefined
+Line 27: offsets[filename] = []
+Line 28: catch (e) {
+        cache[filename] = undefined;
+        offsets[filename] = undefined;
+        errors[filename] = e;
+
+        // Ignore parse errors here
+        // We handle it separately
+        return '';
+      }
+Line 29: cache[filename] = undefined
+Line 30: offsets[filename] = undefined
+Line 31: errors[filename] = e
+Line 47: Object.values(rules).map(rule => {
+        const ruleText = `.${rule.className} {${rule.cssText}}`;
+        if (rule.start && 'line' in rule.start) {
+          var _offsets$filename;
+          (_offsets$filename = offsets[filename]) === null || _offsets$filename === void 0 || _offsets$filename.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          });
+          generatedLineNumber += 1;
+        }
+        generatedLineNumber += ruleText.split('\n').length + 2;
+        return ruleText;
+      }).join('\n\n')
+Line 49: {
+          var _offsets$filename;
+          (_offsets$filename = offsets[filename]) === null || _offsets$filename === void 0 || _offsets$filename.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          });
+          generatedLineNumber += 1;
+        }
+Line 51: (_offsets$filename = offsets[filename]) === null || _offsets$filename === void 0 || _offsets$filename.push({
+            generated: {
+              line: generatedLineNumber,
+              column: 1
+            },
+            original: {
+              ...rule.start
+            },
+            name: rule.displayName
+          })
+Line 66: cache[filename] = replacements
+Line 67: offsets[filename] = (_offsets$filename2 = offsets[filename]) === null || _offsets$filename2 === void 0 ? void 0 : _offsets$filename2.reverse()
+Line 70: {
+      const error = errors[filename];
+      const replacements = cache[filename];
+      const sourceMap = offsets[filename];
+      if (sourceMap) {
+        // eslint-disable-next-line no-param-reassign
+        result.warnings = result.warnings.map(warning => {
+          const offset = sourceMap.find(o => o.generated.line <= warning.line);
+          if (offset) {
+            // eslint-disable-next-line no-param-reassign
+            warning.line += offset.original.line - offset.generated.line;
+          }
+          return warning;
+        });
+      }
+      if (error) {
+        // Babel adds this to the error message
+        const prefix = `${filename}: `;
+        let message = (0, _nodeUtil.stripVTControlCharacters)(error.message.startsWith(prefix) ? error.message.replace(prefix, '') : error.message);
+        let {
+          loc
+        } = error;
+        if (!loc) {
+          // If the error doesn't have location info, try to find it from the code frame
+          const line = messa...
+Line 71: const error = errors[filename]
+Line 72: const replacements = cache[filename]
+Line 73: const sourceMap = offsets[filename]
+Line 76: {
+          const offset = sourceMap.find(o => o.generated.line <= warning.line);
+          if (offset) {
+            // eslint-disable-next-line no-param-reassign
+            warning.line += offset.original.line - offset.generated.line;
+          }
+          return warning;
+        }
+Line 77: const offset = sourceMap.find(o => o.generated.line <= warning.line)
+Line 92: {
+          // If the error doesn't have location info, try to find it from the code frame
+          const line = message.split('\n').find(l => l.startsWith('>'));
+          const column = message.split('\n').find(l => l.includes('^'));
+          if (line && column) {
+            loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            };
+          }
+        }
+Line 94: const line = message.split('\n').find(l => l.startsWith('>'))
+Line 95: const column = message.split('\n').find(l => l.includes('^'))
+Line 96: {
+            loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            };
+          }
+Line 97: loc = {
+              line: Number(line.replace(/^> /, '').split('|')[0].trim()),
+              column: column.replace(/[^|]+\|\s/, '').length
+            }
+Line 98: _tmp_18.line = Number(line.replace(/^> /, '').split('|')[0].trim())
+Line 99: _tmp_18.column = column.replace(/[^|]+\|\s/, '').length
+Line 106: message.replace(/^>?\s+\d?\s\|.*$/gm, '').trim()
+Line 111: result.warnings.push({
+          rule: error.code || error.name,
+          text: message,
+          line: loc ? loc.line : 0,
+          column: loc ? loc.column : 0,
+          severity: 'error'
+        })

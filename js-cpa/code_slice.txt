@@ -1,0 +1,509 @@
+// File: lib/cli.js
+// ======================================================================
+Line 3: const fs = require("fs")
+Line 4: const path = require("path")
+Line 5: const chalk = require("chalk")
+Line 6: const readline = require("readline")
+Line 7: const program = require("commander")
+Line 8: const mkdirp = require("mkdirp")
+Line 10: const CPA = require("./cpa")
+Line 11: const Reporter = require("./reporter")
+Line 12: const HTMLReporter = require("./html-reporter")
+Line 14: (_tmp_11 = program
+  .version(require("../package.json").version)
+  .usage("[options] <file ...>")
+  .option(
+    "-f, --filelist",
+    "read filelist from STDIN stream - if/when you cross ARG_MAX. eg: ls *.js | js-cpa -f"
+  )
+  .option("-m, --module", "parse files with sourceType=module")
+  .option(
+    "-l, --language <language>",
+    "language (js|ts|flow)",
+    /^(js|ts|flow)$/i,
+    "js"
+  )
+  .option(
+    "-t, --threshold <n>",
+    "Threshold (in bytes)",
+    x => parseInt(x, 10),
+    100
+  )
+  .option("-C, --no-colors", "Disable colors in output")
+  .option(
+    "-R, --report <type>",
+    "Generate HTML report",
+    /^(html|term)$/i,
+    "term"
+  )
+  .option(
+    "-o, --report-file <location>",
+    "/path/to/report.html",
+    "./js-cpa-report.html"
+  ))
+Line 31: parseInt(x, 10)
+Line 54: {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: false
+  });
+
+  const cpa = new CPA(cpaOpts);
+  const errors = [];
+
+  rl.on("line", input => {
+    clearBuffer();
+    currentProgress(input);
+    try {
+      cpa.add(fs.readFileSync(input, "utf-8").toString(), { filename: input });
+    } catch (err) {
+      errors.push({ file: input, err });
+    }
+  });
+
+  rl.on("close", () => {
+    clearBuffer();
+    try {
+      if (program.report === "html") {
+        generateHTMLReport(cpa, program.reportFile);
+      } else {
+        print(cpa);
+      }
+    } catch (err) {
+      errors.push({ err });
+    }
+
+    if (errors.length > 0) {
+      process.stderr.write(
+        "The following files were ignored because of errors:\n"
+      );
+
+      errors.map(e =>
+        process.stderr.write(e.file + "\n" + e.err.message + "\n")
+      );
+
+      const otherErrors = errors.filter(e => !e.file);
+
+      if (otherErrors.length > 0) {
+        process....
+Line 55: const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: false
+  })
+Line 56: _tmp_21.input = process.stdin
+Line 62: const errors = []
+Line 68: (_tmp_23 = fs.readFileSync(input, "utf-8"))
+Line 70: errors.push({ file: input, err })
+Line 83: errors.push({ err })
+Line 86: {
+      process.stderr.write(
+        "The following files were ignored because of errors:\n"
+      );
+
+      errors.map(e =>
+        process.stderr.write(e.file + "\n" + e.err.message + "\n")
+      );
+
+      const otherErrors = errors.filter(e => !e.file);
+
+      if (otherErrors.length > 0) {
+        process.stderr.write("Other errors:\n");
+        otherErrors.map(e => {
+          process.stderr.write(e.message + "\n");
+        });
+      }
+
+      process.exit(1);
+    }
+Line 87: process.stderr.write(
+        "The following files were ignored because of errors:\n"
+      )
+Line 97: {
+        process.stderr.write("Other errors:\n");
+        otherErrors.map(e => {
+          process.stderr.write(e.message + "\n");
+        });
+      }
+Line 98: process.stderr.write("Other errors:\n")
+Line 99: {
+          process.stderr.write(e.message + "\n");
+        }
+Line 100: process.stderr.write(e.message + "\n")
+Line 104: process.exit(1)
+Line 113: _iterator_0.next()
+Line 114: (_tmp_33 = fs.readFileSync(file, "utf-8"))
+Line 121: {
+  // handle piped content
+  const inputChunks = [];
+  process.stdin.resume();
+  process.stdin.setEncoding("utf-8");
+  process.stdin.on("data", chunk => inputChunks.push(chunk));
+  process.stdin.on("end", () => {
+    const code = inputChunks.join();
+    const cpa = new CPA(cpaOpts);
+    cpa.add(code, { filename: "dummy" + Math.ceil(Math.random() * 10) });
+    if (program.report === "html") {
+      generateHTMLReport(cpa, program.reportFile);
+    } else {
+      print(cpa);
+    }
+  });
+}
+Line 123: const inputChunks = []
+Line 124: (_tmp_35 = process.stdin)
+Line 125: (_tmp_36 = process.stdin)
+Line 126: (_tmp_37 = process.stdin)
+Line 127: (_tmp_38 = process.stdin)
+Line 128: inputChunks.join()
+Line 130: Math.ceil(Math.random() * 10)
+Line 139: {
+  const duplicates = cpa.findOptimalDuplicates();
+  const report = new Reporter(duplicates);
+  process.stdout.write(report.toString({ colors: program.colors }));
+  process.exit(0);
+}
+Line 142: process.stdout.write(report.toString({ colors: program.colors }))
+Line 143: process.exit(0)
+Line 151: report
+    .renderFile()
+    .then(({ type, warning, html }) => {
+      if (type === HTMLReporter.TYPE_WARNING) {
+        warn(warning);
+        process.exit(1);
+      } else if (type === HTMLReporter.TYPE_RESULT) {
+        mkdirp.sync(path.dirname(reportFile));
+        fs.writeFileSync(reportFile, html, "utf-8");
+        write("CPA report generated at " + reportFile);
+        process.exit(0);
+      } else {
+        error("Unknown Error from HTML Reporter");
+        process.exit(1);
+      }
+    })
+Line 155: warn(warning)
+Line 156: process.exit(1)
+Line 157: {
+        mkdirp.sync(path.dirname(reportFile));
+        fs.writeFileSync(reportFile, html, "utf-8");
+        write("CPA report generated at " + reportFile);
+        process.exit(0);
+      }
+Line 158: mkdirp.sync(path.dirname(reportFile))
+Line 160: write("CPA report generated at " + reportFile)
+Line 161: process.exit(0)
+Line 164: process.exit(1)
+Line 169: process.exit(1)
+Line 172: {
+    process.stderr.write(
+      program.colors ? chalk.yellow(chalk.bold(message)) : message
+    );
+  }
+Line 173: process.stderr.write(
+      program.colors ? chalk.yellow(chalk.bold(message)) : message
+    )
+Line 174: chalk.bold(message)
+Line 177: {
+    process.stderr.write(program.colors ? chalk.green(message) : message);
+  }
+Line 178: process.stderr.write(program.colors ? chalk.green(message) : message)
+Line 180: {
+    process.stderr.write(program.colors ? chalk.red(message) : message);
+  }
+Line 181: process.stderr.write(program.colors ? chalk.red(message) : message)
+Line 189: {
+  process.stderr.write(`Current File: ${file}\r`);
+}
+Line 190: process.stderr.write(`Current File: ${file}\r`)
+
+// File: lib/cpa.js
+// ======================================================================
+Line 3: _tmp_1 = require("babylon")
+Line 4: const t = require("babel-types")
+Line 5: const dfs = require("./dfs")
+Line 6: const hashcons = require("./hash")
+Line 40: {
+    this.sources.set(filename, code);
+
+    const languagePlugins = [];
+    switch (language) {
+      case "flow":
+        languagePlugins.push("flow");
+        break;
+      case "ts":
+        languagePlugins.push("typescript");
+        break;
+    }
+
+    const root = parse(code, {
+      sourceFilename: filename,
+      sourceType: sourceType,
+      plugins: [
+        ...languagePlugins,
+        "jsx",
+        "doExpressions",
+        "objectRestSpread",
+        "decorators2",
+        "classProperties",
+        "classPrivateProperties",
+        "exportExtensions",
+        "asyncGenerators",
+        "functionBind",
+        "functionSent",
+        "dynamicImport",
+        "numericSeparator",
+        "optionalChaining",
+        "importMeta",
+        "bigInt"
+      ]
+    }).program;
+
+    this.addNode(root, filename);
+  }
+Line 43: const languagePlugins = []
+Line 46: languagePlugins.push("flow")
+Line 49: languagePlugins.push("typescript")
+Line 53: const root = parse(code, {
+      sourceFilename: filename,
+      sourceType: sourceType,
+      plugins: [
+        ...languagePlugins,
+        "jsx",
+        "doExpressions",
+        "objectRestSpread",
+        "decorators2",
+        "classProperties",
+        "classPrivateProperties",
+        "exportExtensions",
+        "asyncGenerators",
+        "functionBind",
+        "functionSent",
+        "dynamicImport",
+        "numericSeparator",
+        "optionalChaining",
+        "importMeta",
+        "bigInt"
+      ]
+    }).program
+Line 56: _tmp_10.plugins = [
+        ...languagePlugins,
+        "jsx",
+        "doExpressions",
+        "objectRestSpread",
+        "decorators2",
+        "classProperties",
+        "classPrivateProperties",
+        "exportExtensions",
+        "asyncGenerators",
+        "functionBind",
+        "functionSent",
+        "dynamicImport",
+        "numericSeparator",
+        "optionalChaining",
+        "importMeta",
+        "bigInt"
+      ]
+Line 57: _tmp_11.push(...languagePlugins)
+Line 58: _tmp_11.push("jsx")
+Line 59: _tmp_11.push("doExpressions")
+Line 60: _tmp_11.push("objectRestSpread")
+Line 61: _tmp_11.push("decorators2")
+Line 62: _tmp_11.push("classProperties")
+Line 63: _tmp_11.push("classPrivateProperties")
+Line 64: _tmp_11.push("exportExtensions")
+Line 65: _tmp_11.push("asyncGenerators")
+Line 66: _tmp_11.push("functionBind")
+Line 67: _tmp_11.push("functionSent")
+Line 68: _tmp_11.push("dynamicImport")
+Line 69: _tmp_11.push("numericSeparator")
+Line 70: _tmp_11.push("optionalChaining")
+Line 71: _tmp_11.push("importMeta")
+Line 72: _tmp_11.push("bigInt")
+Line 101: hashcons(node)
+Line 108: {
+          // set the current node as a duplicate
+          node[DUPLICATE] = true;
+          const duplicateNode = this.hashes.get(node.hash);
+          // set the previously pushed node as duplicate
+          duplicateNode[0].node[DUPLICATE] = true;
+          duplicateNode.push({ node, id });
+        }
+Line 110: node[DUPLICATE] = true
+Line 113: duplicateNode[0].node[DUPLICATE] = true
+Line 114: duplicateNode.push({ node, id })
+Line 115: {
+          this.hashes.set(node.hash, [{ node, id }]);
+        }
+Line 116: this.hashes.set(node.hash, [{ node, id }])
+Line 129: Array.from(this.hashes.values())
+Line 156: _iterator_0.next()
+Line 161: {
+              duplicates[node.hash].push({ node, id });
+            }
+Line 162: duplicates[node.hash].push({ node, id })
+Line 163: {
+              duplicates[node.hash] = [{ node, id }];
+            }
+Line 164: duplicates[node.hash] = [{ node, id }]
+Line 174: Object.keys(duplicates)
+Line 179: Object.prototype.hasOwnProperty.call(o, key)
+
+// File: lib/dfs.js
+// ======================================================================
+Line 3: const t = require("babel-types")
+Line 40: for (const key of keys) {
+        const subNode = node[key];
+
+        if (Array.isArray(subNode)) {
+          for (const child of subNode) {
+            _dfs(child, node, key, true);
+          }
+        } else {
+          _dfs(subNode, node, key, false);
+        }
+      }
+Line 41: const subNode = node[key]
+Line 44: _iterator_1.next()
+Line 54: exit(node)
+
+// File: lib/hash.js
+// ======================================================================
+Line 3: const t = require("babel-types")
+Line 12: {
+  const keys = t.VISITOR_KEYS[node.type];
+  if (!keys) return;
+
+  let hash = hashcode(node);
+
+  for (const key of keys) {
+    const subNode = node[key];
+
+    if (Array.isArray(subNode)) {
+      for (const child of subNode) {
+        if (child) {
+          hash += hashcons(child);
+        }
+      }
+    } else if (subNode) {
+      hash += hashcons(subNode);
+    }
+  }
+
+  return hash;
+}
+Line 13: const keys = t.VISITOR_KEYS[node.type]
+Line 16: hashcode(node)
+Line 18: for (const key of keys) {
+    const subNode = node[key];
+
+    if (Array.isArray(subNode)) {
+      for (const child of subNode) {
+        if (child) {
+          hash += hashcons(child);
+        }
+      }
+    } else if (subNode) {
+      hash += hashcons(subNode);
+    }
+  }
+Line 19: const subNode = node[key]
+Line 22: _iterator_1.next()
+Line 24: hashcons(child)
+Line 28: hashcons(subNode)
+Line 42: t.isFunctionExpression(node)
+Line 51: t.isIdentifier(node)
+Line 52: t.isObjectProperty(node.parent)
+
+// File: lib/html-reporter.js
+// ======================================================================
+Line 1: const path = require("path")
+Line 2: _tmp_1 = require("fs")
+Line 3: const chalk = require("chalk")
+Line 4: const ejs = require("ejs")
+Line 6: path.join(__dirname, "..")
+Line 7: path.join(projectRoot, "public")
+Line 8: path.join(projectRoot, "client/views")
+Line 15: readFileSync(path.join(publicDir, filename), "utf-8")
+Line 19: Object.prototype.hasOwnProperty.call(o, key)
+Line 54: {
+        acc[cur.id].push(nodeSerializer(cur.node));
+      }
+Line 55: acc[cur.id].push(nodeSerializer(cur.node))
+Line 56: {
+        acc[cur.id] = [nodeSerializer(cur.node)];
+      }
+Line 57: acc[cur.id] = [nodeSerializer(cur.node)]
+Line 63: Object.keys(map)
+Line 64: Object.assign(
+        {
+          // sort nodes by location
+          nodes: map[filename].sort((a, b) => {
+            if (a.loc.start.line === b.loc.start.line) {
+              return a.loc.start.column - b.loc.start.column;
+            }
+            return a.loc.start.line - b.loc.start.line;
+          })
+        },
+        this.getFileInfo(filename)
+      )
+Line 65: {
+          // sort nodes by location
+          nodes: map[filename].sort((a, b) => {
+            if (a.loc.start.line === b.loc.start.line) {
+              return a.loc.start.column - b.loc.start.column;
+            }
+            return a.loc.start.line - b.loc.start.line;
+          })
+        }
+Line 67: _tmp_11.nodes = map[filename].sort((a, b) => {
+            if (a.loc.start.line === b.loc.start.line) {
+              return a.loc.start.column - b.loc.start.column;
+            }
+            return a.loc.start.line - b.loc.start.line;
+          })
+Line 95: {
+    process.stderr.write(chalk.red(err));
+  }
+Line 96: process.stderr.write(chalk.red(err))
+Line 118: path.join(viewsDir, "index.ejs")
+
+// File: lib/index.js
+// ======================================================================
+Line 3: const CPA = require("./cpa")
+Line 4: const Reporter = require("./reporter")
+Line 21: r.toString(opts)
+
+// File: lib/reporter.js
+// ======================================================================
+Line 1: const chalk = require("chalk")
+Line 2: const unpad = require("./unpad")
+Line 20: _iterator_0.next()
+Line 22: _iterator_1.next()
+Line 23: subtitle(`${id}:${this.getLocation(node)}\n`)
+Line 32: chalk.cyan(chalk.bold(message))
+Line 35: chalk.bold(message)
+
+// File: lib/unpad.js
+// ======================================================================
+Line 3: {
+  const lines = str.split("\n");
+  if (lines.length < 2) {
+    return str;
+  }
+  const lastline = lines[lines.length - 1];
+  const match = lastline.match(/^\s+/);
+
+  if (!match) return str;
+
+  const pad = match[0].length;
+
+  if (pad < 1) return str;
+
+  const searcher = new RegExp(`^\\s{${pad}}`);
+
+  return lines.map(line => line.replace(searcher, "")).join("\n").trim();
+}
+Line 8: const lastline = lines[lines.length - 1]
+Line 13: const pad = match[0].length
+Line 19: lines.map(line => line.replace(searcher, "")).join("\n").trim()

@@ -1,0 +1,316 @@
+// File: src/Common.ts
+// ======================================================================
+Line 1: var HTMLWidget = require("@hpcc-js/common").HTMLWidget
+Line 2: var PagingGrid = require("./dgrid-shim.ts").PagingGrid
+Line 3: var DBStore = require("./DBStore.ts").DBStore
+Line 5: var ../src/Common.css = require("../src/Common.css")
+Line 8: protected _columns = [];
+Line 17: {
+        super();
+        this._tag = "div";
+    }
+Line 24: _tmp_2.push({ property: idx.toString(), descending: this.sortByDescending() })
+Line 31: {
+            const retVal = [];
+            for (const id in this._dgrid.selection) {
+                if (this._dgrid.selection[id]) {
+                    const storeItem = this._store.get(+id);
+                    retVal.push(this.rowToObj(storeItem));
+                }
+            }
+            return retVal;
+        }
+Line 32: const retVal = []
+Line 33: _iterator_0.next()
+Line 36: retVal.push(this.rowToObj(storeItem))
+Line 44: this.data()
+Line 59: element.append("div")
+            .attr("class", "flat")
+Line 71: this.sortByDescending()
+Line 76: this.sortByDescending()
+Line 78: {
+                this._dgrid.destroy();
+                this._dgridDiv = element.append("div")
+                    .attr("class", "flat")
+                    ;
+            }
+Line 79: this._dgrid.destroy()
+Line 80: element.append("div")
+                    .attr("class", "flat")
+Line 84: new (this._prevPaging ? PagingGrid : Grid)({
+                columns: this._columns,
+                collection: this._store,
+                sort: this.formatSortBy(),
+                selectionMode: this.multiSelect() ? "extended" : "single",
+                deselectOnRefresh: true,
+                cellNavigation: false,
+                pagingLinks: 1,
+                pagingTextBox: true,
+                previousNextArrows: true,
+                firstLastArrows: true,
+                rowsPerPage: this.pageSize(),
+                pageSizeOptions: [1, 10, 25, 50, 100, 1000]
+            }, this._dgridDiv.node())
+Line 87: this.formatSortBy()
+Line 95: this.pageSize()
+Line 96: _tmp_14.pageSizeOptions = [1, 10, 25, 50, 100, 1000]
+Line 97: this._dgridDiv.node()
+Line 100: {
+                    this.click(this.rowToObj(evt.rows[0].data.__origRow), "", true, { selection: this.selection() });
+                }
+Line 101: this.click(this.rowToObj(evt.rows[0].data.__origRow), "", true, { selection: this.selection() })
+Line 106: {
+                    this.click(this.rowToObj(evt.rows[0].data.__origRow), "", false, { selection: this.selection() });
+                }
+Line 107: this.click(this.rowToObj(evt.rows[0].data.__origRow), "", false, { selection: this.selection() })
+Line 124: {
+            this._dgrid.destroy();
+            delete this._dgrid;
+        }
+Line 125: this._dgrid.destroy()
+Line 128: super.exit(domNode, element)
+
+// File: src/DBStore.ts
+// ======================================================================
+Line 1: var Database = require("@hpcc-js/common").Database
+Line 2: var Deferred = require("./dgrid-shim.ts").Deferred
+Line 3: var CellFormatter = require("./RowFormatter.ts").CellFormatter
+Line 33: field.type()
+Line 35: field.children()
+Line 60: this._db.data()
+Line 71: const data = this._fetchRange(opts)
+Line 80: this._db.data().sort((l, r) => {
+            for (const item of opts) {
+                const idx = item.property;
+                if ((l[idx] === undefined && r[idx] !== undefined) || l[idx] < r[idx]) return item.descending ? 1 : -1;
+                if ((l[idx] !== undefined && r[idx] === undefined) || l[idx] > r[idx]) return item.descending ? -1 : 1;
+            }
+            return 0;
+        })
+Line 81: _iterator_0.next()
+
+// File: src/DatasourceStore.ts
+// ======================================================================
+Line 1: var DDL2 = require("@hpcc-js/ddl-shim").DDL2
+Line 2: var QueryResults = require("./dgrid-shim.ts").QueryResults
+Line 3: var RowFormatter = require("./RowFormatter.ts").RowFormatter
+Line 18: _fetchCache: { [key: string]: Promise<ReadonlyArray<object>> } = {};
+Line 20: {
+        this._datasource = datasource;
+    }
+Line 25: this.hash()
+Line 33: this._datasource.hash()
+Line 38: {
+        this.validateCache();
+        const cacheID = `${from}->${count}`;
+        let retVal = this._fetchCache[cacheID];
+        if (!retVal) {
+            retVal = this._datasource.fetch(from, count);
+            this._fetchCache[cacheID] = retVal;
+        }
+        return retVal;
+    }
+Line 41: let retVal = this._fetchCache[cacheID]
+Line 42: {
+            retVal = this._datasource.fetch(from, count);
+            this._fetchCache[cacheID] = retVal;
+        }
+Line 43: retVal = this._datasource.fetch(from, count)
+Line 44: this._fetchCache[cacheID] = retVal
+Line 52: _columnsIdx: { [key: string]: number } = {};
+Line 57: {
+        this._datasource = new DatasourceCache(datasource);
+
+        this._columnsIdx = {};
+        this._columns = this.db2Columns(this._datasource.outFields()).map((column, idx) => {
+            this._columnsIdx[column.field] = idx;
+            return column;
+        });
+        this.rowFormatter = new RowFormatter(this._columns, renderHtml);
+    }
+Line 61: {
+            this._columnsIdx[column.field] = idx;
+            return column;
+        }
+Line 62: this._columnsIdx[column.field] = idx
+Line 105: const retVal = this._datasource.fetch(start, end - start).then(response => {
+            return {
+                totalLength: this._datasource.total(),
+                data: response.map((row, idx) => {
+                    const formattedRow: any = this.rowFormatter.format(row);
+                    formattedRow.__hpcc_id = start + idx;
+                    formattedRow.__origRow = row;
+                    return formattedRow;
+                })
+            };
+        })
+Line 121: this._request(options.start, options.end).then(response => retVal.resolve(response))
+Line 122: retVal.then(response => response.data)
+Line 123: retVal.then(response => response.totalLength)
+
+// File: src/DatasourceTable.ts
+// ======================================================================
+Line 1: var Widget = require("@hpcc-js/common").Widget
+Line 2: var Memory = require("./dgrid-shim.ts").Memory
+Line 3: var Common = require("./Common.ts").Common
+Line 4: var DatasourceStore = require("./DatasourceStore.ts").DatasourceStore
+Line 27: this._dgrid.set("collection", new Memory());
+                this._dgrid.set("columns", []);
+                this._prevDatasource = this.datasource();
+                if (this._prevDatasource) {
+                    const store = new DatasourceStore(this._prevDatasource, this.renderHtml());
+                    this._dgrid.set("columns", store.columns());
+                    this._dgrid.set("collection", store);
+                    if (callback) {
+                        callback(w);
+                    }
+                } else {
+                    if (callback) {
+                        callback(w);
+                    }
+                }
+            }
+Line 29: his._dgrid.set("columns", []);
+
+// File: src/RowFormatter.ts
+// ======================================================================
+Line 6: Object.prototype.toString.call(item)
+Line 14: console.warn("Unknown cell type:  " + Object.prototype.toString.call(item))
+Line 49: private _flattenedColumns = [];
+Line 53: {
+        this._columns = columns;
+        this.flattenColumns(columns);
+    }
+Line 59: _iterator_0.next()
+Line 66: _iterator_1.next()
+Line 67: {
+            this._columnIdx[column.field] = this._flattenedColumns.length;
+            this._flattenedColumns.push(column.field);
+        }
+Line 68: this._columnIdx[column.field] = this._flattenedColumns.length
+Line 69: this._flattenedColumns.push(column.field)
+Line 81: _iterator_2.next()
+Line 82: {
+                let childDepth = 0;
+                let childRows = [];
+                if (isArray(row[column.leafID])) {
+                    childRows = row[column.leafID];
+                } else if (isArray(row[column.leafID].Row)) {
+                    childRows = row[column.leafID].Row;
+                }
+                for (const childRow of childRows) {
+                    childDepth += this.calcDepth(column.children, childRow);
+                }
+                maxChildDepth = Math.max(maxChildDepth, childDepth);
+            }
+Line 84: let childRows = []
+Line 85: {
+                    childRows = row[column.leafID];
+                }
+Line 86: childRows = row[column.leafID]
+Line 87: {
+                    childRows = row[column.leafID].Row;
+                }
+Line 88: childRows = row[column.leafID].Row
+Line 90: _iterator_3.next()
+Line 105: {
+                    cell = [cell];
+                }
+Line 106: _tmp_10.push(cell)
+Line 109: _iterator_4.next()
+Line 116: {
+                this._formattedRow[column.field] = "" + (cell === undefined ? "" : (this._renderHtml ? cell : safeEncode(cell)));
+            }
+Line 117: this._formattedRow[column.field] = "" + (cell === undefined ? "" : (this._renderHtml ? cell : safeEncode(cell)))
+Line 118: {
+                this._formattedRow[column.field] += LINE_SPLITTER;
+                this._formattedRow[column.field] += "" + (cell === undefined ? "" : (this._renderHtml ? cell : safeEncode(cell)));
+            }
+Line 119: this._formattedRow[column.field] += LINE_SPLITTER
+Line 120: this._formattedRow[column.field] += "" + (cell === undefined ? "" : (this._renderHtml ? cell : safeEncode(cell)))
+Line 122: {
+                const paddingArr = [];
+                paddingArr.length = maxChildDepth;
+                const padding = paddingArr.join(LINE_SPLITTER2);
+                this._formattedRow[column.field] += padding;
+            }
+Line 123: const paddingArr = []
+Line 125: paddingArr.join(LINE_SPLITTER2)
+Line 126: this._formattedRow[column.field] += padding
+Line 133: for (const column of columns) {
+            this.formatCell(column, row[column.leafID], maxChildDepth);
+        }
+Line 134: this.formatCell(column, row[column.leafID], maxChildDepth)
+Line 141: for (const column of this._flattenedColumns) {
+            retVal[column] = this._formattedRow[column];
+        }
+Line 142: retVal[column] = this._formattedRow[column]
+
+// File: src/Table.ts
+// ======================================================================
+Line 1: var PropertyExt = require("@hpcc-js/common").PropertyExt
+Line 2: var hashSum = require("@hpcc-js/util").hashSum
+Line 3: var d3Format = require("d3-format").format
+Line 4: var d3Select = require("d3-selection").select
+Line 5: var Common = require("./Common.ts").Common
+Line 6: var CellFormatter = require("./RowFormatter.ts").CellFormatter
+Line 51: if (defaultRenderCell) {
+                    defaultRenderCell.call(this, row, cell, cellElement);
+                }
+                const value = valueColIdx ? row.__origRow[valueColIdx] : cell;
+                const background = palette(value, min, max);
+                const cellText: any = defaultFormatter.call(this, cell, row);
+                d3Select(cellElement)
+                    .style("background", background)
+                    .style("color", background && Palette.textColor(background))
+                    .text(cellText?.html ?? cellText ?? cell)
+                    ;
+            };
+Line 55: const alue = valueColIdx ? row.__origRow[valueColIdx] : cell;
+Line 89: _tmp_14.push(..Palette.rainbow("default").switch()])
+Line 149: _iterator_0.next()
+Line 150: let sampleData = [];
+                for (let i = 0; i < Math.min(3, data.length); ++i) {
+                    sampleData = sampleData.concat(data[i][column.idx]);
+                }
+                this.guessWidth(column.children, sampleData);
+            }
+Line 151: let ampleData = [];
+Line 152: sampleData = sampleData.concat(data[i][column.idx]);
+                }
+Line 153: ampleData = sampleData.concat(data[i][column.idx]);
+Line 157: const cell = ("" + row[column.idx]).trim();
+                    return Math.max(prevVal, this.textSize(cell).width);
+                },
+Line 158: const ell = ("" + row[column.idx]).trim();
+Line 182: _iterator_1.next()
+Line 185: this._columns[colIdx].hidden = columnFormat.width() === 0;
+                        this._columns[colIdx].width = columnFormat.width() || this._columns[colIdx].width;
+                        this._columns[colIdx].formatter = columnFormat.formatterFunc();
+                        this._columns[colIdx].renderCell = columnFormat.renderCellFunc();
+                    }
+Line 186: his._columns[colIdx].hidden = columnFormat.width() === 0;
+Line 187: his._columns[colIdx].width = columnFormat.width() || this._columns[colIdx].width;
+Line 188: his._columns[colIdx].formatter = columnFormat.formatterFunc();
+Line 189: his._columns[colIdx].renderCell = columnFormat.renderCellFunc();
+Line 245: _tmp_43.push("none")
+
+// File: src/dgrid-shim.ts
+// ======================================================================
+Line 1: var dgrid_shim = require("@hpcc-js/dgrid-shim")
+Line 4: console.error("dgrid-shim not loaded, please add `<script src=\"https://cdn.jsdelivr.net/npm/@hpcc-js/dgrid-shim/dist/index.min.js\"></script>` or similar to your HTML file")
+
+// File: src/i18n.js
+// ======================================================================
+Line 7: _tmp_1.push(name)
+
+// File: src/index.ts
+// ======================================================================
+Line 1: var __package__.ts = require("./__package__.ts")
+Line 2: var _Common.ts = require("./Common.ts")
+Line 3: var _DatasourceStore.ts = require("./DatasourceStore.ts")
+Line 4: var _DatasourceTable.ts = require("./DatasourceTable.ts")
+Line 5: var _DBStore.ts = require("./DBStore.ts")
+Line 6: var _RowFormatter.ts = require("./RowFormatter.ts")
+Line 7: var _Table.ts = require("./Table.ts")
+Line 10: var _dgrid-shim.ts = require("./dgrid-shim.ts")

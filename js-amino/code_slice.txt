@@ -1,0 +1,662 @@
+// File: src/binaryDecoder.js
+// ======================================================================
+Line 1: const Reflection = require("./reflect")
+Line 2: const Decoder = require("./decoder")
+Line 3: const Utils = require("./utils")
+Line 5: _tmp_0 = require('./types')
+Line 30: Decoder.decodeString(bz)
+Line 87: Decoder.decodeFieldNumberAndType(bz)
+Line 92: {
+
+        let expectedTyp3 = Reflection.typeToTyp3(type, opts)
+        let buffTyp3 = decodedFieldtype.type //Reflection.typeToTyp3(decodedFieldtype.type, {})
+        let excludeTypes = [WireType.Interface, WireType.Struct, WireType.ByteSlice]
+        if (expectedTyp3 != buffTyp3 /*WireMap[decodedFieldtype.type]*/ //also check that interface can be any time
+            &&
+            !excludeTypes.includes(WireMap[type]) && !excludeTypes.includes(WireMap[decodedFieldtype.type])) {
+            // && (WireMap[type] != WireType.Interface || WireMap[decodedFieldtype.type] != WireType.Interface)) {
+
+            throw new TypeError("Type does not match in decoding. Expecting:" + type.toString() +
+                " But got:" + decodedFieldtype.type.toString())
+        }
+
+        if (idx + 1 != decodedFieldtype.idx) {            
+            throw new RangeError("Index of Field is not match. Expecting:" + (idx + 1) +
+                " But got:" + decodedFieldtype.idx)
+        }
+        bz ...
+Line 96: let excludeTypes = [WireType.Interface, WireType.Struct, WireType.ByteSlice]
+Line 97: expectedTyp3 != buffTyp3 /*WireMap[decodedFieldtype.type]*/ //also check that interface can be any time
+            &&
+            !excludeTypes.includes(WireMap[type]) && !excludeTypes.includes(WireMap[decodedFieldtype.type])
+Line 99: !excludeTypes.includes(WireMap[decodedFieldtype.type])
+Line 102: type.toString()
+Line 103: decodedFieldtype.type.toString()
+Line 111: decodeBinary(bz, instance, type, opts, isBare)
+Line 138: {
+
+        let type = instance.lookup(key)
+        let {
+            data,
+            byteLength
+        } = decodeBinaryField(bz, idx, type, instance[key], opts, false)
+        instance[key] = data
+        totalLength += byteLength;
+        bz = bz.slice(byteLength)
+
+    }
+Line 141: let {
+            data,
+            byteLength
+        } = decodeBinaryField(bz, idx, type, instance[key], opts, false)
+Line 144: decodeBinaryField(bz, idx, type, instance[key], opts, false)
+Line 145: instance[key] = data
+Line 160: {
+    let totalLength = 0;
+    let items = []
+    if (!isBare) { // Read byte-length prefixed byteslice.
+        let prefixSlice = Decoder.decodeUVarint(bz)
+        bz = bz.slice(prefixSlice.byteLength)
+        if (bz.length < prefixSlice.data) throw new RangeError("Wrong length prefix for Binary Array")
+        totalLength += prefixSlice.byteLength;
+    }
+    let itemType = arrayType == Types.ArrayInterface ? Types.Interface : Types.Struct
+
+    for (let i = 0; i < instance.length; ++i) {
+        let decodedFieldtype = Decoder.decodeFieldNumberAndType(bz)
+        bz = bz.slice(decodedFieldtype.byteLength) //remove  byte field
+
+        let decodedData = decodeBinary(bz, instance[i], itemType, opts, false)
+        bz = bz.slice(decodedData.byteLength);
+        items.push(decodedData.data)
+
+
+        totalLength += decodedFieldtype.byteLength;
+        totalLength += decodedData.byteLength;
+
+    }
+
+    return {
+        data: items,
+        byteLength: totalLength //+ instance.length
+    }
+}
+Line 162: let items = []
+Line 171: {
+        let decodedFieldtype = Decoder.decodeFieldNumberAndType(bz)
+        bz = bz.slice(decodedFieldtype.byteLength) //remove  byte field
+
+        let decodedData = decodeBinary(bz, instance[i], itemType, opts, false)
+        bz = bz.slice(decodedData.byteLength);
+        items.push(decodedData.data)
+
+
+        totalLength += decodedFieldtype.byteLength;
+        totalLength += decodedData.byteLength;
+
+    }
+Line 172: Decoder.decodeFieldNumberAndType(bz)
+Line 175: let decodedData = decodeBinary(bz, instance[i], itemType, opts, false)
+Line 177: items.push(decodedData.data)
+Line 217: verifyPrefix(bz, instance)
+Line 222: decodeBinary(bz, instance, type, opts, true)
+
+// File: src/binaryEncoder.js
+// ======================================================================
+Line 1: const Reflection = require("./reflect")
+Line 2: const Encoder = require("./encoder")
+Line 3: _tmp_0 = require('./types')
+Line 8: _tmp_1.push(Types.ArrayStruct)
+Line 9: _tmp_1.push(Types.Interface)
+Line 24: compositionTypes.includes(type)
+Line 29: {
+                let aminoType = instance.lookup(key)
+                if (type != aminoType) throw new TypeError(`Amino type does not match. Expect:${aminoType} but got:${type}`)
+                tmpInstance = instance[key] //get that single property
+                return;
+            }
+Line 32: tmpInstance = instance[key]
+Line 85: Encoder.encodeString(tmpInstance)
+Line 129: encodeBinary(instance, instance.type, opts, true)
+Line 139: {
+    let result = []
+    Reflection.ownKeys(instance).forEach((key, idx) => {
+        let type = instance.lookup(key) //only valid with BaseTypeAmino.todo: checking 
+        let encodeData = null;
+        encodeData = encodeBinaryField(instance[key], idx, type, opts)
+        if (encodeData) {
+            result = result.concat(encodeData)
+        }
+
+    })
+    if (!isBare) {
+        result = Encoder.encodeUVarint(result.length).concat(result)
+    }
+
+    return result;
+
+}
+Line 140: let result = []
+Line 141: {
+        let type = instance.lookup(key) //only valid with BaseTypeAmino.todo: checking 
+        let encodeData = null;
+        encodeData = encodeBinaryField(instance[key], idx, type, opts)
+        if (encodeData) {
+            result = result.concat(encodeData)
+        }
+
+    }
+Line 144: encodeData = encodeBinaryField(instance[key], idx, type, opts)
+Line 167: encodeBinary(typeInstance, type, opts, false)
+Line 168: encodeData.toString()
+Line 169: Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(type, opts))
+Line 176: {
+    let result = []
+
+    for (let i = 0; i < instance.length; ++i) {
+        let item = instance[i]
+        let encodeField = Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(Types.ArrayStruct, opts))        
+        let itemType = arrayType == Types.ArrayInterface ? Types.Interface : Types.Struct
+        let data = encodeBinary(item, itemType, opts, false)
+        if (data) {
+            data = encodeField.concat(data)
+            result = result.concat(data)
+        }
+    }
+    if (!isBare) {
+        result = Encoder.encodeUVarint(result.length).concat(result)
+    }    
+    return result;
+}
+Line 177: let result = []
+Line 179: {
+        let item = instance[i]
+        let encodeField = Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(Types.ArrayStruct, opts))        
+        let itemType = arrayType == Types.ArrayInterface ? Types.Interface : Types.Struct
+        let data = encodeBinary(item, itemType, opts, false)
+        if (data) {
+            data = encodeField.concat(data)
+            result = result.concat(data)
+        }
+    }
+Line 180: let item = instance[i]
+Line 181: Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(Types.ArrayStruct, opts))
+Line 183: encodeBinary(item, itemType, opts, false)
+Line 195: {
+    let result = []
+    let encodeData = null;
+    encodeData = Encoder.encodeTime(time);
+    result = result.concat(encodeData);
+
+    if (!isBare) {
+        result = Encoder.encodeUVarint(result.length).concat(result)
+    }
+    let encodeField = Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(Types.Struct , opts )) //notice: use Types.Struct -> Time is a special of Struct
+    result = encodeField.concat(result)
+    return result
+
+}
+Line 196: let result = []
+Line 204: Encoder.encodeFieldNumberAndType(idx + 1, Reflection.typeToTyp3(Types.Struct , opts ))
+
+// File: src/codec.js
+// ======================================================================
+Line 1: const RegisteredType = require("./registeredType").RegisteredType
+Line 2: const Reflection = require("./reflect")
+Line 3: const BinaryEncoder = require("./binaryEncoder")
+Line 4: const BinaryDecoder = require("./binaryDecoder")
+Line 5: const JsonEncoder = require("./jsonEncoder")
+Line 6: const JsonDecoder = require("./jsonDecoder")
+Line 7: const Encoder = require("./encoder")
+Line 8: const Decoder = require("./decoder")
+Line 9: const TypeFactory = require("./typeFactory")
+Line 10: const Utils = require("./utils")
+Line 12: _tmp_0 = require('./types')
+Line 85: let deserializedObj = JSON.parse(json)
+Line 106: BinaryEncoder.encodeBinary(obj, obj.type, fieldOpts)
+Line 136: BinaryDecoder.decodeBinary(realbz, instance, instance.type,fieldOpts)
+
+// File: src/decoder.js
+// ======================================================================
+Line 1: let uVarint = require('varint')
+Line 2: var sVarint = require('signed-varint')
+Line 3: let Int53 = require('int53')
+Line 4: let Utils = require('./utils')
+Line 6: _tmp_0 = require('./types')
+Line 11: _tmp_1 = require('safe-buffer')
+Line 35: {  
+    let result = decodeSignedVarint(input)
+    if( result.data > Number.MaxInt8) throw new TypeError("EOF decoding int8")
+    let int8Buffer = Int8Array.from([result.data]);       
+
+    return {
+        data: int8Buffer[0],
+        byteLength: result.byteLength
+    };   
+}
+Line 38: let int8Buffer = Int8Array.from([result.data])
+Line 40: {
+        data: int8Buffer[0],
+        byteLength: result.byteLength
+    }
+Line 41: _tmp_10.data = int8Buffer[0]
+Line 46: {
+    let result = decodeSignedVarint(input)
+    if( result.data > Number.MaxInt16) throw new TypeError("EOF decoding int8")
+    let int16Buffer = new Int16Array.from([result]);  
+
+    return {
+        data: int16Buffer[0],
+        byteLength: result.byteLength
+    };   
+}
+Line 49: let int16Buffer = new Int16Array.from([result])
+Line 51: {
+        data: int16Buffer[0],
+        byteLength: result.byteLength
+    }
+Line 52: _tmp_14.data = int16Buffer[0]
+Line 59: Buffer.from(input.slice(0,8))
+Line 72: Buffer.from(decodedSlice.data).toString('utf8')
+Line 90: length+1
+Line 122: {
+    const typeArr = new Int8Array([150,160,10])
+    console.log(typeArr)
+ 
+}
+Line 123: const typeArr = new Int8Array([150,160,10])
+
+// File: src/encoder.js
+// ======================================================================
+Line 1: let varint = require('varint')
+Line 2: var svarint = require('signed-varint')
+Line 3: let Int53 = require('int53')
+Line 4: const nano = require('nanoseconds')
+Line 5: _tmp_0 = require('safe-buffer')
+Line 8: const Utils = require("./utils")
+Line 9: _tmp_1 = require('./types')
+Line 37: Array.from(new Uint8Array(buffer))
+Line 43: Int53.writeInt64LE(input, buff, 0)
+Line 44: Array.from(new Int32Array(buff))
+Line 54: Array.from(Buffer.from(input))
+Line 66: {
+    let data = []    
+    let s = time.getTime() / 1000 //get the second
+   
+    if (s != 0) {
+        if (s < Utils.MinSecond && s >= Utils.MaxSecond) {
+            throw new RangeError(`Second have to be >= ${Utils.MinSecond}, and <: ${Utils.MaxSecond}`)
+        }
+        let encodeField = encodeFieldNumberAndType(1, WireMap[Types.Time])
+        data = encodeField.concat(encodeUVarint(s))
+    }
+   
+    /*let ns = nano([0, s*1000000]);    
+    ns = 0
+    if (ns != 0) {
+        if (ns < 0 && ns > Utils.MaxNano) {
+            throw new RangeError(`NanoSecond have to be >= 0, and <=: ${Utils.MaxNano}`)
+        }
+        let encodeField = encodeFieldNumberAndType(2, WireMap[Types.Time])
+        data = data.concat(encodeField.concat(encodeUVarint(ns)))
+    }
+    */
+    return data;
+
+}
+Line 67: let data = []
+Line 70: {
+        if (s < Utils.MinSecond && s >= Utils.MaxSecond) {
+            throw new RangeError(`Second have to be >= ${Utils.MinSecond}, and <: ${Utils.MaxSecond}`)
+        }
+        let encodeField = encodeFieldNumberAndType(1, WireMap[Types.Time])
+        data = encodeField.concat(encodeUVarint(s))
+    }
+Line 74: let encodeField = encodeFieldNumberAndType(1, WireMap[Types.Time])
+
+// File: src/index.js
+// ======================================================================
+Line 1: _tmp_0 = require("./codec")
+Line 2: const TypeFactory = require("./typeFactory")
+Line 4: _tmp_1 = require('./types')
+Line 5: const Utils = require("./utils")
+
+// File: src/jsonDecoder.js
+// ======================================================================
+Line 1: const Reflection = require("./reflect")
+Line 2: _tmp_0 = require('./types')
+Line 5: _tmp_1 = require('safe-buffer')
+Line 8: {    
+        let type = instance.lookup(key) //only valid with BaseTypeAmino.todo: checking        
+        let data = decodeJsonField(value[key], idx, type, instance[key])
+        instance[key] = data
+    }
+Line 10: let data = decodeJsonField(value[key], idx, type, instance[key])
+Line 11: instance[key] = data
+Line 21: parseInt(value)
+Line 23: parseInt(value)
+Line 28: decodeJsonStruct(value, instance)
+Line 54: {    
+        let type = instance.lookup(key) //only valid with BaseTypeAmino.todo: checking          
+        let data = decodeJsonField(value, idx, type, instance[key])
+        instance[key] = data
+    }
+Line 56: let data = decodeJsonField(value, idx, type, instance[key])
+Line 57: instance[key] = data
+Line 63: Array.from(Buffer.from(value, 'base64'))
+Line 81: {
+    let result = []
+    let withPrefix = arrayType === Types.ArrayInterface ? true : false
+
+    for (let i = 0; i < value.length; i++) {
+        let type = Types.Struct
+        if (withPrefix) {
+            type = Types.Interface
+        }
+        let data = decodeJson(value[i], type)        
+        if (data) {       
+            result = result.concat(data)
+        }
+    }
+
+    return result;
+}
+Line 82: let result = []
+Line 85: {
+        let type = Types.Struct
+        if (withPrefix) {
+            type = Types.Interface
+        }
+        let data = decodeJson(value[i], type)        
+        if (data) {       
+            result = result.concat(data)
+        }
+    }
+Line 90: let data = decodeJson(value[i], type)
+
+// File: src/jsonEncoder.js
+// ======================================================================
+Line 1: const Reflection = require("./reflect")
+Line 2: _tmp_0 = require('./types')
+Line 5: _tmp_1 = require('safe-buffer')
+Line 15: {
+                let aminoType = instance.lookup(key)
+                if (type != aminoType) throw new TypeError("Amino type does not match")
+                tmpInstance = instance[key]
+                return;
+            }
+Line 18: tmpInstance = instance[key]
+Line 37: tmpInstance.toString()
+Line 46: encodeJsonStruct(tmpInstance)
+Line 83: {
+        let type = instance.lookup(key) //only valid with BaseTypeAmino.todo: checking 
+        let value = encodeJsonField(instance[key], type)
+        result[key] = value
+    }
+Line 85: let value = encodeJsonField(instance[key], type)
+Line 86: result[key] = value
+Line 106: {
+    let result = []
+    let withPrefix = arrayType === Types.ArrayInterface ? true : false
+
+    for (let i = 0; i < instance.length; ++i) {
+        let item = instance[i]      
+        
+        let type = item.type
+        if (withPrefix) {
+            type = Types.Interface
+        }
+        let data = encodeJson(item, type)        
+        if (data) {       
+            result = result.concat(data)
+        }
+    }
+
+    return result;
+}
+Line 107: let result = []
+Line 110: {
+        let item = instance[i]      
+        
+        let type = item.type
+        if (withPrefix) {
+            type = Types.Interface
+        }
+        let data = encodeJson(item, type)        
+        if (data) {       
+            result = result.concat(data)
+        }
+    }
+Line 111: let item = instance[i]
+Line 128: Buffer.from(tmpInstance).toString('base64')
+
+// File: src/reflect.js
+// ======================================================================
+Line 1: _tmp_0 = require('./types')
+Line 5: let Factory = require('./typeFactory')
+Line 14: instance.typeName()
+
+// File: src/registeredType.js
+// ======================================================================
+Line 1: let Utils = require('./utils')
+Line 14: {
+        this.name = name;
+                             
+        this[privObject]  = this.calculateDisambAndPrefix();
+        this[privObject].reflectType = rtype
+        this[privObject].isRegistered = false;               
+    }
+Line 17: this[privObject]  = this.calculateDisambAndPrefix()
+Line 18: this[privObject].reflectType = rtype
+Line 19: this[privObject].isRegistered = false
+Line 42: {
+        this[privObject].isRegistered = status;
+    }
+Line 43: this[privObject].isRegistered = status
+
+// File: src/typeFactory.js
+// ======================================================================
+Line 2: _tmp_0 = require('./types')
+Line 6: const Reflection = require("./reflect")
+Line 14: aminoTypes.includes(name)
+Line 18: _tmp_2.push(Types.Interface)
+Line 19: _tmp_2.push(Types.ArrayInterface)
+Line 24: {
+        this[privTypeMap] = new Map();
+
+    }
+Line 25: this[privTypeMap] = new Map()
+Line 29: {
+        if (this[privTypeMap].has(name)) throw new RangeError(`property '${name}' existed`)
+        this[privTypeMap].set(name, type)
+    }
+Line 31: this[privTypeMap].set(name, type)
+Line 41: {
+
+    if (!properties) {
+        throw new Error("Type List can not be empty")
+    }
+    if (!properties.length) {
+        throw new Error("Need to provide TypeList")
+    }
+
+
+
+    /*AminoType*/
+    let objAmino = {
+
+        [className]: class extends BaseAminoType {
+
+            constructor(...args) {
+                super()
+                let idx = 0;
+                properties.forEach(prop => {
+                    Reflect.ownKeys(prop).forEach(key => {
+
+                        if (key == 'name') {
+                            // this.idx = idx;
+                            this[prop[key]] = args[idx++]
+                        } else if (key == 'type') {
+                            this.set(prop['name'], prop['type'])
+                            if (defaultTypes.includes(prop['type'])) { //action for decoding: set up the default value for Type.Struct field
+                                if (this[prop['name']]) {
+                                    // let defaultAminotye = Object.a...
+Line 63: {
+                            // this.idx = idx;
+                            this[prop[key]] = args[idx++]
+                        }
+Line 65: this[prop[key]] = args[idx++]
+Line 66: {
+                            this.set(prop['name'], prop['type'])
+                            if (defaultTypes.includes(prop['type'])) { //action for decoding: set up the default value for Type.Struct field
+                                if (this[prop['name']]) {
+                                    // let defaultAminotye = Object.assign({}, this[prop['name']])                                 
+
+                                    // Object.setPrototypeOf(defaultAminotye, objAmino[className].prototype)
+                                    // objAmino[className].prototype.defaultMap.set(prop['name'], defaultAminotye)
+                                    objAmino[className].prototype.defaultMap.set(prop['name'], this[prop['name']])
+                                }
+                            }
+                        }
+Line 67: this.set(prop['name'], prop['type'])
+Line 68: defaultTypes.includes(prop['type'])
+Line 69: {
+                                    // let defaultAminotye = Object.assign({}, this[prop['name']])                                 
+
+                                    // Object.setPrototypeOf(defaultAminotye, objAmino[className].prototype)
+                                    // objAmino[className].prototype.defaultMap.set(prop['name'], defaultAminotye)
+                                    objAmino[className].prototype.defaultMap.set(prop['name'], this[prop['name']])
+                                }
+Line 74: objAmino[className].prototype.defaultMap.set(prop['name'], this[prop['name']])
+Line 80: {
+                    this[privTypeMap].forEach((value, key, map) => {
+                        if (defaultTypes.includes(value)) {
+                            this[key] = objAmino[className].prototype.defaultMap.get(key)
+                        }
+                        /*else if (value == Types.ArrayStruct || value == Types.ArrayInterface) {
+                                                   console.log("default for array struct=",objAmino[className].prototype.defaultMap.get(key))
+                                                   this[key] = []
+                                               }*/
+                    })
+                }
+Line 81: this[privTypeMap].forEach((value, key, map) => {
+                        if (defaultTypes.includes(value)) {
+                            this[key] = objAmino[className].prototype.defaultMap.get(key)
+                        }
+                        /*else if (value == Types.ArrayStruct || value == Types.ArrayInterface) {
+                                                   console.log("default for array struct=",objAmino[className].prototype.defaultMap.get(key))
+                                                   this[key] = []
+                                               }*/
+                    })
+Line 82: {
+                            this[key] = objAmino[className].prototype.defaultMap.get(key)
+                        }
+Line 83: this[key] = objAmino[className].prototype.defaultMap.get(key)
+Line 106: {
+                objAmino[className].prototype.privateInfo = _info
+            }
+Line 107: objAmino[className].prototype.privateInfo = _info
+Line 129: {
+                            obj[key] = []
+                            let values = this[key];
+                            values.forEach((value, idx) => {
+                                if (typeof value.JsObject == 'function') { //check if this property has recursive JsObject                                   
+                                    obj[key].push(value.JsObject());
+                                } else {
+                                    console.log("not jsObject")
+                                    obj[key].push(value);
+                                }
+                            })
+                        }
+Line 130: obj[key] = []
+Line 131: let values = this[key]
+Line 133: { //check if this property has recursive JsObject                                   
+                                    obj[key].push(value.JsObject());
+                                }
+Line 134: obj[key].push(value.JsObject())
+Line 135: {
+                                    console.log("not jsObject")
+                                    obj[key].push(value);
+                                }
+Line 137: obj[key].push(value)
+Line 141: { //check if this property has recursive JsObject
+                                obj[key] = this[key]
+                            }
+Line 142: obj[key] = this[key]
+Line 143: {
+                                obj[key] = this[key].JsObject()
+                            }
+Line 144: obj[key] = this[key].JsObject()
+Line 159: aminoTypes.push(className)
+Line 160: objAmino[className].prototype.defaultMap = new Map()
+Line 161: objAmino[className].prototype.privateInfo = null
+Line 162: objAmino[className].prototype.privateType = type
+Line 176: _tmp_22.push({
+            name: "a",
+            type: Types.Int32
+        })
+Line 180: _tmp_22.push({
+            name: "b",
+            type: Types.Int64
+        })
+Line 186: _tmp_25.push({
+            name: "a",
+            type: Types.Int32
+        })
+Line 190: _tmp_25.push({
+            name: "b",
+            type: Types.Int16
+        })
+
+// File: src/utils.js
+// ======================================================================
+Line 2: let sha256 = require('js-sha256')
+Line 7: {
+    let buffer = []
+    for (let i = 0; i < str.length; i += 2) {
+      let hex = str.slice(i, i+2)
+      buffer.push(parseInt(hex, 16))
+    }
+    return buffer
+  }
+Line 8: let buffer = []
+Line 11: buffer.push(parseInt(hex, 16))
+Line 19: b.toString(16)
+Line 29: {
+
+    // Get the value type
+    var type = Object.prototype.toString.call(value);
+
+    // If the two objects are not the same type, return false
+    if (type !== Object.prototype.toString.call(other)) return false;
+
+    // If items are not an object or array, return false
+    if (['[object Array]', '[object Object]'].indexOf(type) < 0) return false;
+
+    // Compare the length of the length of the two items
+    var valueLen = type === '[object Array]' ? value.length : Object.keys(value).length;
+    var otherLen = type === '[object Array]' ? other.length : Object.keys(other).length;
+    if (valueLen !== otherLen) return false;
+
+    // Compare two items
+    var compare = function (item1, item2) {
+
+        // Get the object type
+        var itemType = Object.prototype.toString.call(item1);
+
+        // If an object or array, compare recursively
+        if (['[object Array]', '[object Object]'].indexOf(itemType) >= 0) {
+            if (!isEqual(item1, item2)) return false;
+        }
+
+   ...
+Line 32: Object.prototype.toString.call(value)
+Line 35: Object.prototype.toString.call(other)
+Line 38: _tmp_3.push("[object Object]")
+Line 41: var valueLen = type === '[object Array]' ? value.length : Object.keys(value).length
+Line 42: var otherLen = type === '[object Array]' ? other.length : Object.keys(other).length
+Line 49: Object.prototype.toString.call(item1)
+Line 52: _tmp_6.push("[object Object]")
+Line 60: Object.prototype.toString.call(item2)
+Line 65: item2.toString()
+Line 79: _iterator_0.next()

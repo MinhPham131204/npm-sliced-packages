@@ -1,0 +1,553 @@
+// File: index.js
+// ======================================================================
+Line 7: {
+
+  // HTML minifier
+  hexo.config.html_minifier = Object.assign({
+    enable: true,
+    exclude: [],
+    ignoreCustomComments: [/^\s*more/],
+    removeComments: true,
+    removeCommentsFromCDATA: true,
+    collapseWhitespace: true,
+    collapseBooleanAttributes: true,
+    removeEmptyAttributes: true,
+    minifyJS: true,
+    minifyCSS: true,
+    silent: false
+  }, hexo.config.html_minifier);
+
+  // Css minifier
+  hexo.config.css_minifier = Object.assign({
+    enable: true,
+    exclude: ['*.min.css'],
+    silent: false
+  }, hexo.config.css_minifier);
+
+  // Js minifier
+  hexo.config.js_minifier = Object.assign({
+    enable: true,
+    mangle: true,
+    output: {},
+    compress: {},
+    exclude: ['*.min.js'],
+    silent: false
+  }, hexo.config.js_minifier);
+
+  // Image minifier
+  hexo.config.image_minifier = Object.assign({
+    enable: true,
+    interlaced: false,
+    multipass: false,
+    optimizationLevel: 3,
+    pngquant: false,
+    progressive: false,
+    silent: false
+  }, hexo.con...
+Line 10: hexo.config.html_minifier = Object.assign({
+    enable: true,
+    exclude: [],
+    ignoreCustomComments: [/^\s*more/],
+    removeComments: true,
+    removeCommentsFromCDATA: true,
+    collapseWhitespace: true,
+    collapseBooleanAttributes: true,
+    removeEmptyAttributes: true,
+    minifyJS: true,
+    minifyCSS: true,
+    silent: false
+  }, hexo.config.html_minifier)
+Line 13: _tmp_1.ignoreCustomComments = [/^\s*more/]
+Line 25: hexo.config.css_minifier = Object.assign({
+    enable: true,
+    exclude: ['*.min.css'],
+    silent: false
+  }, hexo.config.css_minifier)
+Line 27: _tmp_3.exclude = ['*.min.css']
+Line 32: hexo.config.js_minifier = Object.assign({
+    enable: true,
+    mangle: true,
+    output: {},
+    compress: {},
+    exclude: ['*.min.js'],
+    silent: false
+  }, hexo.config.js_minifier)
+Line 37: _tmp_5.exclude = ['*.min.js']
+Line 60: hexo.extend.filter.register('after_render:html', require('./lib/optimizeHTML'))
+Line 62: hexo.extend.filter.register('after_render:css', require('./lib/optimizeCSS'))
+Line 64: hexo.extend.filter.register('after_render:js', require('./lib/optimizeJS'))
+Line 66: hexo.extend.filter.register('after_generate', require('./lib/optimizeImage'))
+Line 68: hexo.extend.filter.register('after_generate', require('./lib/concatJS'))
+
+// File: lib/concatJS.js
+// ======================================================================
+Line 3: const cheerio = require('cheerio')
+Line 4: const Promise = require('bluebird')
+Line 15: route.list()
+Line 24: Promise.all(routeList.filter(path => path.endsWith('.html')).map(path => {
+    // 1. get the htmls that has local scripts
+    return new Promise((resolve, reject) => {
+      const html = route.get(path);
+      let htmlTxt = '';
+      html.on('data', (chunk) => (htmlTxt += chunk));
+      html.on('end', () => {
+        const $ = cheerio.load(htmlTxt, { decodeEntities: false });
+        const $scripts = {};
+        const srcs = [];
+        $('script[src]').each((idx, ele) => {
+          const $script = $(ele);
+          let src = $script.attr('src');
+          if (src && src.length) {
+            // local script
+            if (!src.startsWith('//') && !src.startsWith('http')) {
+              src = route.format(src);
+              // ignore and remove duplicated
+              if (srcs.indexOf(src) === -1) {
+                srcs.push(src);
+                $scripts[src] = $script;
+              } else {
+                $script.remove();
+              }
+            }
+          }
+        }...
+Line 30: {
+        const $ = cheerio.load(htmlTxt, { decodeEntities: false });
+        const $scripts = {};
+        const srcs = [];
+        $('script[src]').each((idx, ele) => {
+          const $script = $(ele);
+          let src = $script.attr('src');
+          if (src && src.length) {
+            // local script
+            if (!src.startsWith('//') && !src.startsWith('http')) {
+              src = route.format(src);
+              // ignore and remove duplicated
+              if (srcs.indexOf(src) === -1) {
+                srcs.push(src);
+                $scripts[src] = $script;
+              } else {
+                $script.remove();
+              }
+            }
+          }
+        });
+        if (srcs.length) {
+          htmls[path] = { path, $, srcs, $scripts };
+        }
+        resolve();
+      }
+Line 31: cheerio.load(htmlTxt, { decodeEntities: false })
+Line 33: const srcs = []
+Line 34: $('script[src]').each((idx, ele) => {
+          const $script = $(ele);
+          let src = $script.attr('src');
+          if (src && src.length) {
+            // local script
+            if (!src.startsWith('//') && !src.startsWith('http')) {
+              src = route.format(src);
+              // ignore and remove duplicated
+              if (srcs.indexOf(src) === -1) {
+                srcs.push(src);
+                $scripts[src] = $script;
+              } else {
+                $script.remove();
+              }
+            }
+          }
+        })
+Line 36: $script.attr('src')
+Line 42: {
+                srcs.push(src);
+                $scripts[src] = $script;
+              }
+Line 43: srcs.push(src)
+Line 44: $scripts[src] = $script
+Line 51: {
+          htmls[path] = { path, $, srcs, $scripts };
+        }
+Line 52: htmls[path] = { path, $, srcs, $scripts }
+Line 59: {
+      const htmlPaths = Object.keys(htmls);
+      const scripts = [];
+      // collect the scripts
+      for (const path of htmlPaths) {
+        const html = htmls[path];
+        const srcs = html.srcs;
+        for (let i = srcs.length - 1; i >= 0; --i) { // reverse for deletion
+          const src = srcs[i];
+          if (scripts.indexOf(src) === -1) {
+            // if a script exists in more than one htmls,
+            // TODO, or match the pattern in exclude array
+            const count = htmlPaths.reduce((sum, path) => (htmls[path].srcs.indexOf(src) !== -1 ? ++sum : sum), 0);
+            if (count > 1) {
+              // remove
+              log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+              html.$scripts[src].remove();
+              delete html.$scripts[src];
+              srcs.splice(srcs.indexOf(src), 1);
+              scripts.push(src);
+            }
+            // if (htmlPaths.every(path => htmls[path].srcs.indexOf(...
+Line 60: Object.keys(htmls)
+Line 61: const scripts = []
+Line 63: {
+        const html = htmls[path];
+        const srcs = html.srcs;
+        for (let i = srcs.length - 1; i >= 0; --i) { // reverse for deletion
+          const src = srcs[i];
+          if (scripts.indexOf(src) === -1) {
+            // if a script exists in more than one htmls,
+            // TODO, or match the pattern in exclude array
+            const count = htmlPaths.reduce((sum, path) => (htmls[path].srcs.indexOf(src) !== -1 ? ++sum : sum), 0);
+            if (count > 1) {
+              // remove
+              log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+              html.$scripts[src].remove();
+              delete html.$scripts[src];
+              srcs.splice(srcs.indexOf(src), 1);
+              scripts.push(src);
+            }
+            // if (htmlPaths.every(path => htmls[path].srcs.indexOf(src) !== -1) ||
+            //   include.some(pattern => minimatch(src, pattern, { matchBase: true }))) {
+            // }
+          } el...
+Line 64: const html = htmls[path]
+Line 66: { // reverse for deletion
+          const src = srcs[i];
+          if (scripts.indexOf(src) === -1) {
+            // if a script exists in more than one htmls,
+            // TODO, or match the pattern in exclude array
+            const count = htmlPaths.reduce((sum, path) => (htmls[path].srcs.indexOf(src) !== -1 ? ++sum : sum), 0);
+            if (count > 1) {
+              // remove
+              log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+              html.$scripts[src].remove();
+              delete html.$scripts[src];
+              srcs.splice(srcs.indexOf(src), 1);
+              scripts.push(src);
+            }
+            // if (htmlPaths.every(path => htmls[path].srcs.indexOf(src) !== -1) ||
+            //   include.some(pattern => minimatch(src, pattern, { matchBase: true }))) {
+            // }
+          } else {
+            // remove
+            log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', s...
+Line 67: const src = srcs[i]
+Line 68: {
+            // if a script exists in more than one htmls,
+            // TODO, or match the pattern in exclude array
+            const count = htmlPaths.reduce((sum, path) => (htmls[path].srcs.indexOf(src) !== -1 ? ++sum : sum), 0);
+            if (count > 1) {
+              // remove
+              log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+              html.$scripts[src].remove();
+              delete html.$scripts[src];
+              srcs.splice(srcs.indexOf(src), 1);
+              scripts.push(src);
+            }
+            // if (htmlPaths.every(path => htmls[path].srcs.indexOf(src) !== -1) ||
+            //   include.some(pattern => minimatch(src, pattern, { matchBase: true }))) {
+            // }
+          }
+Line 71: const count = htmlPaths.reduce((sum, path) => (htmls[path].srcs.indexOf(src) !== -1 ? ++sum : sum), 0)
+Line 72: {
+              // remove
+              log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+              html.$scripts[src].remove();
+              delete html.$scripts[src];
+              srcs.splice(srcs.indexOf(src), 1);
+              scripts.push(src);
+            }
+Line 74: log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path)
+Line 75: html.$scripts[src].remove()
+Line 76: delete html.$scripts[src]
+Line 78: scripts.push(src)
+Line 83: {
+            // remove
+            log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path);
+            html.$scripts[src].remove();
+            delete html.$scripts[src];
+            srcs.splice(srcs.indexOf(src), 1);
+          }
+Line 85: log[options.silent ? 'debug' : 'info']('update Concate JS: remove %s from %s', src, path)
+Line 86: html.$scripts[src].remove()
+Line 87: delete html.$scripts[src]
+Line 96: for (const path of htmlPaths) {
+          const html = htmls[path];
+          if (front) {
+            html.$(`<script type="text/javascript" src="${route.format(bundlePath)}"></script>`).insertBefore(html.$('body>script').first());
+          } else {
+            html.$('body').append(`<script type="text/javascript" src="/${route.format(bundlePath)}"></script>`);
+          }
+          route.set(path, html.$.html());
+          log[options.silent ? 'debug' : 'info']('update Concate JS: add /%s to %s', route.format(bundlePath), path);
+        }
+Line 97: const html = htmls[path]
+Line 98: {
+            html.$(`<script type="text/javascript" src="${route.format(bundlePath)}"></script>`).insertBefore(html.$('body>script').first());
+          }
+Line 99: html.$(`<script type="text/javascript" src="${route.format(bundlePath)}"></script>`).insertBefore(html.$('body>script').first())
+Line 103: html.$.html()
+Line 104: log[options.silent ? 'debug' : 'info']('update Concate JS: add /%s to %s', route.format(bundlePath), path)
+Line 110: {
+      if (scripts.length < 1) return;
+      log[options.silent ? 'debug' : 'info']('update Concate JS: try to concat %s scripts', scripts.length);
+      return Promise.all(scripts.map(path => {
+        return new Promise((resolve, reject) => {
+          const script = route.get(path);
+          let scriptTxt = '';
+          if (!script) {
+            log[options.silent ? 'debug' : 'info']('update Concate JS: script %s is not found, skipping', path);
+            route.remove(path);
+            resolve("");
+            return;
+          }
+          script.on('data', chunk => (scriptTxt += chunk));
+          script.on('end', () => {
+            route.remove(path);
+            log[options.silent ? 'debug' : 'info']('update Concate JS: concat script %s', path);
+            resolve(scriptTxt);
+          });
+        });
+      })).then(results => {
+        const bundleScript = results.reduce((txt, script) => (txt += script), '');
+        route.set(route.format(bundlePath), bundleScript);
+...
+Line 112: log[options.silent ? 'debug' : 'info']('update Concate JS: try to concat %s scripts', scripts.length)
+Line 113: Promise.all(scripts.map(path => {
+        return new Promise((resolve, reject) => {
+          const script = route.get(path);
+          let scriptTxt = '';
+          if (!script) {
+            log[options.silent ? 'debug' : 'info']('update Concate JS: script %s is not found, skipping', path);
+            route.remove(path);
+            resolve("");
+            return;
+          }
+          script.on('data', chunk => (scriptTxt += chunk));
+          script.on('end', () => {
+            route.remove(path);
+            log[options.silent ? 'debug' : 'info']('update Concate JS: concat script %s', path);
+            resolve(scriptTxt);
+          });
+        });
+      })).then(results => {
+        const bundleScript = results.reduce((txt, script) => (txt += script), '');
+        route.set(route.format(bundlePath), bundleScript);
+        log[options.silent ? 'debug' : 'info']('update Concate JS: finish concat js script');
+      })
+Line 117: {
+            log[options.silent ? 'debug' : 'info']('update Concate JS: script %s is not found, skipping', path);
+            route.remove(path);
+            resolve("");
+            return;
+          }
+Line 118: log[options.silent ? 'debug' : 'info']('update Concate JS: script %s is not found, skipping', path)
+Line 124: {
+            route.remove(path);
+            log[options.silent ? 'debug' : 'info']('update Concate JS: concat script %s', path);
+            resolve(scriptTxt);
+          }
+Line 126: log[options.silent ? 'debug' : 'info']('update Concate JS: concat script %s', path)
+Line 130: {
+        const bundleScript = results.reduce((txt, script) => (txt += script), '');
+        route.set(route.format(bundlePath), bundleScript);
+        log[options.silent ? 'debug' : 'info']('update Concate JS: finish concat js script');
+      }
+Line 133: log[options.silent ? 'debug' : 'info']('update Concate JS: finish concat js script')
+
+// File: lib/optimizeCSS.js
+// ======================================================================
+Line 2: var CleanCSS = require('clean-css')
+Line 3: var minimatch = require('minimatch')
+Line 13: _tmp_0.push(exclude)
+Line 33: log.warn(warning, path)
+Line 43: {
+      var saved = ((str.length - result.styles.length) / str.length * 100).toFixed(2);
+      log[options.silent ? 'debug' : 'info']('Update Optimize CSS: %s [ %s saved]', path, saved + '%');
+    }
+Line 45: log[options.silent ? 'debug' : 'info']('Update Optimize CSS: %s [ %s saved]', path, saved + '%')
+
+// File: lib/optimizeHTML.js
+// ======================================================================
+Line 2: const htmlminifier = require('html-minifier-terser').minify
+Line 3: const minimatch = require('minimatch')
+Line 13: _tmp_0.push(exclude)
+Line 23: {
+    result = htmlminifier(str, options);
+    const saved = str.length === 0 ? 0 : ((str.length - result.length) / str.length * 100).toFixed(2);
+    log[options.silent ? 'debug' : 'info']('update Optimize HTML: %s [ %s saved]', path, saved + '%');
+  }
+Line 24: htmlminifier(str, options)
+Line 26: log[options.silent ? 'debug' : 'info']('update Optimize HTML: %s [ %s saved]', path, saved + '%')
+
+// File: lib/optimizeImage.js
+// ======================================================================
+Line 2: const Imagemin = require('imagemin')
+Line 3: const mozjpeg = require('imagemin-mozjpeg')
+Line 4: const pngquant = require('imagemin-pngquant')
+Line 5: const gifsicle = require('imagemin-gifsicle')
+Line 6: const jpegtran = require('imagemin-jpegtran')
+Line 7: const optipng = require('imagemin-optipng')
+Line 8: const svgo = require('imagemin-svgo')
+Line 10: const Promise = require('bluebird')
+Line 11: const minimatch = require('minimatch')
+Line 15: {
+  // Init.
+  const hexo = this;
+  const options = hexo.config.image_minifier;
+  const route = hexo.route;
+  let targetfile = ['jpg', 'gif', 'png', 'svg'];
+
+  // Return if disabled.
+  if (options.enable === false) return;
+  // filter target files
+  if (options.exclude && options.exclude.length) {
+    targetfile = targetfile.filter(t => options.exclude.every(p => !p.includes(t, p)));
+  }
+
+  // exclude image
+  const routes = route.list().filter(path => {
+    return minimatch(path, '*.{' + targetfile.join(',') + '}', {
+      nocase: true,
+      matchBase: true
+    });
+  });
+
+  // Filter routes to select all images.
+  const log = hexo.log || console;
+  // Retrieve image contents, and minify it.
+  return Promise.map(routes, path => {
+    // Retrieve and concatenate buffers.
+    const stream = route.get(path);
+    const arr = [];
+    stream.on('data', chunk => arr.push(chunk));
+    return new Promise((resolve, reject) => {
+      stream.on('end', () => resolve(Buffer.concat(arr)));
+    })...
+Line 20: let targetfile = ['jpg', 'gif', 'png', 'svg']
+Line 26: p.includes(t, p)
+Line 30: route.list()
+Line 31: targetfile.join(',')
+Line 40: {
+    // Retrieve and concatenate buffers.
+    const stream = route.get(path);
+    const arr = [];
+    stream.on('data', chunk => arr.push(chunk));
+    return new Promise((resolve, reject) => {
+      stream.on('end', () => resolve(Buffer.concat(arr)));
+    })
+      .then(buffer => {
+        // Create the Imagemin instance.
+        const imageminOption = {
+          plugins: [
+            mozjpeg({ progressive: options.progressive }),
+            gifsicle({ interlaced: options.interlaced }),
+            jpegtran({ progressive: options.progressive }),
+            optipng({ optimizationLevel: options.optimizationLevel }),
+            svgo({ multipass: options.multipass })
+          ]
+        };
+
+        // Add additional plugins.
+        if (options.pngquant) { // Lossy compression.
+          imageminOption.plugins.push(pngquant());
+        }
+
+        return Imagemin.buffer(buffer, imageminOption)
+          .then(newBuffer => {
+            const length = buffer.length;
+            if (...
+Line 43: const arr = []
+Line 44: arr.push(chunk)
+Line 45: new Promise((resolve, reject) => {
+      stream.on('end', () => resolve(Buffer.concat(arr)));
+    })
+      .then(buffer => {
+        // Create the Imagemin instance.
+        const imageminOption = {
+          plugins: [
+            mozjpeg({ progressive: options.progressive }),
+            gifsicle({ interlaced: options.interlaced }),
+            jpegtran({ progressive: options.progressive }),
+            optipng({ optimizationLevel: options.optimizationLevel }),
+            svgo({ multipass: options.multipass })
+          ]
+        };
+
+        // Add additional plugins.
+        if (options.pngquant) { // Lossy compression.
+          imageminOption.plugins.push(pngquant());
+        }
+
+        return Imagemin.buffer(buffer, imageminOption)
+          .then(newBuffer => {
+            const length = buffer.length;
+            if (newBuffer && length > newBuffer.length) {
+              const saved = ((length - newBuffer.length) / length * 100).toFixed(2);
+              log[options.silent...
+Line 52: _tmp_7.push(mozjpeg({ progressive: options.progressive }))
+Line 53: _tmp_7.push(gifsicle({ interlaced: options.interlaced }))
+Line 54: _tmp_7.push(jpegtran({ progressive: options.progressive }))
+Line 55: _tmp_7.push(optipng({ optimizationLevel: options.optimizationLevel }))
+Line 56: _tmp_7.push(svgo({ multipass: options.multipass }))
+Line 62: imageminOption.plugins.push(pngquant())
+Line 65: Imagemin.buffer(buffer, imageminOption)
+          .then(newBuffer => {
+            const length = buffer.length;
+            if (newBuffer && length > newBuffer.length) {
+              const saved = ((length - newBuffer.length) / length * 100).toFixed(2);
+              log[options.silent ? 'debug' : 'info']('update Optimize IMG: %s [ %s saved]', path, saved + '%');
+              route.set(path, newBuffer); // Update the route.
+            }
+          })
+Line 68: {
+              const saved = ((length - newBuffer.length) / length * 100).toFixed(2);
+              log[options.silent ? 'debug' : 'info']('update Optimize IMG: %s [ %s saved]', path, saved + '%');
+              route.set(path, newBuffer); // Update the route.
+            }
+Line 70: log[options.silent ? 'debug' : 'info']('update Optimize IMG: %s [ %s saved]', path, saved + '%')
+
+// File: lib/optimizeJS.js
+// ======================================================================
+Line 2: const UglifyJS = require('uglify-js')
+Line 3: const minimatch = require('minimatch')
+Line 5: {
+  const hexo = this;
+  const options = hexo.config.js_minifier;
+  // Return if disabled.
+  if (options.enable === false) return;
+
+  const path = data.path;
+  let exclude = options.exclude;
+  if (exclude && !Array.isArray(exclude)) exclude = [exclude];
+
+  if (path && exclude) {
+    for (let i = 0, len = exclude.length; i < len; i++) {
+      if (minimatch(path, exclude[i], {matchBase: true})) return str;
+    }
+  }
+
+  const log = hexo.log || console;
+  const minifyOptions = Object.assign({}, options);
+  // remove unnecessory options
+  delete minifyOptions.enable;
+  delete minifyOptions.exclude;
+  delete minifyOptions.silent;
+
+  const result = UglifyJS.minify(str, minifyOptions);
+  if (result.code) {
+    const saved = ((str.length - result.code.length) / str.length * 100).toFixed(2);
+    log[options.silent ? 'debug' : 'info']('update Optimize JS: %s [ %s saved]', path, saved + '%');
+    return result.code;
+  }
+  log[options.silent ? 'debug' : 'info'](`Cannot minify the js of ${path}`)...
+Line 13: _tmp_0.push(exclude)
+Line 29: {
+    const saved = ((str.length - result.code.length) / str.length * 100).toFixed(2);
+    log[options.silent ? 'debug' : 'info']('update Optimize JS: %s [ %s saved]', path, saved + '%');
+    return result.code;
+  }
+Line 31: log[options.silent ? 'debug' : 'info']('update Optimize JS: %s [ %s saved]', path, saved + '%')
+Line 34: log[options.silent ? 'debug' : 'info'](`Cannot minify the js of ${path}`)

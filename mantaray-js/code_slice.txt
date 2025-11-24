@@ -1,0 +1,610 @@
+// File: src/index.ts
+// ======================================================================
+Line 1: var MantarayNode = require("./node").MantarayNode
+Line 2: var Bytes = require("./types").Bytes
+Line 3: var gen32Bytes = require("./utils").gen32Bytes
+Line 13: var _node = require("./node")
+Line 14: var _types = require("./types")
+Line 15: var _utils = require("./utils")
+
+// File: src/node.ts
+// ======================================================================
+Line 1: var MetadataMapping = require("./types").MetadataMapping
+Line 2: var toBigEndianFromUint16 = require("./utils").toBigEndianFromUint16
+Line 81: {
+    const nodeType = this.node.getType
+
+    const prefixLengthBytes = new Uint8Array(1)
+    prefixLengthBytes[0] = this.prefix.length
+
+    const prefixBytes = new Uint8Array(nodeForkSizes.prefixMaxSize())
+    prefixBytes.set(this.prefix)
+
+    const entry: Reference | undefined = this.node.getContentAddress
+
+    if (!entry) throw Error('cannot serialize MantarayFork because it does not have contentAddress')
+
+    const data = new Uint8Array([nodeType, ...prefixLengthBytes, ...prefixBytes, ...entry])
+
+    if (this.node.IsWithMetadataType()) {
+      const jsonString = JSON.stringify(this.node.getMetadata)
+      const metadataBytes = new TextEncoder().encode(jsonString)
+
+      // pad JSON bytes if necessary -> the encryptDecrypt handles if the data has no key length
+
+      const metadataBytesSize = toBigEndianFromUint16(metadataBytes.length)
+
+      return new Uint8Array([...data, ...metadataBytesSize, ...metadataBytes])
+    }
+
+    return data
+  }
+Line 85: prefixLengthBytes[0] = this.prefix.length
+Line 94: const data = new Uint8Array([nodeType, ...prefixLengthBytes, ...prefixBytes, ...entry])
+Line 104: _tmp_16.push(...metadataBytesSize)
+Line 119: {
+    const nodeType = data[0]
+    const prefixLength = data[1]
+
+    if (prefixLength === 0 || prefixLength > nodeForkSizes.prefixMaxSize()) {
+      throw Error(`Prefix length of fork is greater than ${nodeForkSizes.prefixMaxSize()}. Got: ${prefixLength}`)
+    }
+
+    const headerSize = nodeForkSizes.header()
+    const prefix = data.slice(headerSize, headerSize + prefixLength)
+    const node = new MantarayNode()
+    node.setObfuscationKey = obfuscationKey
+
+    const withMetadata = options?.withMetadata
+
+    if (withMetadata) {
+      const { refBytesSize, metadataByteSize } = withMetadata
+
+      if (metadataByteSize > 0) {
+        node.setEntry = data.slice(nodeForkSizes.preReference, nodeForkSizes.preReference + refBytesSize) as
+          | Bytes<32>
+          | Bytes<64>
+
+        const startMetadata = nodeForkSizes.preReference + refBytesSize + nodeForkSizes.metadata
+        const metadataBytes = data.slice(startMetadata, startMetadata + metadataByteSize)
+
+        const jsonString =...
+Line 120: const nodeType = data[0]
+Line 121: const prefixLength = data[1]
+Line 146: node.setMetadata = JSON.parse(jsonString)
+Line 208: this.makeWithMetadata()
+Line 302: new TextDecoder().decode(path).slice(1).includes(PATH_SEPARATOR)
+Line 305: this.makeNotWithPathSeparator()
+Line 318: {
+    if (path.length === 0) {
+      this.setEntry = entry
+
+      if (Object.keys(metadata).length > 0) {
+        this.setMetadata = metadata
+      }
+      this.makeDirty()
+
+      return
+    }
+
+    if (this.isDirty() && !this.forks) this.forks = {}
+
+    if (!this.forks) throw Error(`Fork mapping is not defined in the manifest`)
+
+    const fork = this.forks[path[0]]
+
+    if (!fork) {
+      const newNode = new MantarayNode()
+
+      if (this.obfuscationKey) {
+        newNode.setObfuscationKey = this.obfuscationKey
+      }
+
+      if (path.length > nodeForkSizes.prefixMaxSize()) {
+        const prefix = path.slice(0, nodeForkSizes.prefixMaxSize())
+        const rest = path.slice(nodeForkSizes.prefixMaxSize())
+        newNode.addFork(rest, entry, metadata)
+        newNode.updateWithPathSeparator(prefix)
+        this.forks[path[0]] = new MantarayFork(prefix, newNode)
+        this.makeDirty()
+        this.makeEdge()
+
+        return
+      }
+
+      newNode.setEntry = entry
+
+      if (Object.k...
+Line 322: Object.keys(metadata)
+Line 334: const fork = this.forks[path[0]]
+Line 336: {
+      const newNode = new MantarayNode()
+
+      if (this.obfuscationKey) {
+        newNode.setObfuscationKey = this.obfuscationKey
+      }
+
+      if (path.length > nodeForkSizes.prefixMaxSize()) {
+        const prefix = path.slice(0, nodeForkSizes.prefixMaxSize())
+        const rest = path.slice(nodeForkSizes.prefixMaxSize())
+        newNode.addFork(rest, entry, metadata)
+        newNode.updateWithPathSeparator(prefix)
+        this.forks[path[0]] = new MantarayFork(prefix, newNode)
+        this.makeDirty()
+        this.makeEdge()
+
+        return
+      }
+
+      newNode.setEntry = entry
+
+      if (Object.keys(metadata).length > 0) {
+        newNode.setMetadata = metadata
+      }
+
+      newNode.updateWithPathSeparator(path)
+      this.forks[path[0]] = new MantarayFork(path, newNode)
+      this.makeDirty()
+      this.makeEdge()
+
+      return
+    }
+Line 343: {
+        const prefix = path.slice(0, nodeForkSizes.prefixMaxSize())
+        const rest = path.slice(nodeForkSizes.prefixMaxSize())
+        newNode.addFork(rest, entry, metadata)
+        newNode.updateWithPathSeparator(prefix)
+        this.forks[path[0]] = new MantarayFork(prefix, newNode)
+        this.makeDirty()
+        this.makeEdge()
+
+        return
+      }
+Line 348: this.forks[path[0]] = new MantarayFork(prefix, newNode)
+Line 350: this.makeEdge()
+Line 357: Object.keys(metadata)
+Line 362: this.forks[path[0]] = new MantarayFork(path, newNode)
+Line 364: this.makeEdge()
+Line 373: {
+      // move current common prefix node
+      newNode = new MantarayNode()
+      newNode.setObfuscationKey = this.obfuscationKey || (new Uint8Array(32) as Bytes<32>)
+
+      fork.node.updateWithPathSeparator(restPath)
+      newNode.forks = {}
+      newNode.forks[restPath[0]] = new MantarayFork(restPath, fork.node)
+      newNode.makeEdge()
+
+      // if common path is full path new node is value type
+      if (path.length === commonPath.length) {
+        newNode.makeValue()
+      }
+    }
+Line 380: newNode.forks[restPath[0]] = new MantarayFork(restPath, fork.node)
+Line 381: newNode.makeEdge()
+Line 396: this.forks[path[0]] = new MantarayFork(commonPath, newNode)
+Line 397: this.makeEdge()
+Line 409: {
+    if (path.length === 0) throw EmptyPathError
+
+    if (!this.forks) throw Error(`Fork mapping is not defined in the manifest`)
+
+    const fork = this.forks[path[0]]
+
+    if (!fork) throw new NotFoundError(path)
+
+    const prefixIndex = findIndexOfArray(path, fork.prefix)
+
+    if (prefixIndex === -1) throw new NotFoundError(path, fork.prefix)
+
+    const rest = path.slice(fork.prefix.length)
+
+    if (rest.length === 0) return fork
+
+    return fork.node.getForkAtPath(rest)
+  }
+Line 414: const fork = this.forks[path[0]]
+Line 418: findIndexOfArray(path, fork.prefix)
+Line 434: {
+    if (path.length === 0) throw EmptyPathError
+
+    if (!this.forks) throw Error(`Fork mapping is not defined in the manifest`)
+
+    const fork = this.forks[path[0]]
+
+    if (!fork) throw new NotFoundError(path)
+
+    const prefixIndex = findIndexOfArray(path, fork.prefix)
+
+    if (prefixIndex === -1) throw new NotFoundError(path, fork.prefix)
+
+    const rest = path.slice(fork.prefix.length)
+
+    if (rest.length === 0) {
+      // full path matched
+      this.makeDirty()
+      delete this.forks[path[0]]
+
+      return
+    }
+
+    fork.node.removePath(rest)
+  }
+Line 439: const fork = this.forks[path[0]]
+Line 443: findIndexOfArray(path, fork.prefix)
+Line 449: {
+      // full path matched
+      this.makeDirty()
+      delete this.forks[path[0]]
+
+      return
+    }
+Line 452: delete this.forks[path[0]]
+Line 473: {
+    if (this.contentAddress) return this.contentAddress
+
+    // save forks first recursively
+    const savePromises: Promise<Reference>[] = []
+
+    if (!this.forks) this.forks = {} // there were no intention to define fork(s)
+    for (const fork of Object.values(this.forks)) {
+      savePromises.push(fork.node.save(storageSaver))
+    }
+    await Promise.all(savePromises)
+
+    // save the actual manifest as well
+    const data = this.serialize()
+    const reference = await storageSaver(data)
+
+    this.setContentAddress = reference
+
+    return reference
+  }
+Line 477: const savePromises: Promise<Reference>[] = []
+Line 480: _iterator_0.next()
+Line 481: savePromises.push(fork.node.save(storageSaver))
+Line 487: storageSaver(data)
+Line 502: {
+    if (!this.obfuscationKey) this.setObfuscationKey = new Uint8Array(32) as Bytes<32>
+
+    if (!this.forks) {
+      if (!this.entry) throw new UndefinedField('entry')
+      this.forks = {} //if there were no forks initialized it is not indended to be
+    }
+
+    if (!this.entry) this.entry = new Uint8Array(32) as Bytes<32> // at directoties
+
+    /// Header
+    const version: MarshalVersion = '0.2'
+    const versionBytes: Bytes<31> = serializeVersion(version)
+    const referenceLengthBytes: Bytes<1> = serializeReferenceLength(this.entry)
+
+    /// Entry is already in byte version
+
+    /// ForksIndexBytes
+    const index = new IndexBytes()
+    for (const forkIndex of Object.keys(this.forks)) {
+      index.setByte(Number(forkIndex))
+    }
+    const indexBytes = index.getBytes
+
+    /// Forks
+    const forkSerializations: Uint8Array[] = []
+
+    index.forEach(byte => {
+      const fork = this.forks![byte]
+
+      if (!fork) throw Error(`Fork indexing error: fork has not found under ${byte...
+Line 514: serializeVersion(version)
+Line 515: serializeReferenceLength(this.entry)
+Line 521: Object.keys(this.forks)
+Line 527: const forkSerializations: Uint8Array[] = []
+Line 529: {
+      const fork = this.forks![byte]
+
+      if (!fork) throw Error(`Fork indexing error: fork has not found under ${byte} index`)
+      forkSerializations.push(fork.serialize())
+    }
+Line 530: const fork = this.forks![byte]
+Line 533: forkSerializations.push(fork.serialize())
+Line 537: _tmp_55.push(...this.obfuscationKey!)
+Line 538: _tmp_55.push(...versionBytes)
+Line 539: _tmp_55.push(...referenceLengthBytes)
+Line 540: _tmp_55.push(...this.entry)
+Line 541: _tmp_55.push(...indexBytes)
+Line 542: _tmp_55.push(...flattenBytesArray(forkSerializations))
+Line 553: nodeHeaderSizes.full()
+Line 566: serializeVersion('0.1')
+Line 567: {
+      const refBytesSize = data[nodeHeaderSize - 1]
+      let entry = data.slice(nodeHeaderSize, nodeHeaderSize + refBytesSize)
+
+      // FIXME: in Bee. if one uploads a file on the bzz endpoint, the node under `/` gets 0 refsize
+      if (refBytesSize === 0) {
+        entry = new Uint8Array(32)
+      }
+      this.setEntry = entry as Reference
+      let offset = nodeHeaderSize + refBytesSize
+      const indexBytes = data.slice(offset, offset + 32) as Bytes<32>
+
+      // Currently we don't persist the root nodeType when we marshal the manifest, as a result
+      // the root nodeType information is lost on Unmarshal. This causes issues when we want to
+      // perform a path 'Walk' on the root. If there is at least 1 fork, the root node type
+      // is an edge, so we will deduce this information from index byte array
+      if (!equalBytes(indexBytes, new Uint8Array(32))) {
+        this.makeEdge()
+      }
+      this.forks = {}
+      const indexForks = new IndexBytes()
+      indexFor...
+Line 568: const refBytesSize = data[nodeHeaderSize - 1]
+Line 584: this.makeEdge()
+Line 591: {
+        let fork: MantarayFork
+
+        if (data.length < offset + nodeForkSizes.nodeType) {
+          throw Error(`There is not enough size to read nodeType of fork at offset ${offset}`)
+        }
+
+        const nodeType = data.slice(offset, offset + nodeForkSizes.nodeType)
+        let nodeForkSize = nodeForkSizes.preReference + refBytesSize
+
+        if (nodeTypeIsWithMetadataType(nodeType[0])) {
+          if (data.length < offset + nodeForkSizes.preReference + refBytesSize + nodeForkSizes.metadata) {
+            throw Error(`Not enough bytes for metadata node fork at byte ${byte}`)
+          }
+
+          const metadataByteSize = fromBigEndian(
+            data.slice(offset + nodeForkSize, offset + nodeForkSize + nodeForkSizes.metadata),
+          )
+          nodeForkSize += nodeForkSizes.metadata + metadataByteSize
+
+          fork = MantarayFork.deserialize(data.slice(offset, offset + nodeForkSize), this.obfuscationKey!, {
+            withMetadata: { refBytesSize, metadataByteSi...
+Line 622: this.forks![byte] = fork
+Line 638: _iterator_2.next()
+Line 639: fork.prefix.some(v => v === PATH_SEPARATOR_BYTE)
+Line 660: {
+  const referenceLength = entry.length
+
+  if (referenceLength !== 32 && referenceLength !== 64) {
+    throw new Error(`Wrong referenceLength. It can be only 32 or 64. Got: ${referenceLength}`)
+  }
+  const bytes = new Uint8Array(1)
+  bytes[0] = referenceLength
+
+  return bytes as Bytes<1>
+}
+Line 667: bytes[0] = referenceLength
+Line 676: _iterator_3.next()
+Line 677: fork.node.load(storageLoader, fork.node.getEntry)
+Line 678: loadAllNodes(storageLoader, fork.node)
+Line 721: Object.keys(a.forks)
+Line 723: Object.keys(b.forks)
+Line 727: for (const key of aKeys) {
+    const aFork: MantarayFork = a.forks[Number(key)]
+    const bFork: MantarayFork = b.forks[Number(key)]
+    const prefix = aFork.prefix
+    const prefixString = new TextDecoder().decode(prefix)
+
+    if (!equalBytes(prefix, bFork.prefix)) {
+      throw Error(`Nodes do not have same prefix under the same key "${key}" at prefix ${accumulatedPrefix}`)
+    }
+
+    equalNodes(aFork.node, bFork.node, accumulatedPrefix + prefixString)
+  }
+Line 728: const aFork: MantarayFork = a.forks[Number(key)]
+Line 729: const bFork: MantarayFork = b.forks[Number(key)]
+
+// File: src/types/index.ts
+// ======================================================================
+Line 1: _tmp_0.push("0.2")
+
+// File: src/utils.ts
+// ======================================================================
+Line 1: var getRandomValues = require("get-random-values")
+Line 2: var Message = require("js-sha3").Message
+Line 3: var keccak256 = require("js-sha3").keccak256
+Line 4: var Reference = require("./types").Reference
+Line 54: {
+    a[index + i] = b[index]
+  }
+Line 55: a[index + i] = b[index]
+Line 68: _iterator_0.next()
+Line 96: {
+      encryptionChunk[j] = Number(encryptionChunk[j]) ^ Number(key[j % key.length])
+    }
+Line 97: encryptionChunk[j] = Number(encryptionChunk[j]) ^ Number(key[j % key.length])
+Line 108: Uint8Array.from(hasher.digest())
+Line 112: {
+  if (bytes.length === 0) throw Error('fromBigEndian got 0 length bytes')
+  const numbers: number[] = []
+  const lastIndex = bytes.length - 1
+
+  for (let i = 0; i < bytes.length; i++) {
+    numbers.push(bytes[lastIndex - i] << (8 * i))
+  }
+
+  return numbers.reduce((bigEndian, num) => (bigEndian |= num))
+}
+Line 114: const numbers: number[] = []
+Line 117: {
+    numbers.push(bytes[lastIndex - i] << (8 * i))
+  }
+Line 118: numbers.push(bytes[lastIndex - i] << (8 * i))
+Line 131: _tmp_7.push(value >> 8)
+Line 144: {
+    c = new Uint8Array([...c, a[i]])
+  }
+Line 145: c = new Uint8Array([...c, a[i]])
+Line 159: _tmp_14.push(...this.bytes)
+Line 162: {
+    checkBytes<32>(bytes, 32)
+
+    this.bytes = new Uint8Array([...bytes]) as Bytes<32>
+  }
+Line 165: this.bytes = new Uint8Array([...bytes]) as Bytes<32>
+Line 172: {
+    if (byte > 255) throw Error(`IndexBytes setByte error: ${byte} is greater than 255`)
+    this.bytes[Math.floor(byte / 8)] |= 1 << byte % 8
+  }
+Line 174: this.bytes[Math.floor(byte / 8)] |= 1 << byte % 8
+Line 189: this.checkBytePresent(i)
+Line 190: hook(i)
+
+// File: webpack.config.ts
+// ======================================================================
+Line 2: var Path = require("path")
+Line 3: var TerserPlugin = require("terser-webpack-plugin")
+Line 4: var WebpackPluginInstance = require("webpack").WebpackPluginInstance
+Line 5: var BundleAnalyzerPlugin = require("webpack-bundle-analyzer").BundleAnalyzerPlugin
+Line 14: {
+  const isProduction = env?.mode === 'production'
+  const filename =
+    env?.fileName ||
+    ['index', isProduction ? '.min' : null, '.js'].filter(Boolean).join('')
+  const entry = Path.resolve(__dirname, 'src')
+  const path = Path.resolve(__dirname, 'dist')
+  const target = 'web'
+  const plugins: WebpackPluginInstance[] = [
+    new DefinePlugin({
+      'process.env.ENV': env?.mode || 'development',
+      'process.env.IS_WEBPACK_BUILD': 'true',
+    }),
+  ]
+
+  return {
+    bail: Boolean(isProduction),
+    mode: env?.mode || 'development',
+    devtool: isProduction ? 'source-map' : 'cheap-module-source-map',
+    entry,
+    output: {
+      path,
+      filename,
+      sourceMapFilename: filename + '.map',
+      library: 'MantarayJs',
+      libraryTarget: 'umd',
+      globalObject: 'this',
+    },
+    module: {
+      rules: [
+        {
+          test: /\.(ts|js)$/,
+          // include: entry,
+          use: {
+            loader: 'babel-loader',
+          },
+        },
+      ],
+    },
+...
+Line 16: const filename =
+    env?.fileName ||
+    ['index', isProduction ? '.min' : null, '.js'].filter(Boolean).join('')
+Line 17: env?.fileName ||
+    ['index', isProduction ? '.min' : null, '.js'].filter(Boolean).join('')
+Line 18: ['index', isProduction ? '.min' : null, '.js'].filter(Boolean).join('')
+Line 23: _tmp_3.push(new DefinePlugin({
+      'process.env.ENV': env?.mode || 'development',
+      'process.env.IS_WEBPACK_BUILD': 'true',
+    }))
+Line 29: {
+    bail: Boolean(isProduction),
+    mode: env?.mode || 'development',
+    devtool: isProduction ? 'source-map' : 'cheap-module-source-map',
+    entry,
+    output: {
+      path,
+      filename,
+      sourceMapFilename: filename + '.map',
+      library: 'MantarayJs',
+      libraryTarget: 'umd',
+      globalObject: 'this',
+    },
+    module: {
+      rules: [
+        {
+          test: /\.(ts|js)$/,
+          // include: entry,
+          use: {
+            loader: 'babel-loader',
+          },
+        },
+      ],
+    },
+    resolve: {
+      extensions: ['.ts', '.js'],
+      fallback: {
+        path: false,
+        fs: false,
+        stream: false,
+      },
+    },
+    optimization: {
+      minimize: isProduction,
+      minimizer: [
+        // This is only used in production mode
+        new TerserPlugin({
+          terserOptions: {
+            parse: {
+              // we want terser to parse ecma 8 code. However, we don't want it
+              // to apply any minfication steps that tur...
+Line 44: _tmp_9.push({
+          test: /\.(ts|js)$/,
+          // include: entry,
+          use: {
+            loader: 'babel-loader',
+          },
+        })
+Line 53: _tmp_6.resolve = {
+      extensions: ['.ts', '.js'],
+      fallback: {
+        path: false,
+        fs: false,
+        stream: false,
+      },
+    }
+Line 54: _tmp_12.extensions = ['.ts', '.js']
+Line 65: _tmp_16.push(new TerserPlugin({
+          terserOptions: {
+            parse: {
+              // we want terser to parse ecma 8 code. However, we don't want it
+              // to apply any minfication steps that turns valid ecma 5 code
+              // into invalid ecma 5 code. This is why the 'compress' and 'output'
+              // sections only apply transformations that are ecma 5 safe
+              // https://github.com/facebook/create-react-app/pull/4234
+              ecma: 2018,
+            },
+            compress: {
+              ecma: 5,
+            },
+            mangle: {
+              safari10: true,
+            },
+            output: {
+              ecma: 5,
+              comments: false,
+            },
+            sourceMap: true
+          },
+          // Use multi-process parallel running to improve the build speed
+          // Default number of concurrent runs: os.cpus().length - 1
+          parallel: true,
+        }))
+Line 110: {
+    const config = {
+      ...(await base(env)),
+      plugins: [new BundleAnalyzerPlugin()],
+      profile: true,
+    }
+
+    return config
+  }
+Line 111: const config = {
+      ...(await base(env)),
+      plugins: [new BundleAnalyzerPlugin()],
+      profile: true,
+    }
+Line 112: base(env)
+Line 113: _tmp_26.plugins = [new BundleAnalyzerPlugin()]
+Line 120: base(env)

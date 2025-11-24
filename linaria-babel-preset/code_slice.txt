@@ -1,0 +1,3895 @@
+// File: esm/cache.js
+// ======================================================================
+Line 1: var createHash = require("crypto").createHash
+Line 2: var linariaLogger = require("@linaria/logger").linariaLogger
+Line 3: var getFileIdx = require("@linaria/utils").getFileIdx
+Line 8: _tmp_2.push("entrypoints")
+Line 19: {
+    const cache = this[cacheName];
+    loggers[cacheName]('%s:add %s %f', getFileIdx(key).toString().padStart(5, '0'), key, () => {
+      if (!cache.has(key)) {
+        return 'added';
+      }
+      return cache.get(key) === value ? 'unchanged' : 'updated';
+    });
+    cache.set(key, value);
+  }
+Line 20: const cache = this[cacheName]
+Line 21: loggers[cacheName]('%s:add %s %f', getFileIdx(key).toString().padStart(5, '0'), key, () => {
+      if (!cache.has(key)) {
+        return 'added';
+      }
+      return cache.get(key) === value ? 'unchanged' : 'updated';
+    })
+Line 29: {
+    if (cacheName === 'all') {
+      cacheNames.forEach(name => {
+        this.clear(name);
+      });
+      return;
+    }
+    loggers[cacheName]('clear');
+    const cache = this[cacheName];
+    cache.clear();
+  }
+Line 36: loggers[cacheName]('clear')
+Line 37: const cache = this[cacheName]
+Line 43: {
+    const cache = this[cacheName];
+    const res = cache.get(key);
+    loggers[cacheName]('get', key, res === undefined ? 'miss' : 'hit');
+    return res;
+  }
+Line 44: const cache = this[cacheName]
+Line 46: loggers[cacheName]('get', key, res === undefined ? 'miss' : 'hit')
+Line 49: {
+    const cache = this[cacheName];
+    const res = cache.has(key);
+    loggers[cacheName]('has', key, res);
+    return res;
+  }
+Line 50: const cache = this[cacheName]
+Line 52: loggers[cacheName]('has', key, res)
+Line 55: {
+    const cache = this[cacheName];
+    if (!cache.has(key)) {
+      return;
+    }
+    loggers[cacheName]('invalidate', key);
+    cache.delete(key);
+  }
+Line 56: const cache = this[cacheName]
+Line 60: loggers[cacheName]('invalidate', key)
+
+// File: esm/evaluators/index.js
+// ======================================================================
+Line 5: var Module = require("../module")
+Line 8: m.evaluate()
+
+// File: esm/index.js
+// ======================================================================
+Line 7: var debug = require("@linaria/logger").debug
+Line 8: var transform = require("./plugins/babel-transform")
+Line 9: var _utils = require("@linaria/utils")
+Line 10: var _preeval = require("./plugins/preeval")
+Line 11: var _withLinariaMetadata = require("./utils/withLinariaMetadata")
+Line 12: var _module = require("./module")
+Line 13: var _transform = require("./transform")
+Line 14: var _UnprocessedEntrypointError = require("./transform/actions/UnprocessedEntrypointError")
+Line 15: var _types = require("./types")
+Line 16: var _EvaluatedEntrypoint = require("./transform/EvaluatedEntrypoint")
+Line 17: var _Entrypoint.helpers = require("./transform/Entrypoint.helpers")
+Line 18: var _generators = require("./transform/generators")
+Line 19: var _transform = require("./transform/generators/transform")
+Line 20: var _Entrypoint = require("./transform/Entrypoint")
+Line 21: var _extract = require("./transform/generators/extract")
+Line 22: var _resolveImports = require("./transform/generators/resolveImports")
+Line 23: var _loadLinariaOptions = require("./transform/helpers/loadLinariaOptions")
+Line 24: var _withDefaultServices = require("./transform/helpers/withDefaultServices")
+Line 25: var _isNode = require("./utils/isNode")
+Line 26: var _getTagProcessor = require("./utils/getTagProcessor")
+Line 27: var _getVisitorKeys = require("./utils/getVisitorKeys")
+Line 28: var _peek = require("./utils/peek")
+Line 29: var _processTemplateExpression = require("./utils/processTemplateExpression")
+Line 30: var _cache = require("./cache")
+Line 39: {
+    plugins: [[transform, options]]
+  }
+Line 40: _tmp_1.plugins = [[transform, options]]
+
+// File: esm/module.js
+// ======================================================================
+Line 14: var fs = require("fs")
+Line 15: var NativeModule = require("module")
+Line 16: var path = require("path")
+Line 17: var vm = require("vm")
+Line 18: var invariant = require("ts-invariant").invariant
+Line 19: var ./utils/dispose-polyfill = require("./utils/dispose-polyfill")
+Line 20: var Entrypoint = require("./transform/Entrypoint").Entrypoint
+Line 21: var isSuperSet = require("./transform/Entrypoint.helpers").isSuperSet
+Line 22: var isUnprocessedEntrypointError = require("./transform/actions/UnprocessedEntrypointError").isUnprocessedEntrypointError
+Line 23: var createVmContext = require("./vm/createVmContext").createVmContext
+Line 79: callstack = [];
+Line 81: require = Object.assign(id => {
+    if (id in builtins) {
+      // The module is in the allowed list of builtin node modules
+      // Ideally we should prevent importing them, but webpack polyfills some
+      // So we check for the list of polyfills to determine which ones to support
+      if (builtins[id]) {
+        this.debug('require', `builtin '${id}'`);
+        return require(id);
+      }
+      return null;
+    }
+
+    // Resolve module id (and filename) relatively to parent module
+    const dependency = this.resolveDependency(id);
+    if (dependency.resolved === id && !path.isAbsolute(id)) {
+      // The module is a builtin node modules, but not in the allowed list
+      throw new Error(`Unable to import "${id}". Importing Node builtins is not supported in the sandbox.`);
+    }
+    invariant(dependency.resolved, `Dependency ${dependency.source} cannot be resolved`);
+    this.dependencies.push(id);
+    this.debug('require', `${id} -> ${dependency.resolved}`);
+    const entrypoin...
+Line 100: this.dependencies.push(id)
+Line 110: m.evaluate()
+Line 114: resolve.bind(this)
+Line 116: resolve.bind(this)
+Line 118: {
+    this.services = services;
+    this.moduleImpl = moduleImpl;
+    this.cache = services.cache;
+    this.#entrypointRef = new WeakRef(entrypoint);
+    this.idx = entrypoint.idx;
+    this.id = entrypoint.name;
+    this.filename = entrypoint.name;
+    this.dependencies = [];
+    this.debug = entrypoint.log.extend('module');
+    this.parentIsIgnored = parentModule?.ignored ?? false;
+    this.ignored = entrypoint.ignored ?? this.parentIsIgnored;
+    if (parentModule) {
+      this.callstack = [entrypoint.name, ...parentModule.callstack];
+    } else {
+      this.callstack = [entrypoint.name];
+    }
+    this.extensions = services.options.pluginOptions.extensions;
+    this.debug('init', entrypoint.name);
+  }
+Line 126: this.dependencies = []
+Line 130: {
+      this.callstack = [entrypoint.name, ...parentModule.callstack];
+    }
+Line 131: this.callstack = [entrypoint.name, ...parentModule.callstack]
+Line 132: {
+      this.callstack = [entrypoint.name];
+    }
+Line 133: this.callstack = [entrypoint.name]
+Line 181: /\.json$/.test(filename)
+Line 183: this.exports = JSON.parse(source)
+Line 186: _tmp_28 = createVmContext(filename, pluginOptions.features, {
+      module: this,
+      exports: entrypoint.exports,
+      require: this.require,
+      __linaria_dynamic_import: async id => this.require(id),
+      __dirname: path.dirname(filename)
+    }, pluginOptions.overrideContext)
+Line 192: _tmp_27.require = this.require
+Line 200: script.runInContext(context)
+Line 206: isUnprocessedEntrypointError(e)
+Line 215: this.callstack.join('\n| ')
+Line 217: teardown()
+Line 222: this.extensions.includes(extension)
+Line 234: {
+      log('✅ one of the parent files has been ignored during prepare stage. Original code will be used');
+      const newEntrypoint = this.entrypoint.createChild(filename, ['*'], fs.readFileSync(filename, 'utf-8'));
+      if (newEntrypoint === 'loop') {
+        const stack = getStack(this.entrypoint);
+        throw new Error(`Circular dependency detected: ${stack.join(' -> ')} -> ${filename}`);
+      }
+      return newEntrypoint;
+    }
+Line 236: const newEntrypoint = this.entrypoint.createChild(filename, ['*'], fs.readFileSync(filename, 'utf-8'))
+Line 238: getStack(this.entrypoint)
+Line 239: stack.join(' -> ')
+Line 245: {
+      const uncachedExports = getUncached(entrypoint.only ?? [], only);
+      if (uncachedExports.length === 0) {
+        log('✅ ready for evaluation');
+        return entrypoint;
+      }
+      log('❌ file has been processed during prepare stage but %o is not evaluated yet (evaluated: %o)', uncachedExports, entrypoint.only);
+    }
+Line 246: const uncachedExports = getUncached(entrypoint.only ?? [], only)
+Line 258: const code = fs.readFileSync(filename, 'utf-8')
+Line 270: {
+    const cached = this.entrypoint.getDependency(id);
+    invariant(!(cached instanceof Promise), 'Dependency is not resolved yet');
+    if (cached) {
+      return cached;
+    }
+    if (!this.ignored) {
+      this.debug('❌ import has not been resolved during prepare stage. Fallback to Node.js resolver');
+    }
+    const extensions = this.moduleImpl._extensions;
+    const added = [];
+    try {
+      // Check for supported extensions
+      this.extensions.forEach(ext => {
+        if (ext in extensions) {
+          return;
+        }
+
+        // When an extension is not supported, add it
+        // And keep track of it to clean it up after resolving
+        // Use noop for the transform function since we handle it
+        extensions[ext] = NOOP;
+        added.push(ext);
+      });
+      const {
+        filename
+      } = this;
+      const resolved = this.moduleImpl._resolveFilename(id, {
+        id: filename,
+        filename,
+        paths: this.moduleImpl._nodeModulePaths(path.dirnam...
+Line 280: const added = []
+Line 283: {
+        if (ext in extensions) {
+          return;
+        }
+
+        // When an extension is not supported, add it
+        // And keep track of it to clean it up after resolving
+        // Use noop for the transform function since we handle it
+        extensions[ext] = NOOP;
+        added.push(ext);
+      }
+Line 291: extensions[ext] = NOOP
+Line 292: added.push(ext)
+Line 302: {
+        source: id,
+        only: ['*'],
+        resolved
+      }
+Line 304: _tmp_12.only = ['*']
+Line 307: {
+      // Cleanup the extensions we added to restore previous behaviour
+      added.forEach(ext => delete extensions[ext]);
+    }
+Line 309: added.forEach(ext => delete extensions[ext])
+
+// File: esm/plugins/babel-transform.js
+// ======================================================================
+Line 1: var debug = require("@linaria/logger").debug
+Line 2: var syncResolve = require("@linaria/utils").syncResolve
+Line 3: var TransformCacheCollection = require("../cache").TransformCacheCollection
+Line 4: var transformSync = require("../transform").transformSync
+Line 5: var loadLinariaOptions = require("../transform/helpers/loadLinariaOptions")
+Line 6: var collector = require("./collector").collector
+
+// File: esm/plugins/collector.js
+// ======================================================================
+Line 6: var debug = require("@linaria/logger").debug
+Line 7: var invalidateTraversalCache = require("@linaria/utils").invalidateTraversalCache
+Line 8: var processTemplateExpression = require("../utils/processTemplateExpression").processTemplateExpression
+Line 10: {
+  const processors = [];
+  const identifiers = [];
+  file.path.traverse({
+    Identifier: p => {
+      identifiers.push(p);
+    }
+  });
+
+  // TODO: process transformed literals
+  identifiers.forEach(p => {
+    processTemplateExpression(p, file.opts, options, processor => {
+      processor.build(values);
+      processor.doRuntimeReplacement();
+      processors.push(processor);
+    });
+  });
+  if (processors.length === 0) {
+    // We didn't find any Linaria template literals.
+    return processors;
+  }
+
+  // We can remove __linariaPreval export and all related code
+  const prevalExport = file.path.scope.getData('__linariaPreval')?.findParent(p => p.isExpressionStatement());
+  if (prevalExport) {
+    removeWithRelated([prevalExport]);
+  }
+  return processors;
+}
+Line 11: const processors = []
+Line 12: const identifiers = []
+Line 13: file.path.traverse({
+    Identifier: p => {
+      identifiers.push(p);
+    }
+  })
+Line 15: identifiers.push(p)
+Line 23: processor.doRuntimeReplacement()
+Line 24: processors.push(processor)
+Line 34: {
+    removeWithRelated([prevalExport]);
+  }
+Line 35: removeWithRelated([prevalExport])
+Line 60: invalidateTraversalCache(file.path)
+
+// File: esm/plugins/dynamic-import.js
+// ======================================================================
+Line 9: _tmp_1.name = "@linaria/babel/dynamic-import"
+Line 10: _tmp_1.visitor = {
+      CallExpression(path) {
+        if (path.get('callee').isImport()) {
+          const moduleName = path.get('arguments.0');
+          if (moduleName.isStringLiteral()) {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]));
+            return;
+          }
+          if (moduleName.isTemplateLiteral()) {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]));
+            return;
+          }
+          throw new Error('Dynamic import argument must be a string or a template literal');
+        }
+      }
+    }
+Line 12: path.get('callee').isImport()
+Line 14: {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]));
+            return;
+          }
+Line 15: path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]))
+Line 18: {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]));
+            return;
+          }
+Line 19: path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]))
+
+// File: esm/plugins/preeval.js
+// ======================================================================
+Line 6: var createCustomDebug = require("@linaria/logger").createCustomDebug
+Line 7: var addIdentifierToLinariaPreval = require("@linaria/utils").addIdentifierToLinariaPreval
+Line 8: var processTemplateExpression = require("../utils/processTemplateExpression").processTemplateExpression
+Line 18: {
+      const filename = file.opts.filename;
+      const log = createCustomDebug('preeval', getFileIdx(filename));
+      log('start', 'Looking for template literals…');
+      const rootScope = file.scope;
+      this.processors = [];
+      eventEmitter.perf('transform:preeval:processTemplate', () => {
+        file.path.traverse({
+          Identifier: p => {
+            processTemplateExpression(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  addIdentifierToLinariaPreval(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        });
+      });
+      if (isFeatureEnabled(options.features, 'dangerousCodeRemover', filename)) {
+        log('start', 'Strip all JSX and browser related stuff');
+        eventEmitter.perf('transf...
+Line 23: this.processors = []
+Line 24: eventEmitter.perf('transform:preeval:processTemplate', () => {
+        file.path.traverse({
+          Identifier: p => {
+            processTemplateExpression(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  addIdentifierToLinariaPreval(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        });
+      })
+Line 25: file.path.traverse({
+          Identifier: p => {
+            processTemplateExpression(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  addIdentifierToLinariaPreval(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        })
+Line 30: addIdentifierToLinariaPreval(rootScope, dependency.ex.name)
+Line 34: this.processors.push(processor)
+Line 39: isFeatureEnabled(options.features, 'dangerousCodeRemover', filename)
+Line 41: eventEmitter.perf('transform:preeval:removeDangerousCode', () => removeDangerousCode(file.path))
+Line 47: invalidateTraversalCache(file.path)
+Line 61: {
+        // Event if there is no dependencies, we still need to add __linariaPreval
+        const linariaExport = t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier('__linariaPreval')), t.objectExpression([])));
+        file.path.pushContainer('body', linariaExport);
+      }
+Line 63: const linariaExport = t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier('__linariaPreval')), t.objectExpression([])))
+
+// File: esm/transform/BaseEntrypoint.js
+// ======================================================================
+Line 3: var getFileIdx = require("@linaria/utils").getFileIdx
+Line 4: getFileIdx(fn).toString().padStart(5, '0')
+Line 17: {
+        value = exports[key];
+      }
+Line 18: value = exports[key]
+Line 26: {
+          log('⚠️  %s has been found in `default`. It indicates that ESM to CJS conversion went wrong.', key);
+          value = defaultValue[key];
+        }
+Line 28: value = defaultValue[key]
+Line 42: Object.keys(exports)
+Line 52: {
+        exports[key] = value;
+        lazyFields.delete(key);
+      }
+Line 53: exports[key] = value
+Line 62: {
+        if (key !== '__esModule') {
+          log('defineProperty %s with value %o', key, value);
+        }
+        exports[key] = value;
+        lazyFields.delete(key);
+        return true;
+      }
+Line 66: exports[key] = value
+Line 71: {
+          const prev = exports[key];
+          exports[key] = () => {
+            const v = descriptor.get?.();
+            if (v !== undefined) {
+              return v;
+            }
+            return prev();
+          };
+        }
+Line 72: const prev = exports[key]
+Line 73: exports[key] = () => {
+            const v = descriptor.get?.();
+            if (v !== undefined) {
+              return v;
+            }
+            return prev();
+          }
+Line 78: prev()
+Line 80: {
+          const prev = exports[key];
+          exports[key] = () => {
+            const v = descriptor.get?.();
+            if (v !== undefined) {
+              return v;
+            }
+            return prev;
+          };
+        }
+Line 81: const prev = exports[key]
+Line 82: exports[key] = () => {
+            const v = descriptor.get?.();
+            if (v !== undefined) {
+              return v;
+            }
+            return prev;
+          }
+Line 111: {
+    this.services = services;
+    this.evaluatedOnly = evaluatedOnly;
+    this.generation = generation;
+    this.name = name;
+    this.only = only;
+    this.parents = parents;
+    this.idx = getIdx(name);
+    this.log = parents[0]?.log.extend(this.ref, '->') ?? services.log.extend(this.ref);
+    let isExportsInherited = false;
+    if (exports) {
+      if (isProxy(exports)) {
+        this.#exports = exports;
+        isExportsInherited = true;
+      } else {
+        this.#exports = createExports(this.log);
+        this.#exports[EXPORTS] = exports;
+      }
+      this.exports = exports;
+    } else {
+      this.#exports = BaseEntrypoint.createExports(this.log);
+    }
+    services.eventEmitter.entrypointEvent(this.seqId, {
+      class: this.constructor.name,
+      evaluatedOnly: this.evaluatedOnly,
+      filename: name,
+      generation,
+      idx: this.idx,
+      isExportsInherited,
+      only,
+      parentId: parents[0]?.seqId ?? null,
+      type: 'created'
+    });
+  }
+Line 119: this.log = parents[0]?.log.extend(this.ref, '->') ?? services.log.extend(this.ref)
+Line 125: {
+        this.#exports = createExports(this.log);
+        this.#exports[EXPORTS] = exports;
+      }
+Line 127: this.#exports[EXPORTS] = exports
+Line 133: services.eventEmitter.entrypointEvent(this.seqId, {
+      class: this.constructor.name,
+      evaluatedOnly: this.evaluatedOnly,
+      filename: name,
+      generation,
+      idx: this.idx,
+      isExportsInherited,
+      only,
+      parentId: parents[0]?.seqId ?? null,
+      type: 'created'
+    })
+Line 141: _tmp_10.parentId = parents[0]?.seqId ?? null
+Line 152: {
+      this.#exports[VALUES] = value[VALUES];
+    }
+Line 153: this.#exports[VALUES] = value[VALUES]
+Line 154: {
+      this.#exports[EXPORTS] = value;
+    }
+Line 155: this.#exports[EXPORTS] = value
+
+// File: esm/transform/Entrypoint.js
+// ======================================================================
+Line 1: var invariant = require("ts-invariant").invariant
+Line 2: var BaseEntrypoint = require("./BaseEntrypoint").BaseEntrypoint
+Line 3: var isSuperSet = require("./Entrypoint.helpers").isSuperSet
+Line 4: var EvaluatedEntrypoint = require("./EvaluatedEntrypoint").EvaluatedEntrypoint
+Line 5: var AbortError = require("./actions/AbortError").AbortError
+Line 6: var BaseAction = require("./actions/BaseAction").BaseAction
+Line 7: var UnprocessedEntrypointError = require("./actions/UnprocessedEntrypointError").UnprocessedEntrypointError
+Line 10: processed.includes(parent.name)
+Line 13: for (const p of parent.parents) {
+    const found = hasLoop(name, p, [...processed, parent.name]);
+    if (found) {
+      return found;
+    }
+  }
+Line 14: const found = hasLoop(name, p, [...processed, parent.name])
+Line 23: onSupersedeHandlers = [];
+Line 28: {
+    super(services, evaluatedOnly, exports, generation, name, only, parents);
+    this.initialCode = initialCode;
+    this.resolveTasks = resolveTasks;
+    this.dependencies = dependencies;
+    this.loadedAndParsed = loadedAndParsed ?? services.loadAndParseFn(services, name, initialCode, parents[0]?.log ?? services.log);
+    if (this.loadedAndParsed.code !== undefined) {
+      services.cache.invalidateIfChanged(name, this.loadedAndParsed.code);
+    }
+    this.log.extend('source')('created %s (%o)\n%s', name, only, this.originalCode || EMPTY_FILE);
+  }
+Line 33: this.loadedAndParsed = loadedAndParsed ?? services.loadAndParseFn(services, name, initialCode, parents[0]?.log ?? services.log)
+Line 74: eventEmitter.perf('createEntrypoint', () => {
+      const [status, entrypoint] = Entrypoint.innerCreate(services, parent ? {
+        evaluated: parent.evaluated,
+        log: parent.log,
+        name: parent.name,
+        parents: parent.parents,
+        seqId: parent.seqId
+      } : null, name, only, loadedCode);
+      if (status !== 'cached') {
+        cache.add('entrypoints', name, entrypoint);
+      }
+      return status === 'loop' ? 'loop' : entrypoint;
+    })
+Line 75: const [status, entrypoint] = Entrypoint.innerCreate(services, parent ? {
+        evaluated: parent.evaluated,
+        log: parent.log,
+        name: parent.name,
+        parents: parent.parents,
+        seqId: parent.seqId
+      } : null, name, only, loadedCode)
+Line 88: {
+    const {
+      cache
+    } = services;
+    const cached = cache.get('entrypoints', name);
+    const changed = loadedCode !== undefined ? cache.invalidateIfChanged(name, loadedCode) : false;
+    if (!cached?.evaluated && cached?.ignored) {
+      return ['cached', cached];
+    }
+    const exports = cached?.exports;
+    const evaluatedOnly = cached?.evaluatedOnly ?? [];
+    const mergedOnly = !changed && cached?.only ? mergeOnly(cached.only, only).filter(i => !evaluatedOnly.includes(i)) : only;
+    if (cached?.evaluated) {
+      cached.log('is already evaluated with', cached.evaluatedOnly);
+    }
+    if (!changed && cached && !cached.evaluated) {
+      const isLoop = parent && hasLoop(name, parent);
+      if (isLoop) {
+        parent.log('[createEntrypoint] %s is a loop', name);
+      }
+      if (parent && !cached.parents.map(p => p.name).includes(parent.name)) {
+        cached.parents.push(parent);
+      }
+      if (isSuperSet(cached.only, mergedOnly)) {
+        cached.log('is ca...
+Line 95: _tmp_10.push("cached")
+Line 98: const evaluatedOnly = cached?.evaluatedOnly ?? []
+Line 99: evaluatedOnly.includes(i)
+Line 105: {
+        parent.log('[createEntrypoint] %s is a loop', name);
+      }
+Line 106: parent.log('[createEntrypoint] %s is a loop', name)
+Line 108: cached.parents.map(p => p.name).includes(parent.name)
+Line 109: cached.parents.push(parent)
+Line 113: _tmp_15.push(isLoop ? "loop" : "cached")
+Line 116: _tmp_16.push(cached.supersede(mergedOnly))
+Line 118: const newEntrypoint = new Entrypoint(services, parent ? [parent] : [], loadedCode, name, mergedOnly, exports, evaluatedOnly, undefined, cached && 'resolveTasks' in cached ? cached.resolveTasks : undefined, cached && 'dependencies' in cached ? cached.dependencies : undefined, cached ? cached.generation + 1 : 1)
+Line 123: _tmp_19.push(newEntrypoint)
+Line 181: callback(this.#supersededWith)
+Line 184: this.onSupersedeHandlers.push(callback)
+
+// File: esm/transform/EvaluatedEntrypoint.js
+// ======================================================================
+Line 1: var BaseEntrypoint = require("./BaseEntrypoint").BaseEntrypoint
+
+// File: esm/transform/actions/BaseAction.js
+// ======================================================================
+Line 2: var ../../utils/dispose-polyfill = require("../../utils/dispose-polyfill")
+Line 3: var Pending = require("../types").Pending
+Line 8: activeScenarioNextResults = [];
+Line 9: {
+    this.type = type;
+    this.services = services;
+    this.entrypoint = entrypoint;
+    this.data = data;
+    this.abortSignal = abortSignal;
+    actionIdx += 1;
+    this.idx = actionIdx.toString(16).padStart(6, '0');
+  }
+Line 16: actionIdx.toString(16).padStart(6, '0')
+Line 24: {
+    const abortController = new AbortController();
+    const unsubscribeFromParentAbort = this.onAbort(() => {
+      this.entrypoint.log('parent aborted');
+      abortController.abort();
+    });
+    const unsubscribeFromSupersede = this.entrypoint.onSupersede(() => {
+      this.entrypoint.log('entrypoint superseded, aborting processing');
+      abortController.abort();
+    });
+    const abortSignal = abortController.signal;
+    abortSignal[Symbol.dispose] = () => {
+      unsubscribeFromParentAbort();
+      unsubscribeFromSupersede();
+    };
+    return abortSignal;
+  }
+Line 35: abortSignal[Symbol.dispose] = () => {
+      unsubscribeFromParentAbort();
+      unsubscribeFromSupersede();
+    }
+Line 37: unsubscribeFromSupersede()
+Line 42: _tmp_6.push(abortSignal)
+Line 51: {
+      this.activeScenario = handler.call(this);
+      this.activeScenarioNextResults = [];
+    }
+Line 52: handler.call(this)
+Line 53: this.activeScenarioNextResults = []
+Line 57: this.activeScenario.next(arg)
+Line 60: result.then(r => {
+          if (r.done) {
+            this.result = r.value;
+          }
+        }, onError)
+Line 68: this.activeScenarioNextResults.push(result)
+Line 105: processError(e)
+Line 116: processError(e)
+
+// File: esm/transform/actions/actionRunner.js
+// ======================================================================
+Line 3: var Pending = require("../types").Pending
+Line 4: var AbortError = require("./AbortError").AbortError
+Line 5: {
+  const handler = actionHandlers[action.type];
+  if (!handler) {
+    throw new Error(`No handler for action ${action.type}`);
+  }
+
+  // FIXME Handlers<TMode>[TAction['type']] is not assignable to Handler<TMode, TAction>
+  return handler;
+}
+Line 6: const handler = actionHandlers[action.type]
+Line 17: {
+  if (action.result !== Pending) {
+    action.log('result is cached');
+    return action.result;
+  }
+  const handler = getHandler(action, actionHandlers);
+  const generator = action.run(handler);
+  let actionResult;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    if (action.abortSignal?.aborted) {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+    const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult));
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+}
+Line 23: const generator = action.run(handler)
+Line 26: {
+    if (action.abortSignal?.aborted) {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+    const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult));
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+Line 27: {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+Line 29: generator.throw(new AbortError(stack[0]))
+Line 31: const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult))
+Line 35: const [type, entrypoint, data, abortSignal] = result.value
+Line 36: entrypoint.createAction(type, data, abortSignal)
+Line 37: {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    }
+Line 38: actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)])
+Line 39: catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+Line 41: actionResult = [ACTION_ERROR, e]
+Line 45: {
+  if (action.result !== Pending) {
+    action.log('result is cached');
+    return action.result;
+  }
+  const handler = getHandler(action, actionHandlers);
+  const generator = action.run(handler);
+  let actionResult;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    if (action.abortSignal?.aborted) {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+    const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult);
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+}
+Line 51: const generator = action.run(handler)
+Line 54: {
+    if (action.abortSignal?.aborted) {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+    const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult);
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+Line 55: {
+      action.log('action is aborted');
+      generator.throw(new AbortError(stack[0]));
+    }
+Line 57: generator.throw(new AbortError(stack[0]))
+Line 59: const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult)
+Line 63: const [type, entrypoint, data, abortSignal] = result.value
+Line 64: entrypoint.createAction(type, data, abortSignal)
+Line 65: {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    }
+Line 66: actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)])
+Line 67: catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+Line 69: actionResult = [ACTION_ERROR, e]
+
+// File: esm/transform/generators/baseProcessingHandlers.js
+// ======================================================================
+Line 1: var explodeReexports = require("./explodeReexports").explodeReexports
+Line 2: var getExports = require("./getExports").getExports
+Line 3: var processEntrypoint = require("./processEntrypoint").processEntrypoint
+Line 4: var processImports = require("./processImports").processImports
+Line 5: var transform = require("./transform").transform
+
+// File: esm/transform/generators/collect.js
+// ======================================================================
+Line 1: var buildOptions = require("@linaria/utils").buildOptions
+Line 2: var collectorPlugin = require("../../plugins/collector").filename
+Line 3: var getLinariaMetadata = require("../../utils/withLinariaMetadata").getLinariaMetadata
+Line 26: _tmp_5.push([collectorPlugin, {
+    ...options.pluginOptions,
+    values: valueCache
+  }])
+Line 30: buildOptions({
+    envName: 'linaria',
+    plugins: transformPlugins,
+    sourceMaps: true,
+    sourceFileName: name,
+    inputSourceMap: options.inputSourceMap,
+    root: options.root,
+    ast: true,
+    babelrc: false,
+    configFile: false,
+    sourceType: 'unambiguous'
+  })
+Line 42: babel.transformFromAstSync(loadedAndParsed.ast, loadedAndParsed.code, {
+    ...transformConfig,
+    cwd: options.root,
+    filename: name
+  })
+
+// File: esm/transform/generators/evalFile.js
+// ======================================================================
+Line 1: var evaluate = require("../../evaluators")
+Line 2: var hasLinariaPreval = require("../../utils/hasLinariaPreval")
+Line 3: var isUnprocessedEntrypointError = require("../actions/UnprocessedEntrypointError").isUnprocessedEntrypointError
+Line 28: evaluate(this.services, entrypoint)
+Line 30: isUnprocessedEntrypointError(e)
+Line 32: _tmp_2.push("processEntrypoint")
+Line 38: hasLinariaPreval(evaluated.value)
+Line 44: wrap(lazyValue)
+Line 48: _tmp_5.push(evaluated.dependencies)
+
+// File: esm/transform/generators/explodeReexports.js
+// ======================================================================
+Line 1: var generate = require("@babel/generator")
+Line 2: var findExportsInImports = require("./getExports").findExportsInImports
+Line 3: {
+  const reexportsFrom = [];
+  ast.program.body.forEach(node => {
+    if (babel.types.isExportAllDeclaration(node) && node.source && babel.types.isStringLiteral(node.source)) {
+      reexportsFrom.push({
+        source: node.source.value,
+        node
+      });
+    }
+  });
+  return reexportsFrom;
+}
+Line 4: const reexportsFrom = []
+Line 7: reexportsFrom.push({
+        source: node.source.value,
+        node
+      })
+Line 37: const resolvedImports = yield* this.getNext('resolveImports', this.entrypoint, {
+    imports: new Map(reexportsFrom.map(i => [i.source, []]))
+  })
+Line 38: _tmp_6.imports = new Map(reexportsFrom.map(i => [i.source, []]))
+Line 40: findExportsInImports(this.entrypoint, resolvedImports)
+Line 42: for (const importedEntrypoint of importedEntrypoints) {
+    const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined);
+    const reexport = reexportsFrom.find(i => i.source === importedEntrypoint.import);
+    if (reexport) {
+      replacements.set(reexport.node, exports.length ? babel.types.exportNamedDeclaration(null, exports.map(i => babel.types.exportSpecifier(babel.types.identifier(i), babel.types.identifier(i))), babel.types.stringLiteral(importedEntrypoint.import)) : null);
+    }
+  }
+Line 43: const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined)
+Line 44: const reexport = reexportsFrom.find(i => i.source === importedEntrypoint.import)
+Line 51: babel.traverse(loadedAndParsed.ast, {
+    ExportAllDeclaration(path) {
+      const replacement = replacements.get(path.node);
+      if (replacement) {
+        path.replaceWith(replacement);
+      } else {
+        path.remove();
+      }
+    }
+  })
+Line 61: generate(loadedAndParsed.ast)
+
+// File: esm/transform/generators/extract.js
+// ======================================================================
+Line 1: var path = require("path")
+Line 2: var SourceMapGenerator = require("source-map").SourceMapGenerator
+Line 3: var stylis = require("stylis")
+Line 8: platformPath.relative(platformPath.dirname(outputFilename),
+  // Get the absolute path to the asset from the path relative to the JS file
+  platformPath.resolve(platformPath.dirname(sourceFilename), url))
+Line 14: relative.split(platformPath.sep).join(posixSep)
+Line 16: {
+  const mappings = [];
+  let cssText = '';
+  let preprocessor;
+  if (typeof options.preprocessor === 'function') {
+    // eslint-disable-next-line prefer-destructuring
+    preprocessor = options.preprocessor;
+  } else {
+    switch (options.preprocessor) {
+      case 'none':
+        preprocessor = (selector, text) => `${selector} {${text}}\n`;
+        break;
+      case 'stylis':
+      default:
+        stylis.use(null)((context, decl) => {
+          const {
+            outputFilename
+          } = options;
+          if (context === STYLIS_DECLARATION && outputFilename) {
+            // When writing to a file, we need to adjust the relative paths inside url(..) expressions
+            // It'll allow css-loader to resolve an imported asset properly
+            return decl.replace(/\b(url\((["']?))(\.[^)]+?)(\2\))/g, (match, p1, p2, p3, p4) => p1 + transformUrl(p3, outputFilename, options.filename) + p4);
+          }
+          return decl;
+        });
+        preprocessor = stylis;
+   ...
+Line 17: const mappings = []
+Line 37: transformUrl(p3, outputFilename, options.filename)
+Line 44: {
+    mappings.push({
+      generated: {
+        line: index + 1,
+        column: 0
+      },
+      original: rules[selector].start,
+      name: selector,
+      source: ''
+    });
+    if (rules[selector].atom) {
+      // For atoms, we just directly insert cssText, to give the atomizer full control over the rules
+      cssText += `${rules[selector].cssText}\n`;
+    } else {
+      // Run each rule through stylis to support nesting
+      cssText += `${preprocessor(selector, rules[selector].cssText)}\n`;
+    }
+  }
+Line 45: mappings.push({
+      generated: {
+        line: index + 1,
+        column: 0
+      },
+      original: rules[selector].start,
+      name: selector,
+      source: ''
+    })
+Line 50: _tmp_2.original = rules[selector].start
+Line 54: {
+      // For atoms, we just directly insert cssText, to give the atomizer full control over the rules
+      cssText += `${rules[selector].cssText}\n`;
+    }
+Line 56: cssText += `${rules[selector].cssText}\n`
+Line 57: {
+      // Run each rule through stylis to support nesting
+      cssText += `${preprocessor(selector, rules[selector].cssText)}\n`;
+    }
+Line 59: cssText += `${preprocessor(selector, rules[selector].cssText)}\n`
+Line 74: generator.setSourceContent(options.filename, originalCode)
+Line 75: generator.toString()
+Line 86: {
+  const {
+    options
+  } = this.services;
+  const {
+    entrypoint
+  } = this;
+  const {
+    processors
+  } = this.data;
+  const {
+    loadedAndParsed
+  } = entrypoint;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    throw new Error('entrypoint was ignored');
+  }
+  let allRules = {};
+  const allReplacements = [];
+  processors.forEach(processor => {
+    processor.artifacts.forEach(artifact => {
+      if (artifact[0] !== 'css') return;
+      const [rules, replacements] = artifact[1];
+      allRules = {
+        ...allRules,
+        ...rules
+      };
+      allReplacements.push(...replacements);
+    });
+  });
+  return {
+    ...extractCssFromAst(allRules, loadedAndParsed.code, options),
+    replacements: allReplacements
+  };
+}
+Line 103: const allReplacements = []
+Line 105: {
+      if (artifact[0] !== 'css') return;
+      const [rules, replacements] = artifact[1];
+      allRules = {
+        ...allRules,
+        ...rules
+      };
+      allReplacements.push(...replacements);
+    }
+Line 107: const [rules, replacements] = artifact[1]
+Line 112: allReplacements.push(...replacements)
+
+// File: esm/transform/generators/getExports.js
+// ======================================================================
+Line 1: var collectExportsAndImports = require("@linaria/utils").collectExportsAndImports
+Line 2: {
+  const results = [];
+  for (const imp of imports) {
+    const {
+      resolved
+    } = imp;
+    if (!resolved) {
+      throw new Error(`Could not resolve import ${imp.source}`);
+    }
+    const newEntrypoint = entrypoint.createChild(resolved, []);
+    if (newEntrypoint === 'loop') {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    });
+  }
+  return results;
+}
+Line 3: const results = []
+Line 4: for (const imp of imports) {
+    const {
+      resolved
+    } = imp;
+    if (!resolved) {
+      throw new Error(`Could not resolve import ${imp.source}`);
+    }
+    const newEntrypoint = entrypoint.createChild(resolved, []);
+    if (newEntrypoint === 'loop') {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    });
+  }
+Line 11: const newEntrypoint = entrypoint.createChild(resolved, [])
+Line 16: results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    })
+Line 23: {
+  const {
+    entrypoint,
+    services: {
+      cache
+    }
+  } = this;
+  const {
+    loadedAndParsed
+  } = entrypoint;
+  if (loadedAndParsed.ast === undefined) {
+    return [];
+  }
+  entrypoint.log(`get exports from %s`, entrypoint.name);
+  if (cache.has('exports', entrypoint.name)) {
+    return cache.get('exports', entrypoint.name);
+  }
+  let withWildcardReexport = [];
+  const result = [];
+  this.services.babel.traverse(loadedAndParsed.ast, {
+    Program(path) {
+      const {
+        exports,
+        reexports
+      } = collectExportsAndImports(path, 'disabled');
+      Object.keys(exports).forEach(token => {
+        result.push(token);
+      });
+      reexports.forEach(e => {
+        if (e.exported !== '*') {
+          result.push(e.exported);
+        }
+      });
+      withWildcardReexport = reexports.filter(e => e.exported === '*');
+    }
+  });
+  if (withWildcardReexport.length) {
+    const resolvedImports = yield* this.getNext('resolveImports', entrypoint, {
+      imports: new...
+Line 40: let withWildcardReexport = []
+Line 41: const result = []
+Line 42: this.services.babel.traverse(loadedAndParsed.ast, {
+    Program(path) {
+      const {
+        exports,
+        reexports
+      } = collectExportsAndImports(path, 'disabled');
+      Object.keys(exports).forEach(token => {
+        result.push(token);
+      });
+      reexports.forEach(e => {
+        if (e.exported !== '*') {
+          result.push(e.exported);
+        }
+      });
+      withWildcardReexport = reexports.filter(e => e.exported === '*');
+    }
+  })
+Line 47: collectExportsAndImports(path, 'disabled')
+Line 48: Object.keys(exports)
+Line 49: result.push(token)
+Line 53: result.push(e.exported)
+Line 60: const resolvedImports = yield* this.getNext('resolveImports', entrypoint, {
+      imports: new Map(withWildcardReexport.map(i => [i.source, []]))
+    })
+Line 61: _tmp_10.imports = new Map(withWildcardReexport.map(i => [i.source, []]))
+Line 63: findExportsInImports(entrypoint, resolvedImports)
+Line 64: _iterator_1 = <operator>.iterator(importedEntrypoints)
+Line 65: const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined)
+Line 66: result.push(...exports)
+
+// File: esm/transform/generators/index.js
+// ======================================================================
+Line 1: var baseProcessingHandlers = require("./baseProcessingHandlers").baseProcessingHandlers
+Line 2: var collect = require("./collect").collect
+Line 3: var evalFile = require("./evalFile").evalFile
+Line 4: var extract = require("./extract").extract
+Line 5: var workflow = require("./workflow").workflow
+
+// File: esm/transform/generators/processEntrypoint.js
+// ======================================================================
+Line 2: Promise.resolve(p).then(next, err)
+Line 3: o.push({ v: e, d: r, a: n })
+Line 4: var isAborted = require("../actions/AbortError").isAborted
+Line 19: {
+      var _stack = [];
+      const abortSignal = _using(_stack, this.createAbortSignal());
+      yield ['explodeReexports', this.entrypoint, undefined, abortSignal];
+      const result = yield* this.getNext('transform', this.entrypoint, undefined, abortSignal);
+      this.entrypoint.assertNotSuperseded();
+      this.entrypoint.setTransformResult(result);
+      log('entrypoint processing finished');
+    }
+Line 20: var _stack = []
+Line 22: _tmp_11.push("explodeReexports")
+
+// File: esm/transform/generators/processImports.js
+// ======================================================================
+Line 7: _iterator_0.next()
+
+// File: esm/transform/generators/resolveImports.js
+// ======================================================================
+Line 2: var getFileIdx = require("@linaria/utils").getFileIdx
+Line 3: var isSuperSet = require("../Entrypoint.helpers").isSuperSet
+Line 9: _tmp_0.imports = imports.map(({
+      resolved,
+      only
+    }) => ({
+      from: resolved,
+      what: only
+    }))
+Line 16: getFileIdx(entrypoint.name).toString().padStart(5, '0')
+Line 21: {
+      entrypoint.log(`[resolve] ✅ %s in %s is ignored`, i.source, entrypoint.name);
+      return false;
+    }
+Line 22: entrypoint.log(`[resolve] ✅ %s in %s is ignored`, i.source, entrypoint.name)
+Line 32: {
+  const {
+    data: {
+      imports
+    },
+    entrypoint,
+    services: {
+      eventEmitter
+    }
+  } = this;
+  const listOfImports = Array.from(imports?.entries() ?? []);
+  const {
+    log
+  } = entrypoint;
+  if (listOfImports.length === 0) {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+  const resolvedImports = listOfImports.map(([source, only]) => {
+    let resolved = null;
+    try {
+      resolved = resolve(source, entrypoint.name, getStack(entrypoint));
+      log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only);
+    } catch (err) {
+      log('[sync-resolve] ❌ cannot resolve %s: %O', source, err);
+    }
+    return {
+      source,
+      only,
+      resolved
+    };
+  });
+  const filteredImports = filterUnresolved(entrypoint, resolvedImports);
+  emitDependency(eventEmitter, entrypoint, filteredImports);
+  return filteredImports;
+}
+Line 35: _tmp_5.imports = imports
+Line 42: const listOfImports = Array.from(imports?.entries() ?? [])
+Line 46: {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+Line 47: emitDependency(eventEmitter, entrypoint, [])
+Line 53: {
+      resolved = resolve(source, entrypoint.name, getStack(entrypoint));
+      log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only);
+    }
+Line 54: getStack(entrypoint)
+Line 55: log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only)
+Line 56: catch (err) {
+      log('[sync-resolve] ❌ cannot resolve %s: %O', source, err);
+    }
+Line 57: log('[sync-resolve] ❌ cannot resolve %s: %O', source, err)
+Line 65: filterUnresolved(entrypoint, resolvedImports)
+Line 73: {
+  const {
+    data: {
+      imports
+    },
+    entrypoint,
+    services: {
+      eventEmitter
+    }
+  } = this;
+  const listOfImports = Array.from(imports?.entries() ?? []);
+  const {
+    log
+  } = entrypoint;
+  if (listOfImports.length === 0) {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+  log('resolving %d imports', listOfImports.length);
+  const getResolveTask = async (source, only) => {
+    let resolved = null;
+    try {
+      resolved = await resolve(source, entrypoint.name, getStack(entrypoint));
+    } catch (err) {
+      log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err);
+    }
+    if (resolved !== null) {
+      log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved);
+    }
+    return {
+      source,
+      only,
+      resolved
+    };
+  };
+  const resolvedImports = await Promise.all(listOfImports.map(([source, importsOnly]) => {
+    const cach...
+Line 76: _tmp_10.imports = imports
+Line 83: const listOfImports = Array.from(imports?.entries() ?? [])
+Line 87: {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+Line 88: emitDependency(eventEmitter, entrypoint, [])
+Line 96: getStack(entrypoint)
+Line 97: catch (err) {
+      log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err);
+    }
+Line 98: log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err)
+Line 100: {
+      log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved);
+    }
+Line 101: log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved)
+Line 109: const resolvedImports = await Promise.all(listOfImports.map(([source, importsOnly]) => {
+    const cached = entrypoint.getDependency(source);
+    if (cached) {
+      return {
+        source,
+        only: mergeOnly(cached.only, importsOnly),
+        resolved: cached.resolved
+      };
+    }
+    const task = entrypoint.getResolveTask(source);
+    if (task) {
+      // If we have cached task, we need to merge only…
+      const newTask = task.then(res => {
+        if (isSuperSet(res.only, importsOnly)) {
+          return res;
+        }
+
+        // Is this branch even possible?
+        const merged = mergeOnly(res.only, importsOnly);
+        log('merging imports %o and %o: %o', importsOnly, res.only, merged);
+        return {
+          ...res,
+          only: merged
+        };
+      });
+
+      // … and update the cache
+      entrypoint.addResolveTask(source, newTask);
+      return newTask;
+    }
+    const resolveTask = getResolveTask(source, importsOnly);
+    entrypoint.addResolveTask(source, r...
+Line 114: _tmp_14.only = mergeOnly(cached.only, importsOnly)
+Line 121: const newTask = task.then(res => {
+        if (isSuperSet(res.only, importsOnly)) {
+          return res;
+        }
+
+        // Is this branch even possible?
+        const merged = mergeOnly(res.only, importsOnly);
+        log('merging imports %o and %o: %o', importsOnly, res.only, merged);
+        return {
+          ...res,
+          only: merged
+        };
+      })
+Line 127: const merged = mergeOnly(res.only, importsOnly)
+Line 139: const resolveTask = getResolveTask(source, importsOnly)
+Line 144: filterUnresolved(entrypoint, resolvedImports)
+
+// File: esm/transform/generators/transform.js
+// ======================================================================
+Line 1: var buildOptions = require("@linaria/utils").buildOptions
+Line 2: var getLinariaMetadata = require("../../utils/withLinariaMetadata").getLinariaMetadata
+Line 5: getPluginKey(plugin)
+Line 6: list.some(i => pluginKey.includes(i))
+Line 8: {
+  const preShakePlugins = evalConfig.plugins?.filter(i => hasKeyInList(i, pluginOptions.highPriorityPlugins)) ?? [];
+  const plugins = [...preShakePlugins, [require.resolve('../../plugins/preeval'), {
+    ...pluginOptions,
+    eventEmitter
+  }], [require.resolve('../../plugins/dynamic-import')], ...(evalConfig.plugins ?? []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins))];
+  const transformConfig = buildOptions({
+    ...evalConfig,
+    envName: 'linaria',
+    plugins
+  });
+  const result = babel.transformFromAstSync(originalAst, code, transformConfig);
+  if (!result || !result.ast?.program) {
+    throw new Error('Babel transform failed');
+  }
+  return result;
+}
+Line 9: const preShakePlugins = evalConfig.plugins?.filter(i => hasKeyInList(i, pluginOptions.highPriorityPlugins)) ?? []
+Line 10: const plugins = [...preShakePlugins, [require.resolve('../../plugins/preeval'), {
+    ...pluginOptions,
+    eventEmitter
+  }], [require.resolve('../../plugins/dynamic-import')], ...(evalConfig.plugins ?? []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins))]
+Line 13: _tmp_0.push(...(evalConfig.plugins ?? []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins)))
+Line 14: buildOptions({
+    ...evalConfig,
+    envName: 'linaria',
+    plugins
+  })
+Line 19: babel.transformFromAstSync(originalAst, code, transformConfig)
+Line 25: {
+  const {
+    log,
+    only,
+    loadedAndParsed
+  } = item;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    log('is ignored');
+    return [loadedAndParsed.code ?? '', null, null];
+  }
+  const {
+    code,
+    evalConfig,
+    evaluator
+  } = loadedAndParsed;
+  const {
+    options,
+    babel,
+    eventEmitter
+  } = services;
+  const {
+    pluginOptions
+  } = options;
+  const preevalStageResult = eventEmitter.perf('transform:preeval', () => runPreevalStage(babel, evalConfig, pluginOptions, code, originalAst, eventEmitter));
+  const linariaMetadata = getLinariaMetadata(preevalStageResult.metadata);
+  if (only.length === 1 && only[0] === '__linariaPreval' && !linariaMetadata) {
+    log('[evaluator:end] no metadata');
+    return [preevalStageResult.code, null, null];
+  }
+  log('[preeval] metadata %O', linariaMetadata);
+  log('[evaluator:start] using %s', evaluator.name);
+  const evaluatorConfig = {
+    onlyExports: only,
+    highPriorityPlugins: pluginOptions.highPriorityPlugins,
+ ...
+Line 33: _tmp_8.push(loadedAndParsed.code ?? '')
+Line 48: eventEmitter.perf('transform:preeval', () => runPreevalStage(babel, evalConfig, pluginOptions, code, originalAst, eventEmitter))
+Line 50: {
+    log('[evaluator:end] no metadata');
+    return [preevalStageResult.code, null, null];
+  }
+Line 51: log('[evaluator:end] no metadata')
+Line 52: _tmp_12.push(preevalStageResult.code)
+Line 54: log('[preeval] metadata %O', linariaMetadata)
+Line 55: log('[evaluator:start] using %s', evaluator.name)
+Line 61: const [, transformedCode, imports] = eventEmitter.perf('transform:evaluator', () => evaluator(evalConfig, preevalStageResult.ast, preevalStageResult.code, evaluatorConfig, babel))
+Line 62: log('[evaluator:end]')
+Line 63: _tmp_15.push(linariaMetadata ?? null)
+Line 65: {
+  const {
+    only,
+    loadedAndParsed,
+    log
+  } = this.entrypoint;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    log('is ignored');
+    return {
+      code: loadedAndParsed.code ?? '',
+      metadata: null
+    };
+  }
+  log('>> (%o)', only);
+  const [preparedCode, imports, metadata] = prepareFn(this.services, this.entrypoint, loadedAndParsed.ast);
+  if (loadedAndParsed.code === preparedCode) {
+    log('<< (%o)\n === no changes ===', only);
+  } else {
+    log('<< (%o)', only);
+    log.extend('source')('%s', preparedCode || EMPTY_FILE);
+  }
+  if (preparedCode === '') {
+    log('is skipped');
+    return {
+      code: loadedAndParsed.code ?? '',
+      metadata: null
+    };
+  }
+  if (imports !== null && imports.size > 0) {
+    const resolvedImports = yield* this.getNext('resolveImports', this.entrypoint, {
+      imports
+    });
+    if (resolvedImports.length !== 0) {
+      yield ['processImports', this.entrypoint, {
+        resolved: resolvedImports
+      }];
+    }
+  }
+  ret...
+Line 79: const [preparedCode, imports, metadata] = prepareFn(this.services, this.entrypoint, loadedAndParsed.ast)
+Line 94: const resolvedImports = yield* this.getNext('resolveImports', this.entrypoint, {
+      imports
+    })
+Line 95: _tmp_20.imports = imports
+Line 98: _tmp_21.push({
+        resolved: resolvedImports
+      })
+Line 114: internalTransform.call(this, prepareCode)
+
+// File: esm/transform/generators/workflow.js
+// ======================================================================
+Line 1: var isAborted = require("../actions/AbortError").isAborted
+Line 7: {
+  const {
+    cache,
+    options
+  } = this.services;
+  const {
+    entrypoint
+  } = this;
+  if (entrypoint.ignored) {
+    return {
+      code: entrypoint.loadedAndParsed.code ?? '',
+      sourceMap: options.inputSourceMap
+    };
+  }
+  try {
+    yield* this.getNext('processEntrypoint', entrypoint, undefined, null);
+    entrypoint.assertNotSuperseded();
+  } catch (e) {
+    if (isAborted(e) && entrypoint.supersededWith) {
+      entrypoint.log('workflow aborted, schedule the next attempt');
+      return yield* this.getNext('workflow', entrypoint.supersededWith, undefined, null);
+    }
+    throw e;
+  }
+  const originalCode = entrypoint.loadedAndParsed.code ?? '';
+
+  // File is ignored or does not contain any tags. Return original code.
+  if (!entrypoint.hasLinariaMetadata()) {
+    if (entrypoint.generation === 1) {
+      // 1st generation here means that it's __linariaPreval entrypoint
+      // without __linariaPreval, so we don't need it cached
+      cache.delete('entrypoints', entry...
+Line 55: const [valueCache, dependencies] = evalStageResult
+Line 74: {
+    ...extractStageResult,
+    code: collectStageResult.code ?? '',
+    dependencies,
+    replacements: [...extractStageResult.replacements, ...collectStageResult.metadata.replacements],
+    sourceMap: collectStageResult.map
+  }
+Line 78: _tmp_9.replacements = [...extractStageResult.replacements, ...collectStageResult.metadata.replacements]
+
+// File: esm/transform/helpers/loadLinariaOptions.js
+// ======================================================================
+Line 1: var cosmiconfigSync = require("cosmiconfig").cosmiconfigSync
+Line 2: _tmp_0.push(".config/linariarc.yaml")
+Line 9: {
+  if (cache.has(overrides)) {
+    return cache.get(overrides);
+  }
+  const {
+    configFile,
+    ignore,
+    rules,
+    babelOptions = {},
+    ...rest
+  } = overrides;
+  const result =
+  // eslint-disable-next-line no-nested-ternary
+  configFile === false ? undefined : configFile !== undefined ? explorerSync.load(configFile) : explorerSync.search();
+  const defaultFeatures = {
+    dangerousCodeRemover: true,
+    globalCache: true,
+    happyDOM: true,
+    softErrors: false,
+    useBabelConfigs: true
+  };
+  const options = {
+    displayName: false,
+    evaluate: true,
+    extensions: ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'],
+    rules: rules ?? [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore ?? nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filen...
+Line 22: explorerSync.load(configFile)
+Line 30: const options = {
+    displayName: false,
+    evaluate: true,
+    extensions: ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'],
+    rules: rules ?? [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore ?? nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    }],
+    babelOptions,
+    highPriorityPlugins: ['module-resolver'],
+    ...(result ? result.config : {}),
+    ...rest,
+    features: {
+      ...defaultFeatures,
+      ...(result ? result.config.features : {}),
+      ...rest.features
+    }
+  }
+Line 33: _tmp_7.extensions = ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx']
+Line 34: _tmp_7.rules = rules ?? [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore ?? nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    }]
+Line 35: _tmp_10.action = require.resolve('@linaria/shaker')
+Line 36: _tmp_9.push({
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore ?? nodeModulesRegExp,
+      action: 'ignore'
+    })
+Line 40: _tmp_9.push({
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    })
+Line 43: nodeModulesRegExp.test(filename)
+Line 48: (_tmp_13 = /(?:^|\*\/|;|})\s*(?:export|import)\s/m)
+Line 50: _tmp_12.action = require.resolve('@linaria/shaker')
+Line 53: _tmp_7.highPriorityPlugins = ['module-resolver']
+
+// File: esm/transform/helpers/withDefaultServices.js
+// ======================================================================
+Line 1: var babelCore = require("@babel/core")
+Line 2: var EventEmitter = require("@linaria/utils").EventEmitter
+Line 3: var TransformCacheCollection = require("../../cache").TransformCacheCollection
+Line 4: var loadAndParse = require("../Entrypoint.helpers").loadAndParse
+Line 5: var rootLog = require("../rootLog").rootLog
+
+// File: esm/transform/rootLog.js
+// ======================================================================
+Line 1: var linariaLogger = require("@linaria/logger").linariaLogger
+
+// File: esm/types.js
+// ======================================================================
+Line 1: var _utils = require("@linaria/utils")
+
+// File: esm/utils/getTagProcessor.js
+// ======================================================================
+Line 1: var readFileSync = require("fs").readFileSync
+Line 2: var basename = require("path").basename
+Line 3: var t = require("@babel/core").types
+Line 4: var addDefault = require("@babel/helper-module-imports").addDefault
+Line 5: var BaseProcessor = require("@linaria/tags").BaseProcessor
+Line 6: var collectTemplateDependencies = require("@linaria/utils").collectTemplateDependencies
+Line 8: {
+  const result = [];
+  for (let i = 0; i < arr1.length; i++) {
+    result.push(arr1[i]);
+    if (arr2[i]) result.push(arr2[i]);
+  }
+  return result;
+}
+Line 9: const result = []
+Line 10: {
+    result.push(arr1[i]);
+    if (arr2[i]) result.push(arr2[i]);
+  }
+Line 11: result.push(arr1[i])
+Line 12: result.push(arr2[i])
+Line 33: const packageJSON = JSON.parse(readFileSync(packageJSONPath, 'utf8'))
+Line 35: const normalizedTags = definedTags ? Object.entries(definedTags).reduce((acc, [key, value]) => ({
+    ...acc,
+    [key]: value.startsWith('.') ? join(packageDir, value) : require.resolve(value, {
+      paths: [packageDir]
+    })
+  }), {}) : undefined
+Line 37: _tmp_45.key = value.startsWith('.') ? join(packageDir, value) : require.resolve(value, {
+      paths: [packageDir]
+    })
+Line 38: _tmp_46.paths = [packageDir]
+Line 47: {
+  const definedTags = getDefinedTagsFromPackage(packageName, filename);
+  const processorPath = definedTags?.[tagName];
+  if (!processorPath) {
+    return null;
+  }
+  const Processor = require(processorPath).default;
+  if (!isValidProcessorClass(Processor)) {
+    return null;
+  }
+  return Processor;
+}
+Line 49: const processorPath = definedTags?.[tagName]
+Line 53: const Processor = require(processorPath).default
+Line 60: const Processor = require(processorPath).default
+Line 66: {
+  const pathBinding = path.scope.getBinding(path.node.name);
+  if (!pathBinding) {
+    // It's not a binding, so it's not a tag
+    return [null, null, null];
+  }
+  const tagResolver = options.tagResolver ?? (() => null);
+
+  // FIXME: can be simplified
+  const relatedImports = imports.map(i => {
+    const {
+      local
+    } = i;
+    if (local === path) {
+      return [i, null];
+    }
+    if (!local.isIdentifier()) {
+      if (path.isDescendant(local)) {
+        return [i, local];
+      }
+      return null;
+    }
+    const binding = local.scope.getBinding(local.node.name);
+    if (pathBinding === binding) {
+      return [i, path];
+    }
+    return null;
+  }).filter(isNotNull).filter(i => i[1] === null || i[1].isExpression());
+  if (relatedImports.length === 0) {
+    return [null, null, null];
+  }
+  const [Processor = null, tagSource = null, tagPath = null] = relatedImports.map(([{
+    imported,
+    source
+  }, p]) => {
+    const customFile = tagResolver(source, imported);
+    cons...
+Line 70: _tmp_2.push(null)
+Line 75: const relatedImports = imports.map(i => {
+    const {
+      local
+    } = i;
+    if (local === path) {
+      return [i, null];
+    }
+    if (!local.isIdentifier()) {
+      if (path.isDescendant(local)) {
+        return [i, local];
+      }
+      return null;
+    }
+    const binding = local.scope.getBinding(local.node.name);
+    if (pathBinding === binding) {
+      return [i, path];
+    }
+    return null;
+  }).filter(isNotNull).filter(i => i[1] === null || i[1].isExpression())
+Line 80: _tmp_6.push(null)
+Line 82: local.isIdentifier()
+Line 83: path.isDescendant(local)
+Line 84: _tmp_7.push(local)
+Line 90: _tmp_9.push(path)
+Line 93: i[1].isExpression()
+Line 95: _tmp_11.push(null)
+Line 97: const [Processor = null, tagSource = null, tagPath = null] = relatedImports.map(([{
+    imported,
+    source
+  }, p]) => {
+    const customFile = tagResolver(source, imported);
+    const processor = customFile ? getProcessorFromFile(customFile) : getProcessorFromPackage(source, imported, filename);
+    return [processor, {
+      imported,
+      source
+    }, p];
+  }).find(([proc]) => proc) ?? []
+Line 98: _tmp_13.imported = imported
+Line 101: const customFile = tagResolver(source, imported)
+Line 102: const processor = customFile ? getProcessorFromFile(customFile) : getProcessorFromPackage(source, imported, filename)
+Line 103: _tmp_14.push({
+      imported,
+      source
+    })
+Line 104: _tmp_15.imported = imported
+Line 106: _tmp_14.push(p)
+Line 108: _tmp_18.push(tagSource)
+Line 110: {
+  const [Processor, tagSource, tagPath] = getProcessorForIdentifier(path, imports, filename, options);
+  if (!Processor || !tagSource || !tagPath) {
+    return null;
+  }
+  const params = [['callee', tagPath.node]];
+  let prev = tagPath;
+  let current = tagPath.parentPath;
+  while (current && current !== path) {
+    if (current?.isSequenceExpression() && last(current.node.expressions) === prev.node) {
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    if (current?.isCallExpression({
+      callee: prev.node
+    })) {
+      const args = current.get('arguments');
+      const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type of an argument ${arg.type}`);
+        }
+        const source = getSource(arg);
+        const extracted = extractExpression(arg, options.evaluate, imports);
+        re...
+Line 111: const [Processor, tagSource, tagPath] = getProcessorForIdentifier(path, imports, filename, options)
+Line 115: const params = [['callee', tagPath.node]]
+Line 119: last(current.node.expressions)
+Line 127: {
+      const args = current.get('arguments');
+      const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type of an argument ${arg.type}`);
+        }
+        const source = getSource(arg);
+        const extracted = extractExpression(arg, options.evaluate, imports);
+        return {
+          ...extracted,
+          source,
+          buildCodeFrameError: buildError
+        };
+      }).filter(isNotNull);
+      params.push(['call', ...cookedArgs]);
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+Line 129: const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type of an argument ${arg.type}`);
+        }
+        const source = getSource(arg);
+        const extracted = extractExpression(arg, options.evaluate, imports);
+        return {
+          ...extracted,
+          source,
+          buildCodeFrameError: buildError
+        };
+      }).filter(isNotNull)
+Line 130: arg.buildCodeFrameError.bind(arg)
+Line 131: arg.isExpression()
+Line 135: const extracted = extractExpression(arg, options.evaluate, imports)
+Line 142: params.push(['call', ...cookedArgs])
+Line 152: {
+        params.push(['member', property.node.name]);
+      }
+Line 153: params.push(['member', property.node.name])
+Line 154: {
+        params.push(['member', property.node.value]);
+      }
+Line 155: params.push(['member', property.node.value])
+Line 166: {
+      const [quasis, expressionValues] = collectTemplateDependencies(current, options.evaluate);
+      params.push(['template', zip(quasis, expressionValues)]);
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+Line 167: const [quasis, expressionValues] = collectTemplateDependencies(current, options.evaluate)
+Line 168: params.push(['template', zip(quasis, expressionValues)])
+Line 184: const astService = {
+    ...t,
+    addDefaultImport: (importedSource, nameHint) => addDefault(path, importedSource, {
+      nameHint
+    }),
+    addNamedImport: (name, importedSource, nameHint = name) => addNamed(path, name, importedSource, {
+      nameHint
+    })
+  }
+Line 189: addNamed(path, name, importedSource, {
+      nameHint
+    })
+Line 197: p.isVariableDeclarator()
+Line 199: parent.isObjectProperty()
+Line 203: parent.node.key.value.toString()
+Line 213: parent.isVariableDeclarator()
+Line 215: id.isIdentifier()
+Line 220: {
+    // Try to derive the path from the filename
+    displayName = basename(filename ?? 'unknown');
+    if (filename && /^index\.[a-z\d]+$/.test(displayName)) {
+      // If the file name is 'index', better to get name from parent folder
+      displayName = basename(dirname(filename));
+    }
+
+    // Remove the file extension
+    displayName = displayName.replace(/\.[a-z\d]+$/, '');
+    if (displayName) {
+      displayName += idx;
+    } else {
+      throw new Error("Couldn't determine a name for the component. Ensure that it's either:\n" + '- Assigned to a variable\n' + '- Is an object property\n' + '- Is a prop in a JSX element\n');
+    }
+  }
+Line 222: basename(filename ?? 'unknown')
+Line 223: /^index\.[a-z\d]+$/.test(displayName)
+Line 225: basename(dirname(filename))
+Line 229: displayName = displayName.replace(/\.[a-z\d]+$/, '')
+Line 242: p.isVariableDeclarator()
+Line 244: parent.isVariableDeclarator()
+Line 247: id.isIdentifier()
+Line 268: path.scope.getProgramParent()
+Line 270: imports = _tmp_51.imports
+Line 271: collectExportsAndImports(root)
+Line 273: const builder = getBuilderForIdentifier(path, imports.filter(explicitImport), fileContext.filename, options)
+Line 278: getNextIndex(fileContext)
+
+// File: esm/utils/getVisitorKeys.js
+// ======================================================================
+Line 1: var t = require("@babel/core").types
+
+// File: esm/utils/processTemplateExpression.js
+// ======================================================================
+Line 1: var getTagProcessor = require("./getTagProcessor").getTagProcessor
+Line 9: emit(tagProcessor)
+
+// File: esm/utils/unwrapSequence.js
+// ======================================================================
+Line 7: {
+    const [...expressions] = path.get('expressions');
+    const lastExpression = expressions.pop();
+    return lastExpression ? unwrapSequence(lastExpression) : undefined;
+  }
+Line 8: const [...expressions] = path.get('expressions')
+
+// File: esm/vm/createVmContext.js
+// ======================================================================
+Line 1: var vm = require("vm")
+Line 2: var isFeatureEnabled = require("@linaria/utils").isFeatureEnabled
+Line 3: var process = require("./process")
+Line 6: _tmp_0 = require('happy-dom')
+Line 36: for (const key in additionalContext) {
+    baseContext[key] = additionalContext[key];
+  }
+Line 37: baseContext[key] = additionalContext[key]
+Line 42: createWindow()
+Line 57: isFeatureEnabled(features, 'happyDOM', filename)
+Line 61: createHappyDOMWindow()
+
+// File: esm/vm/process.js
+// ======================================================================
+Line 7: exports.execPath = execPath
+
+// File: lib/cache.js
+// ======================================================================
+Line 7: var _crypto = require("crypto")
+Line 8: var _logger = require("@linaria/logger")
+Line 9: var _utils = require("@linaria/utils")
+Line 14: _tmp_4.push("entrypoints")
+Line 25: {
+    const cache = this[cacheName];
+    loggers[cacheName]('%s:add %s %f', (0, _utils.getFileIdx)(key).toString().padStart(5, '0'), key, () => {
+      if (!cache.has(key)) {
+        return 'added';
+      }
+      return cache.get(key) === value ? 'unchanged' : 'updated';
+    });
+    cache.set(key, value);
+  }
+Line 26: const cache = this[cacheName]
+Line 27: loggers[cacheName]('%s:add %s %f', (0, _utils.getFileIdx)(key).toString().padStart(5, '0'), key, () => {
+      if (!cache.has(key)) {
+        return 'added';
+      }
+      return cache.get(key) === value ? 'unchanged' : 'updated';
+    })
+Line 35: {
+    if (cacheName === 'all') {
+      cacheNames.forEach(name => {
+        this.clear(name);
+      });
+      return;
+    }
+    loggers[cacheName]('clear');
+    const cache = this[cacheName];
+    cache.clear();
+  }
+Line 42: loggers[cacheName]('clear')
+Line 43: const cache = this[cacheName]
+Line 49: {
+    const cache = this[cacheName];
+    const res = cache.get(key);
+    loggers[cacheName]('get', key, res === undefined ? 'miss' : 'hit');
+    return res;
+  }
+Line 50: const cache = this[cacheName]
+Line 52: loggers[cacheName]('get', key, res === undefined ? 'miss' : 'hit')
+Line 55: {
+    const cache = this[cacheName];
+    const res = cache.has(key);
+    loggers[cacheName]('has', key, res);
+    return res;
+  }
+Line 56: const cache = this[cacheName]
+Line 58: loggers[cacheName]('has', key, res)
+Line 61: {
+    const cache = this[cacheName];
+    if (!cache.has(key)) {
+      return;
+    }
+    loggers[cacheName]('invalidate', key);
+    cache.delete(key);
+  }
+Line 62: const cache = this[cacheName]
+Line 66: loggers[cacheName]('invalidate', key)
+
+// File: lib/evaluators/index.js
+// ======================================================================
+Line 7: var _module = _interopRequireDefault(require("../module"))
+Line 15: m.evaluate()
+
+// File: lib/index.js
+// ======================================================================
+Line 184: var _logger = require("@linaria/logger")
+Line 185: var _babelTransform = _interopRequireDefault(require("./plugins/babel-transform"))
+Line 186: var _utils = require("@linaria/utils")
+Line 187: var _preeval = _interopRequireDefault(require("./plugins/preeval"))
+Line 188: var _withLinariaMetadata = _interopRequireWildcard(require("./utils/withLinariaMetadata"))
+Line 189: var _module = _interopRequireWildcard(require("./module"))
+Line 190: var _transform = _interopRequireDefault(require("./transform"))
+Line 191: var _UnprocessedEntrypointError = require("./transform/actions/UnprocessedEntrypointError")
+Line 192: var _types = require("./types")
+Line 193: Object.keys(_types)
+Line 195: Object.prototype.hasOwnProperty.call(_exportNames, key)
+Line 204: var _EvaluatedEntrypoint = require("./transform/EvaluatedEntrypoint")
+Line 205: var _Entrypoint = require("./transform/Entrypoint.helpers")
+Line 206: var _generators = require("./transform/generators")
+Line 207: var _transform2 = require("./transform/generators/transform")
+Line 208: var _Entrypoint2 = require("./transform/Entrypoint")
+Line 209: var _extract = require("./transform/generators/extract")
+Line 210: var _resolveImports = require("./transform/generators/resolveImports")
+Line 211: var _loadLinariaOptions = _interopRequireDefault(require("./transform/helpers/loadLinariaOptions"))
+Line 212: var _withDefaultServices = require("./transform/helpers/withDefaultServices")
+Line 213: var _isNode = _interopRequireDefault(require("./utils/isNode"))
+Line 214: var _getTagProcessor = require("./utils/getTagProcessor")
+Line 215: var _getVisitorKeys = _interopRequireDefault(require("./utils/getVisitorKeys"))
+Line 216: var _peek = _interopRequireDefault(require("./utils/peek"))
+Line 217: var _processTemplateExpression = require("./utils/processTemplateExpression")
+Line 218: var _cache = require("./cache")
+Line 220: Object.prototype.hasOwnProperty.call(obj, key)
+Line 236: {
+    plugins: [[_babelTransform.default, options]]
+  }
+Line 237: _tmp_7.plugins = [[_babelTransform.default, options]]
+
+// File: lib/module.js
+// ======================================================================
+Line 7: var _fs = _interopRequireDefault(require("fs"))
+Line 8: var _module = _interopRequireDefault(require("module"))
+Line 9: var _path = _interopRequireDefault(require("path"))
+Line 10: var _vm = _interopRequireDefault(require("vm"))
+Line 11: var _tsInvariant = require("ts-invariant")
+Line 13: var _Entrypoint = require("./transform/Entrypoint")
+Line 14: var _Entrypoint2 = require("./transform/Entrypoint.helpers")
+Line 15: var _UnprocessedEntrypointError = require("./transform/actions/UnprocessedEntrypointError")
+Line 16: var _createVmContext = require("./vm/createVmContext")
+Line 87: callstack = [];
+Line 89: require = Object.assign(id => {
+    if (id in builtins) {
+      // The module is in the allowed list of builtin node modules
+      // Ideally we should prevent importing them, but webpack polyfills some
+      // So we check for the list of polyfills to determine which ones to support
+      if (builtins[id]) {
+        this.debug('require', `builtin '${id}'`);
+        return require(id);
+      }
+      return null;
+    }
+
+    // Resolve module id (and filename) relatively to parent module
+    const dependency = this.resolveDependency(id);
+    if (dependency.resolved === id && !_path.default.isAbsolute(id)) {
+      // The module is a builtin node modules, but not in the allowed list
+      throw new Error(`Unable to import "${id}". Importing Node builtins is not supported in the sandbox.`);
+    }
+    (0, _tsInvariant.invariant)(dependency.resolved, `Dependency ${dependency.source} cannot be resolved`);
+    this.dependencies.push(id);
+    this.debug('require', `${id} -> ${dependency.resol...
+Line 108: this.dependencies.push(id)
+Line 118: m.evaluate()
+Line 122: resolve.bind(this)
+Line 124: resolve.bind(this)
+Line 126: {
+    var _parentModule$ignored, _entrypoint$ignored;
+    this.services = services;
+    this.moduleImpl = moduleImpl;
+    this.cache = services.cache;
+    this.#entrypointRef = new WeakRef(entrypoint);
+    this.idx = entrypoint.idx;
+    this.id = entrypoint.name;
+    this.filename = entrypoint.name;
+    this.dependencies = [];
+    this.debug = entrypoint.log.extend('module');
+    this.parentIsIgnored = (_parentModule$ignored = parentModule === null || parentModule === void 0 ? void 0 : parentModule.ignored) !== null && _parentModule$ignored !== void 0 ? _parentModule$ignored : false;
+    this.ignored = (_entrypoint$ignored = entrypoint.ignored) !== null && _entrypoint$ignored !== void 0 ? _entrypoint$ignored : this.parentIsIgnored;
+    if (parentModule) {
+      this.callstack = [entrypoint.name, ...parentModule.callstack];
+    } else {
+      this.callstack = [entrypoint.name];
+    }
+    this.extensions = services.options.pluginOptions.extensions;
+    this.debug('init', entrypoint.na...
+Line 135: this.dependencies = []
+Line 139: {
+      this.callstack = [entrypoint.name, ...parentModule.callstack];
+    }
+Line 140: this.callstack = [entrypoint.name, ...parentModule.callstack]
+Line 141: {
+      this.callstack = [entrypoint.name];
+    }
+Line 142: this.callstack = [entrypoint.name]
+Line 190: /\.json$/.test(filename)
+Line 192: this.exports = JSON.parse(source)
+Line 195: _tmp_33 = (0, _createVmContext.createVmContext)(filename, pluginOptions.features, {
+      module: this,
+      exports: entrypoint.exports,
+      require: this.require,
+      __linaria_dynamic_import: async id => this.require(id),
+      __dirname: _path.default.dirname(filename)
+    }, pluginOptions.overrideContext)
+Line 201: _tmp_31.require = this.require
+Line 209: script.runInContext(context)
+Line 224: this.callstack.join('\n| ')
+Line 226: teardown()
+Line 232: this.extensions.includes(extension)
+Line 244: {
+      log('✅ one of the parent files has been ignored during prepare stage. Original code will be used');
+      const newEntrypoint = this.entrypoint.createChild(filename, ['*'], _fs.default.readFileSync(filename, 'utf-8'));
+      if (newEntrypoint === 'loop') {
+        const stack = (0, _Entrypoint2.getStack)(this.entrypoint);
+        throw new Error(`Circular dependency detected: ${stack.join(' -> ')} -> ${filename}`);
+      }
+      return newEntrypoint;
+    }
+Line 246: const newEntrypoint = this.entrypoint.createChild(filename, ['*'], _fs.default.readFileSync(filename, 'utf-8'))
+Line 249: stack.join(' -> ')
+Line 255: {
+      var _entrypoint$only;
+      const uncachedExports = getUncached((_entrypoint$only = entrypoint.only) !== null && _entrypoint$only !== void 0 ? _entrypoint$only : [], only);
+      if (uncachedExports.length === 0) {
+        log('✅ ready for evaluation');
+        return entrypoint;
+      }
+      log('❌ file has been processed during prepare stage but %o is not evaluated yet (evaluated: %o)', uncachedExports, entrypoint.only);
+    }
+Line 257: const uncachedExports = getUncached((_entrypoint$only = entrypoint.only) !== null && _entrypoint$only !== void 0 ? _entrypoint$only : [], only)
+Line 269: _fs.default.readFileSync(filename, 'utf-8')
+Line 281: {
+    const cached = this.entrypoint.getDependency(id);
+    (0, _tsInvariant.invariant)(!(cached instanceof Promise), 'Dependency is not resolved yet');
+    if (cached) {
+      return cached;
+    }
+    if (!this.ignored) {
+      this.debug('❌ import has not been resolved during prepare stage. Fallback to Node.js resolver');
+    }
+    const extensions = this.moduleImpl._extensions;
+    const added = [];
+    try {
+      // Check for supported extensions
+      this.extensions.forEach(ext => {
+        if (ext in extensions) {
+          return;
+        }
+
+        // When an extension is not supported, add it
+        // And keep track of it to clean it up after resolving
+        // Use noop for the transform function since we handle it
+        extensions[ext] = NOOP;
+        added.push(ext);
+      });
+      const {
+        filename
+      } = this;
+      const resolved = this.moduleImpl._resolveFilename(id, {
+        id: filename,
+        filename,
+        paths: this.moduleImpl._nodeModul...
+Line 291: const added = []
+Line 294: {
+        if (ext in extensions) {
+          return;
+        }
+
+        // When an extension is not supported, add it
+        // And keep track of it to clean it up after resolving
+        // Use noop for the transform function since we handle it
+        extensions[ext] = NOOP;
+        added.push(ext);
+      }
+Line 302: extensions[ext] = NOOP
+Line 303: added.push(ext)
+Line 313: {
+        source: id,
+        only: ['*'],
+        resolved
+      }
+Line 315: _tmp_16.only = ['*']
+Line 318: {
+      // Cleanup the extensions we added to restore previous behaviour
+      added.forEach(ext => delete extensions[ext]);
+    }
+Line 320: added.forEach(ext => delete extensions[ext])
+
+// File: lib/plugins/babel-transform.js
+// ======================================================================
+Line 7: var _logger = require("@linaria/logger")
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var _cache = require("../cache")
+Line 10: var _transform = require("../transform")
+Line 11: var _loadLinariaOptions = _interopRequireDefault(require("../transform/helpers/loadLinariaOptions"))
+Line 12: var _collector = require("./collector")
+
+// File: lib/plugins/collector.js
+// ======================================================================
+Line 9: var _logger = require("@linaria/logger")
+Line 10: var _utils = require("@linaria/utils")
+Line 11: var _processTemplateExpression = require("../utils/processTemplateExpression")
+Line 19: {
+  var _file$path$scope$getD;
+  const processors = [];
+  const identifiers = [];
+  file.path.traverse({
+    Identifier: p => {
+      identifiers.push(p);
+    }
+  });
+
+  // TODO: process transformed literals
+  identifiers.forEach(p => {
+    (0, _processTemplateExpression.processTemplateExpression)(p, file.opts, options, processor => {
+      processor.build(values);
+      processor.doRuntimeReplacement();
+      processors.push(processor);
+    });
+  });
+  if (processors.length === 0) {
+    // We didn't find any Linaria template literals.
+    return processors;
+  }
+
+  // We can remove __linariaPreval export and all related code
+  const prevalExport = (_file$path$scope$getD = file.path.scope.getData('__linariaPreval')) === null || _file$path$scope$getD === void 0 ? void 0 : _file$path$scope$getD.findParent(p => p.isExpressionStatement());
+  if (prevalExport) {
+    (0, _utils.removeWithRelated)([prevalExport]);
+  }
+  return processors;
+}
+Line 21: const processors = []
+Line 22: const identifiers = []
+Line 23: file.path.traverse({
+    Identifier: p => {
+      identifiers.push(p);
+    }
+  })
+Line 25: identifiers.push(p)
+Line 33: processor.doRuntimeReplacement()
+Line 34: processors.push(processor)
+Line 44: {
+    (0, _utils.removeWithRelated)([prevalExport]);
+  }
+Line 45: (0, _utils.removeWithRelated)([prevalExport])
+
+// File: lib/plugins/dynamic-import.js
+// ======================================================================
+Line 15: _tmp_1.name = "@linaria/babel/dynamic-import"
+Line 16: _tmp_1.visitor = {
+      CallExpression(path) {
+        if (path.get('callee').isImport()) {
+          const moduleName = path.get('arguments.0');
+          if (moduleName.isStringLiteral()) {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]));
+            return;
+          }
+          if (moduleName.isTemplateLiteral()) {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]));
+            return;
+          }
+          throw new Error('Dynamic import argument must be a string or a template literal');
+        }
+      }
+    }
+Line 18: path.get('callee').isImport()
+Line 20: {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]));
+            return;
+          }
+Line 21: path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.stringLiteral(moduleName.node.value)]))
+Line 24: {
+            path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]));
+            return;
+          }
+Line 25: path.replaceWith(t.callExpression(t.identifier('__linaria_dynamic_import'), [t.cloneNode(moduleName.node, true, true)]))
+
+// File: lib/plugins/preeval.js
+// ======================================================================
+Line 7: var _logger = require("@linaria/logger")
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var _processTemplateExpression = require("../utils/processTemplateExpression")
+Line 24: {
+      const filename = file.opts.filename;
+      const log = (0, _logger.createCustomDebug)('preeval', (0, _utils.getFileIdx)(filename));
+      log('start', 'Looking for template literals…');
+      const rootScope = file.scope;
+      this.processors = [];
+      eventEmitter.perf('transform:preeval:processTemplate', () => {
+        file.path.traverse({
+          Identifier: p => {
+            (0, _processTemplateExpression.processTemplateExpression)(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  (0, _utils.addIdentifierToLinariaPreval)(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        });
+      });
+      if ((0, _utils.isFeatureEnabled)(options.features, 'dangerousCodeRemover', filename)) {
+        log('star...
+Line 29: this.processors = []
+Line 30: eventEmitter.perf('transform:preeval:processTemplate', () => {
+        file.path.traverse({
+          Identifier: p => {
+            (0, _processTemplateExpression.processTemplateExpression)(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  (0, _utils.addIdentifierToLinariaPreval)(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        });
+      })
+Line 31: file.path.traverse({
+          Identifier: p => {
+            (0, _processTemplateExpression.processTemplateExpression)(p, file.opts, options, processor => {
+              processor.dependencies.forEach(dependency => {
+                if (dependency.ex.type === 'Identifier') {
+                  (0, _utils.addIdentifierToLinariaPreval)(rootScope, dependency.ex.name);
+                }
+              });
+              processor.doEvaltimeReplacement();
+              this.processors.push(processor);
+            });
+          }
+        })
+Line 40: this.processors.push(processor)
+Line 47: eventEmitter.perf('transform:preeval:removeDangerousCode', () => (0, _utils.removeDangerousCode)(file.path))
+Line 67: {
+        // Event if there is no dependencies, we still need to add __linariaPreval
+        const linariaExport = t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier('__linariaPreval')), t.objectExpression([])));
+        file.path.pushContainer('body', linariaExport);
+      }
+Line 69: const linariaExport = t.expressionStatement(t.assignmentExpression('=', t.memberExpression(t.identifier('exports'), t.identifier('__linariaPreval')), t.objectExpression([])))
+
+// File: lib/transform/BaseEntrypoint.js
+// ======================================================================
+Line 7: var _utils = require("@linaria/utils")
+Line 10: (0, _utils.getFileIdx)(fn).toString().padStart(5, '0')
+Line 23: {
+        value = exports[key];
+      }
+Line 24: value = exports[key]
+Line 32: {
+          log('⚠️  %s has been found in `default`. It indicates that ESM to CJS conversion went wrong.', key);
+          value = defaultValue[key];
+        }
+Line 34: value = defaultValue[key]
+Line 48: Object.keys(exports)
+Line 58: {
+        exports[key] = value;
+        lazyFields.delete(key);
+      }
+Line 59: exports[key] = value
+Line 68: {
+        if (key !== '__esModule') {
+          log('defineProperty %s with value %o', key, value);
+        }
+        exports[key] = value;
+        lazyFields.delete(key);
+        return true;
+      }
+Line 72: exports[key] = value
+Line 77: {
+          const prev = exports[key];
+          exports[key] = () => {
+            var _descriptor$get;
+            const v = (_descriptor$get = descriptor.get) === null || _descriptor$get === void 0 ? void 0 : _descriptor$get.call(descriptor);
+            if (v !== undefined) {
+              return v;
+            }
+            return prev();
+          };
+        }
+Line 78: const prev = exports[key]
+Line 79: exports[key] = () => {
+            var _descriptor$get;
+            const v = (_descriptor$get = descriptor.get) === null || _descriptor$get === void 0 ? void 0 : _descriptor$get.call(descriptor);
+            if (v !== undefined) {
+              return v;
+            }
+            return prev();
+          }
+Line 81: _descriptor$get.call(descriptor)
+Line 85: prev()
+Line 87: {
+          const prev = exports[key];
+          exports[key] = () => {
+            var _descriptor$get2;
+            const v = (_descriptor$get2 = descriptor.get) === null || _descriptor$get2 === void 0 ? void 0 : _descriptor$get2.call(descriptor);
+            if (v !== undefined) {
+              return v;
+            }
+            return prev;
+          };
+        }
+Line 88: const prev = exports[key]
+Line 89: exports[key] = () => {
+            var _descriptor$get2;
+            const v = (_descriptor$get2 = descriptor.get) === null || _descriptor$get2 === void 0 ? void 0 : _descriptor$get2.call(descriptor);
+            if (v !== undefined) {
+              return v;
+            }
+            return prev;
+          }
+Line 91: _descriptor$get2.call(descriptor)
+Line 120: {
+    var _parents$0$log$extend, _parents$, _parents$0$seqId, _parents$2;
+    this.services = services;
+    this.evaluatedOnly = evaluatedOnly;
+    this.generation = generation;
+    this.name = name;
+    this.only = only;
+    this.parents = parents;
+    this.idx = getIdx(name);
+    this.log = (_parents$0$log$extend = (_parents$ = parents[0]) === null || _parents$ === void 0 ? void 0 : _parents$.log.extend(this.ref, '->')) !== null && _parents$0$log$extend !== void 0 ? _parents$0$log$extend : services.log.extend(this.ref);
+    let isExportsInherited = false;
+    if (exports) {
+      if (isProxy(exports)) {
+        this.#exports = exports;
+        isExportsInherited = true;
+      } else {
+        this.#exports = createExports(this.log);
+        this.#exports[EXPORTS] = exports;
+      }
+      this.exports = exports;
+    } else {
+      this.#exports = BaseEntrypoint.createExports(this.log);
+    }
+    services.eventEmitter.entrypointEvent(this.seqId, {
+      class: this.constructor.name,...
+Line 129: this.log = (_parents$0$log$extend = (_parents$ = parents[0]) === null || _parents$ === void 0 ? void 0 : _parents$.log.extend(this.ref, '->')) !== null && _parents$0$log$extend !== void 0 ? _parents$0$log$extend : services.log.extend(this.ref)
+Line 135: {
+        this.#exports = createExports(this.log);
+        this.#exports[EXPORTS] = exports;
+      }
+Line 137: this.#exports[EXPORTS] = exports
+Line 143: services.eventEmitter.entrypointEvent(this.seqId, {
+      class: this.constructor.name,
+      evaluatedOnly: this.evaluatedOnly,
+      filename: name,
+      generation,
+      idx: this.idx,
+      isExportsInherited,
+      only,
+      parentId: (_parents$0$seqId = (_parents$2 = parents[0]) === null || _parents$2 === void 0 ? void 0 : _parents$2.seqId) !== null && _parents$0$seqId !== void 0 ? _parents$0$seqId : null,
+      type: 'created'
+    })
+Line 151: _tmp_12.parentId = (_parents$0$seqId = (_parents$2 = parents[0]) === null || _parents$2 === void 0 ? void 0 : _parents$2.seqId) !== null && _parents$0$seqId !== void 0 ? _parents$0$seqId : null
+Line 162: {
+      this.#exports[VALUES] = value[VALUES];
+    }
+Line 163: this.#exports[VALUES] = value[VALUES]
+Line 164: {
+      this.#exports[EXPORTS] = value;
+    }
+Line 165: this.#exports[EXPORTS] = value
+
+// File: lib/transform/Entrypoint.js
+// ======================================================================
+Line 7: var _tsInvariant = require("ts-invariant")
+Line 8: var _BaseEntrypoint = require("./BaseEntrypoint")
+Line 9: var _Entrypoint = require("./Entrypoint.helpers")
+Line 10: var _EvaluatedEntrypoint = require("./EvaluatedEntrypoint")
+Line 11: var _AbortError = require("./actions/AbortError")
+Line 12: var _BaseAction = require("./actions/BaseAction")
+Line 13: var _UnprocessedEntrypointError = require("./actions/UnprocessedEntrypointError")
+Line 16: processed.includes(parent.name)
+Line 19: for (const p of parent.parents) {
+    const found = hasLoop(name, p, [...processed, parent.name]);
+    if (found) {
+      return found;
+    }
+  }
+Line 20: const found = hasLoop(name, p, [...processed, parent.name])
+Line 29: onSupersedeHandlers = [];
+Line 34: {
+    var _parents$0$log, _parents$;
+    super(services, evaluatedOnly, exports, generation, name, only, parents);
+    this.initialCode = initialCode;
+    this.resolveTasks = resolveTasks;
+    this.dependencies = dependencies;
+    this.loadedAndParsed = loadedAndParsed !== null && loadedAndParsed !== void 0 ? loadedAndParsed : services.loadAndParseFn(services, name, initialCode, (_parents$0$log = (_parents$ = parents[0]) === null || _parents$ === void 0 ? void 0 : _parents$.log) !== null && _parents$0$log !== void 0 ? _parents$0$log : services.log);
+    if (this.loadedAndParsed.code !== undefined) {
+      services.cache.invalidateIfChanged(name, this.loadedAndParsed.code);
+    }
+    this.log.extend('source')('created %s (%o)\n%s', name, only, this.originalCode || EMPTY_FILE);
+  }
+Line 40: this.loadedAndParsed = loadedAndParsed !== null && loadedAndParsed !== void 0 ? loadedAndParsed : services.loadAndParseFn(services, name, initialCode, (_parents$0$log = (_parents$ = parents[0]) === null || _parents$ === void 0 ? void 0 : _parents$.log) !== null && _parents$0$log !== void 0 ? _parents$0$log : services.log)
+Line 83: eventEmitter.perf('createEntrypoint', () => {
+      const [status, entrypoint] = Entrypoint.innerCreate(services, parent ? {
+        evaluated: parent.evaluated,
+        log: parent.log,
+        name: parent.name,
+        parents: parent.parents,
+        seqId: parent.seqId
+      } : null, name, only, loadedCode);
+      if (status !== 'cached') {
+        cache.add('entrypoints', name, entrypoint);
+      }
+      return status === 'loop' ? 'loop' : entrypoint;
+    })
+Line 84: const [status, entrypoint] = Entrypoint.innerCreate(services, parent ? {
+        evaluated: parent.evaluated,
+        log: parent.log,
+        name: parent.name,
+        parents: parent.parents,
+        seqId: parent.seqId
+      } : null, name, only, loadedCode)
+Line 97: {
+    var _cached$evaluatedOnly;
+    const {
+      cache
+    } = services;
+    const cached = cache.get('entrypoints', name);
+    const changed = loadedCode !== undefined ? cache.invalidateIfChanged(name, loadedCode) : false;
+    if (!(cached !== null && cached !== void 0 && cached.evaluated) && cached !== null && cached !== void 0 && cached.ignored) {
+      return ['cached', cached];
+    }
+    const exports = cached === null || cached === void 0 ? void 0 : cached.exports;
+    const evaluatedOnly = (_cached$evaluatedOnly = cached === null || cached === void 0 ? void 0 : cached.evaluatedOnly) !== null && _cached$evaluatedOnly !== void 0 ? _cached$evaluatedOnly : [];
+    const mergedOnly = !changed && cached !== null && cached !== void 0 && cached.only ? (0, _Entrypoint.mergeOnly)(cached.only, only).filter(i => !evaluatedOnly.includes(i)) : only;
+    if (cached !== null && cached !== void 0 && cached.evaluated) {
+      cached.log('is already evaluated with', cached.evaluatedOnly);
+   ...
+Line 105: _tmp_11.push("cached")
+Line 108: const evaluatedOnly = (_cached$evaluatedOnly = cached === null || cached === void 0 ? void 0 : cached.evaluatedOnly) !== null && _cached$evaluatedOnly !== void 0 ? _cached$evaluatedOnly : []
+Line 109: evaluatedOnly.includes(i)
+Line 115: {
+        parent.log('[createEntrypoint] %s is a loop', name);
+      }
+Line 116: parent.log('[createEntrypoint] %s is a loop', name)
+Line 118: cached.parents.map(p => p.name).includes(parent.name)
+Line 119: cached.parents.push(parent)
+Line 123: _tmp_16.push(isLoop ? "loop" : "cached")
+Line 126: _tmp_17.push(cached.supersede(mergedOnly))
+Line 128: const newEntrypoint = new Entrypoint(services, parent ? [parent] : [], loadedCode, name, mergedOnly, exports, evaluatedOnly, undefined, cached && 'resolveTasks' in cached ? cached.resolveTasks : undefined, cached && 'dependencies' in cached ? cached.dependencies : undefined, cached ? cached.generation + 1 : 1)
+Line 133: _tmp_20.push(newEntrypoint)
+Line 193: callback(this.#supersededWith)
+Line 196: this.onSupersedeHandlers.push(callback)
+
+// File: lib/transform/EvaluatedEntrypoint.js
+// ======================================================================
+Line 7: var _BaseEntrypoint = require("./BaseEntrypoint")
+
+// File: lib/transform/actions/BaseAction.js
+// ======================================================================
+Line 8: var _types = require("../types")
+Line 15: activeScenarioNextResults = [];
+Line 16: {
+    this.type = type;
+    this.services = services;
+    this.entrypoint = entrypoint;
+    this.data = data;
+    this.abortSignal = abortSignal;
+    actionIdx += 1;
+    this.idx = actionIdx.toString(16).padStart(6, '0');
+  }
+Line 23: actionIdx.toString(16).padStart(6, '0')
+Line 31: {
+    const abortController = new AbortController();
+    const unsubscribeFromParentAbort = this.onAbort(() => {
+      this.entrypoint.log('parent aborted');
+      abortController.abort();
+    });
+    const unsubscribeFromSupersede = this.entrypoint.onSupersede(() => {
+      this.entrypoint.log('entrypoint superseded, aborting processing');
+      abortController.abort();
+    });
+    const abortSignal = abortController.signal;
+    abortSignal[Symbol.dispose] = () => {
+      unsubscribeFromParentAbort();
+      unsubscribeFromSupersede();
+    };
+    return abortSignal;
+  }
+Line 42: abortSignal[Symbol.dispose] = () => {
+      unsubscribeFromParentAbort();
+      unsubscribeFromSupersede();
+    }
+Line 44: unsubscribeFromSupersede()
+Line 49: _tmp_7.push(abortSignal)
+Line 53: _this$abortSignal.addEventListener('abort', fn)
+Line 60: {
+      this.activeScenario = handler.call(this);
+      this.activeScenarioNextResults = [];
+    }
+Line 61: handler.call(this)
+Line 62: this.activeScenarioNextResults = []
+Line 66: this.activeScenario.next(arg)
+Line 69: result.then(r => {
+          if (r.done) {
+            this.result = r.value;
+          }
+        }, onError)
+Line 77: this.activeScenarioNextResults.push(result)
+Line 114: processError(e)
+Line 125: processError(e)
+
+// File: lib/transform/actions/actionRunner.js
+// ======================================================================
+Line 8: var _types = require("../types")
+Line 9: var _AbortError = require("./AbortError")
+Line 12: {
+  const handler = actionHandlers[action.type];
+  if (!handler) {
+    throw new Error(`No handler for action ${action.type}`);
+  }
+
+  // FIXME Handlers<TMode>[TAction['type']] is not assignable to Handler<TMode, TAction>
+  return handler;
+}
+Line 13: const handler = actionHandlers[action.type]
+Line 24: {
+  if (action.result !== _types.Pending) {
+    action.log('result is cached');
+    return action.result;
+  }
+  const handler = getHandler(action, actionHandlers);
+  const generator = action.run(handler);
+  let actionResult;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    var _action$abortSignal;
+    if ((_action$abortSignal = action.abortSignal) !== null && _action$abortSignal !== void 0 && _action$abortSignal.aborted) {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+    const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult));
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]...
+Line 30: const generator = action.run(handler)
+Line 33: {
+    var _action$abortSignal;
+    if ((_action$abortSignal = action.abortSignal) !== null && _action$abortSignal !== void 0 && _action$abortSignal.aborted) {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+    const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult));
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+Line 35: {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+Line 37: generator.throw(new _AbortError.AbortError(stack[0]))
+Line 39: const result = await (isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult))
+Line 43: const [type, entrypoint, data, abortSignal] = result.value
+Line 44: entrypoint.createAction(type, data, abortSignal)
+Line 45: {
+      actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    }
+Line 46: actionResult = await asyncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)])
+Line 47: catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+Line 49: actionResult = [ACTION_ERROR, e]
+Line 53: {
+  if (action.result !== _types.Pending) {
+    action.log('result is cached');
+    return action.result;
+  }
+  const handler = getHandler(action, actionHandlers);
+  const generator = action.run(handler);
+  let actionResult;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    var _action$abortSignal2;
+    if ((_action$abortSignal2 = action.abortSignal) !== null && _action$abortSignal2 !== void 0 && _action$abortSignal2.aborted) {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+    const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult);
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } ca...
+Line 59: const generator = action.run(handler)
+Line 62: {
+    var _action$abortSignal2;
+    if ((_action$abortSignal2 = action.abortSignal) !== null && _action$abortSignal2 !== void 0 && _action$abortSignal2.aborted) {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+    const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult);
+    if (result.done) {
+      return result.value;
+    }
+    const [type, entrypoint, data, abortSignal] = result.value;
+    const nextAction = entrypoint.createAction(type, data, abortSignal);
+    try {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    } catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+  }
+Line 64: {
+      action.log('action is aborted');
+      generator.throw(new _AbortError.AbortError(stack[0]));
+    }
+Line 66: generator.throw(new _AbortError.AbortError(stack[0]))
+Line 68: const result = isActionError(actionResult) ? generator.throw(actionResult[1]) : generator.next(actionResult)
+Line 72: const [type, entrypoint, data, abortSignal] = result.value
+Line 73: entrypoint.createAction(type, data, abortSignal)
+Line 74: {
+      actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)]);
+    }
+Line 75: actionResult = syncActionRunner(nextAction, actionHandlers, [...stack, getActionRef(type, entrypoint)])
+Line 76: catch (e) {
+      nextAction.log('error', e);
+      actionResult = [ACTION_ERROR, e];
+    }
+Line 78: actionResult = [ACTION_ERROR, e]
+
+// File: lib/transform/generators/baseProcessingHandlers.js
+// ======================================================================
+Line 7: var _explodeReexports = require("./explodeReexports")
+Line 8: var _getExports = require("./getExports")
+Line 9: var _processEntrypoint = require("./processEntrypoint")
+Line 10: var _processImports = require("./processImports")
+Line 11: var _transform = require("./transform")
+
+// File: lib/transform/generators/collect.js
+// ======================================================================
+Line 7: var _utils = require("@linaria/utils")
+Line 8: var _collector = require("../../plugins/collector")
+Line 9: var _withLinariaMetadata = require("../../utils/withLinariaMetadata")
+Line 34: _tmp_5.push([_collector.filename, {
+    ...options.pluginOptions,
+    values: valueCache
+  }])
+Line 50: babel.transformFromAstSync(loadedAndParsed.ast, loadedAndParsed.code, {
+    ...transformConfig,
+    cwd: options.root,
+    filename: name
+  })
+
+// File: lib/transform/generators/evalFile.js
+// ======================================================================
+Line 7: var _evaluators = _interopRequireDefault(require("../../evaluators"))
+Line 8: var _hasLinariaPreval = _interopRequireDefault(require("../../utils/hasLinariaPreval"))
+Line 9: var _UnprocessedEntrypointError = require("../actions/UnprocessedEntrypointError")
+Line 39: _tmp_3.push("processEntrypoint")
+Line 51: wrap(lazyValue)
+Line 55: _tmp_6.push(evaluated.dependencies)
+
+// File: lib/transform/generators/explodeReexports.js
+// ======================================================================
+Line 7: var _generator = _interopRequireDefault(require("@babel/generator"))
+Line 8: var _getExports = require("./getExports")
+Line 10: {
+  const reexportsFrom = [];
+  ast.program.body.forEach(node => {
+    if (babel.types.isExportAllDeclaration(node) && node.source && babel.types.isStringLiteral(node.source)) {
+      reexportsFrom.push({
+        source: node.source.value,
+        node
+      });
+    }
+  });
+  return reexportsFrom;
+}
+Line 11: const reexportsFrom = []
+Line 14: reexportsFrom.push({
+        source: node.source.value,
+        node
+      })
+Line 44: const resolvedImports = yield* this.getNext('resolveImports', this.entrypoint, {
+    imports: new Map(reexportsFrom.map(i => [i.source, []]))
+  })
+Line 45: _tmp_3.imports = new Map(reexportsFrom.map(i => [i.source, []]))
+Line 49: for (const importedEntrypoint of importedEntrypoints) {
+    const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined);
+    const reexport = reexportsFrom.find(i => i.source === importedEntrypoint.import);
+    if (reexport) {
+      replacements.set(reexport.node, exports.length ? babel.types.exportNamedDeclaration(null, exports.map(i => babel.types.exportSpecifier(babel.types.identifier(i), babel.types.identifier(i))), babel.types.stringLiteral(importedEntrypoint.import)) : null);
+    }
+  }
+Line 50: const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined)
+Line 51: const reexport = reexportsFrom.find(i => i.source === importedEntrypoint.import)
+Line 58: babel.traverse(loadedAndParsed.ast, {
+    ExportAllDeclaration(path) {
+      const replacement = replacements.get(path.node);
+      if (replacement) {
+        path.replaceWith(replacement);
+      } else {
+        path.remove();
+      }
+    }
+  })
+
+// File: lib/transform/generators/extract.js
+// ======================================================================
+Line 8: var _path = _interopRequireDefault(require("path"))
+Line 9: var _sourceMap = require("source-map")
+Line 10: var _stylis = _interopRequireDefault(require("stylis"))
+Line 16: platformPath.relative(platformPath.dirname(outputFilename),
+  // Get the absolute path to the asset from the path relative to the JS file
+  platformPath.resolve(platformPath.dirname(sourceFilename), url))
+Line 22: relative.split(platformPath.sep).join(posixSep)
+Line 24: {
+  const mappings = [];
+  let cssText = '';
+  let preprocessor;
+  if (typeof options.preprocessor === 'function') {
+    // eslint-disable-next-line prefer-destructuring
+    preprocessor = options.preprocessor;
+  } else {
+    switch (options.preprocessor) {
+      case 'none':
+        preprocessor = (selector, text) => `${selector} {${text}}\n`;
+        break;
+      case 'stylis':
+      default:
+        _stylis.default.use(null)((context, decl) => {
+          const {
+            outputFilename
+          } = options;
+          if (context === STYLIS_DECLARATION && outputFilename) {
+            // When writing to a file, we need to adjust the relative paths inside url(..) expressions
+            // It'll allow css-loader to resolve an imported asset properly
+            return decl.replace(/\b(url\((["']?))(\.[^)]+?)(\2\))/g, (match, p1, p2, p3, p4) => p1 + transformUrl(p3, outputFilename, options.filename) + p4);
+          }
+          return decl;
+        });
+        preprocessor = _s...
+Line 25: const mappings = []
+Line 45: transformUrl(p3, outputFilename, options.filename)
+Line 52: {
+    mappings.push({
+      generated: {
+        line: index + 1,
+        column: 0
+      },
+      original: rules[selector].start,
+      name: selector,
+      source: ''
+    });
+    if (rules[selector].atom) {
+      // For atoms, we just directly insert cssText, to give the atomizer full control over the rules
+      cssText += `${rules[selector].cssText}\n`;
+    } else {
+      // Run each rule through stylis to support nesting
+      cssText += `${preprocessor(selector, rules[selector].cssText)}\n`;
+    }
+  }
+Line 53: mappings.push({
+      generated: {
+        line: index + 1,
+        column: 0
+      },
+      original: rules[selector].start,
+      name: selector,
+      source: ''
+    })
+Line 58: _tmp_5.original = rules[selector].start
+Line 62: {
+      // For atoms, we just directly insert cssText, to give the atomizer full control over the rules
+      cssText += `${rules[selector].cssText}\n`;
+    }
+Line 64: cssText += `${rules[selector].cssText}\n`
+Line 65: {
+      // Run each rule through stylis to support nesting
+      cssText += `${preprocessor(selector, rules[selector].cssText)}\n`;
+    }
+Line 67: cssText += `${preprocessor(selector, rules[selector].cssText)}\n`
+Line 82: generator.setSourceContent(options.filename, originalCode)
+Line 83: generator.toString()
+Line 94: {
+  const {
+    options
+  } = this.services;
+  const {
+    entrypoint
+  } = this;
+  const {
+    processors
+  } = this.data;
+  const {
+    loadedAndParsed
+  } = entrypoint;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    throw new Error('entrypoint was ignored');
+  }
+  let allRules = {};
+  const allReplacements = [];
+  processors.forEach(processor => {
+    processor.artifacts.forEach(artifact => {
+      if (artifact[0] !== 'css') return;
+      const [rules, replacements] = artifact[1];
+      allRules = {
+        ...allRules,
+        ...rules
+      };
+      allReplacements.push(...replacements);
+    });
+  });
+  return {
+    ...extractCssFromAst(allRules, loadedAndParsed.code, options),
+    replacements: allReplacements
+  };
+}
+Line 111: const allReplacements = []
+Line 113: {
+      if (artifact[0] !== 'css') return;
+      const [rules, replacements] = artifact[1];
+      allRules = {
+        ...allRules,
+        ...rules
+      };
+      allReplacements.push(...replacements);
+    }
+Line 115: const [rules, replacements] = artifact[1]
+Line 120: allReplacements.push(...replacements)
+
+// File: lib/transform/generators/getExports.js
+// ======================================================================
+Line 8: var _utils = require("@linaria/utils")
+Line 9: {
+  const results = [];
+  for (const imp of imports) {
+    const {
+      resolved
+    } = imp;
+    if (!resolved) {
+      throw new Error(`Could not resolve import ${imp.source}`);
+    }
+    const newEntrypoint = entrypoint.createChild(resolved, []);
+    if (newEntrypoint === 'loop') {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    });
+  }
+  return results;
+}
+Line 10: const results = []
+Line 11: for (const imp of imports) {
+    const {
+      resolved
+    } = imp;
+    if (!resolved) {
+      throw new Error(`Could not resolve import ${imp.source}`);
+    }
+    const newEntrypoint = entrypoint.createChild(resolved, []);
+    if (newEntrypoint === 'loop') {
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    });
+  }
+Line 18: const newEntrypoint = entrypoint.createChild(resolved, [])
+Line 23: results.push({
+      entrypoint: newEntrypoint,
+      import: imp.source
+    })
+Line 30: {
+  const {
+    entrypoint,
+    services: {
+      cache
+    }
+  } = this;
+  const {
+    loadedAndParsed
+  } = entrypoint;
+  if (loadedAndParsed.ast === undefined) {
+    return [];
+  }
+  entrypoint.log(`get exports from %s`, entrypoint.name);
+  if (cache.has('exports', entrypoint.name)) {
+    return cache.get('exports', entrypoint.name);
+  }
+  let withWildcardReexport = [];
+  const result = [];
+  this.services.babel.traverse(loadedAndParsed.ast, {
+    Program(path) {
+      const {
+        exports,
+        reexports
+      } = (0, _utils.collectExportsAndImports)(path, 'disabled');
+      Object.keys(exports).forEach(token => {
+        result.push(token);
+      });
+      reexports.forEach(e => {
+        if (e.exported !== '*') {
+          result.push(e.exported);
+        }
+      });
+      withWildcardReexport = reexports.filter(e => e.exported === '*');
+    }
+  });
+  if (withWildcardReexport.length) {
+    const resolvedImports = yield* this.getNext('resolveImports', entrypoint, {
+      ...
+Line 47: let withWildcardReexport = []
+Line 48: const result = []
+Line 49: this.services.babel.traverse(loadedAndParsed.ast, {
+    Program(path) {
+      const {
+        exports,
+        reexports
+      } = (0, _utils.collectExportsAndImports)(path, 'disabled');
+      Object.keys(exports).forEach(token => {
+        result.push(token);
+      });
+      reexports.forEach(e => {
+        if (e.exported !== '*') {
+          result.push(e.exported);
+        }
+      });
+      withWildcardReexport = reexports.filter(e => e.exported === '*');
+    }
+  })
+Line 55: Object.keys(exports)
+Line 56: result.push(token)
+Line 60: result.push(e.exported)
+Line 67: const resolvedImports = yield* this.getNext('resolveImports', entrypoint, {
+      imports: new Map(withWildcardReexport.map(i => [i.source, []]))
+    })
+Line 68: _tmp_10.imports = new Map(withWildcardReexport.map(i => [i.source, []]))
+Line 70: findExportsInImports(entrypoint, resolvedImports)
+Line 71: _iterator_1 = <operator>.iterator(importedEntrypoints)
+Line 72: const exports = yield* this.getNext('getExports', importedEntrypoint.entrypoint, undefined)
+Line 73: result.push(...exports)
+
+// File: lib/transform/generators/index.js
+// ======================================================================
+Line 7: var _baseProcessingHandlers = require("./baseProcessingHandlers")
+Line 8: var _collect = require("./collect")
+Line 9: var _evalFile = require("./evalFile")
+Line 10: var _extract = require("./extract")
+Line 11: var _workflow = require("./workflow")
+
+// File: lib/transform/generators/processEntrypoint.js
+// ======================================================================
+Line 7: var _AbortError = require("../actions/AbortError")
+Line 9: Promise.resolve(p).then(next, err)
+Line 10: o.push({ v: e, d: r, a: n })
+Line 25: {
+      var _stack = [];
+      const abortSignal = _using(_stack, this.createAbortSignal());
+      yield ['explodeReexports', this.entrypoint, undefined, abortSignal];
+      const result = yield* this.getNext('transform', this.entrypoint, undefined, abortSignal);
+      this.entrypoint.assertNotSuperseded();
+      this.entrypoint.setTransformResult(result);
+      log('entrypoint processing finished');
+    }
+Line 26: var _stack = []
+Line 28: _tmp_11.push("explodeReexports")
+
+// File: lib/transform/generators/processImports.js
+// ======================================================================
+Line 13: _iterator_0.next()
+
+// File: lib/transform/generators/resolveImports.js
+// ======================================================================
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var _Entrypoint = require("../Entrypoint.helpers")
+Line 17: _tmp_0.imports = imports.map(({
+      resolved,
+      only
+    }) => ({
+      from: resolved,
+      what: only
+    }))
+Line 24: (0, _utils.getFileIdx)(entrypoint.name).toString().padStart(5, '0')
+Line 29: {
+      entrypoint.log(`[resolve] ✅ %s in %s is ignored`, i.source, entrypoint.name);
+      return false;
+    }
+Line 30: entrypoint.log(`[resolve] ✅ %s in %s is ignored`, i.source, entrypoint.name)
+Line 40: {
+  var _imports$entries;
+  const {
+    data: {
+      imports
+    },
+    entrypoint,
+    services: {
+      eventEmitter
+    }
+  } = this;
+  const listOfImports = Array.from((_imports$entries = imports === null || imports === void 0 ? void 0 : imports.entries()) !== null && _imports$entries !== void 0 ? _imports$entries : []);
+  const {
+    log
+  } = entrypoint;
+  if (listOfImports.length === 0) {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+  const resolvedImports = listOfImports.map(([source, only]) => {
+    let resolved = null;
+    try {
+      resolved = resolve(source, entrypoint.name, (0, _Entrypoint.getStack)(entrypoint));
+      log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only);
+    } catch (err) {
+      log('[sync-resolve] ❌ cannot resolve %s: %O', source, err);
+    }
+    return {
+      source,
+      only,
+      resolved
+    };
+  });
+  const filteredImports = filterUnresolved(entrypoint, r...
+Line 44: _tmp_5.imports = imports
+Line 51: const listOfImports = Array.from((_imports$entries = imports === null || imports === void 0 ? void 0 : imports.entries()) !== null && _imports$entries !== void 0 ? _imports$entries : [])
+Line 55: {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+Line 56: emitDependency(eventEmitter, entrypoint, [])
+Line 62: {
+      resolved = resolve(source, entrypoint.name, (0, _Entrypoint.getStack)(entrypoint));
+      log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only);
+    }
+Line 64: log('[sync-resolve] ✅ %s -> %s (only: %o)', source, resolved, only)
+Line 65: catch (err) {
+      log('[sync-resolve] ❌ cannot resolve %s: %O', source, err);
+    }
+Line 66: log('[sync-resolve] ❌ cannot resolve %s: %O', source, err)
+Line 74: filterUnresolved(entrypoint, resolvedImports)
+Line 82: {
+  var _imports$entries2;
+  const {
+    data: {
+      imports
+    },
+    entrypoint,
+    services: {
+      eventEmitter
+    }
+  } = this;
+  const listOfImports = Array.from((_imports$entries2 = imports === null || imports === void 0 ? void 0 : imports.entries()) !== null && _imports$entries2 !== void 0 ? _imports$entries2 : []);
+  const {
+    log
+  } = entrypoint;
+  if (listOfImports.length === 0) {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+  log('resolving %d imports', listOfImports.length);
+  const getResolveTask = async (source, only) => {
+    let resolved = null;
+    try {
+      resolved = await resolve(source, entrypoint.name, (0, _Entrypoint.getStack)(entrypoint));
+    } catch (err) {
+      log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err);
+    }
+    if (resolved !== null) {
+      log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved);
+    ...
+Line 86: _tmp_10.imports = imports
+Line 93: const listOfImports = Array.from((_imports$entries2 = imports === null || imports === void 0 ? void 0 : imports.entries()) !== null && _imports$entries2 !== void 0 ? _imports$entries2 : [])
+Line 97: {
+    emitDependency(eventEmitter, entrypoint, []);
+    log('%s has no imports', entrypoint.name);
+    return [];
+  }
+Line 98: emitDependency(eventEmitter, entrypoint, [])
+Line 107: catch (err) {
+      log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err);
+    }
+Line 108: log('[async-resolve] ❌ cannot resolve %s in %s: %O', source, entrypoint.name, err)
+Line 110: {
+      log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved);
+    }
+Line 111: log('[async-resolve] ✅ %s (%o) in %s -> %s', source, only, entrypoint.name, resolved)
+Line 119: const resolvedImports = await Promise.all(listOfImports.map(([source, importsOnly]) => {
+    const cached = entrypoint.getDependency(source);
+    if (cached) {
+      return {
+        source,
+        only: (0, _Entrypoint.mergeOnly)(cached.only, importsOnly),
+        resolved: cached.resolved
+      };
+    }
+    const task = entrypoint.getResolveTask(source);
+    if (task) {
+      // If we have cached task, we need to merge only…
+      const newTask = task.then(res => {
+        if ((0, _Entrypoint.isSuperSet)(res.only, importsOnly)) {
+          return res;
+        }
+
+        // Is this branch even possible?
+        const merged = (0, _Entrypoint.mergeOnly)(res.only, importsOnly);
+        log('merging imports %o and %o: %o', importsOnly, res.only, merged);
+        return {
+          ...res,
+          only: merged
+        };
+      });
+
+      // … and update the cache
+      entrypoint.addResolveTask(source, newTask);
+      return newTask;
+    }
+    const resolveTask = getResolveTask(source, im...
+Line 124: _tmp_14.only = (0, _Entrypoint.mergeOnly)(cached.only, importsOnly)
+Line 131: const newTask = task.then(res => {
+        if ((0, _Entrypoint.isSuperSet)(res.only, importsOnly)) {
+          return res;
+        }
+
+        // Is this branch even possible?
+        const merged = (0, _Entrypoint.mergeOnly)(res.only, importsOnly);
+        log('merging imports %o and %o: %o', importsOnly, res.only, merged);
+        return {
+          ...res,
+          only: merged
+        };
+      })
+Line 137: const merged = (0, _Entrypoint.mergeOnly)(res.only, importsOnly)
+Line 149: const resolveTask = getResolveTask(source, importsOnly)
+Line 154: filterUnresolved(entrypoint, resolvedImports)
+
+// File: lib/transform/generators/transform.js
+// ======================================================================
+Line 9: var _utils = require("@linaria/utils")
+Line 10: var _withLinariaMetadata = require("../../utils/withLinariaMetadata")
+Line 14: list.some(i => pluginKey.includes(i))
+Line 16: {
+  var _evalConfig$plugins$f, _evalConfig$plugins, _evalConfig$plugins2, _result$ast;
+  const preShakePlugins = (_evalConfig$plugins$f = (_evalConfig$plugins = evalConfig.plugins) === null || _evalConfig$plugins === void 0 ? void 0 : _evalConfig$plugins.filter(i => hasKeyInList(i, pluginOptions.highPriorityPlugins))) !== null && _evalConfig$plugins$f !== void 0 ? _evalConfig$plugins$f : [];
+  const plugins = [...preShakePlugins, [require.resolve('../../plugins/preeval'), {
+    ...pluginOptions,
+    eventEmitter
+  }], [require.resolve('../../plugins/dynamic-import')], ...((_evalConfig$plugins2 = evalConfig.plugins) !== null && _evalConfig$plugins2 !== void 0 ? _evalConfig$plugins2 : []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins))];
+  const transformConfig = (0, _utils.buildOptions)({
+    ...evalConfig,
+    envName: 'linaria',
+    plugins
+  });
+  const result = babel.transformFromAstSync(originalAst, code, transformConfig);
+  if (!result || !((_result$ast = resul...
+Line 18: const preShakePlugins = (_evalConfig$plugins$f = (_evalConfig$plugins = evalConfig.plugins) === null || _evalConfig$plugins === void 0 ? void 0 : _evalConfig$plugins.filter(i => hasKeyInList(i, pluginOptions.highPriorityPlugins))) !== null && _evalConfig$plugins$f !== void 0 ? _evalConfig$plugins$f : []
+Line 19: const plugins = [...preShakePlugins, [require.resolve('../../plugins/preeval'), {
+    ...pluginOptions,
+    eventEmitter
+  }], [require.resolve('../../plugins/dynamic-import')], ...((_evalConfig$plugins2 = evalConfig.plugins) !== null && _evalConfig$plugins2 !== void 0 ? _evalConfig$plugins2 : []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins))]
+Line 22: _tmp_0.push(...((_evalConfig$plugins2 = evalConfig.plugins) !== null && _evalConfig$plugins2 !== void 0 ? _evalConfig$plugins2 : []).filter(i => !hasKeyInList(i, pluginOptions.highPriorityPlugins)))
+Line 28: babel.transformFromAstSync(originalAst, code, transformConfig)
+Line 34: {
+  const {
+    log,
+    only,
+    loadedAndParsed
+  } = item;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    var _loadedAndParsed$code;
+    log('is ignored');
+    return [(_loadedAndParsed$code = loadedAndParsed.code) !== null && _loadedAndParsed$code !== void 0 ? _loadedAndParsed$code : '', null, null];
+  }
+  const {
+    code,
+    evalConfig,
+    evaluator
+  } = loadedAndParsed;
+  const {
+    options,
+    babel,
+    eventEmitter
+  } = services;
+  const {
+    pluginOptions
+  } = options;
+  const preevalStageResult = eventEmitter.perf('transform:preeval', () => runPreevalStage(babel, evalConfig, pluginOptions, code, originalAst, eventEmitter));
+  const linariaMetadata = (0, _withLinariaMetadata.getLinariaMetadata)(preevalStageResult.metadata);
+  if (only.length === 1 && only[0] === '__linariaPreval' && !linariaMetadata) {
+    log('[evaluator:end] no metadata');
+    return [preevalStageResult.code, null, null];
+  }
+  log('[preeval] metadata %O', linariaMetadata);
+  log('[evalua...
+Line 43: _tmp_17.push((_loadedAndParsed$code = loadedAndParsed.code) !== null && _loadedAndParsed$code !== void 0 ? _loadedAndParsed$code : "")
+Line 58: eventEmitter.perf('transform:preeval', () => runPreevalStage(babel, evalConfig, pluginOptions, code, originalAst, eventEmitter))
+Line 60: {
+    log('[evaluator:end] no metadata');
+    return [preevalStageResult.code, null, null];
+  }
+Line 61: log('[evaluator:end] no metadata')
+Line 62: _tmp_21.push(preevalStageResult.code)
+Line 64: log('[preeval] metadata %O', linariaMetadata)
+Line 65: log('[evaluator:start] using %s', evaluator.name)
+Line 71: const [, transformedCode, imports] = eventEmitter.perf('transform:evaluator', () => evaluator(evalConfig, preevalStageResult.ast, preevalStageResult.code, evaluatorConfig, babel))
+Line 72: log('[evaluator:end]')
+Line 73: _tmp_24.push(linariaMetadata !== null && linariaMetadata !== void 0 ? linariaMetadata : null)
+Line 76: {
+  const {
+    only,
+    loadedAndParsed,
+    log
+  } = this.entrypoint;
+  if (loadedAndParsed.evaluator === 'ignored') {
+    var _loadedAndParsed$code2;
+    log('is ignored');
+    return {
+      code: (_loadedAndParsed$code2 = loadedAndParsed.code) !== null && _loadedAndParsed$code2 !== void 0 ? _loadedAndParsed$code2 : '',
+      metadata: null
+    };
+  }
+  log('>> (%o)', only);
+  const [preparedCode, imports, metadata] = prepareFn(this.services, this.entrypoint, loadedAndParsed.ast);
+  if (loadedAndParsed.code === preparedCode) {
+    log('<< (%o)\n === no changes ===', only);
+  } else {
+    log('<< (%o)', only);
+    log.extend('source')('%s', preparedCode || EMPTY_FILE);
+  }
+  if (preparedCode === '') {
+    var _loadedAndParsed$code3;
+    log('is skipped');
+    return {
+      code: (_loadedAndParsed$code3 = loadedAndParsed.code) !== null && _loadedAndParsed$code3 !== void 0 ? _loadedAndParsed$code3 : '',
+      metadata: null
+    };
+  }
+  if (imports !== null && imports.size > 0) ...
+Line 91: const [preparedCode, imports, metadata] = prepareFn(this.services, this.entrypoint, loadedAndParsed.ast)
+Line 107: const resolvedImports = yield* this.getNext('resolveImports', this.entrypoint, {
+      imports
+    })
+Line 108: _tmp_11.imports = imports
+Line 111: _tmp_12.push({
+        resolved: resolvedImports
+      })
+Line 127: internalTransform.call(this, prepareCode)
+
+// File: lib/transform/generators/workflow.js
+// ======================================================================
+Line 7: var _AbortError = require("../actions/AbortError")
+Line 13: {
+  var _entrypoint$loadedAnd2, _collectStageResult$c;
+  const {
+    cache,
+    options
+  } = this.services;
+  const {
+    entrypoint
+  } = this;
+  if (entrypoint.ignored) {
+    var _entrypoint$loadedAnd;
+    return {
+      code: (_entrypoint$loadedAnd = entrypoint.loadedAndParsed.code) !== null && _entrypoint$loadedAnd !== void 0 ? _entrypoint$loadedAnd : '',
+      sourceMap: options.inputSourceMap
+    };
+  }
+  try {
+    yield* this.getNext('processEntrypoint', entrypoint, undefined, null);
+    entrypoint.assertNotSuperseded();
+  } catch (e) {
+    if ((0, _AbortError.isAborted)(e) && entrypoint.supersededWith) {
+      entrypoint.log('workflow aborted, schedule the next attempt');
+      return yield* this.getNext('workflow', entrypoint.supersededWith, undefined, null);
+    }
+    throw e;
+  }
+  const originalCode = (_entrypoint$loadedAnd2 = entrypoint.loadedAndParsed.code) !== null && _entrypoint$loadedAnd2 !== void 0 ? _entrypoint$loadedAnd2 : '';
+
+  // File is ignored or does not c...
+Line 63: const [valueCache, dependencies] = evalStageResult
+Line 82: {
+    ...extractStageResult,
+    code: (_collectStageResult$c = collectStageResult.code) !== null && _collectStageResult$c !== void 0 ? _collectStageResult$c : '',
+    dependencies,
+    replacements: [...extractStageResult.replacements, ...collectStageResult.metadata.replacements],
+    sourceMap: collectStageResult.map
+  }
+Line 86: _tmp_9.replacements = [...extractStageResult.replacements, ...collectStageResult.metadata.replacements]
+
+// File: lib/transform/helpers/loadLinariaOptions.js
+// ======================================================================
+Line 7: var _cosmiconfig = require("cosmiconfig")
+Line 8: _tmp_15.push(".config/linariarc.yaml")
+Line 15: {
+  if (cache.has(overrides)) {
+    return cache.get(overrides);
+  }
+  const {
+    configFile,
+    ignore,
+    rules,
+    babelOptions = {},
+    ...rest
+  } = overrides;
+  const result =
+  // eslint-disable-next-line no-nested-ternary
+  configFile === false ? undefined : configFile !== undefined ? explorerSync.load(configFile) : explorerSync.search();
+  const defaultFeatures = {
+    dangerousCodeRemover: true,
+    globalCache: true,
+    happyDOM: true,
+    softErrors: false,
+    useBabelConfigs: true
+  };
+  const options = {
+    displayName: false,
+    evaluate: true,
+    extensions: ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'],
+    rules: rules !== null && rules !== void 0 ? rules : [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore !== null && ignore !== void 0 ? ignore : nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+ ...
+Line 28: explorerSync.load(configFile)
+Line 36: const options = {
+    displayName: false,
+    evaluate: true,
+    extensions: ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'],
+    rules: rules !== null && rules !== void 0 ? rules : [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore !== null && ignore !== void 0 ? ignore : nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    }],
+    babelOptions,
+    highPriorityPlugins: ['module-resolver'],
+    ...(result ? result.config : {}),
+    ...rest,
+    features: {
+      ...defaultFeatures,
+      ...(result ? resu...
+Line 39: _tmp_3.extensions = ['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx']
+Line 40: _tmp_3.rules = rules !== null && rules !== void 0 ? rules : [{
+      action: require.resolve('@linaria/shaker')
+    }, {
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore !== null && ignore !== void 0 ? ignore : nodeModulesRegExp,
+      action: 'ignore'
+    }, {
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    }]
+Line 41: _tmp_6.action = require.resolve('@linaria/shaker')
+Line 42: _tmp_5.push({
+      // The old `ignore` option is used as a default value for `ignore` rule.
+      test: ignore !== null && ignore !== void 0 ? ignore : nodeModulesRegExp,
+      action: 'ignore'
+    })
+Line 46: _tmp_5.push({
+      // Do not ignore ES-modules
+      test: (filename, code) => {
+        if (!nodeModulesRegExp.test(filename)) {
+          return false;
+        }
+
+        // If a file contains `export` or `import` keywords, we assume it's an ES-module
+        return /(?:^|\*\/|;|})\s*(?:export|import)\s/m.test(code);
+      },
+      action: require.resolve('@linaria/shaker')
+    })
+Line 49: nodeModulesRegExp.test(filename)
+Line 54: (_tmp_9 = /(?:^|\*\/|;|})\s*(?:export|import)\s/m)
+Line 56: _tmp_8.action = require.resolve('@linaria/shaker')
+Line 59: _tmp_3.highPriorityPlugins = ['module-resolver']
+
+// File: lib/transform/helpers/withDefaultServices.js
+// ======================================================================
+Line 7: var babelCore = _interopRequireWildcard(require("@babel/core"))
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var _cache = require("../../cache")
+Line 10: var _Entrypoint = require("../Entrypoint.helpers")
+Line 11: var _rootLog = require("../rootLog")
+Line 13: Object.prototype.hasOwnProperty.call(obj, key)
+
+// File: lib/transform/rootLog.js
+// ======================================================================
+Line 7: var _logger = require("@linaria/logger")
+
+// File: lib/types.js
+// ======================================================================
+Line 12: var _utils = require("@linaria/utils")
+
+// File: lib/utils/getTagProcessor.js
+// ======================================================================
+Line 7: var _fs = require("fs")
+Line 8: var _path = require("path")
+Line 9: var _core = require("@babel/core")
+Line 10: var _helperModuleImports = require("@babel/helper-module-imports")
+Line 11: var _tags = require("@linaria/tags")
+Line 12: var _utils = require("@linaria/utils")
+Line 14: {
+  const result = [];
+  for (let i = 0; i < arr1.length; i++) {
+    result.push(arr1[i]);
+    if (arr2[i]) result.push(arr2[i]);
+  }
+  return result;
+}
+Line 15: const result = []
+Line 16: {
+    result.push(arr1[i]);
+    if (arr2[i]) result.push(arr2[i]);
+  }
+Line 17: result.push(arr1[i])
+Line 18: result.push(arr2[i])
+Line 40: const packageJSON = JSON.parse((0, _fs.readFileSync)(packageJSONPath, 'utf8'))
+Line 42: const normalizedTags = definedTags ? Object.entries(definedTags).reduce((acc, [key, value]) => ({
+    ...acc,
+    [key]: value.startsWith('.') ? (0, _path.join)(packageDir, value) : require.resolve(value, {
+      paths: [packageDir]
+    })
+  }), {}) : undefined
+Line 44: _tmp_48.key = value.startsWith('.') ? (0, _path.join)(packageDir, value) : require.resolve(value, {
+      paths: [packageDir]
+    })
+Line 45: _tmp_49.paths = [packageDir]
+Line 54: {
+  const definedTags = getDefinedTagsFromPackage(packageName, filename);
+  const processorPath = definedTags === null || definedTags === void 0 ? void 0 : definedTags[tagName];
+  if (!processorPath) {
+    return null;
+  }
+  const Processor = require(processorPath).default;
+  if (!isValidProcessorClass(Processor)) {
+    return null;
+  }
+  return Processor;
+}
+Line 56: const processorPath = definedTags === null || definedTags === void 0 ? void 0 : definedTags[tagName]
+Line 60: const Processor = require(processorPath).default
+Line 67: const Processor = require(processorPath).default
+Line 73: {
+  var _options$tagResolver, _relatedImports$map$f;
+  const pathBinding = path.scope.getBinding(path.node.name);
+  if (!pathBinding) {
+    // It's not a binding, so it's not a tag
+    return [null, null, null];
+  }
+  const tagResolver = (_options$tagResolver = options.tagResolver) !== null && _options$tagResolver !== void 0 ? _options$tagResolver : () => null;
+
+  // FIXME: can be simplified
+  const relatedImports = imports.map(i => {
+    const {
+      local
+    } = i;
+    if (local === path) {
+      return [i, null];
+    }
+    if (!local.isIdentifier()) {
+      if (path.isDescendant(local)) {
+        return [i, local];
+      }
+      return null;
+    }
+    const binding = local.scope.getBinding(local.node.name);
+    if (pathBinding === binding) {
+      return [i, path];
+    }
+    return null;
+  }).filter(_utils.isNotNull).filter(i => i[1] === null || i[1].isExpression());
+  if (relatedImports.length === 0) {
+    return [null, null, null];
+  }
+  const [Processor = null, tagSource = n...
+Line 78: _tmp_2.push(null)
+Line 83: const relatedImports = imports.map(i => {
+    const {
+      local
+    } = i;
+    if (local === path) {
+      return [i, null];
+    }
+    if (!local.isIdentifier()) {
+      if (path.isDescendant(local)) {
+        return [i, local];
+      }
+      return null;
+    }
+    const binding = local.scope.getBinding(local.node.name);
+    if (pathBinding === binding) {
+      return [i, path];
+    }
+    return null;
+  }).filter(_utils.isNotNull).filter(i => i[1] === null || i[1].isExpression())
+Line 88: _tmp_6.push(null)
+Line 90: local.isIdentifier()
+Line 91: path.isDescendant(local)
+Line 92: _tmp_7.push(local)
+Line 98: _tmp_9.push(path)
+Line 101: i[1].isExpression()
+Line 103: _tmp_11.push(null)
+Line 105: const [Processor = null, tagSource = null, tagPath = null] = (_relatedImports$map$f = relatedImports.map(([{
+    imported,
+    source
+  }, p]) => {
+    const customFile = tagResolver(source, imported);
+    const processor = customFile ? getProcessorFromFile(customFile) : getProcessorFromPackage(source, imported, filename);
+    return [processor, {
+      imported,
+      source
+    }, p];
+  }).find(([proc]) => proc)) !== null && _relatedImports$map$f !== void 0 ? _relatedImports$map$f : []
+Line 106: _tmp_13.imported = imported
+Line 109: const customFile = tagResolver(source, imported)
+Line 110: const processor = customFile ? getProcessorFromFile(customFile) : getProcessorFromPackage(source, imported, filename)
+Line 111: _tmp_14.push({
+      imported,
+      source
+    })
+Line 112: _tmp_15.imported = imported
+Line 114: _tmp_14.push(p)
+Line 116: _tmp_18.push(tagSource)
+Line 118: {
+  const [Processor, tagSource, tagPath] = getProcessorForIdentifier(path, imports, filename, options);
+  if (!Processor || !tagSource || !tagPath) {
+    return null;
+  }
+  const params = [['callee', tagPath.node]];
+  let prev = tagPath;
+  let current = tagPath.parentPath;
+  while (current && current !== path) {
+    var _current, _current2, _current3, _current4;
+    if ((_current = current) !== null && _current !== void 0 && _current.isSequenceExpression() && last(current.node.expressions) === prev.node) {
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    if ((_current2 = current) !== null && _current2 !== void 0 && _current2.isCallExpression({
+      callee: prev.node
+    })) {
+      const args = current.get('arguments');
+      const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type ...
+Line 119: const [Processor, tagSource, tagPath] = getProcessorForIdentifier(path, imports, filename, options)
+Line 123: const params = [['callee', tagPath.node]]
+Line 128: _current.isSequenceExpression()
+Line 134: _current2.isCallExpression({
+      callee: prev.node
+    })
+Line 136: {
+      const args = current.get('arguments');
+      const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type of an argument ${arg.type}`);
+        }
+        const source = (0, _utils.getSource)(arg);
+        const extracted = (0, _utils.extractExpression)(arg, options.evaluate, imports);
+        return {
+          ...extracted,
+          source,
+          buildCodeFrameError: buildError
+        };
+      }).filter(_utils.isNotNull);
+      params.push(['call', ...cookedArgs]);
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+Line 138: const cookedArgs = args.map(arg => {
+        const buildError = arg.buildCodeFrameError.bind(arg);
+        if (!arg.isExpression()) {
+          throw buildError(`Unexpected type of an argument ${arg.type}`);
+        }
+        const source = (0, _utils.getSource)(arg);
+        const extracted = (0, _utils.extractExpression)(arg, options.evaluate, imports);
+        return {
+          ...extracted,
+          source,
+          buildCodeFrameError: buildError
+        };
+      }).filter(_utils.isNotNull)
+Line 139: arg.buildCodeFrameError.bind(arg)
+Line 140: arg.isExpression()
+Line 144: const extracted = (0, _utils.extractExpression)(arg, options.evaluate, imports)
+Line 151: params.push(['call', ...cookedArgs])
+Line 161: {
+        params.push(['member', property.node.name]);
+      }
+Line 162: params.push(['member', property.node.name])
+Line 163: {
+        params.push(['member', property.node.value]);
+      }
+Line 164: params.push(['member', property.node.value])
+Line 175: {
+      const [quasis, expressionValues] = (0, _utils.collectTemplateDependencies)(current, options.evaluate);
+      params.push(['template', zip(quasis, expressionValues)]);
+      prev = current;
+      current = current.parentPath;
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+Line 176: const [quasis, expressionValues] = (0, _utils.collectTemplateDependencies)(current, options.evaluate)
+Line 177: params.push(['template', zip(quasis, expressionValues)])
+Line 193: const astService = {
+    ..._core.types,
+    addDefaultImport: (importedSource, nameHint) => (0, _helperModuleImports.addDefault)(path, importedSource, {
+      nameHint
+    }),
+    addNamedImport: (name, importedSource, nameHint = name) => (0, _helperModuleImports.addNamed)(path, name, importedSource, {
+      nameHint
+    })
+  }
+Line 209: p.isVariableDeclarator()
+Line 211: parent.isObjectProperty()
+Line 215: parent.node.key.value.toString()
+Line 225: parent.isVariableDeclarator()
+Line 227: id.isIdentifier()
+Line 232: {
+    // Try to derive the path from the filename
+    displayName = (0, _path.basename)(filename !== null && filename !== void 0 ? filename : 'unknown');
+    if (filename && /^index\.[a-z\d]+$/.test(displayName)) {
+      // If the file name is 'index', better to get name from parent folder
+      displayName = (0, _path.basename)((0, _path.dirname)(filename));
+    }
+
+    // Remove the file extension
+    displayName = displayName.replace(/\.[a-z\d]+$/, '');
+    if (displayName) {
+      displayName += idx;
+    } else {
+      throw new Error("Couldn't determine a name for the component. Ensure that it's either:\n" + '- Assigned to a variable\n' + '- Is an object property\n' + '- Is a prop in a JSX element\n');
+    }
+  }
+Line 235: /^index\.[a-z\d]+$/.test(displayName)
+Line 241: displayName = displayName.replace(/\.[a-z\d]+$/, '')
+Line 254: p.isVariableDeclarator()
+Line 256: parent.isVariableDeclarator()
+Line 259: id.isIdentifier()
+Line 282: path.scope.getProgramParent()
+Line 284: imports = _tmp_44.imports
+Line 287: const builder = getBuilderForIdentifier(path, imports.filter(_utils.explicitImport), fileContext.filename, options)
+Line 292: getNextIndex(fileContext)
+
+// File: lib/utils/getVisitorKeys.js
+// ======================================================================
+Line 7: var _core = require("@babel/core")
+
+// File: lib/utils/processTemplateExpression.js
+// ======================================================================
+Line 7: var _getTagProcessor = require("./getTagProcessor")
+Line 15: emit(tagProcessor)
+
+// File: lib/utils/unwrapSequence.js
+// ======================================================================
+Line 13: {
+    const [...expressions] = path.get('expressions');
+    const lastExpression = expressions.pop();
+    return lastExpression ? unwrapSequence(lastExpression) : undefined;
+  }
+Line 14: const [...expressions] = path.get('expressions')
+
+// File: lib/vm/createVmContext.js
+// ======================================================================
+Line 7: var vm = _interopRequireWildcard(require("vm"))
+Line 8: var _utils = require("@linaria/utils")
+Line 9: var process = _interopRequireWildcard(require("./process"))
+Line 11: Object.prototype.hasOwnProperty.call(obj, key)
+Line 14: _tmp_5 = require('happy-dom')
+Line 44: for (const key in additionalContext) {
+    baseContext[key] = additionalContext[key];
+  }
+Line 45: baseContext[key] = additionalContext[key]
+Line 50: createWindow()
+Line 69: createHappyDOMWindow()
+
+// File: lib/vm/process.js
+// ======================================================================
+Line 6: exports.uvCounters = exports.uptime = exports.umask = exports.title = exports.platform = exports.pid = exports.nextTick = exports.memoryUsage = exports.kill = exports.features = exports.exit = exports.execPath = exports.env = exports.dlopen = exports.cwd = exports.chdir = exports.browser = exports.binding = exports.argv = exports.arch = void 0
+Line 17: exports.execPath = execPath
